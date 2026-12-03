@@ -51,7 +51,7 @@ Singleton {
     property bool autoHideBar: false
     property bool barTransparent: false
     property real barOpacity: 1.0
-    property bool barSmartContrast: true
+    property bool barSmartContrast: false
     property bool folderSmartContrast: true
     property bool showWorkspaces: true
     property bool showKeyboard: false
@@ -1155,6 +1155,8 @@ Singleton {
             console.warn("Config: failed to parse settings.json:", e);
         }
         normalizeBarState(hadBarKey);
+        if (!root.barTransparent) root.barSmartContrast = false;
+        if (root.barZoneOf("tray") === "") root.trayCollapsible = false;
         ensureDesktopDefaults(hadFoldersKey);
         _maybeMigrateWidgetData();
         _syncSnoozeFromRuntimeState();
