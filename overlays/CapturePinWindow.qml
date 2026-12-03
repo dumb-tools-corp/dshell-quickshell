@@ -116,7 +116,7 @@ PanelWindow {
             anchors.right: parent.right
             anchors.margins: 6
             width: pinBarRow.implicitWidth + 10
-            height: 24
+            height: Config.barHeight
             radius: Config.cornerRadius
             color: Theme.alpha(Theme.surface, 0.94)
             border.width: 1; border.color: Theme.outline_variant

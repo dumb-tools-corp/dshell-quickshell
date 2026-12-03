@@ -164,7 +164,7 @@ PanelWindow {
             anchors.topMargin: 16
             readonly property int availW: Math.max(320, (edWin.screen ? edWin.screen.width : edWin.width) - 48)
             width: Math.min(edBarRow.implicitWidth + 24, availW)
-            height: 40
+            height: Config.barHeight
             radius: Config.cornerRadius
             color: Theme.alpha(Theme.surface, 0.96)
             border.width: 1; border.color: Theme.popupBorderColor
@@ -201,7 +201,7 @@ PanelWindow {
                             required property var modelData
                             readonly property bool sel: edWin.activeTool === modelData.id
                             implicitWidth: tRow.implicitWidth + 12
-                            height: 26; radius: Config.cornerRadius
+                            height: Theme.barHeight; radius: Config.cornerRadius
                             color: sel ? Theme.primary : (tM.containsMouse ? Theme.surface_variant : "transparent")
                             Accessible.role: Accessible.Button
                             Accessible.name: modelData.label + " tool (" + modelData.key + ")"
