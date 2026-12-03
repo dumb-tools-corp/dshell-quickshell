@@ -84,6 +84,4 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
     }
 
-    ToolTip.visible: hoverHandler.hovered
-    ToolTip.text: "Keyboard layout"
 }
