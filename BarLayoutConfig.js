@@ -237,6 +237,9 @@ function _locateBarItem(barObj, id, zone, index) {
         if (!isNaN(idx) && idx >= 0 && idx < arr.length && (!k || arr[idx] === k)) {
             return { zone: zone, index: idx, id: String(arr[idx]) };
         }
+        // Repeatable modules (currently separators) have no unique ID.
+        // They must be addressed by their exact zone/index, never by first-match lookup.
+        if (k && barMeta(k).repeatable) return null;
         if (k) {
             var zIdx = arr.indexOf(k);
             if (zIdx >= 0) return { zone: zone, index: zIdx, id: k };
@@ -244,7 +247,7 @@ function _locateBarItem(barObj, id, zone, index) {
         return null;
     }
 
-    if (!k) return null;
+    if (!k || barMeta(k).repeatable) return null;
     var li = left.indexOf(k);
     if (li >= 0) return { zone: "left", index: li, id: k };
     var ci = center.indexOf(k);
