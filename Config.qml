@@ -51,9 +51,10 @@ Singleton {
     property bool autoHideBar: false
     property bool barTransparent: false
     property real barOpacity: 1.0
-    property bool barSmartContrast: true
+    property bool barSmartContrast: false
     property bool folderSmartContrast: true
     property bool showWorkspaces: true
+    property bool showKeyboard: false
     property bool showLayout: true
     property bool showMpris: true
     property bool showDictation: true
@@ -166,7 +167,7 @@ Singleton {
     // Legacy keys still read on load for seamless one-way migration from older settings.json files.
     readonly property var legacyReadKeys: [
         "barLeftOrder", "barRightOrder",
-        "showWorkspaces", "showLayout", "showMpris", "showDictation", "showCaffeine", "showDsearch", "showTray",
+        "showWorkspaces", "showKeyboard", "showLayout", "showMpris", "showDictation", "showCaffeine", "showDsearch", "showTray",
         "showNetwork", "showBluetooth", "showBattery", "showClock", "showNotificationsBell", "showActivityPill"
     ]
 
@@ -886,6 +887,9 @@ Singleton {
     }
 
     function set(key, value) {
+        if (key === "barSmartContrast" && value && !root.barTransparent) return;
+        if (key === "trayCollapsible" && value && root.barZoneOf("tray") === "") return;
+        if (key === "barTransparent" && !value && root.barSmartContrast) root.barSmartContrast = false;
         if (root[key] === value) return;
         root[key] = value;
         save();
@@ -1010,6 +1014,7 @@ Singleton {
 
     function _commitBarResult(res, shouldSave) {
         root.bar = res.bar;
+        if (root.barZoneOf("tray") === "" && root.trayCollapsible) root.trayCollapsible = false;
         root.barLeftOrder = res.barLeftOrder;
         root.barRightOrder = res.barRightOrder;
         const flags = res.legacyFlags || {};
@@ -1150,6 +1155,8 @@ Singleton {
             console.warn("Config: failed to parse settings.json:", e);
         }
         normalizeBarState(hadBarKey);
+        if (!root.barTransparent) root.barSmartContrast = false;
+        if (root.barZoneOf("tray") === "") root.trayCollapsible = false;
         ensureDesktopDefaults(hadFoldersKey);
         _maybeMigrateWidgetData();
         _syncSnoozeFromRuntimeState();

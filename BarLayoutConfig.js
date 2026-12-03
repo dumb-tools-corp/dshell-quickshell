@@ -8,6 +8,7 @@ var BAR_MODULE_CATALOG = [
     { id: "mpris",    label: "Media",         shortLabel: "Media",  icon: "󰎈", legacyKey: "showMpris",             repeatable: false },
     { id: "activity", label: "Activity Pill", shortLabel: "Active", icon: "󰑊", legacyKey: "showActivityPill",      repeatable: false },
     { id: "clock",    label: "Clock",         shortLabel: "Clock",  icon: "󰥔", legacyKey: "showClock",             repeatable: false },
+    { id: "keyboard", label: "Keyboard",      shortLabel: "Key",    icon: "󰌌", legacyKey: "showKeyboard",          repeatable: false },
     { id: "tray",     label: "System Tray",   shortLabel: "Tray",   icon: "󰇄", legacyKey: "showTray",              repeatable: false },
     { id: "bt",       label: "Bluetooth",     shortLabel: "BT",     icon: "󰂯", legacyKey: "showBluetooth",         repeatable: false },
     { id: "caffeine", label: "Caffeine",      shortLabel: "Caf",    icon: "󰅶", legacyKey: "showCaffeine",          repeatable: false },
@@ -26,7 +27,7 @@ var DEFAULT_BAR = {
 
 var DEFAULT_BAR_LEFT_ORDER = ["ws", "layout", "mpris", "activity"];
 var DEFAULT_BAR_RIGHT_ORDER = ["tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"];
-var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "bt", "caffeine", "net", "vol", "bell", "bat", "sep"];
+var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "keyboard", "tray", "bt", "caffeine", "net", "vol", "bell", "bat", "sep"];
 
 function defaultBarCopy() {
     return {
