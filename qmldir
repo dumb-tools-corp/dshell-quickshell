@@ -1,0 +1,22 @@
+# Core singletons (root)
+singleton Config 1.0 Config.qml
+singleton Theme 1.0 Theme.qml
+
+# Domain state singletons (services/)
+singleton Notify 1.0 services/Notify.qml
+singleton Battery 1.0 services/Battery.qml
+singleton Audio 1.0 services/Audio.qml
+singleton WifiState 1.0 services/WifiState.qml
+singleton Caffeine 1.0 services/Caffeine.qml
+singleton Brightness 1.0 services/Brightness.qml
+singleton BluetoothPower 1.0 services/BluetoothPower.qml
+singleton NightLight 1.0 services/NightLight.qml
+singleton Display 1.0 services/Display.qml
+singleton HyprSettings 1.0 services/HyprSettings.qml
+singleton Keybinds 1.0 services/Keybinds.qml
+singleton CalendarService 1.0 services/CalendarService.qml
+singleton RuntimeState 1.0 services/RuntimeState.qml
+singleton ShellState 1.0 services/ShellState.qml
+singleton FocusModes 1.0 services/FocusModes.qml
+singleton Media 1.0 services/Media.qml
+singleton ShellHealth 1.0 services/ShellHealth.qml

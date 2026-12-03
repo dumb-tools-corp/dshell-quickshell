@@ -1,0 +1,429 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Pipewire
+import ".."
+
+// Single source of truth for PipeWire audio devices, per-app streams (playback & capture),
+// card profiles, volume helpers, and PipeWire-backed privacy indicators (mic, camera, screen-share).
+Singleton {
+    id: root
+
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var source: Pipewire.defaultAudioSource
+    readonly property var allNodes: (Pipewire.nodes && Pipewire.nodes.values) ? Pipewire.nodes.values : []
+    readonly property var allLinkGroups: (Pipewire.linkGroups && Pipewire.linkGroups.values) ? Pipewire.linkGroups.values : []
+
+    readonly property var outputDevices: {
+        const out = [];
+        for (let i = 0; i < allNodes.length; i++) {
+            const n = allNodes[i];
+            if (n && n.audio && n.isSink && !n.isStream) out.push(n);
+        }
+        return out;
+    }
+
+    readonly property var inputDevices: {
+        const out = [];
+        for (let i = 0; i < allNodes.length; i++) {
+            const n = allNodes[i];
+            if (n && n.audio && !n.isSink && !n.isStream) out.push(n);
+        }
+        return out;
+    }
+
+    readonly property var appStreams: {
+        const out = [];
+        for (let i = 0; i < allNodes.length; i++) {
+            const n = allNodes[i];
+            if (n && n.audio && n.isStream && n.isSink) out.push(n);
+        }
+        return out;
+    }
+
+    readonly property var inputStreams: {
+        const out = [];
+        for (let i = 0; i < allNodes.length; i++) {
+            const n = allNodes[i];
+            if (n && n.audio && n.isStream && !n.isSink) out.push(n);
+        }
+        return out;
+    }
+
+    readonly property var videoNodes: {
+        const out = [];
+        for (let i = 0; i < allNodes.length; i++) {
+            const n = allNodes[i];
+            if (!n) continue;
+            const isVideo = ((n.type & PwNodeType.Video) !== 0);
+            if (isVideo || (n.isStream && !n.audio)) out.push(n);
+        }
+        return out;
+    }
+
+    readonly property var trackedNodes: {
+        const out = [];
+        const seen = {};
+        function addNode(n) {
+            if (!n) return;
+            const id = String(n.id);
+            if (seen[id]) return;
+            seen[id] = true;
+            out.push(n);
+        }
+        addNode(sink);
+        addNode(source);
+        for (let i = 0; i < outputDevices.length; i++) addNode(outputDevices[i]);
+        for (let i = 0; i < inputDevices.length; i++) addNode(inputDevices[i]);
+        for (let i = 0; i < appStreams.length; i++) addNode(appStreams[i]);
+        for (let i = 0; i < inputStreams.length; i++) addNode(inputStreams[i]);
+        for (let i = 0; i < videoNodes.length; i++) addNode(videoNodes[i]);
+        return out;
+    }
+
+    // Single global PipeWire object tracker for the entire shell (audio + privacy streams).
+    PwObjectTracker {
+        objects: root.trackedNodes
+    }
+
+    // ---- Privacy state derived from the single PwObjectTracker ----
+
+    readonly property var micApps: {
+        const out = [];
+        const lgs = allLinkGroups;
+        for (let i = 0; i < inputStreams.length; i++) {
+            const n = inputStreams[i];
+            if (!n || !n.ready) continue;
+            const props = n.properties || ({});
+            const mediaClass = String(props["media.class"] || "");
+            if (mediaClass.length > 0 && mediaClass.indexOf("Stream/Input/Audio") !== 0) continue;
+
+            // Ignore sink monitor / desktop-audio capture streams (e.g. wf-recorder system audio, cava, pavucontrol)
+            if (String(props["stream.capture.sink"] || "").toLowerCase() === "true") continue;
+
+            // If PipeWire links are present, ignore streams only capturing from sinks or playback streams
+            let linkedToSource = false;
+            let linkedToSinkOnly = false;
+            for (let j = 0; j < lgs.length; j++) {
+                const lg = lgs[j];
+                if (!lg || !lg.target || lg.target.id !== n.id || !lg.source) continue;
+                if (lg.source.isSink) {
+                    linkedToSinkOnly = true;
+                } else {
+                    linkedToSource = true;
+                }
+            }
+            if (linkedToSinkOnly && !linkedToSource) continue;
+
+            const appName = String(props["application.name"] || n.nickname || n.description || n.name || "");
+            if (appName.toLowerCase().indexOf("quickshell") !== -1) continue;
+            const label = appName || "Microphone";
+            if (out.indexOf(label) === -1) out.push(label);
+        }
+        return out;
+    }
+    readonly property bool micInUse: micApps.length > 0
+
+    function _isPortalScreenNode(n) {
+        if (!n) return false;
+        const p = n.properties || ({});
+        const hay = (
+            String(n.name || "") + " " +
+            String(n.description || "") + " " +
+            String(n.nickname || "") + " " +
+            String(p["application.name"] || "") + " " +
+            String(p["media.name"] || "") + " " +
+            String(p["node.name"] || "") + " " +
+            String(p["node.description"] || "")
+        ).toLowerCase();
+        return hay.indexOf("xdg-desktop-portal") >= 0
+            || hay.indexOf("xdph") >= 0
+            || hay.indexOf("screencast") >= 0
+            || hay.indexOf("screen-cast") >= 0
+            || hay.indexOf("pipewire-screen") >= 0
+            || hay.indexOf("hyprland-screencopy") >= 0;
+    }
+
+    function _isCameraSourceNode(n) {
+        if (!n || _isPortalScreenNode(n)) return false;
+        const p = n.properties || ({});
+        const mediaClass = String(p["media.class"] || "");
+        const mediaRole = String(p["media.role"] || "").toLowerCase();
+        const nodeName = String(p["node.name"] || n.name || "").toLowerCase();
+        const api = String(p["device.api"] || "").toLowerCase();
+        if (mediaRole === "camera") return true;
+        if (api === "v4l2" || api === "libcamera") return true;
+        if (nodeName.indexOf("v4l2_input") === 0 || nodeName.indexOf("libcamera") === 0) return true;
+        return mediaClass === "Video/Source" && !n.isStream;
+    }
+
+    function _videoClientLabel(n, fallback) {
+        if (!n) return fallback;
+        const p = n.properties || ({});
+        return String(p["application.name"] || n.nickname || n.description || p["node.description"] || n.name || fallback);
+    }
+
+    readonly property var cameraApps: {
+        const out = [];
+        const lgs = allLinkGroups;
+        for (let i = 0; i < lgs.length; i++) {
+            const lg = lgs[i];
+            if (!lg || !lg.source || !lg.target) continue;
+            if (!lg.source.ready) continue;
+            if (!_isCameraSourceNode(lg.source)) continue;
+            const app = _videoClientLabel(lg.target, "Camera");
+            const low = app.toLowerCase();
+            if (low.indexOf("quickshell") >= 0) continue;
+            if (out.indexOf(app) === -1) out.push(app);
+        }
+        return out;
+    }
+    readonly property bool cameraInUse: cameraApps.length > 0
+
+    readonly property var screenShareApps: {
+        const out = [];
+        const lgs = allLinkGroups;
+        for (let i = 0; i < lgs.length; i++) {
+            const lg = lgs[i];
+            if (!lg || !lg.source || !lg.target) continue;
+            if (!_isPortalScreenNode(lg.source) && !_isPortalScreenNode(lg.target)) continue;
+            const clientNode = _isPortalScreenNode(lg.source) ? lg.target : lg.source;
+            const app = _videoClientLabel(clientNode, "Screen Share");
+            const low = app.toLowerCase();
+            // Exclude shell-internal capture helpers
+            if (low.indexOf("quickshell") >= 0 || low.indexOf("wf-recorder") >= 0 || low.indexOf("wl-screenrec") >= 0) continue;
+            if (out.indexOf(app) === -1) out.push(app);
+        }
+        // Fallback: active portal Video/Source node even if linkGroups has not surfaced client yet
+        if (out.length === 0) {
+            for (let j = 0; j < videoNodes.length; j++) {
+                const n = videoNodes[j];
+                if (!n || !n.ready) continue;
+                const p = n.properties || ({});
+                const mc = String(p["media.class"] || "");
+                if (mc === "Stream/Input/Video" && _isPortalScreenNode(n)) {
+                    const app = _videoClientLabel(n, "Screen Share");
+                    const low = app.toLowerCase();
+                    if (low.indexOf("quickshell") >= 0 || low.indexOf("wf-recorder") >= 0 || low.indexOf("wl-screenrec") >= 0) continue;
+                    if (out.indexOf(app) === -1) out.push(app);
+                }
+            }
+        }
+        return out;
+    }
+    readonly property bool screenShareActive: screenShareApps.length > 0
+
+    // ---- Volume & Device Properties ----
+
+    readonly property real sinkVolume: (sink && sink.audio) ? sink.audio.volume : 0.0
+    readonly property bool sinkMuted: !!(sink && sink.audio && sink.audio.muted)
+    readonly property real sourceVolume: (source && source.audio) ? source.audio.volume : 0.0
+    readonly property bool sourceMuted: !!(source && source.audio && source.audio.muted)
+
+    readonly property string volumeIcon: {
+        if (sinkMuted) return "";
+        if (sinkVolume <= 0.01) return "";
+        if (sinkVolume < 0.5) return "";
+        return "";
+    }
+
+    readonly property string micIcon: sourceMuted ? "󰍭" : "󰍬"
+
+    property bool overAmplification: Config.audioOverAmplification
+    readonly property real maxVolume: overAmplification ? 1.5 : 1.0
+    readonly property real effectiveMaxVolume: Math.max(1.0, Math.min(1.5, Number(maxVolume) || 1.0))
+
+    onOverAmplificationChanged: {
+        if (Config.isLoaded && Config.audioOverAmplification !== root.overAmplification) {
+            Config.set("audioOverAmplification", root.overAmplification);
+        }
+    }
+
+    Connections {
+        target: Config
+        function onAudioOverAmplificationChanged() {
+            if (root.overAmplification !== Config.audioOverAmplification) {
+                root.overAmplification = Config.audioOverAmplification;
+            }
+        }
+    }
+
+    // ---- Audio Cards & Profile Switching (pactl) ----
+
+    property var audioCards: []
+    property bool _cardsRefreshPending: false
+
+    function refreshCards() {
+        if (cardsProc.running) {
+            root._cardsRefreshPending = true;
+            return;
+        }
+        cardsProc.running = true;
+    }
+
+    function setCardProfile(cardName, profileName) {
+        const card = String(cardName || "").trim();
+        const prof = String(profileName || "").trim();
+        if (!card || !prof) return;
+        profileProc.command = ["pactl", "set-card-profile", card, prof];
+        profileProc.running = true;
+    }
+
+    Process {
+        id: cardsProc
+        command: ["pactl", "-f", "json", "list", "cards"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const parsed = [];
+                try {
+                    const raw = JSON.parse(String(text || "[]"));
+                    if (Array.isArray(raw)) {
+                        for (let i = 0; i < raw.length; i++) {
+                            const c = raw[i];
+                            if (!c || !c.name) continue;
+                            const props = c.properties || ({});
+                            const desc = String(
+                                props["device.description"]
+                                || props["alsa.card_name"]
+                                || props["device.nick"]
+                                || c.name
+                            );
+                            const profs = [];
+                            const rawProfs = c.profiles || ({});
+                            const pKeys = Object.keys(rawProfs);
+                            for (let j = 0; j < pKeys.length; j++) {
+                                const pk = pKeys[j];
+                                const pv = rawProfs[pk] || ({});
+                                profs.push({
+                                    name: pk,
+                                    description: String(pv.description || pk),
+                                    available: pv.available !== false,
+                                    priority: Number(pv.priority) || 0
+                                });
+                            }
+                            profs.sort((a, b) => (b.priority - a.priority));
+                            parsed.push({
+                                index: Number(c.index),
+                                name: String(c.name),
+                                description: desc,
+                                activeProfile: String(c.active_profile || ""),
+                                profiles: profs
+                            });
+                        }
+                    }
+                } catch (e) {
+                    console.warn("Audio: failed to parse pactl cards:", e);
+                }
+                root.audioCards = parsed;
+            }
+        }
+        onExited: {
+            if (root._cardsRefreshPending) {
+                root._cardsRefreshPending = false;
+                root.refreshCards();
+            }
+        }
+    }
+
+    Process {
+        id: profileProc
+        onExited: function (exitCode) {
+            if (exitCode !== 0) {
+                Notify.status("Failed to switch audio profile");
+            }
+            cardsRefreshDelay.restart();
+        }
+    }
+
+    Timer {
+        id: cardsRefreshDelay
+        interval: 250
+        repeat: false
+        onTriggered: root.refreshCards()
+    }
+
+    Component.onCompleted: root.refreshCards()
+
+    // ---- Stream Routing & Helpers ----
+
+    function nodeLabel(node, fallback) {
+        if (!node) return fallback;
+        const p = node.properties || ({});
+        return String(p["application.name"] || node.nickname || node.description || node.name || fallback);
+    }
+
+    function moveStreamToSink(streamId, sinkName) {
+        let resolvedStream = "";
+        if (streamId && typeof streamId === "object") {
+            const props = streamId.properties || ({});
+            resolvedStream = String(props["object.serial"] || streamId.id || "");
+        } else {
+            const rawId = String(streamId || "").trim();
+            resolvedStream = rawId;
+            // If caller passed PipeWire PwNode.id, resolve to pipewire-pulse object.serial
+            for (let i = 0; i < appStreams.length; i++) {
+                const n = appStreams[i];
+                if (n && String(n.id) === rawId) {
+                    const serial = n.properties && n.properties["object.serial"];
+                    if (serial !== undefined && serial !== null && String(serial).length > 0) {
+                        resolvedStream = String(serial);
+                    }
+                    break;
+                }
+            }
+        }
+        let resolvedSink = "";
+        if (sinkName && typeof sinkName === "object") {
+            resolvedSink = String(sinkName.name || sinkName.id || "");
+        } else {
+            resolvedSink = String(sinkName || "").trim();
+        }
+        if (!resolvedStream || !resolvedSink) return false;
+        Quickshell.execDetached(["pactl", "move-sink-input", resolvedStream, resolvedSink]);
+        return true;
+    }
+
+    function setNodeVolume(node, v) {
+        if (!node || !node.audio) return;
+        const clamped = Math.max(0.0, Math.min(root.effectiveMaxVolume, Number(v)));
+        if (clamped > 0) node.audio.muted = false;
+        node.audio.volume = clamped;
+    }
+
+    function toggleNodeMute(node) {
+        if (!node || !node.audio) return;
+        node.audio.muted = !node.audio.muted;
+    }
+
+    function stepSinkVolume(delta) {
+        if (!sink || !sink.audio) return;
+        const d = Number(delta) || 0;
+        const next = Math.max(0.0, Math.min(root.effectiveMaxVolume, sink.audio.volume + d));
+        if (d > 0 && next > 0 && sink.audio.muted) {
+            sink.audio.muted = false;
+        }
+        sink.audio.volume = next;
+    }
+
+    function setDefaultOutput(node) {
+        if (node) Pipewire.preferredDefaultAudioSink = node;
+    }
+
+    function cycleOutputDevice() {
+        const devs = outputDevices;
+        if (!devs || devs.length < 2) return false;
+        let idx = -1;
+        for (let i = 0; i < devs.length; i++) {
+            if (sink && devs[i].id === sink.id) { idx = i; break; }
+        }
+        const next = devs[(idx + 1) % devs.length];
+        setDefaultOutput(next);
+        Notify.status("Output: " + nodeLabel(next, "Audio Device"));
+        return true;
+    }
+
+    function setDefaultInput(node) {
+        if (node) Pipewire.preferredDefaultAudioSource = node;
+    }
+}

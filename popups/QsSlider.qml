@@ -1,0 +1,144 @@
+import QtQuick
+import QtQuick.Layouts
+import ".."
+
+// Icon button + slider + value. `value` is 0..maxValue (default 1.0); dragging, clicking, or Left/Right keys emit moved(v).
+Item {
+    id: root
+
+    property string glyph: ""
+    property real value: 0
+    property real maxValue: 1.0
+    property bool muted: false
+    property bool showPercent: true
+    property real keyStep: 0.05
+    property bool showFocusRing: false
+    property string accessibleName: ""
+    readonly property bool focusHighlighted: activeFocus && showFocusRing
+    readonly property real safeMax: Math.max(0.01, root.maxValue)
+    signal moved(real v)
+    signal glyphClicked()
+
+    activeFocusOnTab: true
+    Layout.fillWidth: true
+    implicitHeight: 30
+    Accessible.role: Accessible.Slider
+    Accessible.name: root.accessibleName.length > 0 ? root.accessibleName : (root.muted ? "Muted slider" : (Math.round(root.value * 100) + "%"))
+
+    Keys.onLeftPressed: (ev) => {
+        ev.accepted = true;
+        root.moved(Math.max(0, Math.min(root.safeMax, root.value - root.keyStep)));
+    }
+    Keys.onRightPressed: (ev) => {
+        ev.accepted = true;
+        root.moved(Math.max(0, Math.min(root.safeMax, root.value + root.keyStep)));
+    }
+    Keys.onSpacePressed: (ev) => {
+        ev.accepted = true;
+        root.glyphClicked();
+    }
+    Keys.onReturnPressed: (ev) => {
+        ev.accepted = true;
+        root.glyphClicked();
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        spacing: 10
+
+        Rectangle {
+            Layout.preferredWidth: 30
+            Layout.preferredHeight: 30
+            radius: Config.cornerRadius
+            color: glyphMouse.containsMouse ? Theme.surface_variant : "transparent"
+            border.color: root.focusHighlighted ? Theme.primary : Theme.outline_variant
+            border.width: root.focusHighlighted ? 2 : 1
+
+            Text {
+                anchors.centerIn: parent
+                text: root.glyph
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeLarge
+                color: root.muted ? Theme.on_surface_variant : Theme.foreground
+            }
+            MouseArea {
+                id: glyphMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.glyphClicked()
+            }
+        }
+
+        Item {
+            id: track
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            readonly property real shown: root.muted ? 0 : Math.max(0, Math.min(1, root.value / root.safeMax))
+            readonly property bool overAmplified: !root.muted && root.maxValue > 1.0 && root.value > 1.005
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                height: 4
+                radius: Config.cornerRadius
+                color: Theme.outline_variant
+
+                Rectangle {
+                    width: parent.width * track.shown
+                    height: parent.height
+                    radius: Config.cornerRadius
+                    color: track.overAmplified ? Theme.warning : Theme.primary
+                }
+            }
+
+            // 100% nominal marker when over-amplification (> 1.0) is enabled
+            Rectangle {
+                visible: root.maxValue > 1.01
+                anchors.verticalCenter: parent.verticalCenter
+                x: Math.round(track.width * (1.0 / root.safeMax)) - 1
+                width: 2
+                height: 10
+                radius: 1
+                color: Theme.outline
+                opacity: 0.75
+            }
+
+            Rectangle {
+                width: root.focusHighlighted ? 16 : 14
+                height: root.focusHighlighted ? 16 : 14
+                radius: Config.cornerRadius
+                anchors.verticalCenter: parent.verticalCenter
+                x: (track.width - width) * track.shown
+                color: Theme.foreground
+                border.color: track.overAmplified ? Theme.warning : Theme.primary
+                border.width: 2
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                preventStealing: true
+                cursorShape: Qt.PointingHandCursor
+                function emitAt(px) {
+                    const ratio = Math.max(0, Math.min(1, track.width > 0 ? (px / track.width) : 0));
+                    root.moved(ratio * root.safeMax);
+                }
+                onPressed: (m) => emitAt(m.x)
+                onPositionChanged: (m) => { if (pressed) emitAt(m.x); }
+            }
+        }
+
+        Text {
+            visible: root.showPercent
+            Layout.preferredWidth: root.maxValue > 1.01 ? 40 : 34
+            horizontalAlignment: Text.AlignRight
+            text: root.muted ? "Mute" : Math.round(root.value * 100) + "%"
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            color: (!root.muted && root.maxValue > 1.01 && root.value > 1.005)
+                   ? Theme.warning
+                   : (root.focusHighlighted ? Theme.foreground : Theme.on_surface_variant)
+        }
+    }
+}
