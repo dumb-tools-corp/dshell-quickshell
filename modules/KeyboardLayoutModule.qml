@@ -21,7 +21,7 @@ Rectangle {
     function shortName(value) {
         const name = String(value || "").trim();
         if (!name) return "--";
-        const match = /\\(([^,)]+)/.exec(name);
+        const match = /\(([^,)]+)/.exec(name);
         return (match ? match[1] : name).trim().slice(0, 2).toUpperCase();
     }
 
