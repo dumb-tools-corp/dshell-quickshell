@@ -7,7 +7,7 @@ import Quickshell.Hyprland
 import "LauncherHelpers.js" as Helpers
 import ".."
 
-// Launcher: apps, dsearch HTTP/SSE lexical/OCR/web/calendar/RAG search, modular preview pane, clipboard, emoji, calculator, unit conversion, configurable !bangs, and dmenu IPC.
+// Launcher: keyboard-first search and actions, with mode switching via sigils, shortcuts, and IPC.
 //
 //   quickshell ipc call launcher toggle <all|files|clipboard|emoji|hidden>
 //   quickshell ipc call launcher dmenu "" "" ""
@@ -2557,91 +2557,6 @@ PanelWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: { searchInput.text = ""; searchInput.forceActiveFocus(); }
-                        }
-                    }
-                }
-            }
-
-            // ---- compact mode tab bar / shortcut hint strip (Alt+1..7 & sigils)
-            Rectangle {
-                visible: root.mode !== "dmenu" && root.mode !== "hidden"
-                Layout.fillWidth: true
-                Layout.preferredHeight: 30
-                color: Theme.alpha(Theme.surface_variant, 0.35)
-
-                Rectangle { anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; height: 1; color: Theme.outline_variant }
-
-                Flickable {
-                    anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    contentWidth: modeTabRow.implicitWidth
-                    contentHeight: height
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    Row {
-                        id: modeTabRow
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
-
-                        Repeater {
-                            model: root.modeOrder
-                            delegate: Rectangle {
-                                id: mTab
-                                required property string modelData
-                                required property int index
-                                readonly property var meta: root.modeMeta[modelData] || ({ shortLabel: modelData, glyph: "", sigil: "" })
-                                readonly property bool active: root.mode === modelData
-
-                                width: mTabContent.implicitWidth + 14
-                                height: 22
-                                radius: Config.cornerRadius
-                                color: active
-                                    ? Theme.alpha(Theme.primary, 0.18)
-                                    : (mTabMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.08) : "transparent")
-                                border.width: active ? 1 : 0
-                                border.color: Theme.alpha(Theme.primary, 0.55)
-                                Accessible.role: Accessible.PageTab
-                                Accessible.name: (meta.label || modelData) + " mode (Alt+" + (index + 1) + ")"
-
-                                Row {
-                                    id: mTabContent
-                                    anchors.centerIn: parent
-                                    spacing: 4
-
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: mTab.meta.glyph || ""
-                                        color: mTab.active ? Theme.primary : Theme.on_surface_variant
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSizeSmall
-                                    }
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: mTab.meta.shortLabel || mTab.modelData
-                                        color: mTab.active ? Theme.on_surface : Theme.on_surface_variant
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                                        font.bold: mTab.active
-                                    }
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: mTab.meta.sigil ? mTab.meta.sigil : ("⌥" + (mTab.index + 1))
-                                        color: mTab.active ? Theme.primary : Theme.outline
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: mTabMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.setMode(mTab.modelData)
-                                }
-                            }
                         }
                     }
                 }
