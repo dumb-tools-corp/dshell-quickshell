@@ -39,6 +39,9 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         enabled: root.interactive
+        // The switch lives inside a Flickable in the bar control centre.
+        // Keep short toggle clicks from being grabbed by the parent scroll view.
+        preventStealing: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.toggled()
     }
