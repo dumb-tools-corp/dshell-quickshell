@@ -12,7 +12,7 @@ Rectangle {
     property string layoutName: "--"
     property string responseBuffer: ""
 
-    implicitWidth: layoutText.implicitWidth + 16
+    implicitWidth: layoutRow.implicitWidth + 14
     width: implicitWidth
     height: Theme.barHeight
     radius: Theme.moduleRadius
@@ -69,14 +69,28 @@ Rectangle {
         }
     }
 
-    Text {
-        id: layoutText
+    Row {
+        id: layoutRow
         anchors.centerIn: parent
-        text: root.layoutName
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        font.bold: true
-        color: root.fgColor
+        spacing: 4
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "󰌌"
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.primary
+        }
+
+        Text {
+            id: layoutText
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.layoutName
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.bold: true
+            color: root.fgColor
+        }
     }
 
     HoverHandler {
@@ -84,4 +98,10 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
     }
 
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: false
+        cursorShape: Qt.PointingHandCursor
+        onClicked: if (typeof ShellState.switchKeyboardLayout === "function") ShellState.switchKeyboardLayout()
+    }
 }

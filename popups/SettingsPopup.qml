@@ -759,7 +759,7 @@ PopupBase {
                                     text: "󰅂"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSize
-                                    color: focusRing ? Theme.primary : Theme.on_surface_variant
+                                    color: audioDetailBtn.focusRing ? Theme.primary : Theme.on_surface_variant
                                 }
                                 MouseArea {
                                     id: audioDetailMouse
@@ -826,7 +826,7 @@ PopupBase {
                                     text: "󰅂"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSize
-                                    color: focusRing ? Theme.primary : Theme.on_surface_variant
+                                    color: dispDetailBtn.focusRing ? Theme.primary : Theme.on_surface_variant
                                 }
                                 MouseArea {
                                     id: dispDetailMouse
@@ -900,7 +900,7 @@ PopupBase {
                                         Keys.onReturnPressed: root.ejectDrive(uRow.modelData)
                                         Keys.onSpacePressed: root.ejectDrive(uRow.modelData)
                                         KeyNavigation.left: usbOpenBtn
-                                        Text { anchors.centerIn: parent; text: "Eject"; color: (ejM.containsMouse || focusRing) ? Theme.on_error : Theme.error; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale)); font.bold: true }
+                                        Text { anchors.centerIn: parent; text: "Eject"; color: (ejM.containsMouse || usbEjectBtn.focusRing) ? Theme.on_error : Theme.error; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale)); font.bold: true }
                                         MouseArea { id: ejM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.keyboardNavActive = false; root.ejectDrive(uRow.modelData); } }
                                     }
                                 }

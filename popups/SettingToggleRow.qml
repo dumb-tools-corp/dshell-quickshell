@@ -9,6 +9,7 @@ RowLayout {
     property string title: ""
     property string subtitle: ""
     property bool checked: false
+    property bool interactive: true
     signal toggled()
 
     Layout.fillWidth: true
@@ -41,6 +42,7 @@ RowLayout {
 
     ToggleSwitch {
         checked: root.checked
+        interactive: root.interactive
         onToggled: root.toggled()
     }
 }

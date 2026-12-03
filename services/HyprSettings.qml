@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import ".."
 
 // omaSettings-inspired live Hyprland & shell configuration engine:
 // - Reads live Hyprland options via `hyprctl getoption`

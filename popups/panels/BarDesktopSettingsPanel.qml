@@ -23,6 +23,9 @@ ColumnLayout {
             } else if (!Config.barTransparent && Config.barOpacity < 0.5) {
                 Config.set("barOpacity", 1.0);
             }
+            if (!Config.barTransparent && Config.barSmartContrast) {
+                Config.set("barSmartContrast", false);
+            }
         }
     }
 
@@ -81,14 +84,19 @@ ColumnLayout {
             title: "Transparent top bar"
             subtitle: "Show wallpaper directly behind the top bar"
             checked: Config.barTransparent
-            onToggled: HyprSettings.setConfig("barTransparent", !Config.barTransparent, "Transparent bar")
+            onToggled: {
+                const next = !Config.barTransparent;
+                HyprSettings.setConfig("barTransparent", next, "Transparent bar");
+                if (!next && Config.barSmartContrast) HyprSettings.setConfig("barSmartContrast", false, "Bar auto text color");
+            }
         }
         Divider {}
         SettingToggleRow {
             title: "Auto-color bar text & icons"
             subtitle: "Adapt each bar module's color to the wallpaper behind it (turn off to use theme color)"
-            checked: Config.barSmartContrast
-            onToggled: HyprSettings.setConfig("barSmartContrast", !Config.barSmartContrast, "Bar auto text color")
+            checked: Config.barTransparent && Config.barSmartContrast
+            interactive: Config.barTransparent
+            onToggled: if (Config.barTransparent) HyprSettings.setConfig("barSmartContrast", !Config.barSmartContrast, "Bar auto text color")
         }
         Divider {}
         SettingToggleRow {

@@ -15,23 +15,8 @@ Row {
     property bool textHalo: false
     property color haloColor: "transparent"
 
-    readonly property string kbdLayoutFull: String(ShellState.keyboardLayout || "").trim()
-    readonly property string kbdLayoutShort: {
-        const s = root.kbdLayoutFull;
-        if (!s) return "";
-        if (s.length <= 3) return s.toUpperCase();
-        const paren = s.match(/\(([^)]+)\)/);
-        if (paren && paren[1]) {
-            const inner = paren[1].trim();
-            if (inner.length <= 3) return inner.toUpperCase();
-            return inner.substring(0, 2).toUpperCase();
-        }
-        return s.substring(0, 2).toUpperCase();
-    }
-    readonly property bool showKbdPill: root.kbdLayoutShort.length > 0
-
     spacing: 5
-    visible: Config.showActivityPill && (ShellState.hasActivity || !!ShellState.cameraInUse || !!ShellState.screenShareActive || root.showKbdPill)
+    visible: Config.showActivityPill && (ShellState.hasActivity || !!ShellState.cameraInUse || !!ShellState.screenShareActive)
     height: Theme.barHeight
 
     // 0. Pre-Record Countdown Bar Pill (replaces screen-center countdown overlay)
@@ -461,73 +446,4 @@ Row {
         }
     }
 
-    // 8. XKB Keyboard Layout Pill (click to cycle layouts)
-    Rectangle {
-        id: kbdPill
-        visible: root.showKbdPill
-        anchors.verticalCenter: parent.verticalCenter
-        width: kbdRow.implicitWidth + 10
-        height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
-        color: kbdHover.hovered ? Theme.alpha(Theme.surface_variant, 0.92) : Theme.alpha(Theme.surface_variant, 0.55)
-        border.width: 1
-        border.color: kbdHover.hovered ? Theme.alpha(Theme.primary, 0.6) : Theme.alpha(Theme.outline, 0.55)
-        Accessible.role: Accessible.Button
-        Accessible.name: kbdPill.tooltipText
-
-        readonly property string tooltipText: "Keyboard layout: " + root.kbdLayoutFull + " (Click to switch)"
-        readonly property bool isHovered: kbdHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
-
-        onIsHoveredChanged: {
-            if (!root.parentBar || !root.parentBar.showTooltip) return;
-            if (isHovered && visible && root.parentBar.activePopup === "") {
-                root.parentBar.showTooltip(kbdPill, tooltipText);
-            } else {
-                root.parentBar.hideTooltip(kbdPill);
-            }
-        }
-        onTooltipTextChanged: {
-            if (isHovered && root.parentBar && root.parentBar.updateTooltip) {
-                root.parentBar.updateTooltip(kbdPill, tooltipText);
-            }
-        }
-        onVisibleChanged: {
-            if (!visible && root.parentBar && root.parentBar.hideTooltip) {
-                root.parentBar.hideTooltip(kbdPill);
-            }
-        }
-
-        Row {
-            id: kbdRow
-            anchors.centerIn: parent
-            spacing: 4
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "󰌌"
-                color: Theme.primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.kbdLayoutShort
-                color: root.fgColor
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                font.bold: true
-            }
-        }
-
-        HoverHandler {
-            id: kbdHover
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: false
-            cursorShape: Qt.PointingHandCursor
-            onClicked: if (typeof ShellState.switchKeyboardLayout === "function") ShellState.switchKeyboardLayout()
-        }
-    }
 }

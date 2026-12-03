@@ -49,9 +49,9 @@ ColumnLayout {
             Text { Layout.fillWidth: true; text: "Auto-color bar text"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
             ToggleSwitch {
                 checked: Config.barTransparent && Config.barSmartContrast
-                enabled: Config.barTransparent
+                interactive: Config.barTransparent
                 Accessible.name: "Auto-color bar text"
-                onToggled: HyprSettings.setConfig("barSmartContrast", !Config.barSmartContrast, "Bar auto text color")
+                onToggled: if (Config.barTransparent) HyprSettings.setConfig("barSmartContrast", !Config.barSmartContrast, "Bar auto text color")
             }
         }
 
@@ -93,7 +93,7 @@ ColumnLayout {
             Text { Layout.fillWidth: true; text: "Collapsible system tray"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
             ToggleSwitch {
                 checked: Config.barZoneOf("tray") !== "" && Config.trayCollapsible
-                enabled: Config.barZoneOf("tray") !== ""
+                interactive: Config.barZoneOf("tray") !== ""
                 Accessible.name: "Collapsible system tray"
                 onToggled: {
                     if (Config.barZoneOf("tray") !== "")
