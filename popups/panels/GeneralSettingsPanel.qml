@@ -37,7 +37,6 @@ ColumnLayout {
                 onToggled: {
                     const next = !Config.barTransparent;
                     HyprSettings.setConfig("barTransparent", next, "Transparent bar");
-                    if (!next && Config.barSmartContrast) HyprSettings.setConfig("barSmartContrast", false, "Bar auto text color");
                     if (next && Config.barOpacity >= 0.7) HyprSettings.setConfig("barOpacity", 0.0, "Bar opacity");
                     else if (!next && Config.barOpacity < 0.5) HyprSettings.setConfig("barOpacity", 1.0, "Bar opacity");
                 }
@@ -48,8 +47,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Text { Layout.fillWidth: true; text: "Auto-color bar text"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
             ToggleSwitch {
-                checked: Config.barTransparent && Config.barSmartContrast
-                enabled: Config.barTransparent
+                checked: Config.barSmartContrast
                 Accessible.name: "Auto-color bar text"
                 onToggled: HyprSettings.setConfig("barSmartContrast", !Config.barSmartContrast, "Bar auto text color")
             }
@@ -77,28 +75,11 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Keyboard layout on bar"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
-            ToggleSwitch {
-                checked: Config.barZoneOf("keyboard") !== ""
-                Accessible.name: "Show keyboard layout on bar"
-                onToggled: {
-                    if (Config.barZoneOf("keyboard") !== "") Config.barRemoveModule("keyboard");
-                    else Config.barAddModule("keyboard", "right");
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
             Text { Layout.fillWidth: true; text: "Collapsible system tray"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
             ToggleSwitch {
-                checked: Config.barZoneOf("tray") !== "" && Config.trayCollapsible
-                enabled: Config.barZoneOf("tray") !== ""
+                checked: Config.trayCollapsible
                 Accessible.name: "Collapsible system tray"
-                onToggled: {
-                    if (Config.barZoneOf("tray") !== "")
-                        HyprSettings.setConfig("trayCollapsible", !Config.trayCollapsible, "Collapsible system tray");
-                }
+                onToggled: HyprSettings.setConfig("trayCollapsible", !Config.trayCollapsible, "Collapsible system tray")
             }
         }
     }
