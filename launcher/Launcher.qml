@@ -34,14 +34,20 @@ PanelWindow {
     property var editorCmd: ["nvim", "+{line}", "{file}"]
     property bool editorInTerminal: true
 
-    readonly property var modeOrder: ["all", "files", "clipboard", "emoji", "snippets", "wallpapers", "widgets"]
+    readonly property var modeOrder: ["all", "files", "clipboard", "emoji", "wallpapers", "widgets"]
     readonly property var modeMeta: ({
-        widgetdata: { label: "Widget Data", shortLabel: "Data",    sigil: "",  glyph: "󰆼", hint: "Filter widget data (↑/↓ navigate, ↵ JSON, Del clear)…" },
-        hidden:     { label: "Hidden",     shortLabel: "Hidden",   sigil: "",  glyph: "󰈉", hint: "Hidden applications (Ctrl+B to unhide)…" },
-        dmenu:      { label: "Select",     shortLabel: "Select",   sigil: "",  glyph: "󰘳", hint: "Filter options…" }
+        all:        { label: "All",         shortLabel: "All",     sigil: "",  glyph: "󰍉", hint: "Search Apps, Files, Commands…" },
+        files:      { label: "Files",       shortLabel: "Files",   sigil: "/", glyph: "󰈔", hint: "Search Files…" },
+        clipboard:  { label: "Clipboard",   shortLabel: "Clip",    sigil: ";", glyph: "󰅌", hint: "Search Clipboard…" },
+        emoji:      { label: "Emoji",       shortLabel: "Emoji",   sigil: "'", glyph: "󰞅", hint: "Search Emoji…" },
+        wallpapers: { label: "Wallpapers",  shortLabel: "Wall",    sigil: "",  glyph: "󰸉", hint: "Search Wallpapers…" },
+        widgets:    { label: "Widgets",     shortLabel: "Widgets", sigil: "",  glyph: "󰕮", hint: "Search Widgets…" },
+        widgetdata: { label: "Widget Data", shortLabel: "Data",    sigil: "",  glyph: "󰆼", hint: "Search Widget Data…" },
+        hidden:     { label: "Hidden",      shortLabel: "Hidden",  sigil: "",  glyph: "󰈉", hint: "Search Hidden Apps…" },
+        dmenu:      { label: "Select",      shortLabel: "Select",  sigil: "",  glyph: "󰘳", hint: "Filter options…" }
     })
     // typed as the very first character in "All" mode to jump to a mode
-    readonly property var sigils: ({ "/": "files", ";": "clipboard", "'": "emoji", ",": "snippets" })
+    readonly property var sigils: ({ "/": "files", ";": "clipboard", "'": "emoji" })
     readonly property var bangConfig: bangCalc.bangConfig
 
     readonly property var sysCommands: [
@@ -94,7 +100,6 @@ PanelWindow {
     property string widgetDataCtxTitle: ""
     property var widgetDataCtxActions: []
     property int widgetDataCtxIndex: 0
-    property bool snippetEditorOpen: false
     property int actionIndex: 0
     property string confirmKey: ""
     property int gridCols: 12
@@ -118,7 +123,7 @@ PanelWindow {
     property bool semanticSearchEnabled: dsearch.semanticSearchEnabled
     property string answerModel: dsearch.answerModel
     property bool semanticSetupRunning: false
-    readonly property bool busy: fileIndexing || imageIndexing || semanticSetupRunning || wallpaperLoading || dsearch.ragStreaming || storeSaveProc.running || pasteTimer.running || emojiSnippet.saving
+    readonly property bool busy: fileIndexing || imageIndexing || semanticSetupRunning || wallpaperLoading || dsearch.ragStreaming || storeSaveProc.running || pasteTimer.running
     property int providerRevision: 0
 
     DsearchProvider {
@@ -653,7 +658,6 @@ PanelWindow {
 
     function loadBangConfig() {
         bangCalc.loadBangConfig();
-        emojiSnippet.loadSnippets();
     }
 
     function findBang(name) {
@@ -671,17 +675,15 @@ PanelWindow {
 
     // ------------------------------------------------------------------ open / close
     function normalizeMode(m) {
-        if (m === "hidden" || m === "dmenu" || m === "widgetdata" || m === "snippets") return m;
+        if (m === "hidden" || m === "dmenu" || m === "widgetdata") return m;
         return (m && modeOrder.indexOf(m) >= 0) ? m : "all";
     }
 
     function enterMode(m) {
         wallpaperSearchActive = false;
-        snippetEditorOpen = false;
         if (m === "clipboard") loadClipboard();
         else if (m === "files" || m === "all") ensureFileCache();
         else if (m === "emoji") loadEmoji();
-        else if (m === "snippets") emojiSnippet.loadSnippets();
         else if (m === "wallpapers") loadWallpapers();
     }
 
@@ -698,7 +700,6 @@ PanelWindow {
         selected = 0;
         actionsOpen = false;
         widgetDataCtxOpen = false;
-        snippetEditorOpen = false;
         confirmKey = "";
         enterMode(mode);
         if (mode === "clipboard") clipboardRefreshTimer.restart();
@@ -794,7 +795,6 @@ PanelWindow {
         selected = 0;
         actionsOpen = false;
         widgetDataCtxOpen = false;
-        snippetEditorOpen = false;
         confirmKey = "";
         enterMode(mode);
 
@@ -875,7 +875,6 @@ PanelWindow {
         open = false;
         actionsOpen = false;
         widgetDataCtxOpen = false;
-        snippetEditorOpen = false;
         confirmKey = "";
     }
 
@@ -1653,10 +1652,6 @@ PanelWindow {
         return emojiSnippet.emojiItems(terms, store.emoji, root.bumpEmoji, root.pasteIntoPreviousApp);
     }
 
-    function snippetItems(terms, limit) {
-        return emojiSnippet.snippetItems(terms, root.pasteIntoPreviousApp, limit);
-    }
-
     // ---- wallpapers
     function loadWallpapers() {
         wallpaperLoading = true;
@@ -1848,7 +1843,6 @@ PanelWindow {
         const topApps = apps.slice(0, 6);
         const wins = windowItems(terms, 4);
         const cmds = commandItems(terms, 4);
-        const snips = emojiSnippet.snippets.length > 0 ? snippetItems(terms, 4) : [];
         // Include dsearch fast lexical/BM25 matches in All mode.
         const files = q.length >= 2 ? fileItemsFromCache(terms, 24) : [];
 
@@ -1864,7 +1858,7 @@ PanelWindow {
         const otherFiles = files.filter(f => f.score < 1400);
 
         let out = pinned.slice();
-        out = out.concat(strongApps, strongWins, strongCmds, exactFiles, weakApps, weakWins, weakCmds, snips, otherFiles);
+        out = out.concat(strongApps, strongWins, strongCmds, exactFiles, weakApps, weakWins, weakCmds, otherFiles);
         if (!url) out = out.concat(webItems(q));
         return out;
     }
@@ -1879,7 +1873,6 @@ PanelWindow {
         if (mode === "clipboard") return clipboardItems(terms);
         if (mode === "files") return fileItemsFromCache(terms, 80);
         if (mode === "emoji") return emojiItems(terms);
-        if (mode === "snippets") return snippetItems(terms, 150);
         if (mode === "wallpapers") return wallpaperItems(terms);
         if (mode === "widgets" || mode === "widgetdata") return [];
         return rootItems(q, terms);
@@ -1891,7 +1884,7 @@ PanelWindow {
     readonly property bool wallpaperGrid: mode === "wallpapers"
     readonly property bool widgetsMode: mode === "widgets"
     readonly property bool widgetDataMode: mode === "widgetdata"
-    readonly property bool showPreview: !wallpaperGrid && !widgetsMode && !widgetDataMode && (root.isRagBangActive() || ((mode === "clipboard" || mode === "files" || mode === "snippets") || (mode === "all" && current !== null && current.preview !== undefined))) && results.length > 0
+    readonly property bool showPreview: !wallpaperGrid && !widgetsMode && !widgetDataMode && (root.isRagBangActive() || ((mode === "clipboard" || mode === "files") || (mode === "all" && current !== null && current.preview !== undefined))) && results.length > 0
 
     onResultsChanged: {
         if (selected >= results.length) selected = Math.max(0, results.length - 1);
@@ -1919,7 +1912,6 @@ PanelWindow {
             return fileIndexing ? "Indexing files, vectors & FTS5…" : "No matching files, images, or contents";
         }
         if (mode === "emoji") return emojiData.length === 0 ? "Loading emoji…" : "No emoji found";
-        if (mode === "snippets") return emojiSnippet.snippets.length === 0 ? "No snippets yet.\nClick + New Snippet (or press Alt+N) to create one." : "No matching snippets";
         if (mode === "wallpapers") return wallpaperLoading ? "Scanning wallpapers…" : "No matching wallpapers in " + tilde(Config.wallpaperDir || "~/Pictures/Wallpapers");
         return "No results";
     }
@@ -2000,15 +1992,6 @@ PanelWindow {
         if (confirmKey.length > 0) {
             if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Y) confirmPendingAction();
             else if (ev.key === Qt.Key_Escape || ev.key === Qt.Key_N) confirmKey = "";
-            return;
-        }
-        if (snippetEditorOpen) {
-            if (ev.key === Qt.Key_Escape) {
-                snippetEditorOpen = false;
-                focusTimer.restart();
-                return;
-            }
-            ev.accepted = false;
             return;
         }
         // Mode shortcuts & global switching stay active even inside Widgets / Widget Data views
@@ -2127,10 +2110,6 @@ PanelWindow {
                 deleteClipboardEntry(current.rawLine);
                 return;
             }
-            if (!actionsOpen && mode === "snippets" && current && current.snippetId) {
-                const delAct = (current.actions || []).find(a => a.label.indexOf("Delete Snippet") === 0);
-                if (delAct) { runAction(current, delAct); return; }
-            }
             break;
         case Qt.Key_I:
             if (ctrl && mode === "clipboard") {
@@ -2224,10 +2203,6 @@ PanelWindow {
             break;
         case Qt.Key_N:
             if (ctrl) { move(1); return; }
-            if (alt && mode === "snippets") {
-                root.openNewSnippetEditor();
-                return;
-            }
             break;
         case Qt.Key_P:
             // Ctrl+P ALWAYS navigates up (matching Ctrl+N down); Alt+P or Ctrl+Shift+P toggles pin.
@@ -2255,15 +2230,6 @@ PanelWindow {
             break;
         }
         ev.accepted = false;
-    }
-
-    function openNewSnippetEditor() {
-        snipTitleIn.text = "";
-        snipTriggerIn.text = "";
-        snipCatIn.text = "Snippets";
-        snipBodyIn.text = "";
-        snippetEditorOpen = true;
-        Qt.callLater(() => snipTitleIn.forceActiveFocus());
     }
 
     function isRichDocName(p) { return Helpers.isRichDocName(p); }
@@ -2384,11 +2350,6 @@ PanelWindow {
             });
         } else if (pv.type === "clip") {
             clipboardProvider.fetchPreview(pv, it.key, set);
-        } else if (pv.type === "snippet") {
-            const meta = [["Type", "Snippet"]];
-            if (pv.trigger) meta.push(["Trigger", String(pv.trigger)]);
-            if (pv.category) meta.push(["Category", String(pv.category)]);
-            set({ kind: "text", key: it.key, text: String(pv.text || ""), meta: meta });
         }
     }
 
@@ -2439,7 +2400,6 @@ PanelWindow {
 
                     Text {
                         text: root.mode === "dmenu" ? "󰘳"
-                            : (root.mode === "snippets" ? "󰅍"
                             : (root.mode === "wallpapers" ? "󰸉"
                             : (root.mode === "widgets" ? "󰕮"
                             : (root.mode === "widgetdata" ? "󰆼"
@@ -2450,7 +2410,7 @@ PanelWindow {
                                 ? (root.currentBangType() === "dsearch-rag" ? "󰚩"
                                 : (root.currentBangType() === "dsearch-filter" ? "󰍉"
                                 : ((["cmd", "command", "sh", "shell"].indexOf(root.currentBangType()) >= 0) ? "󰆍" : "󰖟")))
-                                : "󰍉"))))))))
+                                : "󰍉")))))))
                         font.family: Theme.fontFamily
                         font.pixelSize: Math.max(15, Math.round(18 * Config.fontScale))
                         color: Theme.primary
@@ -2720,71 +2680,6 @@ PanelWindow {
                 }
             }
 
-            // ---- inline Snippets toolbar
-            Rectangle {
-                visible: root.mode === "snippets"
-                Layout.fillWidth: true
-                Layout.preferredHeight: 30
-                color: Theme.alpha(Theme.surface_variant, 0.25)
-
-                Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right; height: 1; color: Theme.outline_variant }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    spacing: 8
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.snippetEditorOpen
-                            ? "New Snippet · Variables: {date} {time} {datetime} {iso} {clipboard}"
-                            : "Variables: {date} {time} {clipboard} · Del delete"
-                        elide: Text.ElideRight
-                        color: Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                    }
-                    Rectangle {
-                        width: newSnipLbl.implicitWidth + 14
-                        height: 22
-                        radius: Config.cornerRadius
-                        color: root.snippetEditorOpen
-                            ? Theme.surface_variant
-                            : (newSnipM.containsMouse ? Theme.primary : Theme.alpha(Theme.primary, 0.18))
-                        border.width: 1
-                        border.color: root.snippetEditorOpen ? Theme.outline_variant : Theme.primary
-                        Accessible.role: Accessible.Button
-                        Accessible.name: root.snippetEditorOpen ? "Cancel new snippet" : "Create new snippet"
-                        Text {
-                            id: newSnipLbl
-                            anchors.centerIn: parent
-                            text: root.snippetEditorOpen ? "✕ Cancel (Esc)" : "+ New Snippet (Alt+N)"
-                            color: root.snippetEditorOpen
-                                ? Theme.on_surface
-                                : (newSnipM.containsMouse ? Theme.on_primary : Theme.primary)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-                            font.bold: !root.snippetEditorOpen
-                        }
-                        MouseArea {
-                            id: newSnipM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (root.snippetEditorOpen) {
-                                    root.snippetEditorOpen = false;
-                                    focusTimer.restart();
-                                } else {
-                                    root.openNewSnippetEditor();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             // ---- body
             RowLayout {
                 Layout.fillWidth: true
@@ -2799,7 +2694,7 @@ PanelWindow {
                         id: listView
                         anchors.fill: parent
                         anchors.margins: 6
-                        visible: !root.grid && !root.wallpaperGrid && !root.widgetsMode && !root.widgetDataMode && !(root.mode === "snippets" && root.snippetEditorOpen) && root.results.length > 0
+                        visible: !root.grid && !root.wallpaperGrid && !root.widgetsMode && !root.widgetDataMode && root.results.length > 0
                         clip: true
                         model: root.results
                         boundsBehavior: Flickable.StopAtBounds
@@ -2902,171 +2797,6 @@ PanelWindow {
                         sourceComponent: WidgetsView {
                             anchors.fill: parent
                             searchQuery: root.widgetsMode ? root.query : ""
-                        }
-                    }
-
-                    // ---- Inline New Snippet Editor (Snippets mode)
-                    Rectangle {
-                        visible: root.mode === "snippets" && root.snippetEditorOpen
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        radius: Config.cornerRadius
-                        color: Theme.alpha(Theme.surface_variant, 0.45)
-                        border.width: 1
-                        border.color: Theme.outline_variant
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 12
-                            spacing: 8
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 3
-                                    Text { text: "Title"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                                    Rectangle {
-                                        Layout.fillWidth: true; height: 30; radius: Config.cornerRadius
-                                        color: Theme.surface; border.width: 1; border.color: snipTitleIn.activeFocus ? Theme.primary : Theme.outline_variant
-                                        TextInput {
-                                            id: snipTitleIn
-                                            anchors.fill: parent; anchors.margins: 7
-                                            verticalAlignment: Text.AlignVCenter
-                                            color: Theme.on_surface; selectionColor: Theme.primary; selectedTextColor: Theme.on_primary
-                                            font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; selectByMouse: true; clip: true
-                                            Accessible.role: Accessible.EditableText; Accessible.name: "Snippet title"
-                                            Keys.onEscapePressed: { root.snippetEditorOpen = false; focusTimer.restart(); }
-                                            Keys.onTabPressed: snipTriggerIn.forceActiveFocus()
-                                            Text { visible: snipTitleIn.text.length === 0; anchors.verticalCenter: parent.verticalCenter; text: "e.g. Email Signature"; color: Theme.outline; font: snipTitleIn.font }
-                                        }
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    Layout.preferredWidth: 140
-                                    spacing: 3
-                                    Text { text: "Trigger"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                                    Rectangle {
-                                        Layout.fillWidth: true; height: 30; radius: Config.cornerRadius
-                                        color: Theme.surface; border.width: 1; border.color: snipTriggerIn.activeFocus ? Theme.primary : Theme.outline_variant
-                                        TextInput {
-                                            id: snipTriggerIn
-                                            anchors.fill: parent; anchors.margins: 7
-                                            verticalAlignment: Text.AlignVCenter
-                                            color: Theme.on_surface; selectionColor: Theme.primary; selectedTextColor: Theme.on_primary
-                                            font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; selectByMouse: true; clip: true
-                                            Accessible.role: Accessible.EditableText; Accessible.name: "Snippet trigger keyword"
-                                            Keys.onEscapePressed: { root.snippetEditorOpen = false; focusTimer.restart(); }
-                                            Keys.onTabPressed: snipCatIn.forceActiveFocus()
-                                            Text { visible: snipTriggerIn.text.length === 0; anchors.verticalCenter: parent.verticalCenter; text: "e.g. sig"; color: Theme.outline; font: snipTriggerIn.font }
-                                        }
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    Layout.preferredWidth: 140
-                                    spacing: 3
-                                    Text { text: "Category"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                                    Rectangle {
-                                        Layout.fillWidth: true; height: 30; radius: Config.cornerRadius
-                                        color: Theme.surface; border.width: 1; border.color: snipCatIn.activeFocus ? Theme.primary : Theme.outline_variant
-                                        TextInput {
-                                            id: snipCatIn
-                                            anchors.fill: parent; anchors.margins: 7
-                                            verticalAlignment: Text.AlignVCenter
-                                            color: Theme.on_surface; selectionColor: Theme.primary; selectedTextColor: Theme.on_primary
-                                            font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; selectByMouse: true; clip: true
-                                            Accessible.role: Accessible.EditableText; Accessible.name: "Snippet category"
-                                            Keys.onEscapePressed: { root.snippetEditorOpen = false; focusTimer.restart(); }
-                                            Keys.onTabPressed: snipBodyIn.forceActiveFocus()
-                                        }
-                                    }
-                                }
-                            }
-
-                            Text { text: "Snippet Text (supports {date}, {time}, {datetime}, {iso}, {clipboard})"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Config.cornerRadius
-                                color: Theme.surface
-                                border.width: 1
-                                border.color: snipBodyIn.activeFocus ? Theme.primary : Theme.outline_variant
-                                clip: true
-
-                                Flickable {
-                                    anchors.fill: parent
-                                    anchors.margins: 8
-                                    contentWidth: width
-                                    contentHeight: Math.max(height, snipBodyIn.implicitHeight)
-                                    clip: true
-
-                                    TextEdit {
-                                        id: snipBodyIn
-                                        width: parent.width
-                                        color: Theme.on_surface
-                                        selectionColor: Theme.primary
-                                        selectedTextColor: Theme.on_primary
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSize
-                                        wrapMode: TextEdit.Wrap
-                                        selectByMouse: true
-                                        Accessible.role: Accessible.EditableText
-                                        Accessible.name: "Snippet body text"
-                                        Keys.onEscapePressed: { root.snippetEditorOpen = false; focusTimer.restart(); }
-                                        Text {
-                                            visible: snipBodyIn.text.length === 0
-                                            text: "Enter snippet content here…\ne.g. Reviewed on {date}: {clipboard}"
-                                            color: Theme.outline
-                                            font: snipBodyIn.font
-                                        }
-                                    }
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                Item { Layout.fillWidth: true }
-
-                                Rectangle {
-                                    width: 84; height: 30; radius: Config.cornerRadius
-                                    color: snipCancelM.containsMouse ? Theme.surface_variant : Theme.surface
-                                    border.width: 1; border.color: Theme.outline_variant
-                                    Accessible.role: Accessible.Button; Accessible.name: "Cancel snippet creation"
-                                    Text { anchors.centerIn: parent; text: "Cancel"; color: Theme.on_surface; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                                    MouseArea {
-                                        id: snipCancelM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: { root.snippetEditorOpen = false; focusTimer.restart(); }
-                                    }
-                                }
-
-                                Rectangle {
-                                    width: 112; height: 30; radius: Config.cornerRadius
-                                    color: snipBodyIn.text.trim().length > 0 ? Theme.primary : Theme.surface_variant
-                                    border.width: 1; border.color: snipBodyIn.text.trim().length > 0 ? Theme.primary : Theme.outline_variant
-                                    Accessible.role: Accessible.Button; Accessible.name: "Save new snippet"
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "Save Snippet"
-                                        color: snipBodyIn.text.trim().length > 0 ? Theme.on_primary : Theme.on_surface_variant
-                                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (emojiSnippet.addSnippet(snipTitleIn.text, snipTriggerIn.text, snipCatIn.text, snipBodyIn.text)) {
-                                                root.snippetEditorOpen = false;
-                                                focusTimer.restart();
-                                            }
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
 
@@ -3190,7 +2920,7 @@ PanelWindow {
 
                     Text {
                         anchors.centerIn: parent
-                        visible: !root.widgetsMode && !root.widgetDataMode && !(root.mode === "snippets" && root.snippetEditorOpen) && root.results.length === 0
+                        visible: !root.widgetsMode && !root.widgetDataMode && root.results.length === 0
                         horizontalAlignment: Text.AlignHCenter
                         text: root.emptyText()
                         color: Theme.on_surface_variant
@@ -3201,7 +2931,7 @@ PanelWindow {
 
                 // ---- modular preview pane (file/image/OCR/web/streamed RAG SSE)
                 PreviewPane {
-                    visible: root.showPreview && !(root.mode === "snippets" && root.snippetEditorOpen)
+                    visible: root.showPreview
                     Layout.preferredWidth: 295
                     Layout.fillHeight: true
                     previewData: root.previewData

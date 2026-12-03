@@ -626,6 +626,7 @@ PopupBase {
                                     sourceSize: Qt.size(40, 40)
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
+                                    cache: false
                                     visible: status === Image.Ready
                                 }
 

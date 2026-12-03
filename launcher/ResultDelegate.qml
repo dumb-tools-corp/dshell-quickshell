@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import ".."
+import "LauncherHelpers.js" as Helpers
 
 // Reusable list row delegate for Launcher results (apps, commands, dsearch files,
 // OCR/PDF hits, web captures, calendar events, clipboard, dmenu).
@@ -57,9 +58,10 @@ Item {
                 Layout.preferredHeight: 30
 
                 readonly property string swatchHex: row.modelData.swatchColor ? String(row.modelData.swatchColor) : ""
-                readonly property string resolvedIcon: (!swatchHex && row.modelData.icon)
+                readonly property string _rawIcon: (!swatchHex && row.modelData.icon)
                     ? row.iconSrcFn(row.modelData.icon, row.modelData.iconFb)
                     : ""
+                readonly property string resolvedIcon: (_rawIcon !== "" && !Helpers.isBrokenIcon(_rawIcon)) ? _rawIcon : ""
                 readonly property bool showImage: resolvedIcon !== "" && iconImg.status !== Image.Error
 
                 // Inline color swatch preview for Clipboard #HEX / rgb() entries
@@ -97,7 +99,9 @@ Item {
                     sourceSize.height: 32
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
+                    cache: false
                     smooth: true
+                    onStatusChanged: if (status === Image.Error && source.toString() !== "") Helpers.markBrokenIcon(source.toString())
                 }
             }
 

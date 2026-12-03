@@ -187,6 +187,7 @@ ColumnLayout {
                         source: (wpCard.modelData.thumb || wpCard.modelData.path) ? ("file://" + (wpCard.modelData.thumb || wpCard.modelData.path)) : ""
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
+                        cache: false
                         sourceSize.width: 220
                         sourceSize.height: 124
                     }
@@ -325,6 +326,7 @@ ColumnLayout {
                                 source: schedWpRow.curPath.length > 0 ? ("file://" + schedWpRow.curPath) : ""
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
+                                cache: false
                                 sourceSize: Qt.size(84, 52)
                                 visible: status === Image.Ready
                             }
@@ -442,6 +444,7 @@ ColumnLayout {
                                     source: (pickCard.modelData.thumb || pickCard.modelData.path) ? ("file://" + (pickCard.modelData.thumb || pickCard.modelData.path)) : ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
+                                    cache: false
                                     sourceSize: Qt.size(160, 90)
                                 }
 

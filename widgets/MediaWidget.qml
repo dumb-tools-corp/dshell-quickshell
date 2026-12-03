@@ -167,6 +167,7 @@ WidgetFrame {
                     source: (root.activePlayer && root.activePlayer.trackArtUrl) ? root.activePlayer.trackArtUrl : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
+                    cache: false
                     sourceSize.width: 240
                     sourceSize.height: 240
                     visible: status === Image.Ready

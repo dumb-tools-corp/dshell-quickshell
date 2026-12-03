@@ -914,6 +914,7 @@ PanelWindow {
     // to minimize idle memory, tracking concurrent closing popups cleanly during rapid switches.
     LazyLoader {
         activeAsync: barWindow.activePopup === "wifi" || barWindow.isPopupClosing("wifi")
+        onActiveChanged: if (!active) Qt.callLater(gc)
         WifiPopup {
             parentBar: barWindow
             anchorItem: barWindow.moduleItem("net")
@@ -923,6 +924,7 @@ PanelWindow {
 
     LazyLoader {
         activeAsync: barWindow.activePopup === "volume" || barWindow.isPopupClosing("volume")
+        onActiveChanged: if (!active) Qt.callLater(gc)
         VolumePopup {
             parentBar: barWindow
             anchorItem: barWindow.moduleItem("vol")
@@ -932,6 +934,7 @@ PanelWindow {
 
     LazyLoader {
         activeAsync: barWindow.activePopup === "bluetooth" || barWindow.isPopupClosing("bluetooth")
+        onActiveChanged: if (!active) Qt.callLater(gc)
         BluetoothPopup {
             parentBar: barWindow
             anchorItem: barWindow.moduleItem("bt")
@@ -941,6 +944,7 @@ PanelWindow {
 
     LazyLoader {
         activeAsync: barWindow.activePopup === "battery" || barWindow.isPopupClosing("battery")
+        onActiveChanged: if (!active) Qt.callLater(gc)
         BatteryPopup {
             parentBar: barWindow
             anchorItem: barWindow.moduleItem("bat")
@@ -950,6 +954,7 @@ PanelWindow {
 
     LazyLoader {
         activeAsync: barWindow.activePopup === "traymenu" || barWindow.isPopupClosing("traymenu")
+        onActiveChanged: if (!active) Qt.callLater(gc)
         TrayMenuPopup {
             parentBar: barWindow
             anchorItem: barWindow.trayAnchor
@@ -959,6 +964,7 @@ PanelWindow {
 
     LazyLoader {
         activeAsync: barWindow.activePopup === "calendar" || barWindow.isPopupClosing("calendar")
+        onActiveChanged: if (!active) Qt.callLater(gc)
         CalendarPopup {
             parentBar: barWindow
             anchorItem: barWindow.moduleItem("clock")
@@ -968,6 +974,7 @@ PanelWindow {
 
     LazyLoader {
         activeAsync: barWindow.activePopup === "clockformat" || barWindow.isPopupClosing("clockformat")
+        onActiveChanged: if (!active) Qt.callLater(gc)
         ClockFormatPopup {
             parentBar: barWindow
             anchorItem: barWindow.moduleItem("clock")
@@ -977,6 +984,7 @@ PanelWindow {
 
     LazyLoader {
         activeAsync: barWindow.activePopup === "mpris" || barWindow.isPopupClosing("mpris")
+        onActiveChanged: if (!active) Qt.callLater(gc)
         MprisPopup {
             parentBar: barWindow
             anchorItem: barWindow.moduleItem("mpris")
@@ -987,6 +995,7 @@ PanelWindow {
 
     LazyLoader {
         activeAsync: barWindow.activePopup === "settings" || barWindow.isPopupClosing("settings")
+        onActiveChanged: if (!active) Qt.callLater(gc)
         SettingsPopup {
             parentBar: barWindow
             anchorItem: settingsCornerHotspot

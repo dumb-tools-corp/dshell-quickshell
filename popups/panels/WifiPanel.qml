@@ -2122,6 +2122,7 @@ ColumnLayout {
                                     anchors.fill: parent
                                     anchors.margins: 4
                                     asynchronous: true
+                                    cache: false
                                     source: root.qrSvgUri
                                     sourceSize: Qt.size(160, 160)
                                     smooth: false

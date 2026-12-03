@@ -59,7 +59,7 @@ ShellRoot {
 
     Timer {
         id: launcherUnloadTimer
-        interval: 300000
+        interval: 45000
         repeat: false
         onTriggered: {
             const item = launcherLoader.item;

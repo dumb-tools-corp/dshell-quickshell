@@ -72,6 +72,7 @@ ColumnLayout {
                                 : ""
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
+                            cache: false
                             sourceSize.width: 320
                             sourceSize.height: 180
                         }

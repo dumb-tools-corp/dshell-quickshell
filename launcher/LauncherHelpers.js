@@ -427,3 +427,13 @@ function isTerminalClass(winClass) {
     }
     return false;
 }
+
+var _brokenIcons = {};
+
+function isBrokenIcon(url) {
+    return !!_brokenIcons[String(url || "")];
+}
+
+function markBrokenIcon(url) {
+    if (url) _brokenIcons[String(url)] = true;
+}

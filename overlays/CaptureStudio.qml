@@ -1694,6 +1694,8 @@ Scope {
                             anchors.margins: 4
                             source: root.scrollPreviewSeq > 0 ? ("file://" + root.scrollPreviewPath + "?s=" + root.scrollPreviewSeq) : ""
                             cache: false
+                            asynchronous: true
+                            sourceSize: Qt.size(480, 360)
                             fillMode: Image.PreserveAspectFit
                             smooth: true
                         }
@@ -1853,6 +1855,8 @@ Scope {
                             anchors.margins: 4
                             source: (root.toastKind !== "video" && root.toastPath) ? ("file://" + root.toastPath + "?s=" + root.toastSeq) : ""
                             cache: false
+                            asynchronous: true
+                            sourceSize: Qt.size(480, 360)
                             fillMode: Image.PreserveAspectFit
                             smooth: true
                         }

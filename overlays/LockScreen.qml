@@ -1079,6 +1079,8 @@ Scope {
                                 source: (root.activePlayer && root.activePlayer.trackArtUrl) ? root.activePlayer.trackArtUrl : ""
                                 sourceSize: Qt.size(44, 44)
                                 fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: false
                                 visible: status === Image.Ready
                             }
                             Text {

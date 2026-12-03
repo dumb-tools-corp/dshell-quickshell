@@ -222,6 +222,8 @@ PopupBase {
                         source: (root.activePlayer && root.activePlayer.trackArtUrl) ? root.activePlayer.trackArtUrl : ""
                         sourceSize: Qt.size(56, 56)
                         fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
                         visible: status === Image.Ready
                     }
 

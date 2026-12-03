@@ -278,6 +278,7 @@ Rectangle {
             sourceSize: Qt.size(parent.iconSize * 2, parent.iconSize * 2)
             fillMode: Image.PreserveAspectFit
             asynchronous: true
+            cache: false
             smooth: true
         }
 
@@ -345,6 +346,7 @@ Rectangle {
         sourceSize: Qt.size(card.iconBox * 2, card.iconBox * 2)
         fillMode: Image.PreserveAspectFit
         asynchronous: true
+        cache: false
         smooth: true
     }
 
@@ -422,6 +424,7 @@ Rectangle {
             sourceSize: Qt.size(parent.width * 2, card.thumbHeight * 2)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            cache: false
             smooth: true
         }
     }
