@@ -139,7 +139,7 @@ WidgetFrame {
 
     Timer {
         interval: 1000
-        running: root.visible && root.active && !ShellState.screenLocked && !root.widgetPaused
+        running: root.active
         repeat: true
         onTriggered: root.syncTickFromClock()
     }

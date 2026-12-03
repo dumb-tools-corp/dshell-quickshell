@@ -177,7 +177,10 @@ PanelWindow {
     visible: (open || card.opacity > 0.01) && !ShellState.nativePickerActive
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    anchors { top: true; bottom: true; left: true; right: true }
+    implicitWidth: 760
+    implicitHeight: 520
+    anchors { top: true }
+    margins.top: screen ? Math.round(screen.height * 0.14) : 120
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-launcher"
@@ -1893,7 +1896,7 @@ PanelWindow {
     onCurrentChanged: previewDebounce.restart()
 
     function ensureVisible() {
-        if (wallpaperGrid) wallGridView.ensureVisible(selected);
+        if (wallpaperGrid) { if (wallGridLoader.item) wallGridLoader.item.ensureVisible(selected); }
         else if (grid) gridView.positionViewAtIndex(selected, GridView.Contain);
         else if (selected === 0) listView.positionViewAtBeginning();
         else listView.positionViewAtIndex(selected, ListView.Contain);
@@ -2354,21 +2357,10 @@ PanelWindow {
     }
 
     // ------------------------------------------------------------------ UI
-    Rectangle {
-        anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.42)
-        opacity: root.open ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 140 } }
-        MouseArea { anchors.fill: parent; onClicked: root.dismiss() }
-    }
-
     // Constant 760x520 frame across all modes using Theme.popupRadius
     Rectangle {
         id: card
-        width: 760
-        height: 520
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(parent.height * 0.14)
+        anchors.fill: parent
         radius: Theme.popupRadius
         color: Theme.surface
         border.width: 1
@@ -2766,25 +2758,29 @@ PanelWindow {
                         }
                     }
 
-                    // ---- Integrated Wallpaper Picker Grid (extracted to WallpaperPickerView.qml)
-                    WallpaperPickerView {
-                        id: wallGridView
+                    // ---- Integrated Wallpaper Picker Grid (lazy-loaded)
+                    Loader {
+                        id: wallGridLoader
                         anchors.fill: parent
                         anchors.margins: 8
+                        active: root.wallpaperGrid
                         visible: root.wallpaperGrid && root.results.length > 0
-                        items: root.wallpaperGrid ? root.results : []
-                        selectedIndex: root.selected
-                        onWidthChanged: root.wallGridCols = cols
-                        onItemHovered: (idx) => { root.selected = idx; }
-                        onItemActivated: (item, actIdx) => {
-                            if (item && item.actions && item.actions[actIdx]) {
-                                root.runAction(item, item.actions[actIdx]);
+                        sourceComponent: WallpaperPickerView {
+                            anchors.fill: parent
+                            items: root.wallpaperGrid ? root.results : []
+                            selectedIndex: root.selected
+                            onWidthChanged: root.wallGridCols = cols
+                            onItemHovered: (idx) => { root.selected = idx; }
+                            onItemActivated: (item, actIdx) => {
+                                if (item && item.actions && item.actions[actIdx]) {
+                                    root.runAction(item, item.actions[actIdx]);
+                                }
                             }
-                        }
-                        onItemContextRequested: (idx) => {
-                            root.selected = idx;
-                            root.actionsOpen = true;
-                            root.actionIndex = 0;
+                            onItemContextRequested: (idx) => {
+                                root.selected = idx;
+                                root.actionsOpen = true;
+                                root.actionIndex = 0;
+                            }
                         }
                     }
 
@@ -2929,13 +2925,18 @@ PanelWindow {
                     }
                 }
 
-                // ---- modular preview pane (file/image/OCR/web/streamed RAG SSE)
-                PreviewPane {
+                // ---- modular preview pane (lazy-loaded: file/image/OCR/web/streamed RAG SSE)
+                Loader {
+                    id: previewPaneLoader
+                    active: root.showPreview
                     visible: root.showPreview
                     Layout.preferredWidth: 295
                     Layout.fillHeight: true
-                    previewData: root.previewData
-                    onSourceClicked: (source) => root.openRagSource(source)
+                    sourceComponent: PreviewPane {
+                        anchors.fill: parent
+                        previewData: root.previewData
+                        onSourceClicked: (source) => root.openRagSource(source)
+                    }
                 }
             }
 

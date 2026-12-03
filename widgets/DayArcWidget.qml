@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import ".."
 
@@ -29,50 +30,71 @@ WidgetFrame {
     readonly property real pct: Math.max(0, Math.min(1, (curHour - wakeH) / (sleepH - wakeH)))
     readonly property int remMinutes: Math.max(0, Math.round((sleepH - curHour) * 60))
 
-    Timer { interval: 30000; running: root.visible && root.isStackTop && !ShellState.screenLocked && !root.widgetPaused; repeat: true; onTriggered: { root.now = new Date(); arcC.requestPaint(); } }
-    onPctChanged: arcC.requestPaint()
+    Timer { interval: 30000; running: root.visible && root.isStackTop && !ShellState.screenLocked && !root.widgetPaused; repeat: true; onTriggered: root.now = new Date() }
 
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
         spacing: 6
 
-        Canvas {
-            id: arcC
+        Item {
+            id: arcArea
             Layout.fillWidth: true
             Layout.fillHeight: true
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.clearRect(0, 0, width, height);
-                const r = Math.max(28, Math.min(width / 2 - 14, height - 16));
-                const cx = width / 2, cy = height - 8;
-                ctx.lineWidth = 7; ctx.lineCap = "round";
+            readonly property real r: Math.max(28, Math.min(width / 2 - 14, height - 16))
+            readonly property real cx: width / 2
+            readonly property real cy: height - 8
+            readonly property real dotAng: Math.PI + Math.PI * root.pct
 
-                ctx.strokeStyle = Theme.outline_variant;
-                ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, Math.PI * 2); ctx.stroke();
+            Shape {
+                anchors.fill: parent
 
-                ctx.strokeStyle = root.pct > 0.85 ? Theme.warning : Theme.primary;
-                ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, Math.PI + Math.PI * root.pct); ctx.stroke();
+                ShapePath {
+                    fillColor: "transparent"
+                    strokeColor: Theme.outline_variant
+                    strokeWidth: 7
+                    capStyle: ShapePath.RoundCap
+                    PathAngleArc {
+                        centerX: arcArea.cx; centerY: arcArea.cy
+                        radiusX: arcArea.r; radiusY: arcArea.r
+                        startAngle: 180; sweepAngle: 180
+                    }
+                }
 
-                const ang = Math.PI + Math.PI * root.pct;
-                ctx.fillStyle = Theme.foreground;
-                ctx.beginPath(); ctx.arc(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, 4.5, 0, Math.PI * 2); ctx.fill();
+                ShapePath {
+                    fillColor: "transparent"
+                    strokeColor: root.pct > 0 ? (root.pct > 0.85 ? Theme.warning : Theme.primary) : "transparent"
+                    strokeWidth: 7
+                    capStyle: ShapePath.RoundCap
+                    PathAngleArc {
+                        centerX: arcArea.cx; centerY: arcArea.cy
+                        radiusX: arcArea.r; radiusY: arcArea.r
+                        startAngle: 180
+                        sweepAngle: 180 * root.pct
+                    }
+                }
             }
-            Component.onCompleted: requestPaint()
+
+            Rectangle {
+                width: 9; height: 9; radius: 4.5
+                color: Theme.foreground
+                x: arcArea.cx + Math.cos(arcArea.dotAng) * arcArea.r - width / 2
+                y: arcArea.cy + Math.sin(arcArea.dotAng) * arcArea.r - height / 2
+            }
         }
 
         RowLayout {
             Layout.fillWidth: true
-            Text { text: String(root.wakeH).padStart(2, "0") + ":00"; color: Theme.outline; font.family: Theme.fontFamily; font.pixelSize: 9 }
+            Text { text: String(root.wakeH).padStart(2, "0") + ":00"; color: Theme.outline; font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale)) }
             Item { Layout.fillWidth: true }
             Text {
                 text: root.remMinutes > 0
                     ? (Math.floor(root.remMinutes / 60) + "h " + (root.remMinutes % 60) + "m left (" + Math.round(root.pct * 100) + "%)")
                     : "Wind down"
-                color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: true
             }
             Item { Layout.fillWidth: true }
-            Text { text: String(root.sleepH).padStart(2, "0") + ":00"; color: Theme.outline; font.family: Theme.fontFamily; font.pixelSize: 9 }
+            Text { text: String(root.sleepH).padStart(2, "0") + ":00"; color: Theme.outline; font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale)) }
         }
     }
 }

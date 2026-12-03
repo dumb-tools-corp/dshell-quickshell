@@ -14,6 +14,13 @@ Singleton {
     readonly property bool hasIssues: issues.length > 0
     readonly property int issueCount: issues.length
 
+    // Live self-memory telemetry (updated every 15s from /proc/$PPID/status)
+    property real rssMb: 0
+    property real anonMb: 0
+    readonly property string memorySummary: rssMb > 0
+        ? (Math.round(rssMb) + " MB RSS (" + Math.round(anonMb) + " MB heap)")
+        : "—"
+
     function reportIssue(id, msg, severity) {
         const key = String(id || "").trim();
         const message = String(msg || "").trim();
@@ -57,12 +64,44 @@ Singleton {
         if (!daemonWatchdogProc.running) daemonWatchdogProc.running = true;
     }
 
+    function refreshMemory() {
+        if (!memProbeProc.running) memProbeProc.running = true;
+    }
+
     Timer {
         id: startupProbeTimer
         interval: 3000
         repeat: false
         running: true
-        onTriggered: root.runProbe()
+        onTriggered: {
+            root.runProbe();
+            root.refreshMemory();
+        }
+    }
+
+    Timer {
+        id: memoryProbeTimer
+        interval: 15000
+        repeat: true
+        running: true
+        onTriggered: root.refreshMemory()
+    }
+
+    Process {
+        id: memProbeProc
+        command: ["sh", "-c", "awk '/^(VmRSS|RssAnon):/ {print $1,$2}' /proc/$PPID/status 2>/dev/null || true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = String(text || "").trim().split(/\r?\n/);
+                for (let i = 0; i < lines.length; i++) {
+                    const p = lines[i].trim().split(/\s+/);
+                    if (p.length < 2) continue;
+                    const kb = parseFloat(p[1]) || 0;
+                    if (p[0] === "VmRSS:") root.rssMb = kb / 1024.0;
+                    else if (p[0] === "RssAnon:") root.anonMb = kb / 1024.0;
+                }
+            }
+        }
     }
 
     Timer {

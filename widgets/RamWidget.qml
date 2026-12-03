@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import ".."
@@ -41,7 +42,6 @@ WidgetFrame {
                 root.memCachedGb = mc;
                 root.swapTotalGb = st;
                 root.swapUsedGb = Math.max(0, st - sf);
-                donut.requestPaint();
             }
         }
     }
@@ -59,26 +59,45 @@ WidgetFrame {
             Layout.preferredHeight: 84
             Layout.alignment: Qt.AlignVCenter
 
-            Canvas {
-                id: donut
+            Shape {
+                id: donutShape
                 anchors.fill: parent
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.clearRect(0, 0, width, height);
-                    const cx = width / 2, cy = height / 2, r = width / 2 - 7;
-                    ctx.lineWidth = 7; ctx.lineCap = "round";
-                    ctx.strokeStyle = Theme.outline_variant;
-                    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+                readonly property real cx: width / 2
+                readonly property real cy: height / 2
+                readonly property real r: Math.max(10, width / 2 - 7)
 
-                    ctx.strokeStyle = root.memPct > 0.85 ? Theme.error : (root.memPct > 0.7 ? Theme.warning : Theme.primary);
-                    ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * root.memPct); ctx.stroke();
+                ShapePath {
+                    fillColor: "transparent"
+                    strokeColor: Theme.outline_variant
+                    strokeWidth: 7
+                    capStyle: ShapePath.RoundCap
+                    PathAngleArc {
+                        centerX: donutShape.cx; centerY: donutShape.cy
+                        radiusX: donutShape.r; radiusY: donutShape.r
+                        startAngle: 0; sweepAngle: 360
+                    }
+                }
+
+                ShapePath {
+                    fillColor: "transparent"
+                    strokeColor: root.memPct > 0
+                        ? (root.memPct > 0.85 ? Theme.error : (root.memPct > 0.7 ? Theme.warning : Theme.primary))
+                        : "transparent"
+                    strokeWidth: 7
+                    capStyle: ShapePath.RoundCap
+                    PathAngleArc {
+                        centerX: donutShape.cx; centerY: donutShape.cy
+                        radiusX: donutShape.r; radiusY: donutShape.r
+                        startAngle: -90
+                        sweepAngle: Math.min(359.99, 360 * root.memPct)
+                    }
                 }
             }
 
             Column {
                 anchors.centerIn: parent
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(root.memPct * 100) + "%"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 15; font.bold: true }
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: "RAM"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 9 }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(root.memPct * 100) + "%"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Math.max(13, Math.round(15 * Config.fontScale)); font.bold: true }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: "RAM"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale)) }
             }
         }
 
@@ -89,21 +108,21 @@ WidgetFrame {
 
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Used"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                Text { text: "Used"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)) }
                 Item { Layout.fillWidth: true }
-                Text { text: root.memUsedGb.toFixed(1) + " / " + root.memTotalGb.toFixed(1) + " GiB"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true }
+                Text { text: root.memUsedGb.toFixed(1) + " / " + root.memTotalGb.toFixed(1) + " GiB"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: true }
             }
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Cached"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                Text { text: "Cached"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)) }
                 Item { Layout.fillWidth: true }
-                Text { text: root.memCachedGb.toFixed(1) + " GiB"; color: Theme.color6; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true }
+                Text { text: root.memCachedGb.toFixed(1) + " GiB"; color: Theme.color6; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: true }
             }
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Swap"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                Text { text: "Swap"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)) }
                 Item { Layout.fillWidth: true }
-                Text { text: root.swapTotalGb > 0 ? (root.swapUsedGb.toFixed(1) + " / " + root.swapTotalGb.toFixed(1) + " GiB") : "None"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                Text { text: root.swapTotalGb > 0 ? (root.swapUsedGb.toFixed(1) + " / " + root.swapTotalGb.toFixed(1) + " GiB") : "None"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)) }
             }
             Rectangle {
                 visible: root.swapTotalGb > 0
