@@ -51,12 +51,51 @@ Singleton {
         if (!probeProc.running) probeProc.running = true;
     }
 
+    // Recover a known user-level dsearch unit if it has stopped. If the user
+    // runs dsearch without a systemd unit, the watchdog stays completely inert.
+    function runDaemonWatchdog() {
+        if (!daemonWatchdogProc.running) daemonWatchdogProc.running = true;
+    }
+
     Timer {
         id: startupProbeTimer
         interval: 3000
         repeat: false
         running: true
         onTriggered: root.runProbe()
+    }
+
+    Timer {
+        id: daemonWatchdogTimer
+        interval: 30000
+        repeat: true
+        running: true
+        onTriggered: root.runDaemonWatchdog()
+    }
+
+    Process {
+        id: daemonWatchdogProc
+        command: [
+            "sh", "-c",
+            "command -v systemctl >/dev/null 2>&1 || exit 0; " +
+            "unit=''; for candidate in dsearch.service dsearch-daemon.service; do " +
+            "  if systemctl --user cat \"$candidate\" >/dev/null 2>&1; then unit=\"$candidate\"; break; fi; " +
+            "done; [ -n \"$unit\" ] || exit 0; " +
+            "state=$(systemctl --user is-active \"$unit\" 2>/dev/null || true); " +
+            "if [ \"$state\" = active ]; then echo active; " +
+            "elif systemctl --user start \"$unit\" >/dev/null 2>&1; then echo restarted; " +
+            "else echo failed; fi"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const state = String(text || "").trim();
+                if (state === "failed") {
+                    root.reportIssue("dsearch-daemon", "The dsearch user service is not running and could not be restarted", "warning");
+                } else if (state === "active" || state === "restarted" || state.length === 0) {
+                    root.clearIssue("dsearch-daemon");
+                }
+            }
+        }
     }
 
     Process {
