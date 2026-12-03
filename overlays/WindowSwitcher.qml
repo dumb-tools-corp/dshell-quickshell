@@ -635,6 +635,7 @@ Scope {
                                         source: tile.modelData.icon
                                         sourceSize: Qt.size(64, 64)
                                         fillMode: Image.PreserveAspectFit
+                                        asynchronous: true
                                         smooth: true
                                         mipmap: true
                                     }
@@ -671,6 +672,7 @@ Scope {
                                             source: tile.modelData.icon
                                             sourceSize: Qt.size(24, 24)
                                             fillMode: Image.PreserveAspectFit
+                                            asynchronous: true
                                         }
 
                                         Text {

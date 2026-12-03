@@ -138,7 +138,7 @@ Scope {
     function refreshAppearanceExtras() {
         if (!dthemeStrengthProc.running) dthemeStrengthProc.running = true;
         if (!wallListProc.running) {
-            wallListProc.command = ["python3", Quickshell.shellPath("scripts/list_wallpapers.py"), Config.expandHome(Config.wallpaperDir)];
+            wallListProc.command = [Config.helperBin, "list-wallpapers", Config.expandHome(Config.wallpaperDir)];
             wallListProc.running = true;
         }
     }

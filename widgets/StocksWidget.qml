@@ -98,7 +98,7 @@ WidgetFrame {
         if (stockProc.running || symbols.length === 0) return;
         loading = true;
         errorText = "";
-        stockProc.command = ["python3", Quickshell.shellPath("scripts/fetch_stocks.py")].concat(symbols);
+        stockProc.command = [Config.helperBin, "fetch-stocks"].concat(symbols);
         stockProc.running = true;
     }
 

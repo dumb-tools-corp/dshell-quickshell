@@ -1,9 +1,9 @@
 .pragma library
 
-// Complete catalog of all 85 built-in Quickshell desktop widgets.
+// Complete catalog of all 81 built-in Quickshell desktop widgets.
 var CATEGORIES = [
     "All", "Active", "Core", "Productivity", "System",
-    "Dev", "Time", "Utilities", "Wellness", "Creative", "Fun"
+    "Dev", "Time", "Utilities", "Wellness", "Creative"
 ];
 
 var FOLDER_ICONS = [
@@ -463,23 +463,7 @@ var WIDGETS = [
       cw: 276, ch: 184, ew: 372, eh: 272, x: 640, y: 380, defOn: false, hasSettings: true,
       settingsSchema: [
           { key: "speed", label: "Warp Speed (1-10)", type: "number", min: 1, max: 10, fallback: 4 }
-      ] },
-
-    // =========================================================================
-    // FUN & MINI-GAMES (4)
-    // =========================================================================
-    { id: "snake",        name: "Mini Snake",        category: "Fun",          icon: "󰊗", file: "SnakeWidget.qml",
-      desc: "Playable retro Snake right on your desktop with score & persistent high score.",
-      cw: 268, ch: 286, ew: 340, eh: 364, x: 350, y: 120, defOn: false },
-    { id: "tictactoe",    name: "Tic-Tac-Toe AI",    category: "Fun",          icon: "󰅖", file: "TicTacToeWidget.qml",
-      desc: "Playable X vs O against a smart tactical AI with live Win / Draw / Loss tally.",
-      cw: 248, ch: 264, ew: 312, eh: 328, x: 640, y: 120, defOn: false },
-    { id: "mini2048",     name: "Mini 2048",         category: "Fun",          icon: "󰓾", file: "Mini2048Widget.qml",
-      desc: "Playable 4×4 sliding 2048 tile puzzle on your desktop with best score tracking.",
-      cw: 268, ch: 298, ew: 336, eh: 368, x: 920, y: 120, defOn: false },
-    { id: "simon",        name: "Pattern Memory",    category: "Fun",          icon: "󰋄", file: "SimonWidget.qml",
-      desc: "Simon-Says 4-quadrant glowing memory sequence game with best level streak.",
-      cw: 248, ch: 254, ew: 312, eh: 316, x: 350, y: 420, defOn: false }
+      ] }
 ];
 
 function byId(id) {

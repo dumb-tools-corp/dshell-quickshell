@@ -66,9 +66,10 @@ Item {
         onTriggered: provider._executeSearch()
     }
 
-    function _makeXhr(method, path) {
+    function _makeXhr(method, path, timeoutMs) {
         const xhr = new XMLHttpRequest();
         xhr.open(method, apiBase + path);
+        if (timeoutMs !== 0) xhr.timeout = timeoutMs > 0 ? timeoutMs : 5000;
         if (apiToken.length > 0) {
             xhr.setRequestHeader("Authorization", "Bearer " + apiToken);
         }
@@ -333,7 +334,7 @@ Item {
         ragUpdated();
 
         const url = "/api/answer/stream?q=" + encodeURIComponent(q) + "&grounding=true";
-        const xhr = _makeXhr("GET", url);
+        const xhr = _makeXhr("GET", url, 0);
         xhr.setRequestHeader("Accept", "text/event-stream");
         _ragXhr = xhr;
 
@@ -371,5 +372,15 @@ Item {
             }
         };
         xhr.send();
+    }
+
+    Component.onDestruction: {
+        abortSearch();
+        abortPreview();
+        if (_ragXhr) {
+            const old = _ragXhr;
+            _ragXhr = null;
+            try { old.abort(); } catch (e) {}
+        }
     }
 }

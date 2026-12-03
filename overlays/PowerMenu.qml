@@ -77,8 +77,8 @@ Scope {
         } else if (aid === "sleep") {
             Quickshell.execDetached([
                 "sh", "-c",
-                "quickshell ipc call lockscreen lock >/dev/null 2>&1; sleep 0.2; exec \"$1\" --force",
-                "_", Quickshell.shellPath("scripts/graceful_sleep.sh")
+                "quickshell ipc call lockscreen lock >/dev/null 2>&1; sleep 0.2; exec \"$1\" graceful-sleep --force",
+                "_", Config.helperBin
             ]);
         } else if (aid === "logout") {
             Quickshell.execDetached([

@@ -215,7 +215,7 @@ Scope {
         root.powerMenuOpen = false;
         root.confirmPowerAction = "";
         powerConfirmReset.stop();
-        if (action === "sleep") Quickshell.execDetached([Quickshell.shellPath("scripts/graceful_sleep.sh"), "--force"]);
+        if (action === "sleep") Quickshell.execDetached([Config.helperBin, "graceful-sleep", "--force"]);
         else if (action === "reboot") Quickshell.execDetached(["systemctl", "reboot"]);
         else if (action === "poweroff") Quickshell.execDetached(["systemctl", "poweroff"]);
     }
@@ -729,6 +729,7 @@ Scope {
                                 source: root.avatarPath
                                 sourceSize: Qt.size(128, 128)
                                 fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
                                 visible: status === Image.Ready
                             }
 

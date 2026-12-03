@@ -299,8 +299,8 @@ Singleton {
     Process {
         id: awwwCacheFinder
         command: [
-            "python3",
-            Quickshell.shellPath("scripts/wallpaper_contrast.py"),
+            Config.helperBin,
+            "wallpaper-contrast",
             "--cache-file",
             root.primaryScreenName
         ]

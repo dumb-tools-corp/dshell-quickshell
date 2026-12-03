@@ -285,8 +285,8 @@ PanelWindow {
             regions: regs
         };
         lumaProc.command = [
-            "python3",
-            Quickshell.shellPath("scripts/wallpaper_contrast.py"),
+            Config.helperBin,
+            "wallpaper-contrast",
             "--spec", JSON.stringify(payload)
         ];
         lumaProc.running = true;
@@ -349,8 +349,8 @@ PanelWindow {
     Process {
         id: barAwwwCacheFinder
         command: [
-            "python3",
-            Quickshell.shellPath("scripts/wallpaper_contrast.py"),
+            Config.helperBin,
+            "wallpaper-contrast",
             "--cache-file",
             barWindow.screen ? String(barWindow.screen.name || "") : ""
         ]

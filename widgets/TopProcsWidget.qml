@@ -23,7 +23,7 @@ WidgetFrame {
         if (ShellState.screenLocked || root.widgetPaused) return;
         if (psProc.running) return;
         const flag = root.sortMode === "RAM" ? "-%mem" : "-%cpu";
-        psProc.command = ["sh", "-c", "ps -eo comm,%cpu,%mem --sort=" + flag + " --no-headers | head -n 8"];
+        psProc.command = ["ps", "-eo", "comm,%cpu,%mem", "--sort=" + flag, "--no-headers"];
         psProc.running = true;
     }
 
@@ -33,7 +33,7 @@ WidgetFrame {
             onStreamFinished: {
                 const lines = text.trim().length > 0 ? text.trim().split("\n") : [];
                 const out = [];
-                for (let i = 0; i < lines.length; i++) {
+                for (let i = 0; i < lines.length && out.length < 8; i++) {
                     const m = lines[i].trim().match(/^(.+?)\s+([0-9.]+)\s+([0-9.]+)$/);
                     if (m) out.push({ name: m[1].trim(), cpu: m[2], mem: m[3] });
                 }

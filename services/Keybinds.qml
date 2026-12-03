@@ -9,7 +9,7 @@ Singleton {
     id: root
 
     readonly property string customPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-keybinds.lua"
-    readonly property string atomicWriteScript: Quickshell.env("HOME") + "/.config/quickshell/scripts/atomic_write.py"
+    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dshell-ctl"
     property string _writePayload: ""
     property string _queuedPayload: ""
     property bool _hasQueuedWrite: false
@@ -645,7 +645,7 @@ Singleton {
 
     Process {
         id: customWriteProc
-        command: ["python3", root.atomicWriteScript, root.customPath]
+        command: [root.helperBin, "atomic-write", root.customPath]
         stdinEnabled: true
         onStarted: {
             customWriteProc.write(root._writePayload);

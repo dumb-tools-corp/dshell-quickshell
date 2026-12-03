@@ -40,12 +40,54 @@ WidgetFrame {
     function evalPreview(raw) {
         const sanitized = String(raw || "").replace(/×/g, "*").replace(/÷/g, "/").replace(/[^0-9+\-*/().%\s]/g, "");
         if (sanitized.trim().length === 0) return "";
-        try {
-            const val = Function("\"use strict\"; return (" + sanitized + ");")();
-            if (typeof val === "number" && isFinite(val)) {
-                return Number(val.toFixed(8)).toString();
+        const src = sanitized.replace(/\s+/g, "");
+        let pos = 0;
+        function parseExpr() {
+            let left = parseTerm();
+            while (pos < src.length && (src[pos] === "+" || src[pos] === "-")) {
+                const op = src[pos++];
+                const right = parseTerm();
+                left = op === "+" ? (left + right) : (left - right);
             }
-        } catch (e) {}
+            return left;
+        }
+        function parseTerm() {
+            let left = parseUnary();
+            while (pos < src.length && (src[pos] === "*" || src[pos] === "/" || src[pos] === "%")) {
+                const op = src[pos++];
+                const right = parseUnary();
+                if (op === "*") left *= right;
+                else if (op === "/") left /= right;
+                else left %= right;
+            }
+            return left;
+        }
+        function parseUnary() {
+            if (src[pos] === "+") { pos++; return parseUnary(); }
+            if (src[pos] === "-") { pos++; return -parseUnary(); }
+            return parsePrimary();
+        }
+        function parsePrimary() {
+            if (src[pos] === "(") {
+                pos++;
+                const v = parseExpr();
+                if (src[pos] !== ")") return NaN;
+                pos++;
+                return v;
+            }
+            const start = pos;
+            let dots = 0;
+            while (pos < src.length && ((src[pos] >= "0" && src[pos] <= "9") || src[pos] === ".")) {
+                if (src[pos] === "." && ++dots > 1) return NaN;
+                pos++;
+            }
+            if (pos === start) return NaN;
+            return parseFloat(src.slice(start, pos));
+        }
+        const val = parseExpr();
+        if (pos === src.length && typeof val === "number" && isFinite(val)) {
+            return Number(val.toFixed(8)).toString();
+        }
         return "";
     }
 

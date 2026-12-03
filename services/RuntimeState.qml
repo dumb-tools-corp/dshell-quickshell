@@ -12,7 +12,7 @@ Singleton {
     readonly property string homeDir: Quickshell.env("HOME")
     readonly property string stateDir: homeDir + "/.local/state/quickshell"
     readonly property string statePath: stateDir + "/runtime-state.json"
-    readonly property string atomicWriteScript: homeDir + "/.config/quickshell/scripts/atomic_write.py"
+    readonly property string helperBin: homeDir + "/.local/bin/dshell-ctl"
 
     property bool isLoaded: false
     property var data: ({})
@@ -88,7 +88,7 @@ Singleton {
 
     Process {
         id: atomicWriteProc
-        command: ["python3", root.atomicWriteScript, root.statePath]
+        command: [root.helperBin, "atomic-write", root.statePath]
         stdinEnabled: true
         onStarted: {
             atomicWriteProc.write(root._writePayload);

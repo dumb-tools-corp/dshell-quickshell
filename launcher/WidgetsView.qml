@@ -191,7 +191,7 @@ Item {
     function openNativeFolderPicker(target, title, acceptLabel, single, currentPath) {
         if (nativeFolderProc.running) return;
         view._pickerTarget = target;
-        const cmd = ["python3", Quickshell.shellPath("scripts/pick_folder.py")];
+        const cmd = [Config.helperBin, "pick-folder"];
         if (single) cmd.push("--single");
         if (title) { cmd.push("--title"); cmd.push(title); }
         if (acceptLabel) { cmd.push("--accept"); cmd.push(acceptLabel); }

@@ -13,7 +13,7 @@ ColumnLayout {
     property bool active: false
     property string searchQuery: ""
 
-    readonly property string scriptPath: Config.configDir + "/scripts/dsearch_settings.py"
+    readonly property string helperBin: Config.helperBin
     readonly property string qLower: String(searchQuery || "").trim().toLowerCase()
     readonly property bool filtering: qLower.length > 0
 
@@ -117,7 +117,7 @@ ColumnLayout {
 
     function refreshDsearch() {
         if (dsProc.running) return;
-        dsProc.command = ["python3", root.scriptPath, "get"];
+        dsProc.command = [root.helperBin, "dsearch-settings", "get"];
         dsProc.running = true;
     }
 
@@ -128,7 +128,7 @@ ColumnLayout {
         const q = root._dsSetQueue.slice();
         const next = q.shift();
         root._dsSetQueue = q;
-        dsSetProc.command = ["python3", root.scriptPath, "set", next.key, next.val];
+        dsSetProc.command = [root.helperBin, "dsearch-settings", "set", next.key, next.val];
         dsSetProc.running = true;
     }
 

@@ -120,8 +120,7 @@ ColumnLayout {
         const aliases = {
             "todos": "todo",
             "matrix": "eisenhower",
-            "sticky": "sticky",
-            "tictactoe": "tictactoe"
+            "sticky": "sticky"
         };
         const lookup = aliases[base] || base;
         let best = null;

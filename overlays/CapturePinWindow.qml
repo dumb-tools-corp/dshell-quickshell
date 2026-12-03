@@ -71,6 +71,7 @@ PanelWindow {
             anchors.margins: 2
             source: "file://" + pinWin.modelData.path + "?s=" + pinWin.modelData.seq
             cache: false
+            asynchronous: true
             fillMode: Image.PreserveAspectFit
             smooth: true
             onStatusChanged: {

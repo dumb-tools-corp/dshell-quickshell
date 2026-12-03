@@ -19,7 +19,7 @@ Singleton {
     property string audioCardName: ""
     property var audioProfiles: []     // [{ name, label, active }]
 
-    // Active BlueZ pairing request emitted by scripts/bluez_agent.py:
+    // Active BlueZ pairing request emitted by dshell-ctl bluez-agent:
     // { id, type, device, address, passkey, entered, uuid } or null.
     property var pairingRequest: null
     property var pairingQueue: []
@@ -285,7 +285,7 @@ Singleton {
 
     Process {
         id: agentProc
-        command: ["python3", Quickshell.shellPath("scripts/bluez_agent.py")]
+        command: [Quickshell.env("HOME") + "/.local/bin/dshell-ctl", "bluez-agent"]
         stdinEnabled: true
         stdout: SplitParser {
             onRead: (line) => root._handleAgentLine(line)

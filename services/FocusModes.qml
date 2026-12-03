@@ -239,7 +239,7 @@ Singleton {
         if (Config.wallpaperSlideshowPauseBattery && Battery.hasBattery && !Battery.plugged) return;
         if (slideshowProc.running) return;
         const dir = Config.expandHome(Config.wallpaperDir || "~/Pictures/Wallpapers");
-        slideshowProc.command = ["python3", Quickshell.shellPath("scripts/list_wallpapers.py"), dir, "random"];
+        slideshowProc.command = [Config.helperBin, "list-wallpapers", dir, "random"];
         slideshowProc.running = true;
     }
 

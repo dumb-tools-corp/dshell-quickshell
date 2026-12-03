@@ -446,7 +446,7 @@ Singleton {
             HS_MODE: mode,
             HS_IFNAME: ifname
         });
-        actionProc.command = [Quickshell.shellPath("scripts/hotspot_ctl.sh"), "start"];
+        actionProc.command = [Quickshell.env("HOME") + "/.local/bin/dshell-ctl", "hotspot-ctl", "start"];
         actionProc.running = true;
         return true;
     }
@@ -458,7 +458,7 @@ Singleton {
         root._pendingActionFail = "Failed to stop hotspot";
         root._lastActionStderr = "";
         actionProc.environment = root.hotspotName ? ({ HS_CONN: root.hotspotName }) : ({});
-        actionProc.command = [Quickshell.shellPath("scripts/hotspot_ctl.sh"), "stop"];
+        actionProc.command = [Quickshell.env("HOME") + "/.local/bin/dshell-ctl", "hotspot-ctl", "stop"];
         actionProc.running = true;
     }
 
@@ -725,7 +725,7 @@ Singleton {
 
     Process {
         id: hotspotCapProc
-        command: [Quickshell.shellPath("scripts/hotspot_ctl.sh"), "capabilities"]
+        command: [Quickshell.env("HOME") + "/.local/bin/dshell-ctl", "hotspot-ctl", "capabilities"]
         stdout: StdioCollector {
             onStreamFinished: root.parseHotspotCaps(text)
         }

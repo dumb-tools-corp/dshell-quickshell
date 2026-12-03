@@ -13,7 +13,7 @@ Singleton {
     readonly property string configDir: homeDir + "/.config/quickshell"
     readonly property string configPath: configDir + "/settings.json"
     readonly property string widgetDataPath: homeDir + "/.local/state/quickshell/widget-data.json"
-    readonly property string atomicWriteScript: configDir + "/scripts/atomic_write.py"
+    readonly property string helperBin: homeDir + "/.local/bin/dshell-ctl"
     property bool isLoaded: false
     property string _lastSavedJson: ""
     property double _selfSaveGuardUntil: 0
@@ -1180,7 +1180,7 @@ Singleton {
 
     Process {
         id: configWriteProc
-        command: ["python3", root.atomicWriteScript, root.configPath]
+        command: [root.helperBin, "atomic-write", root.configPath]
         stdinEnabled: true
         onStarted: {
             configWriteProc.write(root._configWritePayload);
@@ -1202,7 +1202,7 @@ Singleton {
 
     Process {
         id: widgetDataWriteProc
-        command: ["python3", root.atomicWriteScript, root.widgetDataPath]
+        command: [root.helperBin, "atomic-write", root.widgetDataPath]
         stdinEnabled: true
         onStarted: {
             widgetDataWriteProc.write(root._widgetDataWritePayload);

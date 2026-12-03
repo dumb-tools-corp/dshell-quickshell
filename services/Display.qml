@@ -11,7 +11,7 @@ Singleton {
     id: root
 
     readonly property string savedLayoutPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-monitors.lua"
-    readonly property string atomicWriteScript: Quickshell.env("HOME") + "/.config/quickshell/scripts/atomic_write.py"
+    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dshell-ctl"
     property var monitors: []          // Parsed from `hyprctl monitors all -j`
     property bool busy: false
     property bool ddcAvailable: false
@@ -625,7 +625,7 @@ Singleton {
 
     Process {
         id: layoutWriteProc
-        command: ["python3", root.atomicWriteScript, root.savedLayoutPath]
+        command: [root.helperBin, "atomic-write", root.savedLayoutPath]
         stdinEnabled: true
         onStarted: {
             layoutWriteProc.write(root._layoutWritePayload);

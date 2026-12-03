@@ -37,15 +37,23 @@ WidgetFrame {
         if (force || !entry.hit || entry.stale) fetchStories();
     }
 
+    property var _xhr: null
+
     function fetchStories() {
         if (!visible) return;
+        if (_xhr) {
+            try { _xhr.abort(); } catch (e) {}
+            _xhr = null;
+        }
         loading = true;
         err = "";
         const xhr = new XMLHttpRequest();
         xhr.open("GET", "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10");
         xhr.timeout = 10000;
+        _xhr = xhr;
         xhr.onreadystatechange = function () {
-            if (!root || xhr.readyState !== XMLHttpRequest.DONE) return;
+            if (!root || xhr !== root._xhr || xhr.readyState !== XMLHttpRequest.DONE) return;
+            root._xhr = null;
             root.loading = false;
             if (xhr.status !== 200) { root.err = "Offline"; return; }
             try {
@@ -62,8 +70,12 @@ WidgetFrame {
                 root.err = "Parse error";
             }
         };
-        xhr.onerror = function () { root.loading = false; root.err = "Offline"; };
+        xhr.onerror = function () { if (root && xhr === root._xhr) { root._xhr = null; root.loading = false; root.err = "Offline"; } };
         xhr.send();
+    }
+
+    Component.onDestruction: {
+        if (_xhr) { try { _xhr.abort(); } catch (e) {} _xhr = null; }
     }
 
     Connections {

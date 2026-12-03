@@ -16,7 +16,7 @@ Singleton {
 
     readonly property string overridesPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-overrides.lua"
     readonly property string windowRulesPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-windowrules.lua"
-    readonly property string atomicWriteScript: Quickshell.env("HOME") + "/.config/quickshell/scripts/atomic_write.py"
+    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dshell-ctl"
 
     property bool loaded: false
     property bool _overridesLoaded: false
@@ -511,7 +511,7 @@ Singleton {
 
     Process {
         id: overridesWriteProc
-        command: ["python3", root.atomicWriteScript, root.overridesPath]
+        command: [root.helperBin, "atomic-write", root.overridesPath]
         stdinEnabled: true
         onStarted: {
             overridesWriteProc.write(root._overridesWritePayload);
@@ -533,7 +533,7 @@ Singleton {
 
     Process {
         id: rulesWriteProc
-        command: ["python3", root.atomicWriteScript, root.windowRulesPath]
+        command: [root.helperBin, "atomic-write", root.windowRulesPath]
         stdinEnabled: true
         onStarted: {
             rulesWriteProc.write(root._rulesWritePayload);

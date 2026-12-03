@@ -105,8 +105,8 @@ PopupBase {
             root.dismiss();
             Quickshell.execDetached([
                 "sh", "-c",
-                "(timeout 2 quickshell ipc call lockscreen lock >/dev/null 2>&1 || pidof hyprlock >/dev/null 2>&1 || (hyprlock >/dev/null 2>&1 &)); sleep 0.2; exec \"$1\" --force",
-                "_", Quickshell.shellPath("scripts/graceful_sleep.sh")
+                "(timeout 2 quickshell ipc call lockscreen lock >/dev/null 2>&1 || pidof hyprlock >/dev/null 2>&1 || (hyprlock >/dev/null 2>&1 &)); sleep 0.2; exec \"$1\" graceful-sleep --force",
+                "_", Config.helperBin
             ]);
             return;
         }

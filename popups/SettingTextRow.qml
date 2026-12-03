@@ -26,8 +26,8 @@ RowLayout {
             ? root.pickerTitle
             : ("Select " + (root.label.length > 0 ? root.label : "Folder") + " Folder");
         const cmd = [
-            "python3",
-            Quickshell.shellPath("scripts/pick_folder.py"),
+            Config.helperBin,
+            "pick-folder",
             "--single",
             "--title", title,
             "--accept", "Select"

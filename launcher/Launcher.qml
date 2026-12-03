@@ -1658,9 +1658,8 @@ PanelWindow {
     // ---- wallpapers
     function loadWallpapers() {
         wallpaperLoading = true;
-        const script = Quickshell.shellPath("scripts/list_wallpapers.py");
         const dir = Config.expandHome(Config.wallpaperDir || "~/Pictures/Wallpapers");
-        runCapture(["python3", script, dir], function (raw) {
+        runCapture([Config.helperBin, "list-wallpapers", dir], function (raw) {
             root.wallpaperLoading = false;
             try {
                 const parsed = JSON.parse(raw);
@@ -1692,9 +1691,8 @@ PanelWindow {
             if (closeAfter) dismiss();
             return;
         }
-        const script = Quickshell.shellPath("scripts/list_wallpapers.py");
         const dir = Config.expandHome(Config.wallpaperDir || "~/Pictures/Wallpapers");
-        runCapture(["python3", script, dir, "random"], function (raw) {
+        runCapture([Config.helperBin, "list-wallpapers", dir, "random"], function (raw) {
             const p = String(raw || "").trim();
             if (p.length > 0) {
                 root.activeWallpaperPath = p;
@@ -2238,9 +2236,8 @@ PanelWindow {
     function isRichDocName(p) { return Helpers.isRichDocName(p); }
 
     function loadRichDocPreview(path, pageNum, itKey, fallbackSnippet, extraMeta, setFn) {
-        const scriptPath = Quickshell.shellPath("scripts/doc_preview.py");
         const pg = Math.max(1, Number(pageNum) || 1);
-        runCapture(["python3", scriptPath, "file", String(path), "--page", String(pg), "--scale", "600"], function (raw) {
+        runCapture([Config.helperBin, "doc-preview", "file", String(path), "--page", String(pg), "--scale", "600"], function (raw) {
             try {
                 const doc = JSON.parse(raw);
                 if (!doc || doc.kind === "missing") return;
@@ -2516,160 +2513,23 @@ PanelWindow {
 
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outline_variant }
 
-            // ---- inline dsearch daemon error / offline warning banner
-            Rectangle {
-                visible: dsearch.lastError.length > 0 && (
+            // ---- status banners (dsearch daemon warning + clipboard incognito strip)
+            LauncherStatusBanners {
+                showDsearchError: dsearch.lastError.length > 0 && (
                     root.mode === "files"
                     || (root.mode === "all" && (root.query.trim().length >= 2 || root.isRagBangActive() || root.currentBangType() === "dsearch-filter"))
                 )
-                Layout.fillWidth: true
-                Layout.preferredHeight: 32
-                color: Theme.alpha(Theme.warning, 0.14)
-
-                Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right; height: 1; color: Theme.alpha(Theme.warning, 0.45) }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    spacing: 8
-
-                    Text {
-                        text: "󰀦"
-                        color: Theme.warning
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: dsearch.lastError
-                        elide: Text.ElideRight
-                        color: Theme.on_surface
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                    }
-                    Rectangle {
-                        width: startDsLbl.implicitWidth + 12
-                        height: 22
-                        radius: Config.cornerRadius
-                        color: startDsM.containsMouse ? Theme.primary : Theme.alpha(Theme.primary, 0.18)
-                        border.width: 1
-                        border.color: Theme.primary
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Start dsearch daemon"
-                        Text {
-                            id: startDsLbl
-                            anchors.centerIn: parent
-                            text: "Start Daemon"
-                            color: startDsM.containsMouse ? Theme.on_primary : Theme.primary
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-                            font.bold: true
-                        }
-                        MouseArea {
-                            id: startDsM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.startDsearchDaemon()
-                        }
-                    }
-                    Rectangle {
-                        width: retryDsLbl.implicitWidth + 12
-                        height: 22
-                        radius: Config.cornerRadius
-                        color: retryDsM.containsMouse ? Theme.surface_variant : "transparent"
-                        border.width: 1
-                        border.color: Theme.outline_variant
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Retry search"
-                        Text {
-                            id: retryDsLbl
-                            anchors.centerIn: parent
-                            text: "Retry"
-                            color: Theme.on_surface
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-                        }
-                        MouseArea {
-                            id: retryDsM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                dsearch.loadConfig();
-                                root.dispatchDsearchForQuery(root.query);
-                            }
-                        }
-                    }
+                dsearchErrorText: dsearch.lastError
+                showClipboardStrip: root.mode === "clipboard"
+                clipboardPaused: clipboardProvider.paused
+                clipboardPauseBusy: clipboardProvider.pauseBusy
+                pinnedClipsCount: (root.store.pinnedClips || []).length
+                onStartDsearchDaemonRequested: root.startDsearchDaemon()
+                onRetryDsearchRequested: {
+                    dsearch.loadConfig();
+                    root.dispatchDsearchForQuery(root.query);
                 }
-            }
-
-            // ---- inline Clipboard Incognito / Pause strip
-            Rectangle {
-                visible: root.mode === "clipboard"
-                Layout.fillWidth: true
-                Layout.preferredHeight: 30
-                color: clipboardProvider.paused ? Theme.alpha(Theme.warning, 0.14) : Theme.alpha(Theme.surface_variant, 0.25)
-
-                Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right; height: 1; color: clipboardProvider.paused ? Theme.alpha(Theme.warning, 0.45) : Theme.outline_variant }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    spacing: 8
-
-                    Text {
-                        text: clipboardProvider.paused ? "󰈉" : "󰅌"
-                        color: clipboardProvider.paused ? Theme.warning : Theme.primary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: clipboardProvider.paused
-                            ? "Incognito active · new copies are not recorded"
-                            : (((root.store.pinnedClips || []).length > 0 ? ((root.store.pinnedClips || []).length + " pinned · ") : "") + "Alt+P Pin · Del Delete · Ctrl+D Clear")
-                        elide: Text.ElideRight
-                        color: clipboardProvider.paused ? Theme.on_surface : Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                        font.bold: clipboardProvider.paused
-                    }
-                    Rectangle {
-                        width: clipPauseLbl.implicitWidth + 14
-                        height: 22
-                        radius: Config.cornerRadius
-                        color: clipboardProvider.paused
-                            ? (clipPauseM.containsMouse ? Theme.warning : Theme.alpha(Theme.warning, 0.22))
-                            : (clipPauseM.containsMouse ? Theme.surface_variant : "transparent")
-                        border.width: 1
-                        border.color: clipboardProvider.paused ? Theme.warning : Theme.outline_variant
-                        Accessible.role: Accessible.Button
-                        Accessible.name: clipboardProvider.paused ? "Resume clipboard recording" : "Pause clipboard recording (Incognito)"
-                        Text {
-                            id: clipPauseLbl
-                            anchors.centerIn: parent
-                            text: clipboardProvider.pauseBusy
-                                ? "Updating…"
-                                : (clipboardProvider.paused ? "󰐊 Resume (^I)" : "󰏤 Pause / Incognito (^I)")
-                            color: clipboardProvider.paused
-                                ? (clipPauseM.containsMouse ? Theme.on_warning : Theme.warning)
-                                : Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-                            font.bold: clipboardProvider.paused
-                        }
-                        MouseArea {
-                            id: clipPauseM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: clipboardProvider.togglePaused()
-                        }
-                    }
-                }
+                onToggleClipboardPauseRequested: clipboardProvider.togglePaused()
             }
 
             // ---- body
@@ -2943,208 +2803,47 @@ PanelWindow {
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outline_variant }
 
             // ---- footer
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 36
-                Layout.leftMargin: 16
-                Layout.rightMargin: 16
-                spacing: 14
-
-                Text {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: root.widgetDataMode
-                          ? "Widget data · right-click for options · Esc Close"
-                          : (root.widgetsMode
-                          ? "Widgets · right-click for options · Esc Close"
-                          : (root.wallpaperGrid
-                          ? (root.results.length + " wallpapers · right-click Options · R Random · ^T " + (Theme.isDark ? "Light" : "Dark") + " · / Search")
-                          : (root.grid && root.current ? (root.current.glyph + "  " + root.current.title)
-                          : (root.results.length + (root.results.length === 1 ? " result" : " results")
-                             + (root.fileIndexing ? " · indexing…" : (root.imageIndexing ? " · indexing images…" : ""))))))
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                }
-                Text {
-                    visible: root.current !== null
-                    text: "↵  " + (root.current ? root.current.actions[0].label : "")
-                    color: Theme.on_surface
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                }
-                Text {
-                    visible: root.current !== null && root.current.actions.length > 1
-                    text: "⌃B  Options"
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                }
-                Text {
-                    visible: root.mode !== "dmenu"
-                    text: "󰆼  Widget Data"
-                    color: (root.widgetDataMode || footerWidgetDataM.containsMouse) ? Theme.primary : Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: root.widgetDataMode
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Toggle Widget Data inspector"
-                    MouseArea {
-                        id: footerWidgetDataM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (root.widgetDataMode) {
-                                root.setMode(root.lastNonWidgetDataMode || "all");
-                            } else {
-                                root.lastNonWidgetDataMode = root.mode;
-                                root.setMode("widgetdata");
-                            }
-                        }
+            LauncherFooter {
+                widgetDataMode: root.widgetDataMode
+                widgetsMode: root.widgetsMode
+                wallpaperGrid: root.wallpaperGrid
+                grid: root.grid
+                mode: root.mode
+                resultsCount: root.results.length
+                fileIndexing: root.fileIndexing
+                imageIndexing: root.imageIndexing
+                currentItem: root.current
+                onToggleWidgetDataRequested: {
+                    if (root.widgetDataMode) {
+                        root.setMode(root.lastNonWidgetDataMode || "all");
+                    } else {
+                        root.lastNonWidgetDataMode = root.mode;
+                        root.setMode("widgetdata");
                     }
                 }
-                Text {
-                    visible: root.mode !== "dmenu"
-                    text: "⌃,  Settings"
-                    color: footerSettingsM.containsMouse ? Theme.primary : Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Open Settings Center"
-                    MouseArea {
-                        id: footerSettingsM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.dismiss();
-                            Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "openSection", "overview"]);
-                        }
-                    }
+                onOpenSettingsRequested: {
+                    root.dismiss();
+                    Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "openSection", "overview"]);
                 }
             }
-        }
-
-        // Dismiss backdrop when options menu is open
-        MouseArea {
-            anchors.fill: parent
-            visible: root.actionsOpen && root.current !== null
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            z: 98
-            onClicked: root.actionsOpen = false
         }
 
         // ---- actions panel (Ctrl+B / Ctrl+K / right click)
-        Rectangle {
-            visible: root.actionsOpen && root.current !== null
-            z: 99
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.rightMargin: 14
-            anchors.bottomMargin: 44
-            width: 280
-            height: actionCol.implicitHeight + 12
-            radius: 0
-            color: Theme.surface_variant
-            border.width: 1
-            border.color: Theme.outline
-
-            Column {
-                id: actionCol
-                anchors.fill: parent
-                anchors.margins: 6
-                spacing: 2
-
-                Repeater {
-                    model: root.current ? root.current.actions : []
-                    delegate: Rectangle {
-                        id: act
-                        required property var modelData
-                        required property int index
-                        width: actionCol.width
-                        height: 30
-                        radius: 0
-                        color: index === root.actionIndex ? Theme.alpha(Theme.primary, 0.22) : "transparent"
-                        border.width: index === root.actionIndex ? 1 : 0
-                        border.color: Theme.alpha(Theme.primary, 0.5)
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: parent.left
-                            anchors.leftMargin: 10
-                            text: act.modelData.label
-                            color: act.modelData.confirm ? Theme.warning : Theme.on_surface
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onPositionChanged: root.actionIndex = act.index
-                            onClicked: { root.actionsOpen = false; root.runAction(root.current, act.modelData); }
-                        }
-                    }
-                }
-            }
+        LauncherActionsSheet {
+            open: root.actionsOpen && root.current !== null
+            actions: root.current ? root.current.actions : []
+            actionIndex: root.actionIndex
+            onDismissed: root.actionsOpen = false
+            onHoveredIndexChanged: (idx) => { root.actionIndex = idx; }
+            onActionTriggered: (action) => { root.actionsOpen = false; root.runAction(root.current, action); }
         }
     }
 
-    Rectangle {
+    LauncherConfirmDialog {
         id: launcherConfirmOverlay
-        anchors.fill: parent
-        visible: root.open && root.confirmKey.length > 0
-        z: 1000
-        color: Qt.rgba(0, 0, 0, 0.58)
-        opacity: visible ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 130 } }
-        MouseArea { anchors.fill: parent; onClicked: root.confirmKey = "" }
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: 320
-            height: confirmColumn.implicitHeight + 34
-            radius: Theme.popupRadius
-            color: Theme.surface
-            border.width: 1
-            border.color: Theme.outline
-            scale: launcherConfirmOverlay.visible ? 1 : 0.96
-            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            MouseArea { anchors.fill: parent }
-
-            ColumnLayout {
-                id: confirmColumn
-                anchors.fill: parent
-                anchors.margins: 18
-                spacing: 12
-                Text { Layout.alignment: Qt.AlignHCenter; text: "󰀦"; font.family: Theme.fontFamily; font.pixelSize: Math.max(22, Math.round(28 * Config.fontScale)); color: Theme.warning }
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: "Confirm action?"
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; font.bold: true; color: Theme.foreground
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: "" + root.confirmKey.slice(root.confirmKey.indexOf("|") + 1)
-                    wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant
-                }
-                RowLayout {
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: 10
-                    Rectangle {
-                        Layout.preferredWidth: 100; Layout.preferredHeight: 32
-                        color: Theme.surface_variant; border.width: 1; border.color: Theme.outline_variant
-                        Text { anchors.centerIn: parent; text: "Cancel"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
-                        MouseArea { anchors.fill: parent; onClicked: root.confirmKey = "" }
-                    }
-                    Rectangle {
-                        Layout.preferredWidth: 100; Layout.preferredHeight: 32
-                        color: Theme.alpha(Theme.error, 0.18); border.width: 1; border.color: Theme.error
-                        Text { anchors.centerIn: parent; text: "Confirm"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.error }
-                        MouseArea { anchors.fill: parent; onClicked: root.confirmPendingAction() }
-                    }
-                }
-            }
-        }
+        active: root.open && root.confirmKey.length > 0
+        message: "" + root.confirmKey.slice(root.confirmKey.indexOf("|") + 1)
+        onCancelled: root.confirmKey = ""
+        onConfirmed: root.confirmPendingAction()
     }
 }

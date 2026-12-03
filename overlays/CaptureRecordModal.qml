@@ -43,14 +43,22 @@ Item {
         }
     }
 
+    function _activateModal() {
+        teardownTimer.stop();
+        if (!selectedMonitorName && targetScreen && targetScreen.name) {
+            selectedMonitorName = targetScreen.name;
+        }
+        _windowAlive = true;
+        if (!audioListProc.running) audioListProc.running = true;
+    }
+
+    Component.onCompleted: {
+        if (open) _activateModal();
+    }
+
     onOpenChanged: {
         if (open) {
-            teardownTimer.stop();
-            if (!selectedMonitorName && targetScreen && targetScreen.name) {
-                selectedMonitorName = targetScreen.name;
-            }
-            _windowAlive = true;
-            if (!audioListProc.running) audioListProc.running = true;
+            _activateModal();
         } else {
             teardownTimer.restart();
         }
@@ -68,34 +76,29 @@ Item {
 
     Process {
         id: audioListProc
-        command: [
-            "python3", "-c",
-            "import json, subprocess\n" +
-            "out = []\n" +
-            "try:\n" +
-            "    raw = subprocess.check_output(['pactl', 'list', 'short', 'sources'], text=True, stderr=subprocess.DEVNULL)\n" +
-            "    for line in raw.splitlines():\n" +
-            "        parts = line.split('\\t')\n" +
-            "        if len(parts) < 2: continue\n" +
-            "        name = parts[1].strip()\n" +
-            "        is_mon = name.endswith('.monitor')\n" +
-            "        label = ('Monitor: ' if is_mon else 'Mic: ') + name.replace('.monitor', '').split('.')[-1]\n" +
-            "        out.append({'name': name, 'label': label, 'isMonitor': is_mon})\n" +
-            "except Exception:\n" +
-            "    pass\n" +
-            "print(json.dumps(out))\n"
-        ]
+        command: ["pactl", "list", "short", "sources"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    const arr = JSON.parse(String(text || "[]"));
-                    if (Array.isArray(arr)) {
-                        root.audioSources = arr;
-                        if (!root.customAudioSource && arr.length > 0) {
-                            root.customAudioSource = String(arr[0].name || "");
-                        }
-                    }
-                } catch (e) {}
+                const raw = String(text || "");
+                const lines = raw.length > 0 ? raw.split("\n") : [];
+                const arr = [];
+                for (let i = 0; i < lines.length; i++) {
+                    const parts = lines[i].split("\t");
+                    if (parts.length < 2) continue;
+                    const name = parts[1].trim();
+                    if (!name) continue;
+                    const isMon = name.endsWith(".monitor");
+                    const tail = name.replace(/\.monitor$/, "").split(".").pop();
+                    arr.push({
+                        name: name,
+                        label: (isMon ? "Monitor: " : "Mic: ") + tail,
+                        isMonitor: isMon
+                    });
+                }
+                root.audioSources = arr;
+                if (!root.customAudioSource && arr.length > 0) {
+                    root.customAudioSource = String(arr[0].name || "");
+                }
             }
         }
     }

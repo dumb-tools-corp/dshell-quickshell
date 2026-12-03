@@ -64,6 +64,33 @@ Item {
         }
     }
 
+    FileView {
+        id: emojiFile
+        path: provider._emojiRequested ? provider.emojiPath : ""
+        printErrors: false
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(String(text() || "[]"));
+                provider.emojiData = Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                console.warn("emoji provider: failed parsing emoji.json:", e);
+                provider.emojiData = [];
+            }
+            provider.updated();
+        }
+        onLoadFailed: {
+            provider.emojiData = [];
+            provider.updated();
+        }
+    }
+
+    function copyText(txt, label) {
+        const s = String(txt || "");
+        if (!s.length) return;
+        Quickshell.execDetached(["wl-copy", "--", s]);
+        if (label) Notify.status("Copied " + label);
+    }
+
     function loadEmoji() {
         if (emojiData.length > 0) return;
         if (!_emojiRequested) _emojiRequested = true;

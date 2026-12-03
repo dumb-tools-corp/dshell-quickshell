@@ -116,8 +116,8 @@ ColumnLayout {
         root.qrOpen = true;
         if (qrProc.running) qrProc.running = false;
         qrProc.command = target.length > 0
-            ? ["python3", Quickshell.shellPath("scripts/wifi_qr.py"), target]
-            : ["python3", Quickshell.shellPath("scripts/wifi_qr.py")];
+            ? [Config.helperBin, "wifi-qr", target]
+            : [Config.helperBin, "wifi-qr"];
         qrProc.running = true;
     }
 

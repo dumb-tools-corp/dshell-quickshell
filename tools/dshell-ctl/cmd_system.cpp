@@ -1,0 +1,377 @@
+#include "commands.hpp"
+#include "common.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <mutex>
+#include <regex>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace dshell {
+
+// ============================================================================
+// dsearch-settings [get | set <dotted.key> <value>]
+// ============================================================================
+namespace {
+
+size_t scan_toml_value_end(const std::string& body, size_t start) {
+    const size_t n = body.size();
+    size_t i = start;
+    while (i < n && (body[i] == ' ' || body[i] == '\t')) ++i;
+    if (i >= n) return i;
+
+    char ch = body[i];
+    if (i + 3 <= n && (body.compare(i, 3, "\"\"\"") == 0 || body.compare(i, 3, "'''") == 0)) {
+        std::string delim = body.substr(i, 3);
+        i += 3;
+        while (i < n) {
+            if (delim == "\"\"\"" && body[i] == '\\') { i += 2; continue; }
+            if (i + 3 <= n && body.compare(i, 3, delim) == 0) return i + 3;
+            ++i;
+        }
+        return n;
+    }
+    if (ch == '"' || ch == '\'') {
+        ++i;
+        while (i < n && body[i] != '\n') {
+            if (ch == '"' && body[i] == '\\') { i += 2; continue; }
+            if (body[i] == ch) return i + 1;
+            ++i;
+        }
+        return i;
+    }
+    if (ch == '[') {
+        int depth = 0;
+        char in_quote = 0;
+        while (i < n) {
+            char c = body[i];
+            if (in_quote) {
+                if (in_quote == '"' && c == '\\') { i += 2; continue; }
+                if (c == in_quote) in_quote = 0;
+                ++i;
+                continue;
+            }
+            if (c == '"' || c == '\'') in_quote = c;
+            else if (c == '#') {
+                size_t nl = body.find('\n', i);
+                i = (nl == std::string::npos) ? n : nl;
+                continue;
+            } else if (c == '[') ++depth;
+            else if (c == ']') {
+                if (--depth == 0) return i + 1;
+            }
+            ++i;
+        }
+        return n;
+    }
+    while (i < n && body[i] != '\r' && body[i] != '\n' && body[i] != '#') ++i;
+    while (i > start && (body[i - 1] == ' ' || body[i - 1] == '\t')) --i;
+    return i;
+}
+
+void update_toml_key(const std::string& section, const std::string& key, const std::string& raw_toml_value) {
+    fs::path cfg_path = expand_home("~/.config/dsearch/config.toml");
+    std::error_code ec;
+    fs::create_directories(cfg_path.parent_path(), ec);
+    if (!fs::exists(cfg_path, ec)) {
+        (void)run_sync({"dsearch", "config", "init"}, true);
+    }
+
+    std::string text;
+    if (fs::exists(cfg_path, ec)) {
+        std::ifstream in(cfg_path);
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        text = ss.str();
+    }
+
+    auto escape_regex = [](const std::string& s) {
+        std::string out;
+        for (char c : s) {
+            if (std::string(".^$|()[]{}*+?\\").find(c) != std::string::npos) out.push_back('\\');
+            out.push_back(c);
+        }
+        return out;
+    };
+
+    std::regex sec_re("(^|\\n)\\[" + escape_regex(section) + "\\]([ \\t]*#[^\\n]*)?[ \\t]*(?=\\n|$)");
+    std::smatch sm;
+    if (!std::regex_search(text, sm, sec_re)) {
+        if (!text.empty() && text.back() != '\n') text.push_back('\n');
+        text += "\n[" + section + "]\n" + key + " = " + raw_toml_value + "\n";
+    } else {
+        size_t sec_start = static_cast<size_t>(sm.position() + sm.length());
+        std::string tail = text.substr(sec_start);
+        std::regex next_sec_re("\\n\\[[^\\]]+\\]([ \\t]*#[^\\n]*)?[ \\t]*(?=\\n|$)");
+        std::smatch nsm;
+        size_t sec_end = std::regex_search(tail, nsm, next_sec_re)
+            ? (sec_start + static_cast<size_t>(nsm.position()))
+            : text.size();
+        std::string body = text.substr(sec_start, sec_end - sec_start);
+
+        std::regex key_re("(^|\\n)([ \\t]*" + escape_regex(key) + "[ \\t]*=[ \\t]*)");
+        std::smatch km;
+        std::string new_body;
+        if (std::regex_search(body, km, key_re)) {
+            size_t line_start = static_cast<size_t>(km.position()) + (km[1].length());
+            size_t val_start = static_cast<size_t>(km.position() + km.length());
+            size_t val_end = scan_toml_value_end(body, val_start);
+            new_body = body.substr(0, line_start) + key + " = " + raw_toml_value + body.substr(val_end);
+        } else {
+            std::string prefix = (body.empty() || body.back() == '\n') ? "" : "\n";
+            new_body = body + prefix + key + " = " + raw_toml_value + "\n";
+        }
+        text = text.substr(0, sec_start) + new_body + text.substr(sec_end);
+    }
+
+    (void)atomic_write_bytes(cfg_path, text);
+}
+
+void print_dsearch_effective() {
+    if (!command_exists("dsearch")) {
+        std::cout << "{\"error\":\"dsearch binary not found\"}\n";
+        return;
+    }
+    std::string out;
+    int code = -1;
+    if (!run_capture_timeout({"dsearch", "config", "show"}, 10000, out, code)) {
+        std::cout << "{\"error\":\"dsearch config show timed out\"}\n";
+        return;
+    }
+    if (code != 0 || trim(out).empty()) {
+        std::cout << "{\"error\":\"dsearch config show failed\"}\n";
+        return;
+    }
+    auto extract_bool = [&](const std::string& k, bool def) -> bool {
+        std::regex re("\"" + k + "\"\\s*:\\s*(true|false)");
+        std::smatch m;
+        return std::regex_search(out, m, re) ? (m[1] == "true") : def;
+    };
+    auto extract_int = [&](const std::string& k, int def) -> int {
+        std::regex re("\"" + k + "\"\\s*:\\s*(-?\\d+)");
+        std::smatch m;
+        return std::regex_search(out, m, re) ? std::atoi(m[1].str().c_str()) : def;
+    };
+    std::string excl_arr = "[]";
+    {
+        std::regex re("\"excluded_extensions\"\\s*:\\s*(\\[[^\\]]*\\])");
+        std::smatch m;
+        if (std::regex_search(out, m, re)) excl_arr = m[1].str();
+    }
+
+    std::cout << "{"
+              << "\"include_hidden\":" << (extract_bool("include_hidden", false) ? "true" : "false") << ","
+              << "\"default_limit\":" << extract_int("default_limit", 20) << ","
+              << "\"scan_max_depth\":" << extract_int("scan_max_depth", 6) << ","
+              << "\"excluded_extensions\":" << excl_arr << ","
+              << "\"embeddings_enabled\":" << (extract_bool("embeddings_enabled", false) ? "true" : "false") << ","
+              << "\"images_ocr\":" << (extract_bool("ocr", true) ? "true" : "false") << ","
+              << "\"images_captions\":" << (extract_bool("captions", false) ? "true" : "false") << ","
+              << "\"pdf_enabled\":" << (extract_bool("enabled", true) ? "true" : "false") << ","
+              << "\"pause_on_battery\":" << (extract_bool("pause_on_battery", true) ? "true" : "false")
+              << "}\n";
+}
+
+} // namespace
+
+int cmd_dsearch_settings(int argc, char** argv) {
+    if (argc < 1 || std::string_view(argv[0]) == "get") {
+        print_dsearch_effective();
+        return 0;
+    }
+    if (std::string_view(argv[0]) == "set" && argc >= 3) {
+        std::string dotted = argv[1];
+        std::string val = argv[2];
+
+        if (dotted == "search.excluded_extensions") {
+            std::vector<std::string> clean;
+            std::string cur;
+            for (char c : val) {
+                if (c == '[' || c == ']' || c == '"' || c == '\'' || c == ',' || std::isspace(static_cast<unsigned char>(c))) {
+                    if (!cur.empty()) {
+                        while (!cur.empty() && cur.front() == '.') cur.erase(cur.begin());
+                        cur = to_lower(cur);
+                        if (!cur.empty() && std::find(clean.begin(), clean.end(), cur) == clean.end()) clean.push_back(cur);
+                        cur.clear();
+                    }
+                } else {
+                    cur.push_back(c);
+                }
+            }
+            if (!cur.empty()) {
+                while (!cur.empty() && cur.front() == '.') cur.erase(cur.begin());
+                cur = to_lower(cur);
+                if (!cur.empty() && std::find(clean.begin(), clean.end(), cur) == clean.end()) clean.push_back(cur);
+            }
+            std::string arr = "[]";
+            if (!clean.empty()) {
+                arr = "[\n";
+                for (const auto& e : clean) arr += "    \"" + json_escape(e) + "\",\n";
+                arr += "]";
+            }
+            update_toml_key("search", "excluded_extensions", arr);
+            print_dsearch_effective();
+            return 0;
+        }
+
+        int rc = run_sync({"dsearch", "config", "set", dotted, val}, true);
+        if (rc != 0) {
+            size_t dot = dotted.rfind('.');
+            if (dot != std::string::npos) {
+                std::string sec = dotted.substr(0, dot);
+                std::string key = dotted.substr(dot + 1);
+                std::string low = to_lower(val);
+                std::string toml_v;
+                bool is_int = !val.empty() && std::all_of(val.begin() + (val[0] == '-' ? 1 : 0), val.end(),
+                    [](unsigned char c) { return std::isdigit(c); });
+                if (low == "true" || low == "false") toml_v = low;
+                else if (is_int) toml_v = val;
+                else toml_v = "\"" + json_escape(val) + "\"";
+                update_toml_key(sec, key, toml_v);
+            }
+        }
+        print_dsearch_effective();
+        return 0;
+    }
+    return 1;
+}
+
+// ============================================================================
+// fetch-stocks <SYM1> [SYM2 ...]
+// ============================================================================
+namespace {
+
+struct StockRow {
+    bool ok = false;
+    std::string symbol, name, currency;
+    double price = 0.0, change = 0.0, pct = 0.0;
+    std::vector<double> spark;
+};
+
+double round2(double v) { return std::round(v * 100.0) / 100.0; }
+
+StockRow fetch_one_stock(const std::string& sym) {
+    StockRow row;
+    std::string payload;
+    const char* hosts[] = {"query1.finance.yahoo.com", "query2.finance.yahoo.com"};
+    for (const char* host : hosts) {
+        std::string url = std::string("https://") + host + "/v8/finance/chart/" + url_encode(sym) + "?range=5d&interval=1d";
+        std::string out;
+        int code = -1;
+        if (run_capture_timeout({"curl", "-fsSL", "--max-time", "6", "-A", "Mozilla/5.0", url}, 7000, out, code) && code == 0 && !out.empty()) {
+            payload = std::move(out);
+            break;
+        }
+    }
+    if (payload.empty()) return row;
+
+    auto find_num = [&](const std::string& key, double& out_val) -> bool {
+        std::regex re("\"" + key + "\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
+        std::smatch m;
+        if (std::regex_search(payload, m, re)) {
+            out_val = std::strtod(m[1].str().c_str(), nullptr);
+            return true;
+        }
+        return false;
+    };
+    auto find_str = [&](const std::string& key, const std::string& def) -> std::string {
+        std::regex re("\"" + key + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+        std::smatch m;
+        return std::regex_search(payload, m, re) ? m[1].str() : def;
+    };
+
+    double price = 0.0;
+    if (!find_num("regularMarketPrice", price)) return row;
+    double prev = price;
+    if (!find_num("chartPreviousClose", prev)) (void)find_num("previousClose", prev);
+
+    row.ok = true;
+    row.symbol = find_str("symbol", sym);
+    row.name = find_str("shortName", find_str("longName", sym));
+    row.currency = find_str("currency", "USD");
+    row.price = round2(price);
+    row.change = round2(price - prev);
+    row.pct = round2(prev > 0.0 ? ((price - prev) / prev * 100.0) : 0.0);
+
+    std::regex close_re("\"close\"\\s*:\\s*\\[([^\\]]*)\\]");
+    std::smatch cm;
+    if (std::regex_search(payload, cm, close_re)) {
+        std::string arr = cm[1].str();
+        std::regex num_re("-?\\d+(?:\\.\\d+)?");
+        for (std::sregex_iterator it(arr.begin(), arr.end(), num_re), end; it != end; ++it) {
+            row.spark.push_back(round2(std::strtod(it->str().c_str(), nullptr)));
+        }
+    }
+    if (row.spark.empty() || row.spark.back() != row.price) row.spark.push_back(row.price);
+    if (row.spark.size() > 8) row.spark.erase(row.spark.begin(), row.spark.end() - 8);
+    return row;
+}
+
+} // namespace
+
+int cmd_fetch_stocks(int argc, char** argv) {
+    std::vector<std::string> symbols;
+    for (int i = 0; i < argc; ++i) {
+        std::istringstream iss(argv[i]);
+        std::string part;
+        while (std::getline(iss, part, ',')) {
+            std::string s = trim(part);
+            for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if (!s.empty() && std::find(symbols.begin(), symbols.end(), s) == symbols.end()) {
+                symbols.push_back(s);
+            }
+        }
+    }
+    if (symbols.size() > 8) symbols.resize(8);
+    if (symbols.empty()) {
+        std::cout << "{\"ok\":false,\"rows\":[]}\n";
+        return 0;
+    }
+
+    std::vector<StockRow> results(symbols.size());
+    std::vector<std::thread> threads;
+    for (size_t i = 0; i < symbols.size(); ++i) {
+        threads.emplace_back([&, i]() { results[i] = fetch_one_stock(symbols[i]); });
+    }
+    for (auto& t : threads) t.join();
+
+    std::vector<StockRow> rows;
+    for (auto& r : results) if (r.ok) rows.push_back(std::move(r));
+
+    std::cout << "{\"ok\":" << (rows.empty() ? "false" : "true") << ",\"rows\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+        const auto& r = rows[i];
+        if (i) std::cout << ",";
+        char nbuf[128];
+        std::snprintf(nbuf, sizeof(nbuf), "%.2f", r.price);
+        std::string p_str(nbuf);
+        std::snprintf(nbuf, sizeof(nbuf), "%.2f", r.change);
+        std::string c_str(nbuf);
+        std::snprintf(nbuf, sizeof(nbuf), "%.2f", r.pct);
+        std::string pct_str(nbuf);
+        std::cout << "{\"symbol\":\"" << json_escape(r.symbol) << "\","
+                  << "\"name\":\"" << json_escape(r.name) << "\","
+                  << "\"currency\":\"" << json_escape(r.currency) << "\","
+                  << "\"price\":" << p_str << ","
+                  << "\"change\":" << c_str << ","
+                  << "\"pct\":" << pct_str << ",\"spark\":[";
+        for (size_t j = 0; j < r.spark.size(); ++j) {
+            if (j) std::cout << ",";
+            std::snprintf(nbuf, sizeof(nbuf), "%.2f", r.spark[j]);
+            std::cout << nbuf;
+        }
+        std::cout << "]}";
+    }
+    std::cout << "]}\n";
+    return 0;
+}
+
+} // namespace dshell

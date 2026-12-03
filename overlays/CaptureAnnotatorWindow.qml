@@ -13,7 +13,7 @@ PanelWindow {
     property var targetScreen: null
     property string editorPath: ""
     property int editorSeq: 0
-    property string annotateScript: Config.configDir + "/scripts/annotate_image.py"
+    property string helperBin: Config.helperBin
 
     signal dismissed()
     signal copyRequested(string path)
@@ -73,25 +73,11 @@ PanelWindow {
             edWin.saved(edWin.editorPath, !!alsoPin);
             return;
         }
-        const runtimeDir = Quickshell.env("XDG_RUNTIME_DIR") || "/tmp";
-        const opsFile = runtimeDir + "/qs_annotate_ops_" + Date.now() + "_" + Math.floor(Math.random() * 100000) + ".json";
         edWin.saving = true;
         annSaveProc.alsoPin = !!alsoPin;
         annSaveProc.command = [
-            "python3", "-c",
-            "import os, sys, subprocess\n" +
-            "ops_path = sys.argv[1]\n" +
-            "try:\n" +
-            "    with open(ops_path, 'w', encoding='utf-8') as f:\n" +
-            "        f.write(sys.argv[2])\n" +
-            "    subprocess.run(['python3', sys.argv[3], 'annotate', '--src', sys.argv[4], '--out', sys.argv[4], '--ops-json', ops_path, '--copy'], check=True)\n" +
-            "    print('OK')\n" +
-            "finally:\n" +
-            "    try:\n" +
-            "        os.unlink(ops_path)\n" +
-            "    except OSError:\n" +
-            "        pass\n",
-            opsFile, JSON.stringify(edWin.ops), edWin.annotateScript, edWin.editorPath
+            edWin.helperBin, "annotate-ops",
+            JSON.stringify(edWin.ops), edWin.editorPath
         ];
         annSaveProc.running = true;
     }
@@ -353,6 +339,7 @@ PanelWindow {
                 anchors.fill: parent
                 source: edWin.editorPath ? ("file://" + edWin.editorPath + "?s=" + edWin.editorSeq) : ""
                 cache: false
+                asynchronous: true
                 fillMode: Image.Stretch
                 smooth: true
             }

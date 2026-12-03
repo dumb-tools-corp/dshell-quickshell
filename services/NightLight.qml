@@ -20,44 +20,12 @@ Singleton {
         return Math.max(2000, Math.min(6500, n));
     }
 
-    function escapeLua(s) {
-        return String(s || "")
-            .replace(/\\/g, "\\\\")
-            .replace(/'/g, "\\'")
-            .replace(/"/g, '\\"')
-            .replace(/\r/g, "\\r")
-            .replace(/\n/g, "\\n");
-    }
-
-    function shaderPathFor(t) {
-        const k = parseKelvin(t);
-        if (k >= 3800) return Quickshell.shellPath("scripts/nightlight-4200k.glsl");
-        if (k <= 3000) return Quickshell.shellPath("scripts/nightlight-2700k.glsl");
-        return Quickshell.shellPath("scripts/nightlight-3400k.glsl");
-    }
-
     function apply() {
         const kelvin = String(root.parseKelvin(root.temp));
-        const shader = root.shaderPathFor(root.temp);
-        const clearShaderLua = "hl.config({ decoration = { screen_shader = '' } })";
-        const setShaderLua = "hl.config({ decoration = { screen_shader = '" + escapeLua(shader) + "' } })";
-
         if (root.enabled) {
-            const script =
-                "if command -v hyprsunset >/dev/null 2>&1; then " +
-                "  pkill -x hyprsunset 2>/dev/null || true; " +
-                "  for i in 1 2 3 4 5 6; do pgrep -x hyprsunset >/dev/null 2>&1 || break; sleep 0.05; done; " +
-                "  hyprctl eval \"$2\" >/dev/null 2>&1 || true; " +
-                "  exec hyprsunset -t \"$1\" >/dev/null 2>&1; " +
-                "else " +
-                "  hyprctl eval \"$3\" >/dev/null 2>&1 || true; " +
-                "fi";
-            Quickshell.execDetached(["sh", "-c", script, "_", kelvin, clearShaderLua, setShaderLua]);
+            Quickshell.execDetached([Config.helperBin, "nightlight", "on", kelvin]);
         } else {
-            const script =
-                "pkill -x hyprsunset 2>/dev/null || true; " +
-                "hyprctl eval \"$1\" >/dev/null 2>&1 || true";
-            Quickshell.execDetached(["sh", "-c", script, "_", clearShaderLua]);
+            Quickshell.execDetached([Config.helperBin, "nightlight", "off"]);
         }
     }
 

@@ -153,8 +153,8 @@ PanelWindow {
             regions: regs
         };
         folderContrastProc.command = [
-            "python3",
-            Quickshell.shellPath("scripts/wallpaper_contrast.py"),
+            Config.helperBin,
+            "wallpaper-contrast",
             "--spec", JSON.stringify(payload)
         ];
         folderContrastProc.running = true;
@@ -191,8 +191,8 @@ PanelWindow {
     Process {
         id: desktopAwwwCacheFinder
         command: [
-            "python3",
-            Quickshell.shellPath("scripts/wallpaper_contrast.py"),
+            Config.helperBin,
+            "wallpaper-contrast",
             "--cache-file",
             root.screenName
         ]
@@ -897,7 +897,7 @@ PanelWindow {
         if (folderPortalProc.running) return;
         root.pendingDropX = xPos;
         root.pendingDropY = yPos;
-        folderPortalProc.command = ["python3", Quickshell.shellPath("scripts/pick_folder.py")];
+        folderPortalProc.command = [Config.helperBin, "pick-folder"];
         folderPortalProc.running = true;
     }
 
@@ -905,12 +905,12 @@ PanelWindow {
         if (clipFolderProc.running) return;
         root.pendingDropX = xPos;
         root.pendingDropY = yPos;
-        clipFolderProc.command = ["python3", Quickshell.shellPath("scripts/clipboard_folders.py")];
+        clipFolderProc.command = [Config.helperBin, "clipboard-folders"];
         clipFolderProc.running = true;
     }
 
     function parseDroppedFolders(urls, rawText, xPos, yPos) {
-        const args = ["python3", Quickshell.shellPath("scripts/clipboard_folders.py"), "--parse"];
+        const args = [Config.helperBin, "clipboard-folders", "--parse"];
         if (urls && urls.length > 0) {
             for (let i = 0; i < urls.length; i++) args.push(String(urls[i]));
         }
@@ -1371,8 +1371,10 @@ PanelWindow {
             }
             const sig = ids.join(",");
             if (sig !== widgetsLayer._enabledWidgetSig) {
+                const prevCount = widgetsLayer.enabledWidgetModels.length;
                 widgetsLayer._enabledWidgetSig = sig;
                 widgetsLayer.enabledWidgetModels = list;
+                if (list.length < prevCount) Qt.callLater(gc);
             }
         }
 
@@ -1498,9 +1500,10 @@ PanelWindow {
             id: folderRepeater
             model: {
                 const _rev = Config.desktopLayoutRevision;
+                if (!Config.desktopWidgetsEnabled) return [];
                 const all = Array.isArray(Config.desktopFolders) ? Config.desktopFolders : [];
                 return all.filter(f => {
-                    if (!f) return false;
+                    if (!f || !f.enabled) return false;
                     const sc = String(f.screen || "");
                     if (sc.length > 0) return sc === root.screenName;
                     return root.isPrimaryScreen;
@@ -1547,6 +1550,7 @@ PanelWindow {
                     syncFolder();
                     Qt.callLater(syncFolder);
                 }
+                Component.onDestruction: Qt.callLater(gc)
 
                 onModelDataChanged: syncFolder()
 

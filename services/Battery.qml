@@ -45,7 +45,7 @@ Singleton {
     readonly property bool full: state === 4
     readonly property bool plugged: hasBattery && (state === 1 || state === 4 || state === 5 || !UPower.onBattery)
 
-    // Hardware & history telemetry (populated on-demand by scripts/battery_history.py)
+    // Hardware & history telemetry (populated on-demand by dshell-ctl battery-history)
     property real energyFullWh: dev && dev.energyCapacity > 0 ? dev.energyCapacity : 0.0
     property real energyDesignWh: 0.0
     property int healthPercent: 100
@@ -271,7 +271,7 @@ Singleton {
         root._pendingRestoreAfterUnlock = false;
         root.limitBusy = true;
         root._pendingLimitAction = target ? "on" : "off";
-        limitProc.command = ["/bin/bash", Quickshell.shellPath("scripts/battery_limit.sh"), target ? "on" : "off"];
+        limitProc.command = [Config.helperBin, "battery-limit", target ? "on" : "off"];
         limitProc.running = true;
     }
 
@@ -286,14 +286,14 @@ Singleton {
             root.healthModeEnabled = false;
             root.limitBusy = true;
             root._pendingLimitAction = "topup-on";
-            limitProc.command = ["/bin/bash", Quickshell.shellPath("scripts/battery_limit.sh"), "off"];
+            limitProc.command = [Config.helperBin, "battery-limit", "off"];
             limitProc.running = true;
         } else {
             // Cancel one-shot top-up and restore the 80% hardware limit
             root._persistTopUpOnce(false);
             root.limitBusy = true;
             root._pendingLimitAction = "topup-off";
-            limitProc.command = ["/bin/bash", Quickshell.shellPath("scripts/battery_limit.sh"), "on"];
+            limitProc.command = [Config.helperBin, "battery-limit", "on"];
             limitProc.running = true;
         }
     }
@@ -311,14 +311,14 @@ Singleton {
         if (root.healthModeSupported && !root.limitBusy) {
             root.limitBusy = true;
             root._pendingLimitAction = "topup-done";
-            limitProc.command = ["/bin/bash", Quickshell.shellPath("scripts/battery_limit.sh"), "on"];
+            limitProc.command = [Config.helperBin, "battery-limit", "on"];
             limitProc.running = true;
         }
     }
 
     Process {
         id: detailsProc
-        command: ["python3", Quickshell.shellPath("scripts/battery_history.py")]
+        command: [Config.helperBin, "battery-history"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const raw = text.trim();

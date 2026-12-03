@@ -36,8 +36,14 @@ WidgetFrame {
         return Math.ceil((((target - yearStart) / 86400000) + 1) / 7);
     }
 
+    property var _eventsXhr: null
+
     function fetchUpcomingEvents() {
         if (!visible || !showDetails || ShellState.screenLocked || root.widgetPaused) return;
+        if (_eventsXhr) {
+            try { _eventsXhr.abort(); } catch (e) {}
+            _eventsXhr = null;
+        }
         loadingEvents = true;
         const from = new Date();
         const to = new Date(from.getTime() + 14 * 86400000);
@@ -46,11 +52,14 @@ WidgetFrame {
             + String(d.getDate()).padStart(2, "0");
         const xhr = new XMLHttpRequest();
         xhr.open("GET", "http://127.0.0.1:17891/api/calendar?from=" + fmt(from) + "&to=" + fmt(to));
+        xhr.timeout = 5000;
         if (root.apiToken.length > 0) {
             xhr.setRequestHeader("Authorization", "Bearer " + root.apiToken);
         }
+        _eventsXhr = xhr;
         xhr.onreadystatechange = function () {
-            if (!root || xhr.readyState !== XMLHttpRequest.DONE) return;
+            if (!root || xhr !== root._eventsXhr || xhr.readyState !== XMLHttpRequest.DONE) return;
+            root._eventsXhr = null;
             root.loadingEvents = false;
             if (xhr.status !== 200) return;
             try {
@@ -66,7 +75,12 @@ WidgetFrame {
                 root.upcomingEvents = [];
             }
         };
+        xhr.onerror = function () { if (root && xhr === root._eventsXhr) { root._eventsXhr = null; root.loadingEvents = false; } };
         xhr.send();
+    }
+
+    Component.onDestruction: {
+        if (_eventsXhr) { try { _eventsXhr.abort(); } catch (e) {} _eventsXhr = null; }
     }
 
     FileView {

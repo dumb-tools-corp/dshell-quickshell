@@ -109,6 +109,7 @@ PopupBase {
         if (apiToken.length > 0) {
             const xhr = new XMLHttpRequest();
             xhr.open("GET", dsearchApiBase + "/api/calendar?from=" + encodeURIComponent(fromIso) + "&days=" + encodeURIComponent(String(days)));
+            xhr.timeout = 5000;
             xhr.setRequestHeader("Authorization", "Bearer " + apiToken);
             _eventsXhr = xhr;
             xhr.onreadystatechange = function () {

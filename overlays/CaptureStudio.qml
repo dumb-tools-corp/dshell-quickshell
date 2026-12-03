@@ -112,8 +112,37 @@ Scope {
     property string editorPath: ""
     property int editorSeq: 0
 
-    readonly property string scrollScript: Config.configDir + "/scripts/scroll_capture.py"
-    readonly property string annotateScript: Config.configDir + "/scripts/annotate_image.py"
+    // Keep CaptureRecordModal alive briefly after close so ScreencopyView frees its GL texture.
+    property bool _recordModalKeepAlive: false
+    Timer {
+        id: recordModalUnloadTimer
+        interval: 180
+        repeat: false
+        onTriggered: {
+            if (!root.recordModalOpen) root._recordModalKeepAlive = false;
+        }
+    }
+    onRecordModalOpenChanged: {
+        if (recordModalOpen) {
+            recordModalUnloadTimer.stop();
+            _recordModalKeepAlive = true;
+        } else if (_recordModalKeepAlive) {
+            recordModalUnloadTimer.restart();
+        }
+    }
+
+    // Signals shell.qml whether CaptureStudio has any active UI, session, or background job.
+    readonly property bool busy: overlayOpen || recordModalOpen || _recordModalKeepAlive
+        || scrollActive || recordActive || countdownActive || gifConverting
+        || colorToastVisible || toastVisible || editorOpen
+        || (pinnedImages && pinnedImages.length > 0)
+        || prepProc.running || fullShotProc.running || cropProc.running
+        || colorSampleProc.running || gifProc.running || scrollProc.running
+        || recordVerifyProc.running || recordLaunchProc.running || recordStopProc.running
+        || recordRecoverProc.running || ocrProc.running || clipReadProc.running
+        || scrollStartTimer.running || recordStartTimer.running
+
+    readonly property string helperBin: Config.helperBin
 
     function timestampStr() {
         const d = new Date();
@@ -427,7 +456,7 @@ Scope {
         const out = nextShotPath("shot");
         cropProc.outPath = out;
         cropProc.command = [
-            "python3", root.annotateScript, "crop",
+            root.helperBin, "annotate-image", "crop",
             "--src", srcFreeze,
             "--out", out,
             "--x", String(x),
@@ -680,7 +709,7 @@ Scope {
         repeat: false
         onTriggered: {
             scrollProc.command = [
-                "python3", root.scrollScript,
+                root.helperBin, "scroll-capture",
                 "--geometry", geometry,
                 "--out", outPath,
                 "--preview", root.scrollPreviewPath,
@@ -1116,37 +1145,22 @@ Scope {
         }
     }
 
-    // ---- IPC Handler ----
-    IpcHandler {
-        target: "capture"
-        function toggle(mode: string): void { root.startCapture(mode || "smart", true); }
-        function open(mode: string): void { root.startCapture(mode || "smart", false); }
-        function region(): void { root.startCapture("region", true); }
-        function window(): void { root.startCapture("window", true); }
-        function fullscreen(): void { root.startCapture("fullscreen", false); }
-        function scroll(): void { root.startCapture("scroll", true); }
-        function record(): void { root.startCapture("record", true); }
-        function color(): void { root.startCapture("color", true); }
-        function colorpicker(): void { root.startCapture("color", true); }
-        function stop(): void {
-            if (root.countdownActive) root.cancelRecordCountdown();
-            else if (root.recordActive) root.stopRecording();
-            else if (root.scrollActive) root.finishScrollCapture();
-            else root.overlayOpen = false;
-        }
-        function finishScroll(): void { root.finishScrollCapture(); }
-        function cancel(): void {
-            if (root.countdownActive) root.cancelRecordCountdown();
-            if (root.scrollActive) root.cancelScrollCapture();
-            else if (root.recordActive) root.stopRecording();
-            root.overlayOpen = false;
-            root.recordModalOpen = false;
-            root.editorOpen = false;
-            root.colorToastVisible = false;
-        }
-        function pin(path: string): void { root.pinImage(path); }
-        function edit(path: string): void { root.openEditor(path); }
-        function clipboardEdit(): void { root.openClipboardEditor(); }
+    // ---- IPC Entry Helpers (dispatched from shell.qml lazy loader) ----
+    function handleStop() {
+        if (root.countdownActive) root.cancelRecordCountdown();
+        else if (root.recordActive) root.stopRecording();
+        else if (root.scrollActive) root.finishScrollCapture();
+        else root.overlayOpen = false;
+    }
+
+    function handleCancel() {
+        if (root.countdownActive) root.cancelRecordCountdown();
+        if (root.scrollActive) root.cancelScrollCapture();
+        else if (root.recordActive) root.stopRecording();
+        root.overlayOpen = false;
+        root.recordModalOpen = false;
+        root.editorOpen = false;
+        root.colorToastVisible = false;
     }
 
     // =========================================================================
@@ -1571,36 +1585,41 @@ Scope {
     // =========================================================================
     // UI 1B: DEDICATED 760x520 SCREEN RECORDER STUDIO MODAL
     // =========================================================================
-    CaptureRecordModal {
-        id: recordModal
-        open: root.recordModalOpen
-        targetScreen: root.targetScreen
-        selectedMonitorName: root.recordTargetMonitor
-        customRegion: root.recordCustomRegion
-        audioMode: root.audioMode
-        customAudioSource: root.customAudioSource
-        recordFps: root.recordFps
-        recordFormat: root.recordFormat
-        recordQuality: root.recordQuality
-        countdownSecs: root.recordCountdownSecs
-        constantFps: root.recordConstantFps
+    LazyLoader {
+        id: recordModalLoader
+        active: root.recordModalOpen || root._recordModalKeepAlive
 
-        onSelectedMonitorNameChanged: root.recordTargetMonitor = selectedMonitorName
-        onClearCustomRegionRequested: root.recordCustomRegion = null
-        onAudioModeChanged: root.audioMode = audioMode
-        onCustomAudioSourceChanged: root.customAudioSource = customAudioSource
-        onRecordFpsChanged: root.recordFps = recordFps
-        onRecordFormatChanged: root.recordFormat = recordFormat
-        onRecordQualityChanged: root.recordQuality = recordQuality
-        onCountdownSecsChanged: root.recordCountdownSecs = countdownSecs
-        onConstantFpsChanged: root.recordConstantFps = constantFps
+        CaptureRecordModal {
+            id: recordModal
+            open: root.recordModalOpen
+            targetScreen: root.targetScreen
+            selectedMonitorName: root.recordTargetMonitor
+            customRegion: root.recordCustomRegion
+            audioMode: root.audioMode
+            customAudioSource: root.customAudioSource
+            recordFps: root.recordFps
+            recordFormat: root.recordFormat
+            recordQuality: root.recordQuality
+            countdownSecs: root.recordCountdownSecs
+            constantFps: root.recordConstantFps
 
-        onClosed: root.recordModalOpen = false
-        onPickRegionRequested: {
-            root.recordModalOpen = false;
-            root.startCapture("recordRegion", false);
+            onSelectedMonitorNameChanged: root.recordTargetMonitor = selectedMonitorName
+            onClearCustomRegionRequested: root.recordCustomRegion = null
+            onAudioModeChanged: root.audioMode = audioMode
+            onCustomAudioSourceChanged: root.customAudioSource = customAudioSource
+            onRecordFpsChanged: root.recordFps = recordFps
+            onRecordFormatChanged: root.recordFormat = recordFormat
+            onRecordQualityChanged: root.recordQuality = recordQuality
+            onCountdownSecsChanged: root.recordCountdownSecs = countdownSecs
+            onConstantFpsChanged: root.recordConstantFps = constantFps
+
+            onClosed: root.recordModalOpen = false
+            onPickRegionRequested: {
+                root.recordModalOpen = false;
+                root.startCapture("recordRegion", false);
+            }
+            onStartRequested: root.launchRecordingFromModal()
         }
-        onStartRequested: root.launchRecordingFromModal()
     }
 
     // =========================================================================
@@ -2043,7 +2062,7 @@ Scope {
             targetScreen: root.targetScreen
             editorPath: root.editorPath
             editorSeq: root.editorSeq
-            annotateScript: root.annotateScript
+            helperBin: root.helperBin
             onDismissed: root.editorOpen = false
             onCopyRequested: (p) => root.copyImageToClipboard(p)
             onSaved: (p, alsoPin) => {

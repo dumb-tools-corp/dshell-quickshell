@@ -358,7 +358,7 @@ Scope {
 
     Process {
         id: gracefulSleepProc
-        command: ["/bin/bash", Quickshell.shellPath("scripts/graceful_sleep.sh")]
+        command: [Config.helperBin, "graceful-sleep"]
         onExited: (exitCode) => {
             root.sleepInProgress = false;
             if (root.notifications) root.notifications.closeLocal("battery-critical");

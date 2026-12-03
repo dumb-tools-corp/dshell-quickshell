@@ -16,6 +16,8 @@ ShellRoot {
     property bool barVisible: true
     property string pendingLauncherAction: ""
     property var pendingLauncherArgs: []
+    property string pendingCaptureAction: ""
+    property var pendingCaptureArgs: []
 
     function callLauncher(action, args) {
         pendingLauncherAction = action;
@@ -88,6 +90,83 @@ ShellRoot {
             if (!launcherLoader.item) return;
             if (launcherLoader.item.open) launcherUnloadTimer.stop();
             else launcherUnloadTimer.restart();
+        }
+    }
+
+    function callCapture(action, args) {
+        if ((action === "stop" || action === "cancel" || action === "finishScroll") && !captureLoader.active) {
+            return;
+        }
+        pendingCaptureAction = action;
+        pendingCaptureArgs = args || [];
+        if (captureLoader.active) dispatchCaptureAction();
+        else captureLoader.activeAsync = true;
+    }
+
+    function dispatchCaptureAction() {
+        const target = captureLoader.item;
+        const action = pendingCaptureAction;
+        const args = pendingCaptureArgs;
+        if (!target || action.length === 0) return;
+        pendingCaptureAction = "";
+        pendingCaptureArgs = [];
+        captureUnloadTimer.stop();
+        if (action === "start") target.startCapture(args[0] || "smart", !!args[1]);
+        else if (action === "stop") target.handleStop();
+        else if (action === "finishScroll") target.finishScrollCapture();
+        else if (action === "cancel") target.handleCancel();
+        else if (action === "pin") target.pinImage(args[0]);
+        else if (action === "edit") target.openEditor(args[0]);
+        else if (action === "clipboardEdit") target.openClipboardEditor();
+        if (!target.busy) captureUnloadTimer.restart();
+    }
+
+    // Only spin up CaptureStudio at boot if a detached wf-recorder state file exists.
+    FileView {
+        id: captureRecoveryCheck
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/quickshell-recording.json"
+        printErrors: false
+        onLoaded: {
+            if (String(text() || "").trim().length > 2 && !captureLoader.active) {
+                captureLoader.activeAsync = true;
+            }
+        }
+    }
+
+    Timer {
+        id: captureUnloadTimer
+        interval: 45000
+        repeat: false
+        onTriggered: {
+            const item = captureLoader.item;
+            if (!item) return;
+            if (item.busy) {
+                captureUnloadTimer.restart();
+                return;
+            }
+            captureLoader.active = false;
+            Qt.callLater(gc);
+        }
+    }
+
+    LazyLoader {
+        id: captureLoader
+        CaptureStudio {}
+        onActiveChanged: {
+            if (active) {
+                if (root.pendingCaptureAction.length > 0) root.dispatchCaptureAction();
+                else if (item && !item.busy) captureUnloadTimer.restart();
+            }
+        }
+    }
+
+    Connections {
+        target: captureLoader.active ? captureLoader.item : null
+        ignoreUnknownSignals: true
+        function onBusyChanged() {
+            if (!captureLoader.item) return;
+            if (captureLoader.item.busy) captureUnloadTimer.stop();
+            else captureUnloadTimer.restart();
         }
     }
 
@@ -174,6 +253,25 @@ ShellRoot {
         function temp(k: string): void { NightLight.setTemp(k); }
     }
 
+    IpcHandler {
+        target: "capture"
+        function toggle(mode: string): void { root.callCapture("start", [mode || "smart", true]); }
+        function open(mode: string): void { root.callCapture("start", [mode || "smart", false]); }
+        function region(): void { root.callCapture("start", ["region", true]); }
+        function window(): void { root.callCapture("start", ["window", true]); }
+        function fullscreen(): void { root.callCapture("start", ["fullscreen", false]); }
+        function scroll(): void { root.callCapture("start", ["scroll", true]); }
+        function record(): void { root.callCapture("start", ["record", true]); }
+        function color(): void { root.callCapture("start", ["color", true]); }
+        function colorpicker(): void { root.callCapture("start", ["color", true]); }
+        function stop(): void { root.callCapture("stop", []); }
+        function finishScroll(): void { root.callCapture("finishScroll", []); }
+        function cancel(): void { root.callCapture("cancel", []); }
+        function pin(path: string): void { root.callCapture("pin", [path]); }
+        function edit(path: string): void { root.callCapture("edit", [path]); }
+        function clipboardEdit(): void { root.callCapture("clipboardEdit", []); }
+    }
+
     NotificationDaemon {
         id: notificationDaemon
         Component.onCompleted: ShellState.notificationDaemon = notificationDaemon
@@ -190,7 +288,6 @@ ShellRoot {
     PolkitDialog {}
     BluetoothPairingDialog {}
     WindowSwitcher {}
-    CaptureStudio {}
     KeybindsOverlay {}
     SettingsCenter {}
     PowerMenu {}
