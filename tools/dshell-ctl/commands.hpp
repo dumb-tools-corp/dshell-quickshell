@@ -10,11 +10,23 @@ int cmd_graceful_sleep(int argc, char** argv);
 int cmd_nightlight(int argc, char** argv);
 int cmd_annotate_ops(int argc, char** argv);
 
-// System & network commands (cmd_system.cpp)
+// System & network commands (cmd_system.cpp, cmd_battery_history.cpp, cmd_wifi_qr.cpp)
 int cmd_dsearch_settings(int argc, char** argv);
 int cmd_fetch_stocks(int argc, char** argv);
+int cmd_battery_history(int argc, char** argv);
+int cmd_wifi_qr(int argc, char** argv);
 
-// Media & wallpaper commands (cmd_media.cpp)
+// Media, capture & document preview commands (cmd_media.cpp, cmd_wallpaper_contrast.cpp, cmd_capture.cpp, cmd_doc_preview.cpp)
 int cmd_list_wallpapers(int argc, char** argv);
+int cmd_wallpaper_contrast(int argc, char** argv);
+int cmd_annotate_image(int argc, char** argv);
+int cmd_scroll_capture(int argc, char** argv);
+int cmd_doc_preview(int argc, char** argv);
+
+// Desktop portal & D-Bus daemons (cmd_portal.cpp, cmd_daemons.cpp)
+int cmd_pick_folder(int argc, char** argv);
+int cmd_bluez_agent(int argc, char** argv);
+int cmd_screensaver_bridge(int argc, char** argv);
+int cmd_hotspot_ctl(int argc, char** argv);
 
 } // namespace dshell
