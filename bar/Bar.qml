@@ -581,7 +581,6 @@ PanelWindow {
             if (id === "mpris") return compMpris;
             if (id === "activity") return compActivity;
             if (id === "clock") return compClock;
-            if (id === "keyboard") return compKeyboard;
             if (id === "tray") return compTray;
             if (id === "bt") return compBt;
             if (id === "caffeine") return compCaffeine;
@@ -642,13 +641,6 @@ PanelWindow {
                 hoverColor: barWindow.modHover("activity")
                 textHalo: barWindow.modIsBusy("activity")
                 haloColor: barWindow.modHalo("activity")
-            }
-        }
-        Component {
-            id: compKeyboard
-            KeyboardLayoutModule {
-                fgColor: barWindow.modFg("keyboard")
-                hoverColor: barWindow.modHover("keyboard")
             }
         }
         Component {

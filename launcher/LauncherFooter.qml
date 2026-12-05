@@ -16,7 +16,6 @@ RowLayout {
     property var currentItem: null
 
     signal toggleWidgetDataRequested()
-    signal openSettingsRequested()
 
     Layout.fillWidth: true
     Layout.preferredHeight: 36
@@ -69,22 +68,6 @@ RowLayout {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: footer.toggleWidgetDataRequested()
-        }
-    }
-    Text {
-        visible: footer.mode !== "dmenu"
-        text: "⌃,  Settings"
-        color: footerSettingsM.containsMouse ? Theme.primary : Theme.on_surface_variant
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        Accessible.role: Accessible.Button
-        Accessible.name: "Open Settings Center"
-        MouseArea {
-            id: footerSettingsM
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: footer.openSettingsRequested()
         }
     }
 }

@@ -13,12 +13,36 @@ Singleton {
     readonly property int fontSizeLarge: Math.max(12, Math.round(15 * Config.fontScale))
     readonly property int barHeight: Config.barHeight
     // Bar and popup geometry is driven by the user's persisted settings.
-    readonly property int barRadius: Config.cornerRadius
+    readonly property int barRadius: 0
     readonly property int barMargin: Config.barMargin
     // Fixed width of every icon module on the right (like Waybar)
     readonly property int moduleWidth: 31
+    readonly property bool isBrutalist: true
+    readonly property int shapeNone: 0
+    readonly property int shapeExtraSmall: 0
+    readonly property int shapeSmall: 0
+    readonly property int shapeMedium: 0
+    readonly property int shapeLarge: 0
+    readonly property int shapeExtraLarge: 0
+    readonly property int shapeFull: 0
+    readonly property int popupRadius: 0
+    readonly property int radiusLg: 0
+    readonly property int cardRadius: 0
+    readonly property int radiusMd: 0
+    readonly property int controlRadius: 0
+    readonly property int radiusSm: 0
+    readonly property int navRadius: 0
+    readonly property bool navAccentBar: true
+    readonly property int trackRadius: 0
+    readonly property int toggleRadius: 0
+    readonly property int radiusPill: 0
     readonly property int moduleRadius: 0
-    readonly property int popupRadius: Config.cornerRadius
+
+    readonly property bool animationsEnabled: false
+    readonly property int animFast: 0
+    readonly property int animNormal: 0
+    readonly property int animSlow: 0
+    readonly property int animEasing: Easing.Linear
     readonly property color popupBorderColor: isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14)
     readonly property int popupBorderWidth: 1
     // Synced with Hyprland general:gaps_out & general:border_size so popups

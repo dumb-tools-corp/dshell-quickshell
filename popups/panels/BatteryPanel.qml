@@ -125,7 +125,7 @@ ColumnLayout {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             height: 8
-            radius: Config.cornerRadius > 0 ? Math.min(4, Config.cornerRadius) : 4
+            radius: Math.min(Math.floor(height / 2), Theme.trackRadius)
             color: Theme.surface_variant
 
             Rectangle {
@@ -142,7 +142,7 @@ ColumnLayout {
             visible: Battery.healthModeSupported
             width: 2
             height: 14
-            radius: 1
+            radius: Theme.isBrutalist ? 0 : Math.min(Math.floor(height / 2), Theme.toggleRadius)
             anchors.verticalCenter: parent.verticalCenter
             x: Math.round(barTrack.width * (Battery.chargeLimitPercent / 100.0)) - 1
             color: root.saverPolicyOn ? Theme.foreground : Theme.outline
@@ -236,7 +236,7 @@ ColumnLayout {
                                 height: barSlot.entry.hasData
                                         ? Math.max(3, Math.round(parent.height * (barSlot.entry.level / 100.0)))
                                         : 3
-                                radius: Config.cornerRadius > 0 ? Math.min(2, Config.cornerRadius) : 1
+                                radius: Theme.isBrutalist ? 0 : Math.min(2, Theme.shapeExtraSmall)
                                 color: {
                                     if (!barSlot.entry.hasData) return Theme.alpha(Theme.outline_variant, 0.35);
                                     if (barSlot.hovered) return Qt.lighter(Theme.primary, 1.15);
@@ -255,7 +255,7 @@ ColumnLayout {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             height: 3
-                            radius: 1
+                            radius: Theme.isBrutalist ? 0 : Math.min(Math.floor(height / 2), Theme.toggleRadius)
                             color: barSlot.entry.charging
                                    ? Theme.primary
                                    : Theme.alpha(Theme.outline_variant, 0.55)
@@ -354,7 +354,7 @@ ColumnLayout {
                 readonly property bool isLow: pct <= 20 && !modelData.charging
                 Layout.fillWidth: true
                 implicitHeight: 34
-                radius: Config.cornerRadius
+                radius: Theme.controlRadius
                 color: Theme.alpha(Theme.surface_variant, 0.6)
                 border.width: 1
                 border.color: isLow ? Theme.alpha(Theme.error, 0.5) : Theme.outline_variant
@@ -387,12 +387,12 @@ ColumnLayout {
                         Rectangle {
                             Layout.fillWidth: true
                             height: 3
-                            radius: 1
+                            radius: Theme.isBrutalist ? 0 : Math.min(Math.floor(height / 2), Theme.toggleRadius)
                             color: Theme.outline_variant
                             Rectangle {
                                 width: Math.round(parent.width * (periphRow.pct / 100.0))
                                 height: parent.height
-                                radius: 1
+                                radius: Theme.isBrutalist ? 0 : Math.min(Math.floor(height / 2), Theme.toggleRadius)
                                 color: periphRow.isLow ? Theme.error : Theme.primary
                             }
                         }
@@ -432,7 +432,7 @@ ColumnLayout {
 
                     Layout.fillWidth: true
                     height: 36
-                    radius: Config.cornerRadius
+                    radius: Theme.controlRadius
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: profBtn.modelData.label + " power profile"
                     color: selected

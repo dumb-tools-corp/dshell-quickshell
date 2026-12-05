@@ -315,43 +315,6 @@ PopupBase {
                         }
 
                         // Quick "All Settings" launch button
-                        Rectangle {
-                            id: allSettingsBtn
-                            readonly property bool focusRing: activeFocus && root.keyboardNavActive
-                            activeFocusOnTab: true
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Open All Settings"
-                            width: 28
-                            height: 28
-                            radius: Config.cornerRadius
-                            color: (allSetMouse.containsMouse || focusRing) ? Theme.surface_variant : "transparent"
-                            border.width: focusRing ? 2 : 1
-                            border.color: focusRing ? Theme.primary : Theme.outline_variant
-
-                            Keys.onReturnPressed: { root.dismiss(); Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open"]); }
-                            Keys.onSpacePressed: { root.dismiss(); Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open"]); }
-                            KeyNavigation.down: tileBt
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: "󰒓"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Math.max(11, Math.round(14 * Config.fontScale))
-                                color: allSetMouse.containsMouse ? Theme.primary : Theme.foreground
-                            }
-
-                            MouseArea {
-                                id: allSetMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.keyboardNavActive = false;
-                                    root.dismiss();
-                                    Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open"]);
-                                }
-                            }
-                        }
 
                         Repeater {
                             model: [

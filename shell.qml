@@ -289,7 +289,6 @@ ShellRoot {
     BluetoothPairingDialog {}
     WindowSwitcher {}
     KeybindsOverlay {}
-    SettingsCenter {}
     PowerMenu {}
     OsdOverlay {}
     SnapOverlay {}

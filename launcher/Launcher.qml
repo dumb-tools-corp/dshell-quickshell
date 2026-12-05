@@ -70,8 +70,6 @@ PanelWindow {
         { id: "mode-foc",  title: "Toggle Focus Mode",                    kw: "focus mode dnd pomodoro work",             glyph: "󰔟", cmd: ["quickshell", "ipc", "call", "mode", "toggle", "focus"] },
         { id: "mode-pre",  title: "Toggle Presentation Mode",             kw: "presentation screen share dnd caffeine",   glyph: "󰐨", cmd: ["quickshell", "ipc", "call", "mode", "toggle", "presentation"] },
         { id: "mode-ngt",  title: "Toggle Night Mode",                    kw: "night mode dark warm light dnd",           glyph: "󰖔", cmd: ["quickshell", "ipc", "call", "mode", "toggle", "night"] },
-        { id: "sys-settings", title: "General & System Settings",          kw: "settings system general hyprland gaps blur input appearance bar omasettings preferences directories", glyph: "󰒓", cmd: ["quickshell", "ipc", "call", "settings", "openSection", "overview"] },
-        { id: "search-cfg", title: "Launcher & Search Settings",           kw: "dsearch settings filetypes extensions exclude filter bar theme", glyph: "󰒓", cmd: ["quickshell", "ipc", "call", "settings", "openSection", "launcher"] },
         { id: "wifi",      title: "Wi-Fi Panel",                          kw: "wifi wi-fi network internet",              glyph: "󰖩", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "wifi"] },
         { id: "bluetooth", title: "Bluetooth Panel",                      kw: "bluetooth devices pair",                   glyph: "󰂯", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "bluetooth"] },
         { id: "reidx",     title: "Refresh File & Vector Index",       kw: "reindex refresh files vector fts5 cache",       glyph: "󰑓", keepOpen: true, fn: () => root.rebuildFileCache(true) },
@@ -802,6 +800,7 @@ PanelWindow {
         enterMode(mode);
 
         // Open immediately without blocking on hyprctl; capture active window & open clients in parallel.
+        root._openedAtMs = Date.now();
         root.open = true;
         focusTimer.restart();
         if (wasOpen) return;
@@ -867,6 +866,35 @@ PanelWindow {
         pendingPasteText = content;
         dismiss();
         pasteTimer.restart();
+    }
+
+    property real _openedAtMs: 0
+    function _maybeDismissOutside() {
+        if (!root.open || root._closing || ShellState.nativePickerActive) return;
+        if ((Date.now() - root._openedAtMs) < 180) return;
+        const fw = Hyprland.focusedWindow;
+        const ns = fw ? String(fw.namespace || fw.class || "") : "";
+        if (ns.indexOf("quickshell-launcher") !== 0) {
+            root.dismiss();
+        }
+    }
+    Timer {
+        id: outsideDismissTimer
+        interval: 60
+        repeat: false
+        onTriggered: root._maybeDismissOutside()
+    }
+    Connections {
+        target: Hyprland
+        function onFocusedWindowChanged() {
+            if (root.open) outsideDismissTimer.restart();
+        }
+    }
+    Connections {
+        target: Qt.application
+        function onActiveChanged() {
+            if (root.open && !Qt.application.active) outsideDismissTimer.restart();
+        }
     }
 
     function dismiss() {
@@ -1663,8 +1691,11 @@ PanelWindow {
             root.wallpaperLoading = false;
             try {
                 const parsed = JSON.parse(raw);
-                root.activeWallpaperPath = String(parsed.active || "");
-                root.wallpaperData = Array.isArray(parsed.items) ? parsed.items : [];
+                const isArr = Array.isArray(parsed);
+                if (!isArr && parsed && parsed.active !== undefined) {
+                    root.activeWallpaperPath = String(parsed.active || "");
+                }
+                root.wallpaperData = isArr ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : []);
                 if (root.mode === "wallpapers" && root.query.trim().length === 0 && root.activeWallpaperPath.length > 0) {
                     for (let i = 0; i < root.wallpaperData.length; i++) {
                         if (root.wallpaperData[i].path === root.activeWallpaperPath) {
@@ -2002,11 +2033,6 @@ PanelWindow {
             setMode(modeOrder[ev.key - Qt.Key_1]);
             return;
         }
-        if (ctrl && ev.key === Qt.Key_Comma && mode !== "dmenu") {
-            dismiss();
-            Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "openSection", "overview"]);
-            return;
-        }
         // Delegate keyboard navigation inside Widgets view
         if (widgetsMode && widgetsViewLoader.item) {
             if (widgetsViewLoader.item.handleKey(ev)) return;
@@ -2079,8 +2105,7 @@ PanelWindow {
                 }
             } else {
                 if (ev.key === Qt.Key_Escape) {
-                    if (searchInput.text.length > 0) searchInput.text = "";
-                    wallpaperSearchActive = false;
+                    dismiss();
                     return;
                 }
                 if (ev.key === Qt.Key_Down && searchInput.text.length === 0) {
@@ -2104,6 +2129,22 @@ PanelWindow {
             if (ev.key === Qt.Key_End && !wallpaperSearchActive && results.length > 0) { selected = results.length - 1; return; }
             if (ev.key === Qt.Key_PageDown) { move(wallGridCols * 2); return; }
             if (ev.key === Qt.Key_PageUp) { move(-wallGridCols * 2); return; }
+        }
+        // Global nvim-style navigation: NAV mode by default (h/j/k/l), press / to search
+        if (!wallpaperGrid && !actionsOpen && mode !== "dmenu") {
+            if (!wallpaperSearchActive) {
+                if (ev.key === Qt.Key_Slash && !ctrl && !alt) {
+                    wallpaperSearchActive = true;
+                    searchInput.forceActiveFocus();
+                    return;
+                }
+                if (!ctrl && !alt) {
+                    if (ev.key === Qt.Key_J) { move(grid ? gridCols : 1); return; }
+                    if (ev.key === Qt.Key_K) { move(grid ? -gridCols : -1); return; }
+                    if (ev.key === Qt.Key_H && grid) { move(-1); return; }
+                    if (ev.key === Qt.Key_L && grid) { move(1); return; }
+                }
+            }
         }
         switch (ev.key) {
         case Qt.Key_Delete:
@@ -2131,7 +2172,7 @@ PanelWindow {
             }
             break;
         case Qt.Key_Escape:
-            if (actionsOpen) actionsOpen = false; else dismiss();
+            dismiss();
             return;
         case Qt.Key_Return:
         case Qt.Key_Enter:
@@ -2803,29 +2844,6 @@ PanelWindow {
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outline_variant }
 
             // ---- footer
-            LauncherFooter {
-                widgetDataMode: root.widgetDataMode
-                widgetsMode: root.widgetsMode
-                wallpaperGrid: root.wallpaperGrid
-                grid: root.grid
-                mode: root.mode
-                resultsCount: root.results.length
-                fileIndexing: root.fileIndexing
-                imageIndexing: root.imageIndexing
-                currentItem: root.current
-                onToggleWidgetDataRequested: {
-                    if (root.widgetDataMode) {
-                        root.setMode(root.lastNonWidgetDataMode || "all");
-                    } else {
-                        root.lastNonWidgetDataMode = root.mode;
-                        root.setMode("widgetdata");
-                    }
-                }
-                onOpenSettingsRequested: {
-                    root.dismiss();
-                    Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "openSection", "overview"]);
-                }
-            }
         }
 
         // ---- actions panel (Ctrl+B / Ctrl+K / right click)

@@ -54,7 +54,6 @@ Singleton {
     property bool barSmartContrast: false
     property bool folderSmartContrast: true
     property bool showWorkspaces: true
-    property bool showKeyboard: false
     property bool showLayout: true
     property bool showMpris: true
     property bool showDictation: true
@@ -167,7 +166,7 @@ Singleton {
     // Legacy keys still read on load for seamless one-way migration from older settings.json files.
     readonly property var legacyReadKeys: [
         "barLeftOrder", "barRightOrder",
-        "showWorkspaces", "showKeyboard", "showLayout", "showMpris", "showDictation", "showCaffeine", "showDsearch", "showTray",
+        "showWorkspaces", "showLayout", "showMpris", "showDictation", "showCaffeine", "showDsearch", "showTray",
         "showNetwork", "showBluetooth", "showBattery", "showClock", "showNotificationsBell", "showActivityPill"
     ]
 

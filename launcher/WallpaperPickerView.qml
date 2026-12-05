@@ -67,12 +67,13 @@ ColumnLayout {
                         Image {
                             id: thumbImg
                             anchors.fill: parent
-                            source: (wCell.modelData.thumbPath || wCell.modelData.wallPath)
-                                ? ("file://" + (wCell.modelData.thumbPath || wCell.modelData.wallPath))
-                                : ""
+                            source: {
+                                const p = String(wCell.modelData.thumbPath || wCell.modelData.wallPath || "");
+                                return p ? (p.indexOf("file://") === 0 ? p : ("file://" + p)) : "";
+                            }
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
-                            cache: false
+                            cache: true
                             sourceSize.width: 320
                             sourceSize.height: 180
                         }

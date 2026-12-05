@@ -77,19 +77,6 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Keyboard layout on bar"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
-            ToggleSwitch {
-                checked: Config.barZoneOf("keyboard") !== ""
-                Accessible.name: "Show keyboard layout on bar"
-                onToggled: {
-                    if (Config.barZoneOf("keyboard") !== "") Config.barRemoveModule("keyboard");
-                    else Config.barAddModule("keyboard", "right");
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
             Text { Layout.fillWidth: true; text: "Collapsible system tray"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
             ToggleSwitch {
                 checked: Config.barZoneOf("tray") !== "" && Config.trayCollapsible
@@ -164,14 +151,4 @@ ColumnLayout {
         }
     }
 
-    Divider {}
-
-    FooterButton {
-        glyph: "󰒓"
-        label: "Open All Settings…"
-        onClicked: {
-            Quickshell.execDetached(["quickshell", "ipc", "call", "popup", "close"]);
-            Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open"]);
-        }
-    }
 }
