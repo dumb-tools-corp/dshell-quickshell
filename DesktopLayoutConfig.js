@@ -6,23 +6,22 @@
 var BUILTIN_PRESETS = {
     "Dashboard": {
         widgets: {
-            clock:    { enabled: true, x: 36,  y: 72,  width: 288, height: 136, expanded: false },
-            system:   { enabled: true, x: 36,  y: 220, width: 288, height: 156, expanded: false },
-            weather:  { enabled: true, x: 36,  y: 388, width: 288, height: 148, expanded: false },
+            system:   { enabled: true, x: 36,  y: 72,  width: 288, height: 156, expanded: false },
+            weather:  { enabled: true, x: 36,  y: 240, width: 288, height: 148, expanded: false },
             media:    { enabled: true, x: 336, y: 72,  width: 300, height: 136, expanded: false },
             todo:     { enabled: true, x: 336, y: 220, width: 300, height: 220, expanded: false }
         }
     },
     "Focus": {
         widgets: {
-            clock:    { enabled: true, x: 36, y: 72,  width: 288, height: 136, expanded: false },
-            pomodoro: { enabled: true, x: 36, y: 220, width: 288, height: 152, expanded: false },
-            todo:     { enabled: true, x: 36, y: 384, width: 288, height: 210, expanded: false }
+            pomodoro: { enabled: true, x: 36, y: 72,  width: 288, height: 152, expanded: false },
+            todo:     { enabled: true, x: 36, y: 236, width: 288, height: 210, expanded: false }
         }
     },
     "Minimal": {
         widgets: {
-            clock:    { enabled: true, x: 36, y: 72, width: 288, height: 136, expanded: false }
+            analog:   { enabled: true, x: 36,  y: 72, width: 240, height: 240, expanded: false },
+            weather:  { enabled: true, x: 288, y: 72, width: 268, height: 132, expanded: false }
         }
     }
 };

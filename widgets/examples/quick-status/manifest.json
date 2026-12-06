@@ -1,0 +1,39 @@
+{
+  "id": "quick-status",
+  "name": "Quick Endpoint Check",
+  "version": "1.0.0",
+  "category": "Dev",
+  "icon": "󰖟",
+  "description": "Reference manifest widget: checks an HTTPS endpoint or runs a sandboxed worker script via widgetApi.",
+  "entry": "Widget.qml",
+  "settingsView": "Settings.qml",
+  "geometry": { "cw": 288, "ch": 152, "ew": 380, "eh": 260, "x": 360, "y": 140 },
+  "permissions": [
+    {
+      "id": "network",
+      "scope": ["api.github.com", "httpbin.org"],
+      "reason": "Perform HTTPS GET status checks against allowed hosts"
+    },
+    {
+      "id": "exec",
+      "scope": ["worker.sh"],
+      "reason": "Run the sandboxed worker.sh helper script"
+    },
+    {
+      "id": "storage",
+      "reason": "Cache the last check timestamp and result in SQLite"
+    },
+    {
+      "id": "clipboard",
+      "reason": "Copy the last result to your clipboard"
+    },
+    {
+      "id": "notifications",
+      "reason": "Show status toast notifications on check completion"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "url", "label": "HTTPS URL", "type": "text", "fallback": "https://api.github.com/zen" },
+    { "key": "label", "label": "Display Label", "type": "text", "fallback": "GitHub Zen" }
+  ]
+}

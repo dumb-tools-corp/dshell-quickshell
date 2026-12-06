@@ -1,0 +1,19 @@
+{
+  "id": "focusscore",
+  "name": "Deep Work Log",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󰄬",
+  "description": "One-tap deep work session timer with a 7-day bar chart of focused minutes.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 286, "ch": 184, "ew": 376, "eh": 274, "x": 960, "y": 450 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist daily deep work session logs across days"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "dailyGoal", "label": "Daily Goal (minutes)", "type": "number", "min": 15, "max": 720, "fallback": 120 }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "zencard",
+  "name": "Zen Mantra Card",
+  "version": "1.0.0",
+  "category": "Wellness",
+  "icon": "󱅻",
+  "description": "Minimalist typographic focus statement with subtle breathing accent frame.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 288, "ch": 146, "ew": 380, "eh": 214, "x": 940, "y": 200 },
+  "permissions": [],
+  "settingsSchema": [
+    { "key": "mantra", "label": "Focus Mantra", "type": "text", "fallback": "Ship small. Think deep." },
+    { "key": "subtitle", "label": "Sub-caption", "type": "text", "fallback": "ONE THING AT A TIME" }
+  ]
+}

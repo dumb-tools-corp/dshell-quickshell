@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "breathe",
+  "name": "Box Breathing",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Wellness",
+  "icon": "󰌪",
+  "description": "Guided 4-4-4-4 box breathing ring animation with phase cue and cycle counter.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 248, "ch": 196, "ew": 312, "eh": 276 },
+  "geometry": { "cw": 248, "ch": 196, "ew": 312, "eh": 276, "x": 1240, "y": 274 },
+  "permissions": []
+}

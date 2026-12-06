@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "life",
+  "name": "Conway's Life",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Creative",
+  "icon": "󰕮",
+  "description": "Interactive Conway's Game of Life cellular automaton — click cells to paint & evolve.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 276, "ch": 240, "ew": 360, "eh": 320 },
+  "geometry": { "cw": 276, "ch": 240, "ew": 360, "eh": 320, "x": 350, "y": 120 },
+  "permissions": [],
+  "settingsSchema": [
+    { "key": "speedMs", "label": "Tick Speed (ms, 80-800)", "type": "number", "min": 80, "max": 800, "fallback": 180 }
+  ]
+}

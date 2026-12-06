@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "matrixrain",
+  "name": "Matrix Rain",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Creative",
+  "icon": "󰆍",
+  "description": "Theme-colored falling digital rain Canvas that pauses automatically when hidden.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 268, "ch": 206, "ew": 360, "eh": 296 },
+  "geometry": { "cw": 268, "ch": 206, "ew": 360, "eh": 296, "x": 640, "y": 120 },
+  "permissions": [],
+  "settingsSchema": [
+    { "key": "speedMs", "label": "Frame Delay (ms, 45-200)", "type": "number", "min": 45, "max": 200, "fallback": 85 }
+  ]
+}

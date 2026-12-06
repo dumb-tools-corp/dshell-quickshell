@@ -1,0 +1,29 @@
+{
+  "id": "pomodoro",
+  "name": "Pomodoro Timer",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󰔟",
+  "description": "Focus & break timer (25/5/15m) with progress bar, session count & desktop alerts.",
+  "entry": "Widget.qml",
+  "settingsView": "Settings.qml",
+  "geometry": { "cw": 260, "ch": 146, "ew": 330, "eh": 228, "x": 640, "y": 84 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist active timer state and completed Pomodoro sessions"
+    },
+    {
+      "id": "notifications",
+      "reason": "Send desktop notifications when focus or break phases finish"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "focus", "label": "Focus (min)", "type": "number", "min": 1, "max": 180, "fallback": 25 },
+    { "key": "shortBreak", "label": "Short Break (min)", "type": "number", "min": 1, "max": 60, "fallback": 5 },
+    { "key": "longBreak", "label": "Long Break (min)", "type": "number", "min": 1, "max": 90, "fallback": 15 },
+    { "key": "longBreakInterval", "label": "Long Break Every", "type": "number", "min": 1, "max": 12, "fallback": 4 },
+    { "key": "autoStartBreak", "label": "Auto-start Breaks", "type": "toggle", "fallback": false },
+    { "key": "autoStartFocus", "label": "Auto-start Focus", "type": "toggle", "fallback": false }
+  ]
+}

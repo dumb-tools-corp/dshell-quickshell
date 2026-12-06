@@ -1,0 +1,20 @@
+{
+  "id": "reading",
+  "name": "Book Progress",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󰂺",
+  "description": "Track your current book's page progress, % read, and pages remaining.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 276, "ch": 162, "ew": 356, "eh": 230, "x": 640, "y": 84 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist current reading page across sessions"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "title", "label": "Book Title", "type": "text", "fallback": "Designing Data-Intensive Apps" },
+    { "key": "pages", "label": "Total Pages", "type": "number", "min": 10, "max": 5000, "fallback": 420 }
+  ]
+}

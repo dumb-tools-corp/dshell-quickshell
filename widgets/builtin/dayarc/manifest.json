@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "dayarc",
+  "name": "Waking Day Arc",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Time",
+  "icon": "󰖛",
+  "description": "Track how much of your waking day remains with customizable wake & sleep hours.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 268, "ch": 160, "ew": 344, "eh": 228 },
+  "geometry": { "cw": 268, "ch": 160, "ew": 344, "eh": 228, "x": 940, "y": 470 },
+  "permissions": [],
+  "settingsSchema": [
+    { "key": "wakeHour", "label": "Wake Hour (0-14)", "type": "number", "min": 0, "max": 14, "fallback": 7 },
+    { "key": "sleepHour", "label": "Sleep Hour (15-24)", "type": "number", "min": 15, "max": 24, "fallback": 23 }
+  ]
+}

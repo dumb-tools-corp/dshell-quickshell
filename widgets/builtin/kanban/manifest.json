@@ -1,0 +1,21 @@
+{
+  "id": "kanban",
+  "name": "Mini Kanban",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󰠠",
+  "description": "3-column personal board (Todo, Doing, Done) — click any card to move it forward.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 340, "ch": 210, "ew": 460, "eh": 320, "x": 350, "y": 240 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist Kanban board cards and column positions"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "col1", "label": "Column 1", "type": "text", "fallback": "Todo" },
+    { "key": "col2", "label": "Column 2", "type": "text", "fallback": "Doing" },
+    { "key": "col3", "label": "Column 3", "type": "text", "fallback": "Done" }
+  ]
+}

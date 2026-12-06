@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "mood",
+  "name": "Mood Journal",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Wellness",
+  "icon": "󰞅",
+  "description": "Daily 5-level mood check-in with a persistent 14-day color-coded history strip.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 280, "ch": 162, "ew": 364, "eh": 236 },
+  "geometry": { "cw": 280, "ch": 162, "ew": 364, "eh": 236, "x": 350, "y": 200 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist daily mood check-ins and 14-day history"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "notes",
+  "name": "Quick Scratchpad",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󱞁",
+  "description": "Persistent desk scratchpad with live word/character count and quick copy.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 280, "ch": 176, "ew": 400, "eh": 320, "x": 640, "y": 248 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Auto-save scratchpad text persistently across sessions"
+    },
+    {
+      "id": "clipboard",
+      "reason": "Copy scratchpad contents to clipboard from the widget header"
+    },
+    {
+      "id": "notifications",
+      "reason": "Confirm when scratchpad text has been copied"
+    }
+  ]
+}

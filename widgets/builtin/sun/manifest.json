@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "sun",
+  "name": "Sun & Daylight",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Time",
+  "icon": "󰖙",
+  "description": "Live solar arc canvas, sunrise/sunset estimates, and daylight progress.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 280, "ch": 162, "ew": 360, "eh": 244 },
+  "geometry": { "cw": 280, "ch": 162, "ew": 360, "eh": 244, "x": 640, "y": 270 },
+  "permissions": [],
+  "settingsSchema": [
+    { "key": "latitude", "label": "Latitude (-65 to 65)", "type": "number", "min": -65, "max": 65, "fallback": 30 },
+    { "key": "longitude", "label": "Longitude (-180 to 180)", "type": "number", "min": -180, "max": 180, "fallback": "" }
+  ]
+}

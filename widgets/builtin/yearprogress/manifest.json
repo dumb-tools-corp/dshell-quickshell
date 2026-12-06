@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "yearprogress",
+  "name": "Year Progress",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Time",
+  "icon": "󰃰",
+  "description": "Clean progress bars for Today, Week, Month, and Year with remaining days.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 276, "ch": 158, "ew": 348, "eh": 232 },
+  "geometry": { "cw": 276, "ch": 158, "ew": 348, "eh": 232, "x": 940, "y": 84 },
+  "permissions": []
+}

@@ -386,7 +386,7 @@ PanelWindow {
                 const isTop = (info.memberIndex === activeIdx);
                 const names = [];
                 for (let m = 0; m < st.members.length; m++) {
-                    const meta = Catalog.byId(String(st.members[m]));
+                    const meta = WidgetRegistry.byId(String(st.members[m]));
                     names.push(meta ? meta.name : String(st.members[m]));
                 }
                 ldr.item.stackId = String(st.id || "");
@@ -1360,12 +1360,13 @@ PanelWindow {
             const list = [];
             const ids = [];
             if (Config.desktopWidgetsEnabled) {
-                for (let i = 0; i < Catalog.WIDGETS.length; i++) {
-                    const meta = Catalog.WIDGETS[i];
+                const catalog = WidgetRegistry.approvedWidgets;
+                for (let i = 0; i < catalog.length; i++) {
+                    const meta = catalog[i];
                     const c = root.getScreenWidgetConfig(meta.id);
                     if (c && c.enabled) {
                         list.push(meta);
-                        ids.push(meta.id);
+                        ids.push(meta.id + ":" + (meta.qmlSha256 || ""));
                     }
                 }
             }
@@ -1392,6 +1393,11 @@ PanelWindow {
             function onScreenNameChanged() { widgetsLayer.syncEnabledWidgetModels(); }
         }
 
+        Connections {
+            target: WidgetRegistry
+            function onRevisionChanged() { widgetsLayer.syncEnabledWidgetModels(); }
+        }
+
         Repeater {
             id: widgetRepeater
             model: widgetsLayer.enabledWidgetModels
@@ -1404,12 +1410,16 @@ PanelWindow {
                     return root.getScreenWidgetConfig(modelData.id);
                 }
 
-                active: Config.desktopWidgetsEnabled && !!cfg.enabled
+                readonly property bool isExternal: !!modelData.sourceUrl && String(modelData.sourceUrl).length > 0
+                active: Config.desktopWidgetsEnabled && !!cfg.enabled && isExternal
                 asynchronous: false
-                source: active ? Qt.resolvedUrl(modelData.file) : ""
+                source: active ? Qt.resolvedUrl("ExternalWidgetHost.qml") : ""
 
                 function syncItem() {
                     if (!item) return;
+                    if (isExternal && item.widgetMeta !== undefined) {
+                        item.widgetMeta = widgetLoader.modelData;
+                    }
                     item.boundsWidth = root.width;
                     item.boundsHeight = root.height;
                     root.applyWidgetConfig(item, cfg);

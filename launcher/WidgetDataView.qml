@@ -125,8 +125,9 @@ ColumnLayout {
         const lookup = aliases[base] || base;
         let best = null;
         let bestLen = 0;
-        for (let i = 0; i < Catalog.WIDGETS.length; i++) {
-            const w = Catalog.WIDGETS[i];
+        const list = WidgetRegistry.allWidgets;
+        for (let i = 0; i < list.length; i++) {
+            const w = list[i];
             const wid = String(w.id).toLowerCase();
             if (wid === lookup || wid === k) return w;
             if (k.indexOf(wid + "_") === 0 && wid.length > bestLen) {
@@ -195,19 +196,22 @@ ColumnLayout {
     }
 
     readonly property var dataGroups: {
+        const _kvRev = WidgetRegistry.kvRevision;
+        const _wRev = WidgetRegistry.revision;
         const wData = (Config.desktopWidgetData && typeof Config.desktopWidgetData === "object") ? Config.desktopWidgetData : ({});
         const rData = (RuntimeState.data && typeof RuntimeState.data === "object") ? RuntimeState.data : ({});
+        const sqlData = (WidgetRegistry.kvDump && typeof WidgetRegistry.kvDump === "object") ? WidgetRegistry.kvDump : ({});
         const q = String(root.searchQuery || "").trim().toLowerCase();
         const groupsMap = {};
         const groupOrder = [];
 
-        function addEntry(storeName, key, val) {
-            const isCfg = /_cfg$/i.test(key);
+        function addEntry(storeName, key, val, explicitWid, explicitIsCfg, explicitLabel) {
+            const isCfg = (explicitIsCfg !== undefined) ? !!explicitIsCfg : /_cfg$/i.test(key);
             if (!root.includeSettings && isCfg) return;
             if (!root.includeSettings && storeName === "runtime" && isEmptyData(val)) return;
 
-            const meta = root.resolveWidgetMeta(key);
-            const gid = meta ? meta.id : key.replace(/_(cfg|data|vals|val|days|slots|grid|best|text|page|items|names|goal|repo|state)$/i, "");
+            const meta = explicitWid ? WidgetRegistry.byId(explicitWid) : root.resolveWidgetMeta(key);
+            const gid = explicitWid || (meta ? meta.id : key.replace(/_(cfg|data|vals|val|days|slots|grid|best|text|page|items|names|goal|repo|state)$/i, ""));
             if (!groupsMap[gid]) {
                 groupsMap[gid] = {
                     id: gid,
@@ -221,7 +225,7 @@ ColumnLayout {
             groupsMap[gid].entries.push({
                 store: storeName,
                 key: key,
-                label: root.fieldLabel(key, gid),
+                label: explicitLabel || root.fieldLabel(key, gid),
                 isCfg: isCfg,
                 value: val,
                 summary: root.formatValueSummary(val)
@@ -231,6 +235,26 @@ ColumnLayout {
         const wKeys = Object.keys(wData).sort();
         for (let i = 0; i < wKeys.length; i++) {
             addEntry("config", wKeys[i], wData[wKeys[i]]);
+        }
+
+        // Include SQLite widget_kv entries managed by dshell-ctl
+        const sWids = Object.keys(sqlData).sort();
+        for (let si = 0; si < sWids.length; si++) {
+            const wid = sWids[si];
+            const nsObj = sqlData[wid];
+            if (!nsObj || typeof nsObj !== "object") continue;
+            if (nsObj.data && typeof nsObj.data === "object") {
+                const dk = Object.keys(nsObj.data).sort();
+                for (let j = 0; j < dk.length; j++) {
+                    addEntry("sqlite_data", dk[j], nsObj.data[dk[j]], wid, false, "SQLite · " + root.humanizeKey(dk[j]));
+                }
+            }
+            if (nsObj.settings && typeof nsObj.settings === "object") {
+                const sk = Object.keys(nsObj.settings).sort();
+                for (let j = 0; j < sk.length; j++) {
+                    addEntry("sqlite_settings", sk[j], nsObj.settings[sk[j]], wid, true, "SQLite Setting · " + root.humanizeKey(sk[j]));
+                }
+            }
         }
 
         // Include widget runtime entries (excluding shell system keys & network caches)
@@ -284,14 +308,22 @@ ColumnLayout {
     }
 
     function clearGroupData(grp) {
+        let clearedSqlData = false;
+        let clearedSqlSettings = false;
         for (let i = 0; i < grp.entries.length; i++) {
             const e = grp.entries[i];
             if (e.store === "config") Config.removeWidgetData(e.key);
-            else RuntimeState.set(e.key, null, true);
+            else if (e.store === "sqlite_data") {
+                if (!clearedSqlData) { WidgetRegistry.clearKv(grp.id, "data"); clearedSqlData = true; }
+            } else if (e.store === "sqlite_settings") {
+                if (!clearedSqlSettings) { WidgetRegistry.clearKv(grp.id, "settings"); clearedSqlSettings = true; }
+            } else RuntimeState.set(e.key, null, true);
         }
         root.confirmClearGroup = "";
         Notify.status("Cleared data for " + grp.name);
     }
+
+    Component.onCompleted: WidgetRegistry.refreshKvDump()
 
     function toggleJsonView(gid) {
         const next = Object.assign({}, root.expandedJson || ({}));

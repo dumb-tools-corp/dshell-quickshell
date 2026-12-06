@@ -1,0 +1,13 @@
+{
+  "id": "countdown",
+  "name": "Event Countdown",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󱎫",
+  "description": "Live DD:HH:MM:SS countdown to your next deadline, trip, or milestone.",
+  "entry": "Widget.qml",
+  "settingsView": "Settings.qml",
+  "geometry": { "cw": 276, "ch": 138, "ew": 350, "eh": 230, "x": 640, "y": 440 },
+  "permissions": [],
+  "settingsSchema": []
+}

@@ -1,0 +1,20 @@
+{
+  "id": "timeblock",
+  "name": "Day Timeblocker",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󰔠",
+  "description": "Visual hourly schedule strip with a live current-time line and clickable focus slots.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 290, "ch": 196, "ew": 376, "eh": 310, "x": 660, "y": 240 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist daily timeblock schedule slots"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "startHour", "label": "Day Start Hour (0-18)", "type": "number", "min": 0, "max": 18, "fallback": 8 },
+    { "key": "endHour", "label": "Day End Hour (6-23)", "type": "number", "min": 6, "max": 23, "fallback": 20 }
+  ]
+}

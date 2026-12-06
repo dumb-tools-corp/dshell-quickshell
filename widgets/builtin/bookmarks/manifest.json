@@ -1,0 +1,19 @@
+{
+  "id": "bookmarks",
+  "name": "Quick Links",
+  "version": "1.0.0",
+  "category": "Utilities",
+  "icon": "󰌷",
+  "description": "Customizable one-click quick links to your favorite web apps, docs & tools.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 276, "ch": 172, "ew": 360, "eh": 256, "x": 1240, "y": 84 },
+  "permissions": [
+    {
+      "id": "open_url",
+      "reason": "Open bookmarked web links in your default browser"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "links", "label": "Links (Label|URL, comma-separated)", "type": "text", "fallback": "dsearch|http://127.0.0.1:17891, GitHub|https://github.com, Arch Wiki|https://wiki.archlinux.org, Hyprland|https://wiki.hypr.land, YouTube|https://youtube.com, ChatGPT|https://chatgpt.com" }
+  ]
+}

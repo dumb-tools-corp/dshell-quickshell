@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "worldday",
+  "name": "Timezone Overlap",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Time",
+  "icon": "󰖈",
+  "description": "24-hour visual workday overlap bar comparing Local, UTC, New York, London & Tokyo.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 300, "ch": 176, "ew": 396, "eh": 260 },
+  "geometry": { "cw": 300, "ch": 176, "ew": 396, "eh": 260, "x": 660, "y": 84 },
+  "permissions": []
+}

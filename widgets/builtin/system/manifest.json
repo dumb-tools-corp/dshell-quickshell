@@ -1,0 +1,16 @@
+{
+  "id": "system",
+  "name": "CPU & System",
+  "version": "1.0.0",
+  "category": "Core",
+  "icon": "󰍛",
+  "description": "Live CPU %, sparkline graph, per-core bars, temperature, RAM, disk & top processes.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 292, "ch": 158, "ew": 368, "eh": 344, "x": 36, "y": 232 },
+  "permissions": [
+    {
+      "id": "system.cpu",
+      "reason": "Read live CPU, per-core load, temperature, RAM, disk, uptime, and top processes"
+    }
+  ]
+}

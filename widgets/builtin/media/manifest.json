@@ -1,0 +1,16 @@
+{
+  "id": "media",
+  "name": "Media Player",
+  "version": "1.0.0",
+  "category": "Core",
+  "icon": "󰝚",
+  "description": "Now-playing album art, playback controls, progress bar & multi-player switch via MPRIS.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 292, "ch": 134, "ew": 360, "eh": 256, "x": 36, "y": 412 },
+  "permissions": [
+    {
+      "id": "system.media",
+      "reason": "Read active media track metadata and control MPRIS playback"
+    }
+  ]
+}

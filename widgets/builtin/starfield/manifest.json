@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "starfield",
+  "name": "Starfield Warp",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Creative",
+  "icon": "󰓎",
+  "description": "3D perspective starfield warp Canvas colored by your live wallpaper palette.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 276, "ch": 184, "ew": 372, "eh": 272 },
+  "geometry": { "cw": 276, "ch": 184, "ew": 372, "eh": 272, "x": 640, "y": 380 },
+  "permissions": [],
+  "settingsSchema": [
+    { "key": "speed", "label": "Warp Speed (1-10)", "type": "number", "min": 1, "max": 10, "fallback": 4 }
+  ]
+}

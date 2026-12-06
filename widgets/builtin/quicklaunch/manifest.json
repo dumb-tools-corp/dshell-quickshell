@@ -1,0 +1,16 @@
+{
+  "id": "quicklaunch",
+  "name": "Quick Dock",
+  "version": "1.0.0",
+  "category": "Utilities",
+  "icon": "󰀻",
+  "description": "Clean one-click launcher dock for Terminal, Browser, Files, Wallpapers, Lock & Snip.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 284, "ch": 138, "ew": 376, "eh": 214, "x": 640, "y": 450 },
+  "permissions": [
+    {
+      "id": "launch",
+      "reason": "Launch desktop applications and shell IPC actions from quick dock tiles"
+    }
+  ]
+}

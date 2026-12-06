@@ -1,0 +1,22 @@
+{
+  "id": "eisenhower",
+  "name": "Priority Matrix",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󰕰",
+  "description": "2×2 Eisenhower matrix (Do, Schedule, Delegate, Drop) with inline editing & check-off.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 300, "ch": 204, "ew": 400, "eh": 300, "x": 940, "y": 84 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist quadrant items and completion state"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "q0", "label": "Q1 · Do First", "type": "text", "fallback": "Ship critical fix" },
+    { "key": "q1", "label": "Q2 · Schedule", "type": "text", "fallback": "Deep design spec" },
+    { "key": "q2", "label": "Q3 · Delegate", "type": "text", "fallback": "Sync follow-up" },
+    { "key": "q3", "label": "Q4 · Drop", "type": "text", "fallback": "Low-value pings" }
+  ]
+}

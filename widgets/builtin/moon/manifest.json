@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "moon",
+  "name": "Moon Phase",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Time",
+  "icon": "󰖔",
+  "description": "Astronomical lunar phase Canvas renderer, illumination % & days to next Full Moon.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 256, "ch": 176, "ew": 332, "eh": 244 },
+  "geometry": { "cw": 256, "ch": 176, "ew": 332, "eh": 244, "x": 640, "y": 470 },
+  "permissions": []
+}

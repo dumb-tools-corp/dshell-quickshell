@@ -1,0 +1,19 @@
+{
+  "id": "tally",
+  "name": "Multi Counter",
+  "version": "1.0.0",
+  "category": "Utilities",
+  "icon": "󰐕",
+  "description": "Three persistent named tally counters with +/- buttons and one-tap reset.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 280, "ch": 176, "ew": 360, "eh": 256, "x": 940, "y": 400 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist tally counter values across sessions"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "names", "label": "3 Counter Names (comma-separated)", "type": "text", "fallback": "Coffees, Pull-ups, Bugs Fixed" }
+  ]
+}

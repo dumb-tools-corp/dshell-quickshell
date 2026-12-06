@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "worldclock",
+  "name": "World Clocks",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Time",
+  "icon": "󰥔",
+  "description": "DST-aware multi-timezone live clock strip with day/night glyphs and customizable cities.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 280, "ch": 168, "ew": 360, "eh": 274 },
+  "geometry": { "cw": 280, "ch": 168, "ew": 360, "eh": 274, "x": 350, "y": 84 },
+  "permissions": [],
+  "settingsSchema": [
+    { "key": "zones", "label": "Cities (City|IANA_Zone, comma-separated)", "type": "text", "fallback": "UTC|UTC, London|Europe/London, New York|America/New_York, Tokyo|Asia/Tokyo, Sydney|Australia/Sydney, San Fran|America/Los_Angeles" }
+  ]
+}

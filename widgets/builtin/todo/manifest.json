@@ -1,0 +1,16 @@
+{
+  "id": "todo",
+  "name": "Task Checklist",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󰄲",
+  "description": "Interactive persistent to-do checklist with completion progress bar.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 284, "ch": 210, "ew": 380, "eh": 340, "x": 940, "y": 84 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist checklist tasks and completion state"
+    }
+  ]
+}

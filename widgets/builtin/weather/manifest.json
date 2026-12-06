@@ -1,0 +1,26 @@
+{
+  "id": "weather",
+  "name": "Weather",
+  "version": "1.0.0",
+  "category": "Core",
+  "icon": "󰖐",
+  "description": "Live conditions, feels-like, humidity, wind speed, and 3-day forecast.",
+  "entry": "Widget.qml",
+  "settingsView": "Settings.qml",
+  "geometry": { "cw": 268, "ch": 132, "ew": 356, "eh": 268, "x": 350, "y": 84 },
+  "permissions": [
+    {
+      "id": "network",
+      "scope": ["wttr.in"],
+      "reason": "Fetch live weather conditions and 3-day forecast from wttr.in"
+    },
+    {
+      "id": "storage",
+      "reason": "Cache weather snapshots and persist city/unit preferences in SQLite"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "city", "label": "City / Location", "type": "text", "fallback": "" },
+    { "key": "units", "label": "Units", "type": "choice", "choices": ["c", "f"], "fallback": "c" }
+  ]
+}

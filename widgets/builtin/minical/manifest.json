@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "minical",
+  "name": "Mini Calendar",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Time",
+  "icon": "󰃭",
+  "description": "Compact interactive month calendar grid with month navigation and Today jump.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 268, "ch": 236, "ew": 332, "eh": 292 },
+  "geometry": { "cw": 268, "ch": 236, "ew": 332, "eh": 292, "x": 350, "y": 270 },
+  "permissions": []
+}

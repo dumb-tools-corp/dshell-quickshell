@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "pixelpad",
+  "name": "Pixel Art Pad",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Creative",
+  "icon": "󰏘",
+  "description": "Persistent 8×8 pixel canvas on your desktop — paint sprites with your theme colors.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 256, "ch": 266, "ew": 324, "eh": 332 },
+  "geometry": { "cw": 256, "ch": 266, "ew": 324, "eh": 332, "x": 350, "y": 380 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist your 8x8 pixel art canvas drawing"
+    }
+  ]
+}

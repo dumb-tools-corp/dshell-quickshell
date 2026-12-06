@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "stopwatch",
+  "name": "Stopwatch & Laps",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Time",
+  "icon": "󰔛",
+  "description": "Tenths-of-a-second stopwatch with Start, Pause, Lap splits, and Reset.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 264, "ch": 142, "ew": 332, "eh": 264 },
+  "geometry": { "cw": 264, "ch": 142, "ew": 332, "eh": 264, "x": 640, "y": 84 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist stopwatch elapsed time, running state, and lap splits"
+    }
+  ]
+}

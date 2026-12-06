@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "analog",
+  "name": "Analog Clock",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Time",
+  "icon": "󱑆",
+  "description": "Minimalist Swiss/Braun Canvas analog clock with customizable seconds hand & ticks.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 224, "ch": 228, "ew": 300, "eh": 304 },
+  "geometry": { "cw": 224, "ch": 228, "ew": 300, "eh": 304, "x": 940, "y": 270 },
+  "permissions": [],
+  "settingsSchema": [
+    { "key": "showSeconds", "label": "Show Seconds Hand", "type": "toggle", "fallback": true },
+    { "key": "showNumerals", "label": "Show Quarter Labels", "type": "toggle", "fallback": true }
+  ]
+}

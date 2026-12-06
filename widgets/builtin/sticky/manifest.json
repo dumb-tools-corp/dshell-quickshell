@@ -1,0 +1,27 @@
+{
+  "id": "sticky",
+  "name": "Sticky Note",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󰎞",
+  "description": "Color-tinted translucent desk sticky note that auto-saves every keystroke.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 248, "ch": 188, "ew": 340, "eh": 280, "x": 660, "y": 450 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Auto-save sticky note text across sessions"
+    },
+    {
+      "id": "clipboard",
+      "reason": "Copy sticky note text to clipboard from the widget header"
+    },
+    {
+      "id": "notifications",
+      "reason": "Confirm when sticky note text has been copied"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "tint", "label": "Note Tint", "type": "choice", "choices": ["Warning", "Primary", "Success", "Secondary", "Error"], "fallback": "Warning" }
+  ]
+}

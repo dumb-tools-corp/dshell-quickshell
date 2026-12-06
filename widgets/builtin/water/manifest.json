@@ -1,0 +1,20 @@
+{
+  "id": "water",
+  "name": "Hydration",
+  "version": "1.0.0",
+  "category": "Wellness",
+  "icon": "󰖌",
+  "description": "Daily water intake tracker (8 glasses goal) with animated fill meter and daily auto-reset.",
+  "entry": "Widget.qml",
+  "settingsView": "Settings.qml",
+  "geometry": { "cw": 252, "ch": 156, "ew": 320, "eh": 230, "x": 1240, "y": 486 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist daily water intake count"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "goal", "label": "Daily Goal (glasses)", "type": "number", "min": 1, "max": 20, "fallback": 8 }
+  ]
+}

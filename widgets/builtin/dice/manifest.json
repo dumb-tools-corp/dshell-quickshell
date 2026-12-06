@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "dice",
+  "name": "Dice & Coin",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Wellness",
+  "icon": "󰇊",
+  "description": "Instant d4, d6, d8, d12, d20, d100 roller and coin flip with recent roll history.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 272, "ch": 154, "ew": 356, "eh": 244 },
+  "geometry": { "cw": 272, "ch": 154, "ew": 356, "eh": 244, "x": 660, "y": 620 },
+  "permissions": []
+}

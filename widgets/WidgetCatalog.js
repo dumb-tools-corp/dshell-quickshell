@@ -1,9 +1,9 @@
 .pragma library
 
-// Complete catalog of all 81 built-in Quickshell desktop widgets.
+// Complete catalog of all 43 built-in Quickshell desktop widgets.
 var CATEGORIES = [
-    "All", "Active", "Core", "Productivity", "System",
-    "Dev", "Time", "Utilities", "Wellness", "Creative"
+    "All", "Active", "Core", "Productivity",
+    "Time", "Utilities", "Wellness", "Creative"
 ];
 
 var FOLDER_ICONS = [
@@ -77,11 +77,8 @@ function resolveFolderColor(colorKey) {
 
 var WIDGETS = [
     // =========================================================================
-    // CORE (4)
+    // CORE (3)
     // =========================================================================
-    { id: "clock",        name: "Time & Schedule",   category: "Core",         icon: "󰥔", file: "ClockWidget.qml",
-      desc: "Scalable digital clock, ISO week badge, and upcoming dsearch calendar events.",
-      cw: 292, ch: 132, ew: 344, eh: 276, x: 36,  y: 84,  defOn: true },
     { id: "system",       name: "CPU & System",      category: "Core",         icon: "󰍛", file: "SystemWidget.qml",
       desc: "Live CPU %, sparkline graph, per-core bars, temperature, RAM, disk & top processes.",
       cw: 292, ch: 158, ew: 368, eh: 344, x: 36,  y: 232, defOn: true },
@@ -176,115 +173,6 @@ var WIDGETS = [
       ] },
 
     // =========================================================================
-    // SYSTEM & HARDWARE (13)
-    // =========================================================================
-    { id: "battery",      name: "Power & Battery",   category: "System",       icon: "󰁹", file: "BatteryWidget.qml",
-      desc: "Live charge level, wattage draw, status, and one-click power profile switcher.",
-      cw: 268, ch: 142, ew: 344, eh: 240, x: 36,  y: 564, defOn: false },
-    { id: "network",      name: "Network Speed",     category: "System",       icon: "󰛳", file: "NetworkSpeedWidget.qml",
-      desc: "Real-time RX/TX bandwidth monitor from /proc/net/dev with dual-line sparkline.",
-      cw: 280, ch: 146, ew: 364, eh: 256, x: 350, y: 540, defOn: false },
-    { id: "storage",      name: "Storage Volumes",   category: "System",       icon: "󰋊", file: "StorageWidget.qml",
-      desc: "Mounted filesystem capacities with clean usage bars and free-space alerts.",
-      cw: 290, ch: 164, ew: 380, eh: 286, x: 640, y: 540, defOn: false },
-    { id: "gpu",          name: "GPU & Thermals",    category: "System",       icon: "󰢮", file: "GpuWidget.qml",
-      desc: "Thermal zones, hwmon temperatures, fan RPM, and DRM GPU busy/frequency stats.",
-      cw: 276, ch: 152, ew: 360, eh: 272, x: 940, y: 540, defOn: false },
-    { id: "audio",        name: "Volume & Output",   category: "System",       icon: "󰕾", file: "AudioWidget.qml",
-      desc: "Live PipeWire output volume slider, mute toggle, and quick step buttons.",
-      cw: 272, ch: 136, ew: 348, eh: 214, x: 350, y: 390, defOn: false },
-    { id: "ram",          name: "Memory & Swap",     category: "System",       icon: "󰘚", file: "RamWidget.qml",
-      desc: "Live RAM & Swap donut ring from /proc/meminfo with Used, Cached & Free breakdown.",
-      cw: 272, ch: 164, ew: 356, eh: 244, x: 350, y: 200, defOn: false },
-    { id: "uptime",       name: "System Uptime",     category: "System",       icon: "󰌢", file: "UptimeWidget.qml",
-      desc: "Live uptime, Linux kernel version, Arch package count, and 1/5/15m load averages.",
-      cw: 276, ch: 156, ew: 360, eh: 232, x: 640, y: 200, defOn: false },
-    { id: "pacman",       name: "Arch Updates",      category: "System",       icon: "󰣇", file: "PacmanWidget.qml",
-      desc: "Pending Arch package update counter via checkupdates with one-click terminal upgrade.",
-      cw: 268, ch: 152, ew: 360, eh: 260, x: 940, y: 200, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "intervalMin", label: "Check Interval (mins)", type: "number", min: 5, max: 360, fallback: 30 }
-      ] },
-    { id: "bluetooth",    name: "Bluetooth Hub",     category: "System",       icon: "󰂯", file: "BluetoothWidget.qml",
-      desc: "Live desktop Bluetooth toggle and connected devices with battery levels.",
-      cw: 276, ch: 164, ew: 356, eh: 256, x: 350, y: 380, defOn: false },
-    { id: "wifiinfo",     name: "Wi-Fi & IP Card",   category: "System",       icon: "󰤨", file: "WifiInfoWidget.qml",
-      desc: "Active SSID, signal bars, LAN IPv4 address, interface name & one-click IP copy.",
-      cw: 276, ch: 148, ew: 356, eh: 224, x: 640, y: 380, defOn: false },
-    { id: "diskio",       name: "Disk I/O Pulse",    category: "System",       icon: "󰋊", file: "DiskIoWidget.qml",
-      desc: "Real-time disk read/write MB/s sparkline parsed live from /proc/diskstats.",
-      cw: 280, ch: 150, ew: 364, eh: 244, x: 940, y: 380, defOn: false },
-    { id: "topprocs",     name: "Process Radar",     category: "System",       icon: "󰨇", file: "TopProcsWidget.qml",
-      desc: "Live top running processes with toggleable CPU% or RAM% sorting.",
-      cw: 296, ch: 186, ew: 388, eh: 286, x: 350, y: 550, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "sortBy", label: "Sort By", type: "choice", choices: ["CPU", "RAM"], fallback: "CPU" }
-      ] },
-    { id: "ping",         name: "Latency Monitor",   category: "System",       icon: "󰀂", file: "PingWidget.qml",
-      desc: "Live ICMP latency readout & sparkline to 1.1.1.1 or any custom server.",
-      cw: 272, ch: 152, ew: 360, eh: 236, x: 660, y: 550, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "host",        label: "Target Host",    type: "text",   fallback: "1.1.1.1" },
-          { key: "intervalSec", label: "Interval (sec)", type: "number", min: 2, max: 60, fallback: 5 }
-      ] },
-
-    // =========================================================================
-    // DEV & ENGINEERING (13)
-    // =========================================================================
-    { id: "git",          name: "Git Repo Pulse",    category: "Dev",          icon: "󰊢", file: "GitWidget.qml",
-      desc: "Branch, dirty/staged counts, and recent commits for your active repository.",
-      cw: 296, ch: 158, ew: 400, eh: 300, x: 730, y: 84,  defOn: false, hasSettings: true },
-    { id: "dsearch",      name: "dsearch Indexer",   category: "Dev",          icon: "󰍉", file: "DsearchWidget.qml",
-      desc: "Live dsearch daemon health, OCR/embedding queue counts, and pause/resume toggle.",
-      cw: 286, ch: 152, ew: 368, eh: 256, x: 730, y: 260, defOn: false },
-    { id: "services",     name: "Systemd Services",  category: "Dev",          icon: "󰒋", file: "ServicesWidget.qml",
-      desc: "Live health monitor for key user & system daemons with one-click restart.",
-      cw: 284, ch: 184, ew: 364, eh: 296, x: 730, y: 430, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "units", label: "Units (prefix user: for user units)", type: "text", fallback: "user:dsearch-daemon, user:dsearch-serve, user:pipewire, NetworkManager, bluetooth" }
-      ] },
-    { id: "workspaces",   name: "Hyprland Overview", category: "Dev",          icon: "󰖲", file: "WorkspacesWidget.qml",
-      desc: "Interactive Hyprland workspace grid with active window readout and click-to-jump.",
-      cw: 284, ch: 148, ew: 372, eh: 244, x: 1030, y: 84, defOn: false },
-    { id: "clipboard",    name: "Clipboard History", category: "Dev",          icon: "󰅌", file: "ClipboardWidget.qml",
-      desc: "Recent cliphist entries with one-click re-copy and instant refresh.",
-      cw: 296, ch: 184, ew: 396, eh: 310, x: 1030, y: 250, defOn: false },
-    { id: "ports",        name: "Listening Ports",   category: "Dev",          icon: "󰛶", file: "PortsWidget.qml",
-      desc: "Live local TCP listening dev servers via ss with click-to-open in browser.",
-      cw: 292, ch: 180, ew: 388, eh: 290, x: 350, y: 84,  defOn: false },
-    { id: "docker",       name: "Containers",        category: "Dev",          icon: "󰡨", file: "DockerWidget.qml",
-      desc: "Live Docker or Podman containers with running state & quick start/stop controls.",
-      cw: 292, ch: 176, ew: 388, eh: 286, x: 660, y: 84,  defOn: false },
-    { id: "tokengen",     name: "UUID & Token Gen",  category: "Dev",          icon: "󰌋", file: "TokenGenWidget.qml",
-      desc: "One-click generator for UUID v4, Hex secret, Base64url token, and Crockford ULID.",
-      cw: 292, ch: 168, ew: 380, eh: 244, x: 960, y: 84,  defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "length", label: "Token Length (8-64)", type: "number", min: 8, max: 64, fallback: 24 }
-      ] },
-    { id: "httpcheck",    name: "Endpoint Health",   category: "Dev",          icon: "󰖟", file: "HttpCheckWidget.qml",
-      desc: "Live HTTP status code & response time monitor for your APIs and websites.",
-      cw: 296, ch: 176, ew: 396, eh: 276, x: 350, y: 280, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "urls",        label: "URLs (comma-separated)", type: "text",   fallback: "https://github.com, https://archlinux.org, https://1.1.1.1" },
-          { key: "intervalSec", label: "Check Interval (sec)",   type: "number", min: 10, max: 600, fallback: 60 }
-      ] },
-    { id: "baseconv",     name: "Bit & Base Calc",   category: "Dev",          icon: "󰘦", file: "BaseConvWidget.qml",
-      desc: "Interactive 8-bit toggle strip with instant DEC, HEX, OCT & BIN conversion.",
-      cw: 296, ch: 174, ew: 384, eh: 248, x: 660, y: 280, defOn: false },
-    { id: "github",       name: "GitHub Pulse",      category: "Dev",          icon: "󰊤", file: "GithubWidget.qml",
-      desc: "Live public GitHub profile stats (repos, followers & latest repositories).",
-      cw: 296, ch: 176, ew: 392, eh: 286, x: 960, y: 280, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "username", label: "GitHub Username", type: "text", fallback: "" }
-      ] },
-    { id: "epoch",        name: "Unix Epoch Clock",  category: "Dev",          icon: "󰔟", file: "EpochWidget.qml",
-      desc: "Live Unix seconds, milliseconds & ISO-8601 UTC timestamp with one-click copy.",
-      cw: 280, ch: 146, ew: 360, eh: 214, x: 350, y: 470, defOn: false },
-    { id: "tmux",         name: "Tmux Sessions",     category: "Dev",          icon: "", file: "TmuxWidget.qml",
-      desc: "Live tmux session viewer with window counts and one-click terminal attach.",
-      cw: 280, ch: 164, ew: 364, eh: 260, x: 660, y: 470, defOn: false },
-
-    // =========================================================================
     // TIME & ASTRONOMY (11)
     // =========================================================================
     { id: "worldclock",   name: "World Clocks",      category: "Time",         icon: "󰥔", file: "WorldClockWidget.qml",
@@ -341,53 +229,16 @@ var WIDGETS = [
       cw: 300, ch: 176, ew: 396, eh: 260, x: 660, y: 84,  defOn: false },
 
     // =========================================================================
-    // UTILITIES (13)
+    // UTILITIES (3)
     // =========================================================================
-    { id: "calculator",   name: "Quick Calculator",  category: "Utilities",    icon: "󰪚", file: "CalculatorWidget.qml",
-      desc: "Tactile desktop keypad calculator with instant expression evaluation & history.",
-      cw: 256, ch: 268, ew: 320, eh: 350, x: 940, y: 270, defOn: false },
-    { id: "palette",      name: "Theme Palette",     category: "Utilities",    icon: "󰏘", file: "PaletteWidget.qml",
-      desc: "Live wallpaper-derived palette swatches — click any color to copy hex, or toggle Dark/Light.",
-      cw: 286, ch: 154, ew: 380, eh: 246, x: 350, y: 450, defOn: false },
     { id: "quicklaunch",  name: "Quick Dock",        category: "Utilities",    icon: "󰀻", file: "QuickLaunchWidget.qml",
       desc: "Clean one-click launcher dock for Terminal, Browser, Files, Wallpapers, Lock & Snip.",
       cw: 284, ch: 138, ew: 376, eh: 214, x: 640, y: 450, defOn: false },
-    { id: "brightness",   name: "Display & Awake",   category: "Utilities",    icon: "󰃠", file: "BrightnessWidget.qml",
-      desc: "Screen brightness bar with 25/50/75/100% presets and inline Caffeine toggle.",
-      cw: 272, ch: 142, ew: 348, eh: 210, x: 940, y: 450, defOn: false },
     { id: "bookmarks",    name: "Quick Links",       category: "Utilities",    icon: "󰌷", file: "BookmarksWidget.qml",
       desc: "Customizable one-click quick links to your favorite web apps, docs & tools.",
       cw: 276, ch: 172, ew: 360, eh: 256, x: 1240, y: 84, defOn: false, hasSettings: true,
       settingsSchema: [
           { key: "links", label: "Links (Label|URL, comma-separated)", type: "text", fallback: "dsearch|http://127.0.0.1:17891, GitHub|https://github.com, Arch Wiki|https://wiki.archlinux.org, Hyprland|https://wiki.hypr.land, YouTube|https://youtube.com, ChatGPT|https://chatgpt.com" }
-      ] },
-    { id: "unitconv",     name: "Unit Converter",    category: "Utilities",    icon: "󰑡", file: "UnitConvWidget.qml",
-      desc: "Instant desktop converter for Temperature, Length, Weight & Data sizes.",
-      cw: 280, ch: 176, ew: 364, eh: 252, x: 350, y: 200, defOn: false },
-    { id: "colormixer",   name: "Color & Contrast",  category: "Utilities",    icon: "󰌁", file: "ColorMixerWidget.qml",
-      desc: "Interactive RGB color mixer with live Hex/RGB copy & WCAG contrast ratio checker.",
-      cw: 284, ch: 196, ew: 368, eh: 276, x: 640, y: 200, defOn: false },
-    { id: "passgen",      name: "Password Forge",    category: "Utilities",    icon: "󰌆", file: "PassGenWidget.qml",
-      desc: "Random password generator with strength bar, customizable length & instant copy.",
-      cw: 288, ch: 166, ew: 368, eh: 236, x: 940, y: 200, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "length",  label: "Password Length (8-48)", type: "number", min: 8, max: 48, fallback: 18 },
-          { key: "symbols", label: "Include Symbols",        type: "toggle", fallback: true }
-      ] },
-    { id: "morse",        name: "Morse Signal Lamp", category: "Utilities",    icon: "󰐻", file: "MorseWidget.qml",
-      desc: "Translate text to Morse code and flash it live with an animated desktop beacon.",
-      cw: 284, ch: 174, ew: 372, eh: 248, x: 350, y: 400, defOn: false },
-    { id: "crypto",       name: "Crypto Ticker",     category: "Utilities",    icon: "󰠓", file: "CryptoWidget.qml",
-      desc: "Live USD prices & 24h % change for BTC, ETH, SOL (or custom CoinGecko IDs).",
-      cw: 284, ch: 168, ew: 368, eh: 260, x: 640, y: 400, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "coins", label: "CoinGecko IDs (comma-separated)", type: "text", fallback: "bitcoin, ethereum, solana" }
-      ] },
-    { id: "stocks",       name: "Stocks Watchlist",  category: "Utilities",    icon: "󰄪", file: "StocksWidget.qml",
-      desc: "Live stock quotes, daily % change, and 5-day sparklines for customizable tickers.",
-      cw: 215, ch: 112, ew: 380, eh: 280, x: 640, y: 400, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "symbols", label: "Ticker Symbols (comma-separated)", type: "text", fallback: "AAPL, NVDA, MSFT, TSLA, SPY" }
       ] },
     { id: "tally",        name: "Multi Counter",     category: "Utilities",    icon: "󰐕", file: "TallyWidget.qml",
       desc: "Three persistent named tally counters with +/- buttons and one-tap reset.",
@@ -395,12 +246,9 @@ var WIDGETS = [
       settingsSchema: [
           { key: "names", label: "3 Counter Names (comma-separated)", type: "text", fallback: "Coffees, Pull-ups, Bugs Fixed" }
       ] },
-    { id: "displayinfo",  name: "Screen & Hypr Spec",category: "Utilities",    icon: "󰍹", file: "DisplayInfoWidget.qml",
-      desc: "Live monitor resolution, refresh rate, scale, aspect ratio & active workspace.",
-      cw: 276, ch: 156, ew: 356, eh: 236, x: 350, y: 580, defOn: false },
 
     // =========================================================================
-    // WELLNESS (8)
+    // WELLNESS (7)
     // =========================================================================
     { id: "breathe",      name: "Box Breathing",     category: "Wellness",     icon: "󰌪", file: "BreatheWidget.qml",
       desc: "Guided 4-4-4-4 box breathing ring animation with phase cue and cycle counter.",
@@ -414,9 +262,6 @@ var WIDGETS = [
     { id: "dice",         name: "Dice & Coin",       category: "Wellness",     icon: "󰇊", file: "DiceWidget.qml",
       desc: "Instant d4, d6, d8, d12, d20, d100 roller and coin flip with recent roll history.",
       cw: 272, ch: 154, ew: 356, eh: 244, x: 660, y: 620, defOn: false },
-    { id: "hackernews",   name: "Hacker News",       category: "Wellness",     icon: "󰎕", file: "HackerNewsWidget.qml",
-      desc: "Live front-page Hacker News stories via Algolia JSON API; click any headline to read.",
-      cw: 316, ch: 210, ew: 430, eh: 356, x: 960, y: 620, defOn: false },
     { id: "mood",         name: "Mood Journal",      category: "Wellness",     icon: "󰞅", file: "MoodWidget.qml",
       desc: "Daily 5-level mood check-in with a persistent 14-day color-coded history strip.",
       cw: 280, ch: 162, ew: 364, eh: 236, x: 350, y: 200, defOn: false },

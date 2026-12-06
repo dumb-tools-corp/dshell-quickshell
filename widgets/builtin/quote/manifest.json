@@ -1,0 +1,20 @@
+{
+  "id": "quote",
+  "name": "Daily Quote",
+  "version": "1.0.0",
+  "category": "Wellness",
+  "icon": "󰝗",
+  "description": "Curated offline engineering, craft & philosophy quotes with shuffle and copy.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 296, "ch": 154, "ew": 390, "eh": 232, "x": 350, "y": 620 },
+  "permissions": [
+    {
+      "id": "clipboard",
+      "reason": "Copy the displayed quote to clipboard"
+    },
+    {
+      "id": "notifications",
+      "reason": "Confirm when a quote has been copied"
+    }
+  ]
+}

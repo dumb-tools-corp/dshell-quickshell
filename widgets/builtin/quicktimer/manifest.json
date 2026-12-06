@@ -1,0 +1,23 @@
+{
+  "id": "quicktimer",
+  "name": "Quick Timers",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󱎫",
+  "description": "One-tap preset timers (3m, 5m, 10m, 15m, 30m, 45m) with progress bar & desktop alert.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 268, "ch": 176, "ew": 344, "eh": 246, "x": 350, "y": 84 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist active countdown timer state across restarts"
+    },
+    {
+      "id": "notifications",
+      "reason": "Send a desktop alert when a quick timer finishes"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "presets", "label": "Presets (mins, comma-separated)", "type": "text", "fallback": "3, 5, 10, 15, 30, 45" }
+  ]
+}

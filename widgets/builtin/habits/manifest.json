@@ -1,0 +1,20 @@
+{
+  "id": "habits",
+  "name": "Daily Habits",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󰔚",
+  "description": "Track daily streaks across core habits with 7-day dot matrix and one-click toggles.",
+  "entry": "Widget.qml",
+  "settingsView": "Settings.qml",
+  "geometry": { "cw": 292, "ch": 186, "ew": 390, "eh": 280, "x": 940, "y": 310 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist daily habit completion history and streaks"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "names", "label": "Habit Names (comma-separated, up to 6)", "type": "text", "fallback": "Hydrate, Deep Work, Read, Exercise, Stretch" }
+  ]
+}

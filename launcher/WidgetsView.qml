@@ -12,14 +12,46 @@ Item {
 
     property string searchQuery: ""
     property string activeCategory: "All"
-    // Non-empty when editing settings for a widget id (e.g. "weather")
+    // Non-empty when editing settings / permissions for a widget id (e.g. "weather")
     property string editingTarget: ""
+    property string editorTab: "settings" // "settings" | "permissions"
+    property bool confirmUninstall: false
+    property string confirmCardUninstallId: ""
+
+    Component.onCompleted: WidgetRegistry.refresh()
+
+    Timer {
+        id: cardUninstallResetTimer
+        interval: 3500
+        repeat: false
+        onTriggered: view.confirmCardUninstallId = ""
+    }
+
+    function uninstallExternalWidget(wid, purgeFiles) {
+        const id = String(wid || "").trim();
+        if (!id) return;
+        const cur = Config.getWidgetConfig(id);
+        if (cur && cur.enabled) {
+            Config.updateWidget(id, { enabled: false });
+        }
+        view.confirmCardUninstallId = "";
+        view.confirmUninstall = false;
+        if (view.editingTarget === id) view.closeEditor();
+        WidgetRegistry.removeWidget(id, !!purgeFiles);
+    }
 
     readonly property bool isEditing: editingTarget.length > 0
-    readonly property var editingMeta: editingTarget.length > 0 ? Catalog.byId(editingTarget) : null
+    readonly property var editingMeta: {
+        const _r = WidgetRegistry.revision;
+        return editingTarget.length > 0 ? WidgetRegistry.byId(editingTarget) : null;
+    }
     readonly property var editingSchema: (editingMeta && Array.isArray(editingMeta.settingsSchema)) ? editingMeta.settingsSchema : []
+    readonly property string editingCustomSettingsUrl: (editingMeta && editingMeta.settingsUrl) ? String(editingMeta.settingsUrl) : ""
+    readonly property bool editingIsPackage: !!(editingMeta && editingMeta.sourceUrl && String(editingMeta.sourceUrl).length > 0)
+    readonly property bool editingHasSettingsForm: editingCustomSettingsUrl.length > 0 || editingSchema.length > 0
     property var schemaDraft: ({})
-    property string _pickerTarget: "" // "gitRepo"
+    property string _pickerTarget: "" // "schema:<key>"
+
 
     // Right-click options menu state (matches Launcher's options menu across all modes)
     property bool ctxOpen: false
@@ -122,27 +154,6 @@ Item {
         return false;
     }
 
-    // Pomodoro toggle draft state
-    property bool pAutoBreak: false
-    property bool pAutoFocus: false
-
-    function savePomodoroSettings(notifyUser) {
-        const cfg = {
-            focus: Math.max(1, Math.min(180, parseInt(pFocusIn.text) || 25)),
-            shortBreak: Math.max(1, Math.min(60, parseInt(pShortIn.text) || 5)),
-            longBreak: Math.max(1, Math.min(90, parseInt(pLongIn.text) || 15)),
-            longBreakInterval: Math.max(1, Math.min(12, parseInt(pLongEveryIn.text) || 4)),
-            autoStartBreak: !!view.pAutoBreak,
-            autoStartFocus: !!view.pAutoFocus
-        };
-        pFocusIn.text = String(cfg.focus);
-        pShortIn.text = String(cfg.shortBreak);
-        pLongIn.text = String(cfg.longBreak);
-        pLongEveryIn.text = String(cfg.longBreakInterval);
-        Config.setWidgetData("pomodoro_cfg", cfg);
-        if (notifyUser) Notify.status("Pomodoro settings saved");
-    }
-
     function openWidgetContext(meta) {
         if (!meta) return;
         const cfg = view.widgetState(meta.id);
@@ -179,7 +190,22 @@ Item {
         if (meta.hasSettings) {
             acts.push({
                 label: "Settings…",
-                run: () => view.openWidgetSettings(meta.id)
+                run: () => view.openWidgetSettings(meta.id, "settings")
+            });
+        }
+        acts.push({
+            label: "Permissions & Info…",
+            run: () => view.openWidgetSettings(meta.id, "permissions")
+        });
+        if (meta.source !== "builtin") {
+            acts.push({
+                label: "Review Permissions Prompt",
+                run: () => WidgetRegistry.requestReview(meta.id)
+            });
+            acts.push({
+                label: "Uninstall Widget",
+                danger: true,
+                run: () => view.uninstallExternalWidget(meta.id, true)
             });
         }
         view.ctxTitle = meta.name;
@@ -211,16 +237,47 @@ Item {
                     const obj = JSON.parse(String(text || "{}"));
                     const paths = Array.isArray(obj.paths) ? obj.paths : [];
                     if (paths.length === 0) return;
-                    if (view._pickerTarget === "gitRepo") {
+                    if (view._pickerTarget === "installWidget") {
+                        const chosen = String(paths[0] || "").trim();
+                        if (chosen.length > 0 && !installWidgetProc.running) {
+                            installWidgetProc.command = [Config.helperBin, "widget", "register", chosen, "--no-notify"];
+                            installWidgetProc.running = true;
+                        }
+                    } else if (view._pickerTarget.indexOf("schema:") === 0) {
+                        const skey = view._pickerTarget.slice(7);
                         const chosen = Config.tildePath(String(paths[0]));
-                        gitRepoIn.text = chosen;
-                        Config.setWidgetData("git_repo", chosen);
-                        Notify.status("Git repo path updated");
+                        view.updateSchemaField(skey, chosen, true);
                     }
                 } catch (e) {}
             }
         }
         onExited: ShellState.nativePickerActive = false
+    }
+
+    Process {
+        id: installWidgetProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const obj = JSON.parse(String(text || "{}"));
+                    if (obj && obj.ok && obj.widget) {
+                        const wid = String(obj.widget.id || "");
+                        const wname = String(obj.widget.name || wid || "Widget");
+                        WidgetRegistry.refresh();
+                        view.activeCategory = "External";
+                        Notify.status("Installed widget: " + wname);
+                        if (wid && (obj.widget.status === "pending" || obj.widget.status === "needs_review")) {
+                            WidgetRegistry.requestReview(wid);
+                        }
+                    } else {
+                        const err = (obj && obj.error) ? String(obj.error) : "Invalid widget package (missing manifest.json)";
+                        Notify.status("Install failed: " + err);
+                    }
+                } catch (e) {
+                    Notify.status("Install failed: invalid manifest or package directory");
+                }
+            }
+        }
     }
 
     Component.onDestruction: {
@@ -246,7 +303,11 @@ Item {
             }
         }
         schemaDraft = clean;
-        Config.setWidgetData(editingTarget + "_cfg", clean);
+        if (editingMeta && editingMeta.sourceUrl && String(editingMeta.sourceUrl).length > 0) {
+            WidgetRegistry.saveExternalSettings(editingTarget, clean);
+        } else {
+            Config.setWidgetData(editingTarget + "_cfg", clean);
+        }
         if (notifyUser) Notify.status((editingMeta ? editingMeta.name : "Widget") + " settings saved");
     }
 
@@ -259,58 +320,46 @@ Item {
 
     readonly property int activeWidgetCount: {
         const _rev = Config.desktopLayoutRevision;
+        const _wrev = WidgetRegistry.revision;
         let c = 0;
-        for (let i = 0; i < Catalog.WIDGETS.length; i++) {
-            if (Config.getWidgetConfig(Catalog.WIDGETS[i].id).enabled) c++;
+        const list = WidgetRegistry.approvedWidgets;
+        for (let i = 0; i < list.length; i++) {
+            if (Config.getWidgetConfig(list[i].id).enabled) c++;
         }
         return c;
     }
 
     function closeEditor() {
         editingTarget = "";
+        confirmUninstall = false;
     }
 
-    function openWidgetSettings(id) {
+    function openWidgetSettings(id, initialTab) {
         editingTarget = id;
+        confirmUninstall = false;
         populateEditorFields(id);
+        const meta = WidgetRegistry.byId(id);
+        const hasSettingsForm = !!(meta && ((meta.settingsUrl && meta.settingsUrl.length > 0)
+            || (Array.isArray(meta.settingsSchema) && meta.settingsSchema.length > 0)));
+        if (initialTab === "permissions") editorTab = "permissions";
+        else if (initialTab === "settings") editorTab = hasSettingsForm ? "settings" : "permissions";
+        else editorTab = hasSettingsForm ? "settings" : "permissions";
     }
 
     function populateEditorFields(target) {
-        if (target === "weather") {
-            wCityIn.text = String(Config.desktopWeatherCity || "");
-        } else if (target === "pomodoro") {
-            const p = Config.getWidgetData("pomodoro_cfg", { focus: 25, shortBreak: 5, longBreak: 15, longBreakInterval: 4, autoStartBreak: false, autoStartFocus: false });
-            pFocusIn.text = String(p.focus || 25);
-            pShortIn.text = String(p.shortBreak || 5);
-            pLongIn.text = String(p.longBreak || 15);
-            pLongEveryIn.text = String(p.longBreakInterval || 4);
-            view.pAutoBreak = !!p.autoStartBreak;
-            view.pAutoFocus = !!p.autoStartFocus;
-        } else if (target === "habits") {
-            const h = Config.getWidgetData("habits_names", ["Hydrate", "Deep Work", "Read", "Exercise", "Stretch"]);
-            habitsIn.text = Array.isArray(h) ? h.join(", ") : "Hydrate, Deep Work, Read, Exercise, Stretch";
-        } else if (target === "countdown") {
-            const yr = new Date().getFullYear() + 1;
-            const c = Config.getWidgetData("countdown", { label: "New Year " + yr, targetIso: yr + "-01-01" });
-            cdLabelIn.text = String(c.label || "");
-            cdDateIn.text = String(c.targetIso || "");
-        } else if (target === "git") {
-            gitRepoIn.text = String(Config.getWidgetData("git_repo", ""));
-        } else if (target === "water") {
-            waterGoalIn.text = String(Config.getWidgetData("water_goal", 8));
-        } else {
-            const meta = Catalog.byId(target);
-            if (meta && Array.isArray(meta.settingsSchema)) {
-                const saved = Config.getWidgetData(target + "_cfg", {});
-                const draft = {};
-                for (let i = 0; i < meta.settingsSchema.length; i++) {
-                    const fld = meta.settingsSchema[i];
-                    draft[fld.key] = (saved && typeof saved === "object" && saved.hasOwnProperty(fld.key))
-                                     ? saved[fld.key]
-                                     : fld.fallback;
-                }
-                schemaDraft = draft;
+        const meta = WidgetRegistry.byId(target);
+        if (meta && Array.isArray(meta.settingsSchema)) {
+            const saved = (meta.sourceUrl && String(meta.sourceUrl).length > 0)
+                ? WidgetRegistry.getExternalSettings(target)
+                : Config.getWidgetData(target + "_cfg", {});
+            const draft = {};
+            for (let i = 0; i < meta.settingsSchema.length; i++) {
+                const fld = meta.settingsSchema[i];
+                draft[fld.key] = (saved && typeof saved === "object" && saved.hasOwnProperty(fld.key))
+                                 ? saved[fld.key]
+                                 : fld.fallback;
             }
+            schemaDraft = draft;
         }
     }
 
@@ -323,23 +372,31 @@ Item {
         if (cat === "Active") {
             return view.activeWidgetCount > 0 ? ("Active (" + view.activeWidgetCount + ")") : "Active";
         }
+        if (cat === "External") {
+            const n = WidgetRegistry.approvedExternalWidgets.length;
+            return n > 0 ? ("External (" + n + ")") : "External";
+        }
         return cat;
     }
 
     readonly property var filteredWidgets: {
         const _rev = Config.desktopLayoutRevision;
+        const _wrev = WidgetRegistry.revision;
         const q = searchQuery.trim().toLowerCase();
         const cat = activeCategory;
         const out = [];
-        for (let i = 0; i < Catalog.WIDGETS.length; i++) {
-            const w = Catalog.WIDGETS[i];
+        const list = WidgetRegistry.approvedWidgets;
+        for (let i = 0; i < list.length; i++) {
+            const w = list[i];
             if (cat === "Active") {
                 if (!Config.getWidgetConfig(w.id).enabled) continue;
+            } else if (cat === "External") {
+                if (w.source === "builtin") continue;
             } else if (cat !== "All" && w.category !== cat) {
                 continue;
             }
             if (q.length > 0) {
-                const hay = (w.name + " " + w.category + " " + w.desc + " " + w.id).toLowerCase();
+                const hay = (w.name + " " + w.category + " " + w.desc + " " + w.id + " " + w.source).toLowerCase();
                 if (hay.indexOf(q) < 0) continue;
             }
             out.push(w);
@@ -371,7 +428,7 @@ Item {
                     spacing: 2
 
                     Repeater {
-                        model: Catalog.CATEGORIES
+                        model: WidgetRegistry.categories
                         delegate: Rectangle {
                             id: cPill
                             required property string modelData
@@ -405,6 +462,198 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: view.activeCategory = cPill.modelData
+                            }
+                        }
+                    }
+                }
+            }
+
+            // One-click Install External Widget from any folder containing manifest.json
+            Rectangle {
+                implicitWidth: installRow.implicitWidth + 14
+                implicitHeight: 26
+                radius: Config.cornerRadius
+                color: installM.containsMouse ? Theme.alpha(Theme.primary, 0.22) : Theme.alpha(Theme.primary, 0.12)
+                border.width: 1
+                border.color: installM.containsMouse ? Theme.primary : Theme.alpha(Theme.primary, 0.45)
+                Accessible.role: Accessible.Button
+                Accessible.name: "Install external widget from folder"
+
+                Row {
+                    id: installRow
+                    anchors.centerIn: parent
+                    spacing: 5
+                    Text {
+                        text: "󰐕"
+                        color: Theme.primary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.bold: true
+                    }
+                    Text {
+                        text: installWidgetProc.running ? "Installing…" : "Install"
+                        color: Theme.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.bold: true
+                    }
+                }
+
+                MouseArea {
+                    id: installM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: view.openNativeFolderPicker(
+                        "installWidget",
+                        "Select Widget Package Folder (manifest.json)",
+                        "Install",
+                        true,
+                        Config.homeDir + "/.local/share/quickshell/widgets"
+                    )
+                }
+            }
+
+            // Scan ~/.local/share/quickshell/widgets for newly dropped or updated packages
+            Rectangle {
+                implicitWidth: scanRow.implicitWidth + 14
+                implicitHeight: 26
+                radius: Config.cornerRadius
+                color: scanM.containsMouse ? Theme.alpha(Theme.primary, 0.16) : Theme.surface
+                border.width: 1
+                border.color: scanM.containsMouse ? Theme.primary : Theme.outline_variant
+                Accessible.role: Accessible.Button
+                Accessible.name: "Scan external widget packages"
+
+                Row {
+                    id: scanRow
+                    anchors.centerIn: parent
+                    spacing: 5
+                    Text {
+                        text: "󰑐"
+                        color: Theme.primary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                    }
+                    Text {
+                        text: WidgetRegistry.busy ? "Scanning…" : "Scan"
+                        color: Theme.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                    }
+                }
+
+                MouseArea {
+                    id: scanM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        WidgetRegistry.scan();
+                        Notify.status("Scanning external widgets…");
+                    }
+                }
+            }
+        }
+
+        // ---- Pending Review Banner for Newly Registered / Updated External Widgets
+        Rectangle {
+            visible: !view.isEditing && WidgetRegistry.pendingWidgets.length > 0
+            Layout.fillWidth: true
+            implicitHeight: pendCol.implicitHeight + 16
+            radius: Config.cornerRadius
+            color: Theme.alpha(Theme.warning, 0.12)
+            border.width: 1
+            border.color: Theme.alpha(Theme.warning, 0.55)
+
+            ColumnLayout {
+                id: pendCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 8
+                spacing: 6
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text {
+                        text: "󰀪"
+                        color: Theme.warning
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: WidgetRegistry.pendingWidgets.length === 1
+                            ? "1 widget waiting for permission approval"
+                            : (WidgetRegistry.pendingWidgets.length + " widgets waiting for permission approval")
+                        color: Theme.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.bold: true
+                    }
+                }
+
+                Repeater {
+                    model: WidgetRegistry.pendingWidgets
+                    delegate: RowLayout {
+                        id: pendItem
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Text {
+                            text: pendItem.modelData.icon || "󰕮"
+                            color: Theme.warning
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+                            Text {
+                                Layout.fillWidth: true
+                                text: pendItem.modelData.name + (pendItem.modelData.status === "needs_review" ? " · Updated permissions" : " · New")
+                                elide: Text.ElideRight
+                                color: Theme.foreground
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.bold: true
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: pendItem.modelData.desc || Config.tildePath(pendItem.modelData.path)
+                                elide: Text.ElideRight
+                                color: Theme.on_surface_variant
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        Rectangle {
+                            implicitWidth: 68
+                            implicitHeight: 24
+                            radius: Config.cornerRadius
+                            color: revM.containsMouse ? Qt.lighter(Theme.warning, 1.08) : Theme.warning
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Review permissions for " + pendItem.modelData.name
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "Review"
+                                color: Theme.on_warning
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+                            MouseArea {
+                                id: revM
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: WidgetRegistry.requestReview(pendItem.modelData.id)
                             }
                         }
                     }
@@ -533,11 +782,57 @@ Item {
 
                                         Text {
                                             Layout.fillWidth: true
-                                            text: wCard.modelData.category + (wCard.isOn ? (wCard.isExp ? " · Expanded" : " · Compact") : "")
-                                            color: wCard.isOn ? Theme.primary : Theme.outline
+                                            text: {
+                                                const parts = [wCard.modelData.category];
+                                                if (wCard.modelData.source !== "builtin") parts.push("External");
+                                                if (wCard.isOn) parts.push(wCard.isExp ? "Expanded" : "Compact");
+                                                return parts.join(" · ");
+                                            }
+                                            color: wCard.isOn ? Theme.primary : (wCard.modelData.source !== "builtin" ? Theme.warning : Theme.outline)
                                             font.family: Theme.fontFamily
                                             font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
                                             elide: Text.ElideRight
+                                        }
+                                    }
+
+                                    // Direct 2-click Uninstall button for external widgets
+                                    Rectangle {
+                                        visible: wCard.modelData.source !== "builtin"
+                                        readonly property bool armed: view.confirmCardUninstallId === wCard.modelData.id
+                                        width: armed ? 60 : 24
+                                        height: 24
+                                        radius: Config.cornerRadius
+                                        color: armed ? Theme.error
+                                             : (uninstCardM.containsMouse ? Theme.alpha(Theme.error, 0.18) : "transparent")
+                                        border.width: (armed || uninstCardM.containsMouse) ? 1 : 0
+                                        border.color: Theme.error
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: armed ? ("Confirm uninstall " + wCard.modelData.name) : ("Uninstall " + wCard.modelData.name)
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: parent.armed ? "Uninstall" : "󰆴"
+                                            color: parent.armed ? Theme.on_error : (uninstCardM.containsMouse ? Theme.error : Theme.outline)
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: parent.armed ? 9 : Math.max(10, Math.round(12 * Config.fontScale))
+                                            font.bold: parent.armed
+                                        }
+
+                                        MouseArea {
+                                            id: uninstCardM
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                const wid = String(wCard.modelData.id);
+                                                if (view.confirmCardUninstallId === wid) {
+                                                    cardUninstallResetTimer.stop();
+                                                    view.uninstallExternalWidget(wid, true);
+                                                } else {
+                                                    view.confirmCardUninstallId = wid;
+                                                    cardUninstallResetTimer.restart();
+                                                }
+                                            }
                                         }
                                     }
 
@@ -652,463 +947,9 @@ Item {
             }
         }
 
-        // ---- Inline Settings Editor View (opened via pen icon 󰏫)
-        Rectangle {
-            visible: view.isEditing
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            radius: Config.cornerRadius
-            color: Theme.alpha(Theme.surface_variant, 0.45)
-            border.width: 1
-            border.color: Theme.outline_variant
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 14
-                spacing: 12
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-
-                    Rectangle {
-                        width: backLbl.implicitWidth + 16
-                        height: 26
-                        radius: Config.cornerRadius
-                        color: backM.containsMouse ? Theme.alpha(Theme.primary, 0.18) : Theme.surface
-                        border.width: 1
-                        border.color: Theme.outline_variant
-
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Back to widgets list"
-
-                        Text {
-                            id: backLbl
-                            anchors.centerIn: parent
-                            text: "󰁍 Back"
-                            color: Theme.primary
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: true
-                        }
-                        MouseArea {
-                            id: backM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: view.closeEditor()
-                        }
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: {
-                            const meta = Catalog.byId(view.editingTarget);
-                            return meta ? (meta.name + " Settings") : "Widget Settings";
-                        }
-                        color: Theme.foreground
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeLarge
-                        font.bold: true
-                    }
-                }
-
-                Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline_variant }
-
-                // 1. Weather Settings
-                ColumnLayout {
-                    visible: view.editingTarget === "weather"
-                    Layout.fillWidth: true; spacing: 10
-                    Text { text: "City / Location (leave blank for automatic IP detection)"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                    RowLayout {
-                        Layout.fillWidth: true; spacing: 8
-                        Rectangle {
-                            Layout.fillWidth: true; height: 32; radius: Config.cornerRadius; color: Theme.surface; border.width: 1; border.color: Theme.outline_variant
-                            TextInput { id: wCityIn; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; selectByMouse: true }
-                        }
-                        Rectangle {
-                            width: 72; height: 32; radius: Config.cornerRadius; color: Theme.primary
-                            Text { anchors.centerIn: parent; text: "Save"; color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Config.set("desktopWeatherCity", wCityIn.text.trim()); Notify.status("Weather location saved"); } }
-                        }
-                    }
-                    RowLayout {
-                        spacing: 8
-                        Text { text: "Temperature units:"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                        Rectangle {
-                            width: 48; height: 28; radius: Config.cornerRadius; color: Config.desktopWeatherUnits === "c" ? Theme.primary : Theme.surface; border.width: 1; border.color: Theme.outline_variant
-                            Text { anchors.centerIn: parent; text: "°C"; color: Config.desktopWeatherUnits === "c" ? Theme.on_primary : Theme.foreground; font.bold: true }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Config.set("desktopWeatherUnits", "c") }
-                        }
-                        Rectangle {
-                            width: 48; height: 28; radius: Config.cornerRadius; color: Config.desktopWeatherUnits === "f" ? Theme.primary : Theme.surface; border.width: 1; border.color: Theme.outline_variant
-                            Text { anchors.centerIn: parent; text: "°F"; color: Config.desktopWeatherUnits === "f" ? Theme.on_primary : Theme.foreground; font.bold: true }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Config.set("desktopWeatherUnits", "f") }
-                        }
-                    }
-                }
-
-                // 2. Pomodoro Settings
-                ColumnLayout {
-                    visible: view.editingTarget === "pomodoro"
-                    Layout.fillWidth: true; spacing: 12
-                    Text { text: "Timer durations & long break cycle"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                    RowLayout {
-                        Layout.fillWidth: true; spacing: 10
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 4
-                            Text { text: "Focus (min)"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10 }
-                            Rectangle { Layout.fillWidth: true; height: 32; radius: Config.cornerRadius; color: Theme.surface; border.width: 1; border.color: pFocusIn.activeFocus ? Theme.primary : Theme.outline_variant; TextInput { id: pFocusIn; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; color: Theme.foreground; font.family: Theme.fontFamily; selectByMouse: true; onAccepted: view.savePomodoroSettings(true) } }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 4
-                            Text { text: "Short Break (min)"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10 }
-                            Rectangle { Layout.fillWidth: true; height: 32; radius: Config.cornerRadius; color: Theme.surface; border.width: 1; border.color: pShortIn.activeFocus ? Theme.primary : Theme.outline_variant; TextInput { id: pShortIn; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; color: Theme.foreground; font.family: Theme.fontFamily; selectByMouse: true; onAccepted: view.savePomodoroSettings(true) } }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 4
-                            Text { text: "Long Break (min)"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10 }
-                            Rectangle { Layout.fillWidth: true; height: 32; radius: Config.cornerRadius; color: Theme.surface; border.width: 1; border.color: pLongIn.activeFocus ? Theme.primary : Theme.outline_variant; TextInput { id: pLongIn; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; color: Theme.foreground; font.family: Theme.fontFamily; selectByMouse: true; onAccepted: view.savePomodoroSettings(true) } }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 4
-                            Text { text: "Long break every"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10 }
-                            Rectangle { Layout.fillWidth: true; height: 32; radius: Config.cornerRadius; color: Theme.surface; border.width: 1; border.color: pLongEveryIn.activeFocus ? Theme.primary : Theme.outline_variant; TextInput { id: pLongEveryIn; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; color: Theme.foreground; font.family: Theme.fontFamily; selectByMouse: true; onAccepted: view.savePomodoroSettings(true) } }
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline_variant }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 1
-                            Text { text: "Auto-start breaks"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                            Text { text: "Start short or long break automatically when a focus session finishes"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 10 }
-                        }
-                        ToggleSwitch {
-                            checked: view.pAutoBreak
-                            onToggled: {
-                                view.pAutoBreak = !view.pAutoBreak;
-                                view.savePomodoroSettings(false);
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 1
-                            Text { text: "Auto-start next focus"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                            Text { text: "Start the next focus session automatically after a break finishes"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 10 }
-                        }
-                        ToggleSwitch {
-                            checked: view.pAutoFocus
-                            onToggled: {
-                                view.pAutoFocus = !view.pAutoFocus;
-                                view.savePomodoroSettings(false);
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        width: 120; height: 30; radius: Config.cornerRadius; color: Theme.primary
-                        Text { anchors.centerIn: parent; text: "Save Settings"; color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true }
-                        MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: view.savePomodoroSettings(true)
-                        }
-                    }
-                }
-
-                // 3. Habits Settings
-                ColumnLayout {
-                    visible: view.editingTarget === "habits"
-                    Layout.fillWidth: true; spacing: 10
-                    Text { text: "Habit names (comma-separated, up to 6)"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                    Rectangle {
-                        Layout.fillWidth: true; height: 34; radius: Config.cornerRadius; color: Theme.surface; border.width: 1; border.color: Theme.outline_variant
-                        TextInput { id: habitsIn; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; color: Theme.foreground; font.family: Theme.fontFamily; selectByMouse: true }
-                    }
-                    Rectangle {
-                        width: 100; height: 30; radius: Config.cornerRadius; color: Theme.primary
-                        Text { anchors.centerIn: parent; text: "Save Habits"; color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true }
-                        MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                const arr = habitsIn.text.split(",").map(s => s.trim()).filter(s => s.length > 0).slice(0, 6);
-                                if (arr.length > 0) {
-                                    Config.setWidgetData("habits_names", arr);
-                                    Notify.status("Habits updated");
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 4. Countdown Settings
-                ColumnLayout {
-                    visible: view.editingTarget === "countdown"
-                    Layout.fillWidth: true; spacing: 10
-                    Text { text: "Event Title & Target Date (YYYY-MM-DD)"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                    RowLayout {
-                        Layout.fillWidth: true; spacing: 8
-                        Rectangle { Layout.fillWidth: true; height: 32; radius: Config.cornerRadius; color: Theme.surface; border.width: 1; border.color: Theme.outline_variant; TextInput { id: cdLabelIn; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; color: Theme.foreground; font.family: Theme.fontFamily; selectByMouse: true } }
-                        Rectangle { Layout.preferredWidth: 130; height: 32; radius: Config.cornerRadius; color: Theme.surface; border.width: 1; border.color: Theme.outline_variant; TextInput { id: cdDateIn; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; color: Theme.foreground; font.family: Theme.fontFamily; selectByMouse: true } }
-                        Rectangle {
-                            width: 72; height: 32; radius: Config.cornerRadius; color: Theme.primary
-                            Text { anchors.centerIn: parent; text: "Save"; color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true }
-                            MouseArea {
-                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (/^\d{4}-\d{2}-\d{2}$/.test(cdDateIn.text.trim())) {
-                                        Config.setWidgetData("countdown", { label: cdLabelIn.text.trim() || "Target", targetIso: cdDateIn.text.trim() });
-                                        Notify.status("Countdown updated");
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 5. Git Repo Settings
-                ColumnLayout {
-                    visible: view.editingTarget === "git"
-                    Layout.fillWidth: true; spacing: 10
-                    Text { text: "Local Git Repository Path"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                    RowLayout {
-                        Layout.fillWidth: true; spacing: 8
-                        Rectangle {
-                            Layout.fillWidth: true; height: 32; radius: Config.cornerRadius; color: Theme.surface; border.width: 1; border.color: Theme.outline_variant
-                            TextInput {
-                                id: gitRepoIn; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; color: Theme.foreground; font.family: Theme.fontFamily; selectByMouse: true
-                                Text {
-                                    visible: gitRepoIn.text.length === 0
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Leave blank to auto-detect from ~/Projects"
-                                    color: Theme.outline
-                                    font.family: Theme.fontFamily; font.pixelSize: 10
-                                }
-                            }
-                        }
-                        Rectangle {
-                            width: gitPickRow.implicitWidth + 14; height: 32; radius: Config.cornerRadius
-                            color: gitPickM.containsMouse ? Theme.primary : Theme.surface_variant
-                            border.width: 1; border.color: gitPickM.containsMouse ? Theme.primary : Theme.outline_variant
-                            Row {
-                                id: gitPickRow; anchors.centerIn: parent; spacing: 5
-                                Text { text: "󰉋"; color: gitPickM.containsMouse ? Theme.on_primary : Theme.primary; font.family: Theme.fontFamily; font.pixelSize: 13 }
-                                Text { text: "Browse"; color: gitPickM.containsMouse ? Theme.on_primary : Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true }
-                            }
-                            MouseArea {
-                                id: gitPickM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: view.openNativeFolderPicker("gitRepo", "Select Git Repository Folder", "Select", true, gitRepoIn.text)
-                            }
-                        }
-                        Rectangle {
-                            width: 72; height: 32; radius: Config.cornerRadius; color: Theme.primary
-                            Text { anchors.centerIn: parent; text: "Save"; color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Config.setWidgetData("git_repo", gitRepoIn.text.trim()); Notify.status("Git repo path updated"); } }
-                        }
-                    }
-                }
-
-                // 6. Hydration Settings
-                ColumnLayout {
-                    visible: view.editingTarget === "water"
-                    Layout.fillWidth: true; spacing: 10
-                    Text { text: "Daily Hydration Goal (number of 250ml glasses)"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                    RowLayout {
-                        spacing: 8
-                        Rectangle { Layout.preferredWidth: 100; height: 32; radius: Config.cornerRadius; color: Theme.surface; border.width: 1; border.color: Theme.outline_variant; TextInput { id: waterGoalIn; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; color: Theme.foreground; font.family: Theme.fontFamily; selectByMouse: true } }
-                        Rectangle {
-                            width: 72; height: 32; radius: Config.cornerRadius; color: Theme.primary
-                            Text { anchors.centerIn: parent; text: "Save"; color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Config.setWidgetData("water_goal", Math.max(1, Math.min(20, parseInt(waterGoalIn.text) || 8))); Notify.status("Hydration goal updated"); } }
-                        }
-                    }
-                }
-
-                // 7. Generic Schema-Driven Widget Settings Editor
-                Flickable {
-                    visible: view.editingSchema.length > 0
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    contentWidth: width
-                    contentHeight: schemaCol.implicitHeight
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    ColumnLayout {
-                        id: schemaCol
-                        width: parent.width
-                        spacing: 12
-
-                        Repeater {
-                            model: view.editingSchema
-                            delegate: ColumnLayout {
-                                id: sField
-                                required property var modelData
-                                Layout.fillWidth: true
-                                spacing: 6
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    visible: sField.modelData.type === "toggle"
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: sField.modelData.label
-                                        color: Theme.foreground
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSizeSmall
-                                    }
-
-                                    ToggleSwitch {
-                                        checked: !!(view.schemaDraft && view.schemaDraft.hasOwnProperty(sField.modelData.key)
-                                                    ? view.schemaDraft[sField.modelData.key]
-                                                    : sField.modelData.fallback)
-                                        onToggled: view.updateSchemaField(sField.modelData.key, !checked, true)
-                                    }
-                                }
-
-                                Text {
-                                    visible: sField.modelData.type !== "toggle"
-                                    text: sField.modelData.label
-                                    color: Theme.on_surface_variant
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSizeSmall
-                                }
-
-                                Rectangle {
-                                    visible: sField.modelData.type === "text" || sField.modelData.type === "number"
-                                    Layout.fillWidth: true
-                                    height: 32
-                                    radius: Config.cornerRadius
-                                    color: Theme.surface
-                                    border.width: 1
-                                    border.color: sfInput.activeFocus ? Theme.primary : Theme.outline_variant
-
-                                    TextInput {
-                                        id: sfInput
-                                        anchors.fill: parent
-                                        anchors.margins: 8
-                                        verticalAlignment: Text.AlignVCenter
-                                        color: Theme.foreground
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSize
-                                        selectByMouse: true
-                                        clip: true
-                                        text: String(view.schemaDraft && view.schemaDraft.hasOwnProperty(sField.modelData.key)
-                                                     ? view.schemaDraft[sField.modelData.key]
-                                                     : (sField.modelData.fallback !== undefined ? sField.modelData.fallback : ""))
-                                        onTextEdited: view.updateSchemaField(sField.modelData.key, text, false)
-                                        onAccepted: view.saveSchemaDraft(true)
-                                    }
-                                }
-
-                                Flow {
-                                    visible: sField.modelData.type === "choice"
-                                    Layout.fillWidth: true
-                                    spacing: 6
-
-                                    Repeater {
-                                        model: Array.isArray(sField.modelData.choices) ? sField.modelData.choices : []
-                                        delegate: Rectangle {
-                                            id: chBtn
-                                            required property string modelData
-                                            readonly property bool sel: String(view.schemaDraft && view.schemaDraft.hasOwnProperty(sField.modelData.key)
-                                                                               ? view.schemaDraft[sField.modelData.key]
-                                                                               : sField.modelData.fallback) === modelData
-                                            height: 28
-                                            width: chLbl.implicitWidth + 18
-                                            radius: Config.cornerRadius
-                                            color: sel ? Theme.primary : Theme.surface
-                                            border.width: 1
-                                            border.color: sel ? Theme.primary : Theme.outline_variant
-
-                                            Text {
-                                                id: chLbl
-                                                anchors.centerIn: parent
-                                                text: chBtn.modelData
-                                                color: chBtn.sel ? Theme.on_primary : Theme.foreground
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: 10
-                                                font.bold: chBtn.sel
-                                            }
-
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: view.updateSchemaField(sField.modelData.key, chBtn.modelData, true)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            Rectangle {
-                                width: 112
-                                height: 32
-                                radius: Config.cornerRadius
-                                color: saveSchemaM.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "Save Settings"
-                                    color: Theme.on_primary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                }
-                                MouseArea {
-                                    id: saveSchemaM
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: view.saveSchemaDraft(true)
-                                }
-                            }
-
-                            Rectangle {
-                                width: 96
-                                height: 32
-                                radius: Config.cornerRadius
-                                color: defSchemaM.containsMouse ? Theme.surface_variant : Theme.surface
-                                border.width: 1
-                                border.color: Theme.outline_variant
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "Defaults"
-                                    color: Theme.on_surface_variant
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 10
-                                }
-                                MouseArea {
-                                    id: defSchemaM
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        const defs = {};
-                                        for (let i = 0; i < view.editingSchema.length; i++) {
-                                            defs[view.editingSchema[i].key] = view.editingSchema[i].fallback;
-                                        }
-                                        view.schemaDraft = defs;
-                                        view.saveSchemaDraft(true);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Item { Layout.fillHeight: true; visible: view.editingSchema.length === 0 }
-            }
+        // ---- Inline Settings & Permissions Editor View (opened via pen icon 󰏫)
+        WidgetEditorView {
+            hostView: view
         }
     }
 

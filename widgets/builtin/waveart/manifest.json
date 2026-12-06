@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "waveart",
+  "name": "Harmonic Wave",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Creative",
+  "icon": "󰺢",
+  "description": "Generative harmonic sine / Lissajous oscilloscope Canvas art tinted by your theme.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 280, "ch": 176, "ew": 376, "eh": 264 },
+  "geometry": { "cw": 280, "ch": 176, "ew": 376, "eh": 264, "x": 940, "y": 120 },
+  "permissions": [],
+  "settingsSchema": [
+    { "key": "mode", "label": "Wave Mode", "type": "choice", "choices": ["Harmonic", "Lissajous", "Pulse"], "fallback": "Harmonic" }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "goalring",
+  "name": "Goal Ring",
+  "version": "1.0.0",
+  "category": "Productivity",
+  "icon": "󰓾",
+  "description": "Custom radial progress ring for any personal goal (commits, pages, reps) with +/- controls.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 244, "ch": 190, "ew": 310, "eh": 260, "x": 960, "y": 240 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist current goal progress value across sessions"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "label", "label": "Goal Title", "type": "text", "fallback": "Daily Commits" },
+    { "key": "target", "label": "Target Value", "type": "number", "min": 1, "max": 100000, "fallback": 10 },
+    { "key": "step", "label": "Step Size", "type": "number", "min": 1, "max": 1000, "fallback": 1 },
+    { "key": "unit", "label": "Unit Label", "type": "text", "fallback": "done" }
+  ]
+}

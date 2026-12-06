@@ -1,0 +1,23 @@
+{
+  "id": "eyebreak",
+  "name": "20-20-20 Eye Care",
+  "version": "1.0.0",
+  "category": "Wellness",
+  "icon": "󰈈",
+  "description": "Eye-strain & posture timer with desktop break reminders and resettable intervals.",
+  "entry": "Widget.qml",
+  "geometry": { "cw": 268, "ch": 162, "ew": 344, "eh": 232, "x": 640, "y": 200 },
+  "permissions": [
+    {
+      "id": "storage",
+      "reason": "Persist eye break timer state and daily completed breaks count"
+    },
+    {
+      "id": "notifications",
+      "reason": "Send desktop reminders when an eye break starts and completes"
+    }
+  ],
+  "settingsSchema": [
+    { "key": "intervalMin", "label": "Break Every (mins)", "type": "number", "min": 5, "max": 120, "fallback": 20 }
+  ]
+}

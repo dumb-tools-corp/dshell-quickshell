@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "metronome",
+  "name": "Visual Metronome",
+  "version": "1.0.0",
+  "author": "Quickshell Built-in",
+  "category": "Time",
+  "icon": "󰝚",
+  "description": "Animated beat-dot metronome with BPM controls, time signature & Tap Tempo.",
+  "entry": "Widget.qml",
+  "defaultSize": { "cw": 268, "ch": 164, "ew": 344, "eh": 232 },
+  "geometry": { "cw": 268, "ch": 164, "ew": 344, "eh": 232, "x": 350, "y": 84 },
+  "permissions": [],
+  "settingsSchema": [
+    { "key": "bpm", "label": "Default BPM (40-220)", "type": "number", "min": 40, "max": 220, "fallback": 100 },
+    { "key": "beats", "label": "Beats per Bar", "type": "choice", "choices": ["3", "4", "6"], "fallback": "4" }
+  ]
+}
