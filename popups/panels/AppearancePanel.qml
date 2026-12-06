@@ -13,6 +13,13 @@ ColumnLayout {
     signal backClicked()
     signal requestDismiss()
 
+    readonly property bool dynamicOpacityLocked: Config.barTransparent && Config.barDynamicOpacity
+    readonly property real displayedBarOpacity: dynamicOpacityLocked
+        ? Number((Theme.barSmartState && Theme.barSmartState.dynamicOpacity !== undefined)
+            ? Theme.barSmartState.dynamicOpacity
+            : Config.barOpacity)
+        : Config.barOpacity
+
     spacing: 12
 
     PanelHeader {
@@ -282,7 +289,7 @@ ColumnLayout {
                     const next = !Config.barTransparent;
                     HyprSettings.setConfig("barTransparent", next, "Transparent bar");
                     if (next && Config.barOpacity >= 0.7) HyprSettings.setConfig("barOpacity", 0.0, "Bar opacity");
-                    else if (!next && Config.barOpacity < 0.5) HyprSettings.setConfig("barOpacity", 1.0, "Bar opacity");
+                    else if (!next && Config.barOpacity < 0.99) HyprSettings.setConfig("barOpacity", 1.0, "Bar opacity");
                 }
             }
         }
@@ -341,7 +348,7 @@ ColumnLayout {
                 text: "Bar opacity"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                color: Theme.foreground
+                color: root.dynamicOpacityLocked ? Theme.on_surface_variant : Theme.foreground
             }
 
             Repeater {
@@ -354,15 +361,23 @@ ColumnLayout {
                 delegate: Rectangle {
                     id: opPill
                     required property var modelData
-                    readonly property bool sel: Config.barOpacity >= modelData.min && Config.barOpacity < modelData.max
+                    readonly property bool sel: root.displayedBarOpacity >= modelData.min && root.displayedBarOpacity < modelData.max
                     implicitWidth: Math.max(38, opLbl.implicitWidth + 10)
                     implicitHeight: 24
                     radius: Config.cornerRadius
-                    color: sel ? Theme.primary : (opM.containsMouse ? Theme.surface_variant : Theme.surface)
+                    opacity: root.dynamicOpacityLocked ? (sel ? 0.85 : 0.45) : 1.0
+                    color: root.dynamicOpacityLocked
+                        ? (sel ? Theme.surface_variant : Theme.surface)
+                        : (sel ? Theme.primary : (opM.containsMouse ? Theme.surface_variant : Theme.surface))
                     border.width: 1
-                    border.color: sel ? Theme.primary : Theme.outline_variant
+                    border.color: root.dynamicOpacityLocked
+                        ? (sel ? Theme.on_surface_variant : Theme.outline_variant)
+                        : (sel ? Theme.primary : Theme.outline_variant)
                     Accessible.role: Accessible.Button
-                    Accessible.name: "Bar opacity " + opPill.modelData.label
+                    Accessible.name: "Bar opacity " + opPill.modelData.label + (root.dynamicOpacityLocked ? " (controlled by dynamic opacity)" : "")
+
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
 
                     Text {
                         id: opLbl
@@ -371,14 +386,17 @@ ColumnLayout {
                         font.family: Theme.fontFamily
                         font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
                         font.bold: opPill.sel
-                        color: opPill.sel ? Theme.on_primary : Theme.foreground
+                        color: root.dynamicOpacityLocked
+                            ? (opPill.sel ? Theme.foreground : Theme.on_surface_variant)
+                            : (opPill.sel ? Theme.on_primary : Theme.foreground)
                     }
 
                     MouseArea {
                         id: opM
                         anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        enabled: !root.dynamicOpacityLocked
+                        hoverEnabled: !root.dynamicOpacityLocked
+                        cursorShape: root.dynamicOpacityLocked ? Qt.ArrowCursor : Qt.PointingHandCursor
                         onClicked: {
                             const v = opPill.modelData.val;
                             const wantTrans = v < 0.99;

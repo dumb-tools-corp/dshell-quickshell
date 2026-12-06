@@ -121,7 +121,7 @@ PanelWindow {
         ? Math.min(0.95, Math.max(0.0, Config.barOpacity))
         : Math.max(0.0, Math.min(1.0, Config.barOpacity))
 
-    readonly property bool dynamicOpacityActive: Config.barDynamicOpacity && (Config.barTransparent || baseBgAlpha < 0.75)
+    readonly property bool dynamicOpacityActive: Config.barTransparent && Config.barDynamicOpacity
     readonly property bool wallpaperSamplingActive: (Config.barTransparent || baseBgAlpha < 0.75) && (Config.barDynamicOpacity || !Theme.isDark)
 
     property bool lightModeUseLightInk: false
@@ -129,8 +129,23 @@ PanelWindow {
     Behavior on dynamicBgAlpha { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
 
     readonly property real effectiveBgAlpha: dynamicOpacityActive
-        ? Math.max(baseBgAlpha, dynamicBgAlpha)
+        ? dynamicBgAlpha
         : baseBgAlpha
+
+    function snapToOpacityStop(alpha) {
+        const stops = [0.0, 0.35, 0.70, 1.0];
+        const a = Math.max(0.0, Math.min(1.0, Number(alpha) || 0.0));
+        let best = stops[0];
+        let bestDist = Math.abs(a - best);
+        for (let i = 1; i < stops.length; i++) {
+            const d = Math.abs(a - stops[i]);
+            if (d < bestDist) {
+                bestDist = d;
+                best = stops[i];
+            }
+        }
+        return best;
+    }
 
     property var _lastRegionMetrics: ({})
     property string _lastLayoutSig: ""
@@ -225,14 +240,22 @@ PanelWindow {
         const keys = Object.keys(regs);
         if (keys.length === 0) {
             barWindow.lightModeUseLightInk = false;
-            barWindow.dynamicBgAlpha = barWindow.baseBgAlpha;
+            barWindow.dynamicBgAlpha = barWindow.dynamicOpacityActive ? barWindow.snapToOpacityStop(0.0) : barWindow.baseBgAlpha;
+            Theme.barSmartState = {
+                active: true,
+                dynamicOpacity: barWindow.dynamicBgAlpha,
+                lightInk: false,
+                leftLight: false, leftScore: 0,
+                centerLight: false, centerScore: 0,
+                rightLight: false, rightScore: 0
+            };
             return;
         }
 
         const fgLuma = _colorRelLuma(Theme.foreground);
         const surfLuma = _colorRelLuma(Theme.surface);
-        const baseA = barWindow.baseBgAlpha;
-        const maxA = 0.86;
+        const baseA = barWindow.dynamicOpacityActive ? 0.0 : barWindow.baseBgAlpha;
+        const maxA = 1.0;
         const targetCR = 5.0;
 
         if (!Theme.isDark) {
@@ -245,24 +268,25 @@ PanelWindow {
 
             if (minCrDark >= 4.5) {
                 barWindow.lightModeUseLightInk = false;
-                barWindow.dynamicBgAlpha = baseA;
+                barWindow.dynamicBgAlpha = barWindow.dynamicOpacityActive ? barWindow.snapToOpacityStop(baseA) : baseA;
             } else if (minCrLight >= 4.5) {
                 barWindow.lightModeUseLightInk = true;
-                barWindow.dynamicBgAlpha = baseA;
+                barWindow.dynamicBgAlpha = barWindow.dynamicOpacityActive ? barWindow.snapToOpacityStop(baseA) : baseA;
             } else if (!barWindow.dynamicOpacityActive) {
                 // Dynamic bar opacity disabled by user: stay transparent and use whichever ink is more legible.
                 barWindow.lightModeUseLightInk = (minCrLight > minCrDark);
                 barWindow.dynamicBgAlpha = baseA;
             } else {
-                // Mid-tone / split wallpaper: keep native dark text and apply minimum needed light surface opacity.
+                // Mid-tone / split wallpaper: keep native dark text and snap to closest opacity stop.
                 barWindow.lightModeUseLightInk = false;
-                barWindow.dynamicBgAlpha = _solveMinAlpha(regs, keys, fgLuma, false, baseA, 0.80, surfLuma, targetCR);
+                const solved = _solveMinAlpha(regs, keys, fgLuma, false, baseA, maxA, surfLuma, targetCR);
+                barWindow.dynamicBgAlpha = barWindow.snapToOpacityStop(solved);
             }
         } else {
-            // Dark mode: always keep native light theme text; dynamically adjust dark surface opacity if needed.
+            // Dark mode: always keep native light theme text; snap dynamic dark surface opacity to closest stop.
             barWindow.lightModeUseLightInk = false;
             barWindow.dynamicBgAlpha = barWindow.dynamicOpacityActive
-                ? _solveMinAlpha(regs, keys, fgLuma, fgLuma >= 0.35, baseA, maxA, surfLuma, targetCR)
+                ? barWindow.snapToOpacityStop(_solveMinAlpha(regs, keys, fgLuma, fgLuma >= 0.35, baseA, maxA, surfLuma, targetCR))
                 : baseA;
         }
 
