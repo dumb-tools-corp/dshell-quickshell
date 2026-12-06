@@ -7,11 +7,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <iostream>
 #include <random>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -20,6 +22,8 @@ namespace {
 
 constexpr const char* kApVirtualIf = "ap0";
 constexpr const char* kConName = "dshell-hotspot";
+constexpr const char* kHostapdConName = "dshell-hotspot-ap0";
+constexpr const char* kHostapdRunDir = "/run/dshell-hotspot";
 
 std::vector<std::string> split_lines(std::string_view text) {
     std::vector<std::string> lines;
@@ -82,13 +86,24 @@ std::string detect_wifi_if() {
 
 struct HotspotCaps {
     bool apStaSupported = false;
+    bool hardwareApSta = false;
     bool sameChannelOnly = false;
     std::string wifiIf;
+    std::string driver;
     int staChannel = 0;
     std::string staBand;
 };
 
-void eval_combo(const std::string& text, bool& ap_sta_supported, int& max_channels_for_ap_sta) {
+std::string detect_wifi_driver(const std::string& wifi_if) {
+    if (wifi_if.empty()) return "";
+    std::error_code ec;
+    fs::path p = fs::path("/sys/class/net") / wifi_if / "device" / "driver";
+    fs::path target = fs::read_symlink(p, ec);
+    if (ec || target.empty()) return "";
+    return target.filename().string();
+}
+
+void eval_combo(const std::string& text, bool& ap_sta_supported, bool& nm_concurrent_supported, int& max_channels_for_ap_sta) {
     if (text.empty()) return;
 
     struct GroupInfo {
@@ -137,7 +152,9 @@ void eval_combo(const std::string& text, bool& ap_sta_supported, int& max_channe
     }
 
     bool can_both = false;
+    bool can_two_managed = false;
     for (const auto& mg : managed_groups) {
+        if (mg.limit >= 2) can_two_managed = true;
         for (const auto& ag : ap_groups) {
             if (mg.idx != ag.idx || mg.limit >= 2) {
                 can_both = true;
@@ -161,6 +178,9 @@ void eval_combo(const std::string& text, bool& ap_sta_supported, int& max_channe
 
     if (can_both) {
         ap_sta_supported = true;
+        // NetworkManager hands every managed 802.11 virtual interface to wpa_supplicant
+        // in station (managed) mode before activating AP mode, which requires >= 2 managed slots.
+        if (can_two_managed) nm_concurrent_supported = true;
         int ch_lim = 1;
         size_t ch_pos = text.find("#channels");
         if (ch_pos != std::string::npos) {
@@ -180,6 +200,7 @@ void eval_combo(const std::string& text, bool& ap_sta_supported, int& max_channe
 HotspotCaps query_capabilities(const std::string& wifi_if) {
     HotspotCaps caps;
     caps.wifiIf = wifi_if;
+    caps.driver = detect_wifi_driver(wifi_if);
     std::string wiphy;
 
     if (!wifi_if.empty()) {
@@ -192,10 +213,30 @@ HotspotCaps query_capabilities(const std::string& wifi_if) {
                     wiphy = trim(std::string_view(line).substr(6));
                 } else if (line.rfind("channel ", 0) == 0) {
                     int ch = 0;
-                    int freq = 0;
-                    if (std::sscanf(line.c_str(), "channel %d (%d MHz)", &ch, &freq) == 2) {
+                    double freq = 0.0;
+                    if (std::sscanf(line.c_str(), "channel %d (%lf MHz)", &ch, &freq) == 2 && ch > 0) {
                         caps.staChannel = ch;
-                        caps.staBand = (freq >= 4900 || ch > 14) ? "a" : "bg";
+                        caps.staBand = (freq >= 4900.0 || ch > 14) ? "a" : "bg";
+                    }
+                }
+            }
+        }
+        // Fallback to nmcli active Wi-Fi entry if iw briefly omitted channel during a roam
+        if (caps.staChannel <= 0) {
+            std::string nm_out;
+            int nm_rc = 0;
+            if (run_capture_timeout({"nmcli", "-t", "-f", "IN-USE,CHAN,FREQ", "device", "wifi", "list", "ifname", wifi_if}, 3000, nm_out, nm_rc) && nm_rc == 0) {
+                for (const auto& line : split_lines(nm_out)) {
+                    if (line.rfind("*:", 0) == 0) {
+                        size_t c2 = line.find(':', 2);
+                        if (c2 != std::string::npos) {
+                            int ch = std::atoi(line.substr(2, c2 - 2).c_str());
+                            if (ch > 0) {
+                                caps.staChannel = ch;
+                                caps.staBand = (ch > 14) ? "a" : "bg";
+                                break;
+                            }
+                        }
                     }
                 }
             }
@@ -217,6 +258,7 @@ HotspotCaps query_capabilities(const std::string& wifi_if) {
     size_t combo_indent = 0;
     std::string current_combo;
     int max_channels_for_ap_sta = 0;
+    bool nm_concurrent = false;
 
     for (const auto& raw_line : split_lines(iw_out)) {
         std::string stripped = trim(raw_line);
@@ -231,13 +273,13 @@ HotspotCaps query_capabilities(const std::string& wifi_if) {
         size_t indent = raw_line.find_first_not_of("\t ");
         if (indent == std::string::npos) indent = 0;
         if (indent <= combo_indent) {
-            eval_combo(current_combo, caps.apStaSupported, max_channels_for_ap_sta);
+            eval_combo(current_combo, caps.hardwareApSta, nm_concurrent, max_channels_for_ap_sta);
             current_combo.clear();
             in_combos = false;
             continue;
         }
         if (!stripped.empty() && stripped[0] == '*') {
-            eval_combo(current_combo, caps.apStaSupported, max_channels_for_ap_sta);
+            eval_combo(current_combo, caps.hardwareApSta, nm_concurrent, max_channels_for_ap_sta);
             current_combo = trim(std::string_view(stripped).substr(1));
         } else {
             if (!current_combo.empty()) current_combo += ' ';
@@ -245,11 +287,325 @@ HotspotCaps query_capabilities(const std::string& wifi_if) {
         }
     }
     if (in_combos && !current_combo.empty()) {
-        eval_combo(current_combo, caps.apStaSupported, max_channels_for_ap_sta);
+        eval_combo(current_combo, caps.hardwareApSta, nm_concurrent, max_channels_for_ap_sta);
     }
 
-    caps.sameChannelOnly = (caps.apStaSupported && max_channels_for_ap_sta <= 1);
+    bool hostapd_concurrent = caps.hardwareApSta && command_exists("hostapd") && command_exists("dnsmasq");
+    caps.apStaSupported = hostapd_concurrent || (caps.hardwareApSta && nm_concurrent && caps.driver != "iwlwifi");
+    caps.sameChannelOnly = (caps.hardwareApSta && max_channels_for_ap_sta <= 1);
     return caps;
+}
+
+bool ip_link_exists(const std::string& ifname);
+std::string generate_random_pass(size_t len = 12);
+std::string first_line_of(std::string_view sv);
+
+std::string derive_ap_mac(const std::string& wifi_if) {
+    std::string mac = trim(read_file_trimmed(fs::path("/sys/class/net") / wifi_if / "address"));
+    unsigned int b[6] = {0};
+    if (std::sscanf(mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
+        b[0] = (b[0] | 0x02u) & 0xFEu; // locally administered unicast
+        b[5] = (b[5] ^ 0x01u) & 0xFFu; // distinct from STA MAC
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%02x:%02x:%02x:%02x:%02x:%02x", b[0], b[1], b[2], b[3], b[4], b[5]);
+        return buf;
+    }
+    return "02:dc:5a:00:00:01";
+}
+
+std::string get_active_wifi_conn(const std::string& wifi_if) {
+    std::string out;
+    int rc = 0;
+    if (!run_capture_timeout({"nmcli", "-t", "-f", "NAME,TYPE,DEVICE", "connection", "show", "--active"}, 3000, out, rc) || rc != 0) {
+        return "";
+    }
+    for (const auto& line : split_lines(out)) {
+        size_t c2 = line.rfind(':');
+        if (c2 == std::string::npos || c2 == 0) continue;
+        std::string dev = line.substr(c2 + 1);
+        if (dev != wifi_if) continue;
+        size_t c1 = line.rfind(':', c2 - 1);
+        if (c1 == std::string::npos) continue;
+        std::string typ = line.substr(c1 + 1, c2 - c1 - 1);
+        if (typ != "802-11-wireless") continue;
+        std::string raw_name = line.substr(0, c1);
+        std::string unescaped;
+        for (size_t i = 0; i < raw_name.size(); ++i) {
+            if (raw_name[i] == '\\' && i + 1 < raw_name.size() && raw_name[i + 1] == ':') {
+                unescaped.push_back(':');
+                ++i;
+            } else {
+                unescaped.push_back(raw_name[i]);
+            }
+        }
+        return unescaped;
+    }
+    return "";
+}
+
+void restore_saved_sta_band() {
+    std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+    fs::path p = fs::path(runtime) / "dshell-hotspot-prev-band";
+    std::error_code ec;
+    if (!fs::exists(p, ec)) return;
+    std::string raw = read_file_trimmed(p);
+    auto lines = split_lines(raw);
+    fs::remove(p, ec);
+    if (lines.empty() || trim(lines[0]).empty()) return;
+    std::string conn = trim(lines[0]);
+    std::string prev_band = (lines.size() > 1) ? trim(lines[1]) : "";
+    run_sync({"nmcli", "connection", "modify", conn, "802-11-wireless.band", prev_band}, true);
+}
+
+bool start_hostapd_concurrent(const std::string& ssid_in, const std::string& pass_in,
+                              const std::string& wifi_if, HotspotCaps caps) {
+    std::string ssid = trim(ssid_in);
+    if (ssid.empty()) ssid = "Quickshell-AP";
+    std::string pw = pass_in.empty() ? generate_random_pass(12) : pass_in;
+
+    // Retry channel detection briefly in case upstream Wi-Fi is mid-roam (e.g. weak signal)
+    for (int attempt = 0; attempt < 8 && (caps.staChannel <= 0 || caps.staBand.empty()); ++attempt) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        caps = query_capabilities(wifi_if);
+    }
+    if (caps.staChannel <= 0 || caps.staBand.empty()) {
+        std::cerr << "Could not detect active Wi-Fi channel on " << wifi_if << " for concurrent hotspot\n";
+        return false;
+    }
+
+    // Intel iwlwifi forbids AP beacons on 5 GHz no-IR channels (36..144).
+    // Automatically switch dual-band upstream Wi-Fi (e.g. STARLINK) to 2.4 GHz so AP+STA works seamlessly,
+    // and restore its original band preference when the hotspot stops!
+    if (caps.driver == "iwlwifi" && caps.staBand == "a" && caps.staChannel >= 36 && caps.staChannel <= 144) {
+        std::string active_conn = get_active_wifi_conn(wifi_if);
+        if (!active_conn.empty()) {
+            std::string prev_band;
+            int brc = 0;
+            run_capture_timeout({"nmcli", "-g", "802-11-wireless.band", "connection", "show", active_conn}, 3000, prev_band, brc);
+            prev_band = trim(prev_band);
+
+            std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+            fs::path prev_band_path = fs::path(runtime) / "dshell-hotspot-prev-band";
+            atomic_write_bytes(prev_band_path, active_conn + "\n" + prev_band + "\n", true, 0600);
+
+            run_sync({"nmcli", "connection", "modify", active_conn, "802-11-wireless.band", "bg"}, true);
+            std::string up_out;
+            int up_rc = 0;
+            run_capture_timeout({"nmcli", "connection", "up", active_conn}, 15000, up_out, up_rc, true);
+
+            if (up_rc == 0) {
+                for (int i = 0; i < 10; ++i) {
+                    caps = query_capabilities(wifi_if);
+                    if (caps.staBand == "bg" && caps.staChannel >= 1 && caps.staChannel <= 13) break;
+                    std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                }
+            }
+
+            if (caps.staBand != "bg" || caps.staChannel <= 0) {
+                // Upstream network has no 2.4 GHz radio; restore original band and reconnect
+                restore_saved_sta_band();
+                run_sync({"nmcli", "connection", "up", active_conn}, true);
+                std::cerr << "Wi-Fi '" << active_conn << "' is 5 GHz-only (Intel no-IR channel " << caps.staChannel
+                          << "); concurrent hotspot requires a 2.4 GHz upstream Wi-Fi.\n";
+                return false;
+            }
+        } else {
+            std::cerr << "Connected Wi-Fi is on 5 GHz channel " << caps.staChannel
+                      << " (Intel no-IR). Reconnect Wi-Fi on 2.4 GHz or turn off 'Keep current Wi-Fi'.\n";
+            return false;
+        }
+    }
+
+    std::string hw_mode = (caps.staBand == "a") ? "a" : "g";
+    std::string ap_mac = derive_ap_mac(wifi_if);
+    std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+    fs::path staging_conf = fs::path(runtime) / ("dshell-hostapd-" + std::to_string(::getpid()) + ".conf");
+    fs::path creds_file = fs::path(runtime) / "dshell-hotspot-creds";
+
+    // Build hostapd.conf safely in a 0600 staging file (keeps passphrase out of argv & journal logs).
+    std::string conf;
+    conf += "interface=" + std::string(kApVirtualIf) + "\n";
+    conf += "driver=nl80211\n";
+    conf += "ssid=" + ssid + "\n";
+    conf += "hw_mode=" + hw_mode + "\n";
+    conf += "channel=" + std::to_string(caps.staChannel) + "\n";
+    conf += "ieee80211n=1\n";
+    conf += "wmm_enabled=1\n";
+    conf += "auth_algs=1\n";
+    conf += "ignore_broadcast_ssid=0\n";
+    conf += "wpa=2\n";
+    conf += "wpa_passphrase=" + pw + "\n";
+    conf += "wpa_key_mgmt=WPA-PSK\n";
+    conf += "rsn_pairwise=CCMP\n";
+
+    if (!atomic_write_bytes(staging_conf, conf, true, 0600)) {
+        std::cerr << "Failed to write temporary hostapd configuration\n";
+        return false;
+    }
+    // Store credentials in user-private XDG_RUNTIME_DIR so wifi-qr can show QR code without root.
+    atomic_write_bytes(creds_file, ssid + "\nWPA\n" + pw + "\n", true, 0600);
+
+    static constexpr const char* kStartScript = R"SH(
+set -u
+WIFI_IF="$1"
+AP_IF="$2"
+AP_MAC="$3"
+STAGING_CONF="$4"
+SSID="$5"
+RUN_DIR="/run/dshell-hotspot"
+
+cleanup_rules() {
+    for tbl in filter nat; do
+        for chain in INPUT FORWARD POSTROUTING; do
+            iptables -t "$tbl" -S "$chain" 2>/dev/null | grep 'dshell-hotspot' | while IFS= read -r rule; do
+                del=$(printf '%s' "$rule" | sed 's/^-A /-D /')
+                iptables -t "$tbl" $del >/dev/null 2>&1 || true
+            done
+        done
+    done
+}
+
+cleanup_prior() {
+    [ -f "$RUN_DIR/dnsmasq.pid" ] && kill "$(cat "$RUN_DIR/dnsmasq.pid" 2>/dev/null)" >/dev/null 2>&1 || true
+    [ -f "$RUN_DIR/hostapd.pid" ] && kill "$(cat "$RUN_DIR/hostapd.pid" 2>/dev/null)" >/dev/null 2>&1 || true
+    cleanup_rules
+    iw dev "$AP_IF" del >/dev/null 2>&1 || true
+    rm -rf "$RUN_DIR"
+}
+
+rollback() {
+    cleanup_prior
+    rm -f "$STAGING_CONF"
+}
+
+# Clean any prior concurrent hotspot instance first (keeping $STAGING_CONF intact!)
+cleanup_prior
+
+mkdir -p "$RUN_DIR"
+chmod 755 "$RUN_DIR"
+mv -f "$STAGING_CONF" "$RUN_DIR/hostapd.conf"
+chown root:root "$RUN_DIR/hostapd.conf"
+chmod 600 "$RUN_DIR/hostapd.conf"
+
+if ! iw dev "$WIFI_IF" interface add "$AP_IF" type __ap 2>"$RUN_DIR/err.log"; then
+    err=$(head -n 1 "$RUN_DIR/err.log" 2>/dev/null)
+    rollback
+    echo "Failed to create virtual AP $AP_IF: ${err:-driver rejected}" >&2
+    exit 1
+fi
+
+ip link set dev "$AP_IF" address "$AP_MAC" >/dev/null 2>&1 || true
+nmcli dev set "$AP_IF" managed no >/dev/null 2>&1 || true
+ip addr flush dev "$AP_IF" >/dev/null 2>&1 || true
+ip addr add 10.42.99.1/24 dev "$AP_IF"
+ip link set dev "$AP_IF" up
+
+if ! hostapd -B -P "$RUN_DIR/hostapd.pid" -f "$RUN_DIR/hostapd.log" "$RUN_DIR/hostapd.conf" >/dev/null 2>"$RUN_DIR/err.log"; then
+    err=$(grep -m1 -iE 'failed|error|invalid|disabled|could not|unable' "$RUN_DIR/hostapd.log" "$RUN_DIR/err.log" 2>/dev/null | head -n 1)
+    [ -z "$err" ] && err=$(tail -n 1 "$RUN_DIR/hostapd.log" 2>/dev/null)
+    rollback
+    echo "hostapd failed: ${err:-could not start AP}" >&2
+    exit 1
+fi
+
+sleep 0.4
+HPID=$(cat "$RUN_DIR/hostapd.pid" 2>/dev/null || echo "")
+if [ -z "$HPID" ] || ! kill -0 "$HPID" 2>/dev/null; then
+    err=$(grep -m1 -iE 'failed|error|invalid|disabled|could not|unable' "$RUN_DIR/hostapd.log" 2>/dev/null | head -n 1)
+    rollback
+    echo "hostapd exited early: ${err:-channel or driver rejected AP}" >&2
+    exit 1
+fi
+
+if ! dnsmasq --conf-file=/dev/null \
+    --interface="$AP_IF" --bind-interfaces \
+    --except-interface=lo \
+    --listen-address=10.42.99.1 \
+    --dhcp-range=10.42.99.10,10.42.99.200,255.255.255.0,12h \
+    --dhcp-option=option:router,10.42.99.1 \
+    --dhcp-option=option:dns-server,1.1.1.1,8.8.8.8 \
+    --dhcp-leasefile="$RUN_DIR/dnsmasq.leases" \
+    --pid-file="$RUN_DIR/dnsmasq.pid" \
+    --no-resolv --no-hosts --port=0 2>"$RUN_DIR/err.log"; then
+    err=$(head -n 1 "$RUN_DIR/err.log" 2>/dev/null)
+    rollback
+    echo "dnsmasq failed: ${err:-could not start DHCP}" >&2
+    exit 1
+fi
+
+sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
+iptables -I INPUT 1 -i "$AP_IF" -p udp --dport 67:68 -j ACCEPT -m comment --comment dshell-hotspot
+iptables -I FORWARD 1 -i "$AP_IF" -o "$WIFI_IF" -j ACCEPT -m comment --comment dshell-hotspot
+iptables -I FORWARD 1 -i "$WIFI_IF" -o "$AP_IF" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT -m comment --comment dshell-hotspot
+iptables -t nat -A POSTROUTING -s 10.42.99.0/24 -o "$WIFI_IF" -j MASQUERADE -m comment --comment dshell-hotspot
+
+printf 'dshell-hotspot-ap0\t%s\t%s\n' "$SSID" "$AP_IF" > "$RUN_DIR/state.tab"
+chmod 644 "$RUN_DIR/state.tab"
+exit 0
+)SH";
+
+    std::string pk_err;
+    int pk_rc = 0;
+    run_capture_timeout(
+        {"pkexec", "sh", "-c", kStartScript, "_", wifi_if, kApVirtualIf, ap_mac, staging_conf.string(), ssid},
+        60000, pk_err, pk_rc, true
+    );
+    std::error_code ec;
+    fs::remove(staging_conf, ec);
+
+    if (pk_rc != 0) {
+        fs::remove(creds_file, ec);
+        restore_saved_sta_band();
+        if (pk_rc == 126 || pk_rc == 127 ||
+            pk_err.find("dismissed") != std::string::npos ||
+            pk_err.find("cancelled") != std::string::npos ||
+            pk_err.find("Not authorized") != std::string::npos) {
+            std::cerr << "Concurrent hotspot cancelled by user\n";
+        } else {
+            std::string fl = first_line_of(pk_err);
+            std::cerr << (fl.empty() ? "Failed to start concurrent hotspot" : fl) << "\n";
+        }
+        return false;
+    }
+    return true;
+}
+
+bool stop_hostapd_concurrent() {
+    std::error_code ec;
+    bool has_run = fs::exists(kHostapdRunDir, ec);
+    bool has_ap0 = ip_link_exists(kApVirtualIf);
+    std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+    fs::remove(fs::path(runtime) / "dshell-hotspot-creds", ec);
+    if (!has_run && !has_ap0) return true;
+
+    static constexpr const char* kStopScript = R"SH(
+AP_IF="$1"
+RUN_DIR="/run/dshell-hotspot"
+[ -f "$RUN_DIR/dnsmasq.pid" ] && kill "$(cat "$RUN_DIR/dnsmasq.pid" 2>/dev/null)" >/dev/null 2>&1 || true
+[ -f "$RUN_DIR/hostapd.pid" ] && kill "$(cat "$RUN_DIR/hostapd.pid" 2>/dev/null)" >/dev/null 2>&1 || true
+for tbl in filter nat; do
+    for chain in INPUT FORWARD POSTROUTING; do
+        iptables -t "$tbl" -S "$chain" 2>/dev/null | grep 'dshell-hotspot' | while IFS= read -r rule; do
+            del=$(printf '%s' "$rule" | sed 's/^-A /-D /')
+            iptables -t "$tbl" $del >/dev/null 2>&1 || true
+        done
+    done
+done
+iw dev "$AP_IF" del >/dev/null 2>&1 || true
+rm -rf "$RUN_DIR"
+exit 0
+)SH";
+
+    std::string err;
+    int rc = 0;
+    run_capture_timeout({"pkexec", "sh", "-c", kStopScript, "_", kApVirtualIf}, 60000, err, rc, true);
+    if (rc != 0) {
+        std::string fl = first_line_of(err);
+        std::cerr << "Failed to stop virtual AP hotspot: " << (fl.empty() ? "permission denied" : fl) << "\n";
+        return false;
+    }
+    restore_saved_sta_band();
+    return true;
 }
 
 bool ip_link_exists(const std::string& ifname) {
@@ -295,7 +651,7 @@ std::string generate_uuid_v4() {
     return buf;
 }
 
-std::string generate_random_pass(size_t len = 12) {
+std::string generate_random_pass(size_t len) {
     static constexpr char kAlpha[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     std::random_device rd;
     std::uniform_int_distribution<size_t> dist(0, sizeof(kAlpha) - 2);
@@ -492,8 +848,10 @@ int do_capabilities() {
     std::string wifi_if = detect_wifi_if();
     HotspotCaps caps = query_capabilities(wifi_if);
     std::cout << "{\"apStaSupported\":" << (caps.apStaSupported ? "true" : "false")
+              << ",\"hardwareApSta\":" << (caps.hardwareApSta ? "true" : "false")
               << ",\"sameChannelOnly\":" << (caps.sameChannelOnly ? "true" : "false")
               << ",\"wifiIf\":\"" << json_escape(caps.wifiIf) << "\""
+              << ",\"driver\":\"" << json_escape(caps.driver) << "\""
               << ",\"staChannel\":" << caps.staChannel
               << ",\"staBand\":\"" << json_escape(caps.staBand) << "\"}\n";
     return 0;
@@ -510,6 +868,10 @@ int do_start() {
         std::cerr << "No Wi-Fi adapter found for hotspot\n";
         return 1;
     }
+    if (!command_exists("dnsmasq")) {
+        std::cerr << "Hotspot requires dnsmasq (install with: sudo pacman -S dnsmasq)\n";
+        return 1;
+    }
     if (!pass.empty() && pass.size() < 8) {
         std::cerr << "Hotspot password must be at least 8 characters\n";
         return 1;
@@ -524,10 +886,10 @@ int do_start() {
     int ap_channel = 0;
     bool created_ap0 = false;
 
-    if (sta_connected && req_mode == "concurrent") {
-        if (!caps.apStaSupported) {
-            std::cerr << "Wi-Fi adapter (" << wifi_if << ") does not support concurrent AP+STA mode\n";
-            return 1;
+    if (sta_connected && req_mode == "concurrent" && caps.apStaSupported) {
+        // Prefer native hostapd + dnsmasq + NAT on unmanaged ap0 (works on Intel iwlwifi & bypasses UFW cleanly).
+        if (command_exists("hostapd") && command_exists("dnsmasq")) {
+            return start_hostapd_concurrent(ssid, pass, wifi_if, caps) ? 0 : 1;
         }
         if (caps.sameChannelOnly) {
             if (caps.staChannel <= 0 || caps.staBand.empty()) {
@@ -544,58 +906,77 @@ int do_start() {
 
         ap_ifname = kApVirtualIf;
 
+        // Perform virtual AP creation, NM handoff, and automatic rollback inside a SINGLE
+        // privileged invocation so Polkit never prompts the user more than once.
         if (!ip_link_exists(kApVirtualIf)) {
-            if (run_sync({"iw", "dev", wifi_if, "interface", "add", kApVirtualIf, "type", "__ap"}, true) == 0 &&
-                run_sync({"ip", "link", "set", kApVirtualIf, "up"}, true) == 0) {
+            static constexpr const char* kSetupScript =
+                "set -e; "
+                "iw dev \"$1\" interface add \"$2\" type __ap; "
+                "nmcli dev set \"$2\" managed yes >/dev/null 2>&1 || true; "
+                "i=0; "
+                "while [ $i -lt 25 ]; do "
+                "  st=$(nmcli -t -f DEVICE,STATE dev 2>/dev/null | awk -F: -v d=\"$2\" '$1==d{print $2; exit}'); "
+                "  if [ \"$st\" = \"disconnected\" ] || [ \"$st\" = \"connected\" ]; then exit 0; fi; "
+                "  sleep 0.2; i=$((i+1)); "
+                "done; "
+                "iw dev \"$2\" del >/dev/null 2>&1 || true; "
+                "echo \"NetworkManager failed to initialize virtual AP $2 (state: ${st:-missing})\" >&2; "
+                "exit 42";
+
+            std::string setup_err;
+            int setup_rc = 0;
+            if (run_capture_timeout({"sh", "-c", kSetupScript, "_", wifi_if, kApVirtualIf}, 8000, setup_err, setup_rc, true) && setup_rc == 0) {
                 created_ap0 = true;
+            } else if (setup_rc == 42) {
+                std::string fl = first_line_of(setup_err);
+                std::cerr << (fl.empty() ? "Failed to initialize virtual AP interface" : fl) << "\n";
+                return 1;
             } else {
                 std::string pk_err;
                 int pk_rc = 0;
                 run_capture_timeout(
-                    {"pkexec", "sh", "-c",
-                     "iw dev \"$1\" interface add \"$2\" type __ap && ip link set \"$2\" up",
-                     "_", wifi_if, kApVirtualIf},
-                    15000, pk_err, pk_rc
+                    {"pkexec", "sh", "-c", kSetupScript, "_", wifi_if, kApVirtualIf},
+                    60000, pk_err, pk_rc, true
                 );
                 if (pk_rc != 0) {
-                    cleanup_ap0();
-                    if (pk_err.find("dismissed") != std::string::npos ||
+                    if (pk_rc == 126 || pk_rc == 127 ||
+                        pk_err.find("dismissed") != std::string::npos ||
                         pk_err.find("cancelled") != std::string::npos ||
                         pk_err.find("Not authorized") != std::string::npos) {
                         std::cerr << "Virtual AP creation cancelled by user\n";
                     } else {
                         std::string fl = first_line_of(pk_err);
-                        std::cerr << "Failed to create virtual AP interface: "
-                                  << (fl.empty() ? "driver rejected virtual AP" : fl) << "\n";
+                        std::cerr << (fl.empty() ? "Failed to create virtual AP interface" : fl) << "\n";
                     }
                     return 1;
                 }
                 created_ap0 = true;
             }
         } else {
-            if (run_sync({"ip", "link", "set", kApVirtualIf, "up"}, true) != 0) {
-                run_sync({"pkexec", "ip", "link", "set", kApVirtualIf, "up"}, true);
+            run_sync({"nmcli", "dev", "set", kApVirtualIf, "managed", "yes"}, true);
+            bool ready = false;
+            std::string st;
+            for (int i = 0; i < 20; ++i) {
+                st = get_nm_dev_state(kApVirtualIf);
+                if (st == "disconnected" || st == "connected") {
+                    ready = true;
+                    break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(200));
             }
-        }
-
-        run_sync({"nmcli", "dev", "set", kApVirtualIf, "managed", "yes"}, true);
-        bool ready = false;
-        std::string st;
-        for (int i = 0; i < 25; ++i) {
-            st = get_nm_dev_state(kApVirtualIf);
-            if (st == "disconnected" || st == "connected") {
-                ready = true;
-                break;
+            if (!ready) {
+                std::cerr << "NetworkManager failed to initialize virtual AP interface " << kApVirtualIf
+                          << " (state: " << (st.empty() ? "missing" : st) << ")\n";
+                return 1;
             }
-            std::this_thread::sleep_for(std::chrono::milliseconds(200));
-        }
-        if (!ready) {
-            if (created_ap0) cleanup_ap0();
-            std::cerr << "NetworkManager did not initialize virtual AP interface " << kApVirtualIf
-                      << " (state: " << (st.empty() ? "missing" : st) << ")\n";
-            return 1;
         }
     } else {
+        // Exclusive mode on primary Wi-Fi adapter (works via NetworkManager without pkexec).
+        // If a concurrent hostapd session is currently running, tear it down cleanly first.
+        std::error_code ec;
+        if (fs::exists(kHostapdRunDir, ec) || ip_link_exists(kApVirtualIf)) {
+            if (!stop_hostapd_concurrent()) return 1;
+        }
         ap_ifname = wifi_if;
         ap_band = req_band;
         ap_channel = 0;
@@ -609,7 +990,7 @@ int do_start() {
 
     std::string up_err;
     int up_rc = 0;
-    run_capture_timeout({"nmcli", "connection", "up", "uuid", con_uuid}, 15000, up_err, up_rc);
+    run_capture_timeout({"nmcli", "connection", "up", "uuid", con_uuid}, 20000, up_err, up_rc, true);
     if (up_rc != 0) {
         run_sync({"nmcli", "connection", "delete", "uuid", con_uuid}, true);
         if (created_ap0) cleanup_ap0();
@@ -628,6 +1009,11 @@ int do_start() {
 
 int do_stop() {
     std::string target = get_env_str("HS_CONN", "");
+    std::error_code ec;
+    if (target == kHostapdConName || fs::exists(kHostapdRunDir, ec)) {
+        if (!stop_hostapd_concurrent()) return 1;
+        if (target == kHostapdConName) return 0;
+    }
     if (!target.empty()) {
         run_sync({"nmcli", "connection", "down", target}, true);
     }
@@ -663,7 +1049,7 @@ int do_stop() {
         if (run_sync({"iw", "dev", kApVirtualIf, "del"}, true) != 0) {
             std::string del_err;
             int del_rc = 0;
-            run_capture_timeout({"pkexec", "iw", "dev", kApVirtualIf, "del"}, 15000, del_err, del_rc);
+            run_capture_timeout({"pkexec", "iw", "dev", kApVirtualIf, "del"}, 60000, del_err, del_rc, true);
             if (del_rc != 0) {
                 std::string fl = first_line_of(del_err);
                 std::cerr << "Hotspot stopped, but failed to remove " << kApVirtualIf

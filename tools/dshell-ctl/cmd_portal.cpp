@@ -4,17 +4,19 @@
 
 #include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <iostream>
 #include <poll.h>
 #include <string>
 #include <string_view>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
 namespace dshell {
 namespace {
 
-std::string uri_to_dir(std::string_view uri) {
+std::string uri_to_local_path(std::string_view uri, bool want_dir) {
     std::string s = trim(uri);
     if (s.rfind("file://", 0) == 0) {
         size_t after_scheme = 7;
@@ -26,8 +28,14 @@ std::string uri_to_dir(std::string_view uri) {
     if (s.empty()) return "";
     std::error_code ec;
     fs::path p(s);
-    if (fs::exists(p, ec) && fs::is_directory(p, ec)) {
-        return p.lexically_normal().string();
+    if (want_dir) {
+        if (fs::exists(p, ec) && fs::is_directory(p, ec)) {
+            return p.lexically_normal().string();
+        }
+    } else {
+        if (fs::exists(p, ec) && fs::is_regular_file(p, ec)) {
+            return p.lexically_normal().string();
+        }
     }
     return "";
 }
@@ -35,6 +43,7 @@ std::string uri_to_dir(std::string_view uri) {
 struct PortalCtx {
     const SdBusApi* api = nullptr;
     bool done = false;
+    bool want_dir = true;
     std::vector<std::string> paths;
 };
 
@@ -58,7 +67,7 @@ int on_portal_response(sd_bus_message* m, void* userdata, sd_bus_error* /*ret_er
                         const char* uri = nullptr;
                         while (api.message_read_basic(m, 's', &uri) > 0) {
                             if (uri) {
-                                std::string d = uri_to_dir(uri);
+                                std::string d = uri_to_local_path(uri, ctx->want_dir);
                                 if (!d.empty() && std::find(ctx->paths.begin(), ctx->paths.end(), d) == ctx->paths.end()) {
                                     ctx->paths.push_back(std::move(d));
                                 }
@@ -81,7 +90,8 @@ int on_portal_response(sd_bus_message* m, void* userdata, sd_bus_error* /*ret_er
 }
 
 bool pick_via_portal(const std::string& title, const std::string& accept_label,
-                     bool multiple, const std::string& current_dir,
+                     bool directory, bool multiple, bool image_filter,
+                     const std::string& current_dir,
                      std::vector<std::string>& out_paths) {
     const auto& api = SdBusApi::instance();
     if (!api.ok) return false;
@@ -101,11 +111,12 @@ bool pick_via_portal(const std::string& title, const std::string& accept_label,
         if (ch == '.') ch = '_';
     }
 
-    std::string token = "quickshell_folder_" + std::to_string(::getpid());
+    std::string token = std::string(directory ? "quickshell_folder_" : "quickshell_file_") + std::to_string(::getpid());
     std::string req_path = "/org/freedesktop/portal/desktop/request/" + sender + "/" + token;
 
     PortalCtx ctx;
     ctx.api = &api;
+    ctx.want_dir = directory;
 
     sd_bus_slot* sig_slot = nullptr;
     if (api.match_signal(
@@ -154,10 +165,34 @@ bool pick_via_portal(const std::string& title, const std::string& accept_label,
 
     api.message_open_container(m, 'a', "{sv}");
     append_sv_str("handle_token", token.c_str());
-    append_sv_bool("directory", 1);
+    append_sv_bool("directory", directory ? 1 : 0);
     append_sv_bool("multiple", multiple ? 1 : 0);
     append_sv_bool("modal", 1);
     append_sv_str("accept_label", accept_label.c_str());
+
+    if (!directory && image_filter) {
+        // Portal FileChooser filters: a(sa(us))
+        api.message_open_container(m, 'e', "sv");
+        api.message_append_basic(m, 's', "filters");
+        api.message_open_container(m, 'v', "a(sa(us))");
+        api.message_open_container(m, 'a', "(sa(us))");
+        api.message_open_container(m, 'r', "sa(us)");
+        api.message_append_basic(m, 's', "Images");
+        api.message_open_container(m, 'a', "(us)");
+        static constexpr const char* kPatterns[] = {"*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp", "*.avif"};
+        uint32_t glob_type = 0;
+        for (const char* pat : kPatterns) {
+            api.message_open_container(m, 'r', "us");
+            api.message_append_basic(m, 'u', &glob_type);
+            api.message_append_basic(m, 's', pat);
+            api.message_close_container(m);
+        }
+        api.message_close_container(m);
+        api.message_close_container(m);
+        api.message_close_container(m);
+        api.message_close_container(m);
+        api.message_close_container(m);
+    }
 
     std::string cur = current_dir.empty() ? "" : expand_home(current_dir);
     std::error_code ec;
@@ -212,8 +247,12 @@ bool pick_via_portal(const std::string& title, const std::string& accept_label,
     return true;
 }
 
-std::vector<std::string> pick_via_zenity(const std::string& title, bool multiple, const std::string& current_dir) {
-    std::vector<std::string> cmd = {"zenity", "--file-selection", "--directory", "--title=" + title};
+std::vector<std::string> pick_via_zenity(const std::string& title, bool directory, bool multiple, bool image_filter, const std::string& current_dir) {
+    std::vector<std::string> cmd = {"zenity", "--file-selection", "--title=" + title};
+    if (directory) cmd.emplace_back("--directory");
+    if (!directory && image_filter) {
+        cmd.emplace_back("--file-filter=Images | *.png *.jpg *.jpeg *.webp *.bmp *.avif");
+    }
     if (multiple) {
         cmd.emplace_back("--multiple");
         cmd.emplace_back("--separator=\n");
@@ -238,7 +277,7 @@ std::vector<std::string> pick_via_zenity(const std::string& title, bool multiple
         std::string_view line = (nl == std::string_view::npos)
             ? std::string_view(out).substr(pos)
             : std::string_view(out).substr(pos, nl - pos);
-        std::string d = uri_to_dir(line);
+        std::string d = uri_to_local_path(line, directory);
         if (!d.empty() && std::find(paths.begin(), paths.end(), d) == paths.end()) {
             paths.push_back(std::move(d));
         }
@@ -281,8 +320,8 @@ int cmd_pick_folder(int argc, char** argv) {
     if (accept_label.empty()) accept_label = single ? "Select" : "Add to Desktop";
 
     std::vector<std::string> paths;
-    if (!pick_via_portal(title, accept_label, multiple, current_dir, paths)) {
-        paths = pick_via_zenity(title, multiple, current_dir);
+    if (!pick_via_portal(title, accept_label, true, multiple, false, current_dir, paths)) {
+        paths = pick_via_zenity(title, true, multiple, false, current_dir);
     }
 
     std::cout << "{\"paths\":[";
@@ -291,6 +330,111 @@ int cmd_pick_folder(int argc, char** argv) {
         std::cout << '"' << json_escape(paths[i]) << '"';
     }
     std::cout << "]}\n";
+    return 0;
+}
+
+int cmd_pick_image(int argc, char** argv) {
+    std::string title = "Choose Profile Picture";
+    std::string accept_label = "Use Image";
+    std::string current_dir = "~/Pictures";
+
+    for (int i = 0; i < argc; ++i) {
+        std::string_view arg = argv[i] ? argv[i] : "";
+        if (arg == "--title" && i + 1 < argc) title = argv[++i];
+        else if (arg.rfind("--title=", 0) == 0) title = std::string(arg.substr(8));
+        else if (arg == "--accept" && i + 1 < argc) accept_label = argv[++i];
+        else if (arg.rfind("--accept=", 0) == 0) accept_label = std::string(arg.substr(9));
+        else if (arg == "--current" && i + 1 < argc) current_dir = argv[++i];
+        else if (arg.rfind("--current=", 0) == 0) current_dir = std::string(arg.substr(10));
+    }
+
+    std::vector<std::string> paths;
+    if (!pick_via_portal(title, accept_label, false, false, true, current_dir, paths)) {
+        paths = pick_via_zenity(title, false, false, true, current_dir);
+    }
+
+    std::cout << "{\"paths\":[";
+    for (size_t i = 0; i < paths.size(); ++i) {
+        if (i > 0) std::cout << ',';
+        std::cout << '"' << json_escape(paths[i]) << '"';
+    }
+    std::cout << "]}\n";
+    return 0;
+}
+
+int cmd_set_avatar(int argc, char** argv) {
+    std::string home = get_env_str("HOME", "");
+    if (home.empty()) {
+        std::cout << "{\"ok\":false,\"error\":\"HOME not set\"}\n";
+        return 1;
+    }
+
+    fs::path face_path = fs::path(home) / ".face";
+    fs::path sddm_dir("/var/lib/sddm-quickshell");
+    fs::path sddm_face = sddm_dir / "face";
+    std::error_code ec;
+
+    if (argc >= 1 && argv[0] && std::string_view(argv[0]) == "--clear") {
+        fs::remove(face_path, ec);
+        ec.clear();
+        fs::remove(sddm_face, ec);
+        std::cout << "{\"ok\":true,\"cleared\":true}\n";
+        return 0;
+    }
+
+    if (argc < 1 || !argv[0]) {
+        std::cout << "{\"ok\":false,\"error\":\"Missing image path\"}\n";
+        return 2;
+    }
+
+    std::string src_str = expand_home(argv[0]);
+    fs::path src(src_str);
+    if (!fs::exists(src, ec) || !fs::is_regular_file(src, ec)) {
+        std::cout << "{\"ok\":false,\"error\":\"Image file not found\"}\n";
+        return 1;
+    }
+
+    // Square center-crop & scale to 512x512 PNG so both LockScreen and SDDM render cleanly.
+    std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+    fs::path tmp_png = fs::path(runtime) / ("qs_avatar_" + std::to_string(::getpid()) + ".png");
+    std::string magick = command_exists("magick") ? "magick" : (command_exists("convert") ? "convert" : "");
+
+    bool converted = false;
+    if (!magick.empty()) {
+        int rc = run_sync({
+            magick, src.string(),
+            "-auto-orient",
+            "-resize", "512x512^",
+            "-gravity", "center",
+            "-extent", "512x512",
+            "PNG:" + tmp_png.string()
+        }, true);
+        converted = (rc == 0 && fs::exists(tmp_png, ec) && fs::file_size(tmp_png, ec) > 0);
+    }
+
+    fs::path read_from = converted ? tmp_png : src;
+    std::ifstream ifs(read_from, std::ios::binary);
+    if (!ifs) {
+        if (converted) fs::remove(tmp_png, ec);
+        std::cout << "{\"ok\":false,\"error\":\"Failed to read processed avatar\"}\n";
+        return 1;
+    }
+    std::string bytes((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+    ifs.close();
+    if (converted) fs::remove(tmp_png, ec);
+
+    if (bytes.empty() || !atomic_write_bytes(face_path, bytes, true, 0644)) {
+        std::cout << "{\"ok\":false,\"error\":\"Failed to write ~/.face\"}\n";
+        return 1;
+    }
+
+    bool sddm_synced = false;
+    if (fs::is_directory(sddm_dir, ec) && ::access(sddm_dir.c_str(), W_OK) == 0) {
+        sddm_synced = atomic_write_bytes(sddm_face, bytes, true, 0664);
+    }
+
+    std::cout << "{\"ok\":true,\"path\":\"" << json_escape(face_path.string())
+              << "\",\"sddmSynced\":" << (sddm_synced ? "true" : "false") << "}\n";
     return 0;
 }
 

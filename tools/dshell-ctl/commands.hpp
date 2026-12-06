@@ -25,8 +25,13 @@ int cmd_doc_preview(int argc, char** argv);
 
 // Desktop portal & D-Bus daemons (cmd_portal.cpp, cmd_daemons.cpp)
 int cmd_pick_folder(int argc, char** argv);
+int cmd_pick_image(int argc, char** argv);
+int cmd_set_avatar(int argc, char** argv);
 int cmd_bluez_agent(int argc, char** argv);
 int cmd_screensaver_bridge(int argc, char** argv);
 int cmd_hotspot_ctl(int argc, char** argv);
+
+// Widget platform registry & SQLite persistence (cmd_widgets.cpp)
+int cmd_widget(int argc, char** argv);
 
 } // namespace dshell

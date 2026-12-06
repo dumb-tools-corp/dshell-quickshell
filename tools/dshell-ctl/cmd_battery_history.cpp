@@ -48,6 +48,7 @@ struct LimitBackend {
     bool enabled = false;
     int limit = 80;
     bool writable = false;
+    bool calibrationSupported = false;
 };
 
 LimitBackend find_limit_backend(const fs::path& bat) {
@@ -62,6 +63,7 @@ LimitBackend find_limit_backend(const fs::path& bat) {
         res.enabled = (val == "1");
         res.limit = 80;
         res.writable = (::access(res.path.c_str(), W_OK) == 0);
+        res.calibrationSupported = fs::exists("/sys/bus/wmi/drivers/acer-wmi-battery/calibration_mode", ec);
         return res;
     }
     if (!bat.empty()) {
@@ -202,10 +204,9 @@ std::vector<HistoryPoint> fetch_upower_history(const std::string& obj_path) {
         if (c2 == std::string_view::npos) continue;
 
         auto parse_uint_field = [](std::string_view f, long long& val) -> bool {
-            f = trim(f);
-            if (f.rfind("uint32 ", 0) == 0) f = trim(f.substr(7));
-            if (f.empty() || !std::isdigit(static_cast<unsigned char>(f[0]))) return false;
-            std::string s(f);
+            std::string s = trim(f);
+            if (s.rfind("uint32 ", 0) == 0) s = trim(s.substr(7));
+            if (s.empty() || !std::isdigit(static_cast<unsigned char>(s[0]))) return false;
             char* endp = nullptr;
             val = std::strtoll(s.c_str(), &endp, 10);
             return endp != s.c_str();
@@ -518,6 +519,18 @@ int cmd_battery_history(int /*argc*/, char** /*argv*/) {
     auto pts = fetch_upower_history(obj_path);
     Summary24h summary = build_24h_summary(pts, sysfs.capacity, sysfs.status);
 
+    // Detect likely embedded controller (EC) fuel-gauge calibration drift:
+    // when charge limiting is used/supported and the battery never hits 100%,
+    // the EC conservatively under-reports energy_full / charge_full even at low cycles.
+    bool calibration_suspected = false;
+    if (sysfs.present && sysfs.energyDesignWh > 0.1 && sysfs.healthPercent < 95) {
+        if (limit.enabled) {
+            calibration_suspected = true;
+        } else if (limit.supported && sysfs.cycleCount > 0 && sysfs.cycleCount <= 120 && sysfs.healthPercent <= 92) {
+            calibration_suspected = true;
+        }
+    }
+
     std::string out;
     out.reserve(4096);
     out += "{\"sysfs\":{";
@@ -525,6 +538,7 @@ int cmd_battery_history(int /*argc*/, char** /*argv*/) {
     out += "\"energyFullWh\":" + fmt_num1(sysfs.energyFullWh) + ",";
     out += "\"energyDesignWh\":" + fmt_num1(sysfs.energyDesignWh) + ",";
     out += "\"healthPercent\":" + std::to_string(sysfs.healthPercent) + ",";
+    out += "\"calibrationSuspected\":" + std::string(calibration_suspected ? "true" : "false") + ",";
     out += "\"cycleCount\":" + std::to_string(sysfs.cycleCount) + ",";
     out += "\"powerWatts\":" + fmt_num1(sysfs.powerWatts) + ",";
     out += "\"capacity\":" + std::to_string(sysfs.capacity) + ",";
@@ -535,7 +549,8 @@ int cmd_battery_history(int /*argc*/, char** /*argv*/) {
     out += "\"path\":\"" + json_escape(limit.path) + "\",";
     out += "\"enabled\":" + std::string(limit.enabled ? "true" : "false") + ",";
     out += "\"limit\":" + std::to_string(limit.limit) + ",";
-    out += "\"writable\":" + std::string(limit.writable ? "true" : "false");
+    out += "\"writable\":" + std::string(limit.writable ? "true" : "false") + ",";
+    out += "\"calibrationSupported\":" + std::string(limit.calibrationSupported ? "true" : "false");
     out += "},\"history\":[";
 
     for (size_t i = 0; i < summary.bars.size(); ++i) {

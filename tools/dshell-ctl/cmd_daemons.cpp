@@ -899,10 +899,9 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
         return 1;
     }
 
-    if (api.request_name(session_bus, kSsBusName, 0) < 0) {
-        std::cerr << "screensaver_bridge: org.freedesktop.ScreenSaver already owned\n";
-        api.flush_close_unref(session_bus);
-        return 0;
+    bool owns_screensaver = (api.request_name(session_bus, kSsBusName, 0) >= 0);
+    if (!owns_screensaver) {
+        std::cerr << "screensaver_bridge: org.freedesktop.ScreenSaver already owned; running pre-sleep audio guard only\n";
     }
 
     std::string runtime = get_env_str("XDG_RUNTIME_DIR");
@@ -917,13 +916,15 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
     sd_bus_slot* slot2 = nullptr;
     sd_bus_slot* noc_slot = nullptr;
 
-    api.add_object(session_bus, &slot1, "/org/freedesktop/ScreenSaver", on_screensaver_method, &ss_ctx);
-    api.add_object(session_bus, &slot2, "/ScreenSaver", on_screensaver_method, &ss_ctx);
-    api.match_signal(
-        session_bus, &noc_slot,
-        "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged",
-        on_name_owner_changed, &ss_ctx
-    );
+    if (owns_screensaver) {
+        api.add_object(session_bus, &slot1, "/org/freedesktop/ScreenSaver", on_screensaver_method, &ss_ctx);
+        api.add_object(session_bus, &slot2, "/ScreenSaver", on_screensaver_method, &ss_ctx);
+        api.match_signal(
+            session_bus, &noc_slot,
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+            on_name_owner_changed, &ss_ctx
+        );
+    }
 
     sd_bus* system_bus = nullptr;
     sd_bus_slot* sleep_slot = nullptr;
@@ -981,7 +982,7 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
     if (noc_slot) api.slot_unref(noc_slot);
     if (slot2) api.slot_unref(slot2);
     if (slot1) api.slot_unref(slot1);
-    api.release_name(session_bus, kSsBusName);
+    if (owns_screensaver) api.release_name(session_bus, kSsBusName);
     api.flush_close_unref(session_bus);
     return 0;
 }

@@ -223,7 +223,7 @@ int run_sync(const std::vector<std::string>& argv, bool silence_output) {
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 }
 
-bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, std::string& out_stdout, int& exit_code) {
+bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, std::string& out_stdout, int& exit_code, bool merge_stderr) {
     int pipefd[2];
     if (::pipe(pipefd) != 0) return false;
 
@@ -236,10 +236,14 @@ bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, s
     if (pid == 0) {
         ::close(pipefd[0]);
         ::dup2(pipefd[1], STDOUT_FILENO);
-        int devnull = ::open("/dev/null", O_WRONLY);
-        if (devnull >= 0) {
-            ::dup2(devnull, STDERR_FILENO);
-            ::close(devnull);
+        if (merge_stderr) {
+            ::dup2(pipefd[1], STDERR_FILENO);
+        } else {
+            int devnull = ::open("/dev/null", O_WRONLY);
+            if (devnull >= 0) {
+                ::dup2(devnull, STDERR_FILENO);
+                ::close(devnull);
+            }
         }
         ::close(pipefd[1]);
         std::vector<char*> cargs;

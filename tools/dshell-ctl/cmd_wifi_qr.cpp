@@ -382,6 +382,17 @@ bool query_nmcli(const std::string& conn_name, std::string& out_ssid, std::strin
     }
 
     std::string ssid, key_mgmt, psk;
+    if (target == "dshell-hotspot-ap0") {
+        std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+        std::string raw = read_file_trimmed(fs::path(runtime) / "dshell-hotspot-creds");
+        auto lines = split_lines(raw);
+        if (lines.size() >= 3 && !trim(lines[0]).empty()) {
+            out_ssid = trim(lines[0]);
+            out_sec = trim(lines[1]).empty() ? "WPA" : trim(lines[1]);
+            out_psk = trim(lines[2]);
+            return true;
+        }
+    }
     if (!target.empty()) {
         std::string raw;
         int rc = 0;

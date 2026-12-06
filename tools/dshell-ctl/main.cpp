@@ -39,8 +39,13 @@ int main(int argc, char** argv) {
 
     // Desktop portal & D-Bus daemons
     if (sub == "pick-folder")        return cmd_pick_folder(sub_argc, sub_argv);
+    if (sub == "pick-image")         return cmd_pick_image(sub_argc, sub_argv);
+    if (sub == "set-avatar")         return cmd_set_avatar(sub_argc, sub_argv);
     if (sub == "bluez-agent")        return cmd_bluez_agent(sub_argc, sub_argv);
     if (sub == "screensaver-bridge") return cmd_screensaver_bridge(sub_argc, sub_argv);
+
+    // Widget platform registry & SQLite persistence
+    if (sub == "widget")             return cmd_widget(sub_argc, sub_argv);
 
     std::cerr << "dshell-ctl: unknown subcommand '" << sub << "'\n";
     return 2;

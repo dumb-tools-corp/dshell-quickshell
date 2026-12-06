@@ -7,6 +7,7 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
@@ -15,10 +16,12 @@
 #include <fcntl.h>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <poll.h>
 #include <string>
 #include <string_view>
 #include <sys/wait.h>
+#include <thread>
 #include <unistd.h>
 #include <utility>
 #include <vector>
@@ -542,33 +545,106 @@ LumaHalf to_luma_half(const RgbFrame& f) {
     return out;
 }
 
-std::pair<int, int> detect_static_margins(const LumaHalf& prev_g, const LumaHalf& curr_g) {
+std::pair<int, int> detect_active_x_range(const LumaHalf& prev_g, const LumaHalf& curr_g) {
     int h = prev_g.h;
     int w = prev_g.w;
-    int x0 = std::max(1, static_cast<int>(w * 0.08));
-    int x1 = std::min(w, std::max(x0 + 4, static_cast<int>(w * 0.90)));
+    int margin_l = std::max(1, static_cast<int>(w * 0.03));
+    int margin_r = std::min(w, std::max(margin_l + 8, static_cast<int>(w * 0.96)));
+    int y0 = static_cast<int>(h * 0.10);
+    int y1 = std::max(y0 + 8, static_cast<int>(h * 0.90));
+    int yspan = std::max(1, y1 - y0);
+
+    // Measure per-column change so static sidebars, scrollbars, or edge HUDs are excluded.
+    std::vector<uint8_t> active(static_cast<size_t>(w), 0);
+    for (int x = margin_l; x < margin_r; ++x) {
+        float sum = 0.0f;
+        for (int y = y0; y < y1; ++y) {
+            size_t idx = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
+            sum += std::fabs(prev_g.data[idx] - curr_g.data[idx]);
+        }
+        if ((sum / static_cast<float>(yspan)) >= 0.9f) {
+            active[static_cast<size_t>(x)] = 1;
+        }
+    }
+
+    // Bridge narrow static gaps (e.g., whitespace gutters between columns of text) up to 24 half-px.
+    int best_l = -1, best_r = -1;
+    int cur_l = -1, cur_r = -1;
+    int gap = 0;
+    for (int x = margin_l; x < margin_r; ++x) {
+        if (active[static_cast<size_t>(x)]) {
+            if (cur_l < 0) cur_l = x;
+            cur_r = x + 1;
+            gap = 0;
+        } else if (cur_l >= 0) {
+            ++gap;
+            if (gap > 24) {
+                if (cur_r - cur_l > best_r - best_l) {
+                    best_l = cur_l;
+                    best_r = cur_r;
+                }
+                cur_l = -1;
+                cur_r = -1;
+                gap = 0;
+            }
+        }
+    }
+    if (cur_l >= 0 && (cur_r - cur_l > best_r - best_l)) {
+        best_l = cur_l;
+        best_r = cur_r;
+    }
+
+    if (best_l >= 0 && (best_r - best_l) >= std::max(24, w / 6)) {
+        return {best_l, best_r};
+    }
+    int fb_l = std::max(1, static_cast<int>(w * 0.06));
+    int fb_r = std::min(w, std::max(fb_l + 8, static_cast<int>(w * 0.92)));
+    return {fb_l, fb_r};
+}
+
+std::pair<int, int> detect_static_margins(const LumaHalf& prev_g, const LumaHalf& curr_g, int x0, int x1) {
+    int h = prev_g.h;
+    int w = prev_g.w;
     int span = std::max(1, x1 - x0);
 
     std::vector<float> row_diff(static_cast<size_t>(h), 0.0f);
+    std::vector<float> row_std(static_cast<size_t>(h), 0.0f);
     for (int y = 0; y < h; ++y) {
         size_t ro = static_cast<size_t>(y) * static_cast<size_t>(w);
-        float sum = 0.0f;
+        float dsum = 0.0f;
+        double sum = 0.0, sum_sq = 0.0;
         for (int x = x0; x < x1; ++x) {
-            sum += std::fabs(prev_g.data[ro + static_cast<size_t>(x)] - curr_g.data[ro + static_cast<size_t>(x)]);
+            float pv = prev_g.data[ro + static_cast<size_t>(x)];
+            float cv = curr_g.data[ro + static_cast<size_t>(x)];
+            dsum += std::fabs(pv - cv);
+            sum += cv;
+            sum_sq += static_cast<double>(cv) * static_cast<double>(cv);
         }
-        row_diff[static_cast<size_t>(y)] = sum / static_cast<float>(span);
+        row_diff[static_cast<size_t>(y)] = dsum / static_cast<float>(span);
+        double mean = sum / static_cast<double>(span);
+        double var = std::max(0.0, (sum_sq / static_cast<double>(span)) - mean * mean);
+        row_std[static_cast<size_t>(y)] = static_cast<float>(std::sqrt(var));
     }
 
-    int max_top = static_cast<int>(h * 0.30);
-    int top_static = 0;
-    while (top_static < max_top && row_diff[static_cast<size_t>(top_static)] < 1.2f) ++top_static;
+    // Only classify a static top/bottom band as a sticky header/footer if it actually contains
+    // textured UI elements (not blank uniform background whitespace!).
+    int max_top = static_cast<int>(h * 0.22);
+    int top_run = 0;
+    int top_last_textured = -1;
+    while (top_run < max_top && row_diff[static_cast<size_t>(top_run)] < 1.3f) {
+        if (row_std[static_cast<size_t>(top_run)] >= 4.5f) top_last_textured = top_run;
+        ++top_run;
+    }
+    int top_static = (top_last_textured >= 4) ? std::min(max_top, top_last_textured + 3) : 0;
 
-    int max_bot = static_cast<int>(h * 0.25);
-    int bot_static = 0;
-    while (bot_static < max_bot && row_diff[static_cast<size_t>(h - 1 - bot_static)] < 1.2f) ++bot_static;
-
-    top_static = (top_static > 6) ? std::min(max_top, top_static + 3) : 0;
-    bot_static = (bot_static > 6) ? std::min(max_bot, bot_static + 3) : 0;
+    int max_bot = static_cast<int>(h * 0.16);
+    int bot_run = 0;
+    int bot_last_textured = -1;
+    while (bot_run < max_bot && row_diff[static_cast<size_t>(h - 1 - bot_run)] < 1.3f) {
+        if (row_std[static_cast<size_t>(h - 1 - bot_run)] >= 4.5f) bot_last_textured = bot_run;
+        ++bot_run;
+    }
+    int bot_static = (bot_last_textured >= 4) ? std::min(max_bot, bot_last_textured + 3) : 0;
     return {top_static, bot_static};
 }
 
@@ -589,10 +665,9 @@ ShiftResult find_vertical_shift(const RgbFrame& prev_rgb, const RgbFrame& curr_r
     int hh = prev_g.h;
     int hw = prev_g.w;
 
-    int x0 = std::max(1, static_cast<int>(hw * 0.08));
-    int x1 = std::min(hw, std::max(x0 + 8, static_cast<int>(hw * 0.90)));
+    auto [x0, x1] = detect_active_x_range(prev_g, curr_g);
     int bw = x1 - x0;
-    if (bw <= 0) return ShiftResult{};
+    if (bw <= 8) return ShiftResult{};
 
     double diff_sum = 0.0;
     size_t diff_cnt = 0;
@@ -603,156 +678,161 @@ ShiftResult find_vertical_shift(const RgbFrame& prev_rgb, const RgbFrame& curr_r
             ++diff_cnt;
         }
     }
-    if (diff_cnt > 0 && (diff_sum / static_cast<double>(diff_cnt)) < 1.3) {
+    if (diff_cnt > 0 && (diff_sum / static_cast<double>(diff_cnt)) < 0.85) {
         return ShiftResult{true, 0, 0, 0};
     }
 
-    auto [top_s, bot_s] = detect_static_margins(prev_g, curr_g);
+    auto [top_s, bot_s] = detect_static_margins(prev_g, curr_g, x0, x1);
     int body_h = hh - top_s - bot_s;
-    if (body_h < 24) {
+    if (body_h < 28) {
         top_s = 0;
         bot_s = 0;
         body_h = hh;
     }
 
-    int band_h = std::max(14, std::min(36, body_h / 5));
-    struct BandCand {
-        int by;
-        double var;
-    };
-    std::vector<BandCand> candidates;
-    for (double frac : {0.78, 0.66, 0.54, 0.42}) {
-        int by = static_cast<int>(body_h * frac);
-        if (by + band_h > body_h) by = body_h - band_h;
-        if (by < 4) continue;
-
-        double sum = 0.0, sum_sq = 0.0, vdiff_sum = 0.0;
-        size_t cnt = static_cast<size_t>(band_h) * static_cast<size_t>(bw);
-        size_t vdiff_cnt = 0;
-        for (int r = 0; r < band_h; ++r) {
-            size_t ro = static_cast<size_t>(top_s + by + r) * static_cast<size_t>(hw);
-            size_t ro_next = static_cast<size_t>(top_s + by + r + 1) * static_cast<size_t>(hw);
-            for (int x = x0; x < x1; ++x) {
-                double val = prev_g.data[ro + static_cast<size_t>(x)];
-                sum += val;
-                sum_sq += val * val;
-                if (r + 1 < band_h) {
-                    vdiff_sum += std::fabs(prev_g.data[ro_next + static_cast<size_t>(x)] - val);
-                    ++vdiff_cnt;
-                }
+    // Stage 1: Fast 16-bin horizontal profile matching across all downward shifts (up to 88% of viewport).
+    constexpr int kBins = 16;
+    std::vector<float> p_prof(static_cast<size_t>(body_h) * kBins, 0.0f);
+    std::vector<float> c_prof(static_cast<size_t>(body_h) * kBins, 0.0f);
+    for (int r = 0; r < body_h; ++r) {
+        size_t ro = static_cast<size_t>(top_s + r) * static_cast<size_t>(hw);
+        for (int b = 0; b < kBins; ++b) {
+            int bx0 = x0 + (bw * b) / kBins;
+            int bx1 = x0 + (bw * (b + 1)) / kBins;
+            if (bx1 <= bx0) bx1 = std::min(x1, bx0 + 1);
+            float ps = 0.0f, cs = 0.0f;
+            for (int x = bx0; x < bx1; ++x) {
+                ps += prev_g.data[ro + static_cast<size_t>(x)];
+                cs += curr_g.data[ro + static_cast<size_t>(x)];
             }
+            float inv = 1.0f / static_cast<float>(bx1 - bx0);
+            p_prof[static_cast<size_t>(r) * kBins + b] = ps * inv;
+            c_prof[static_cast<size_t>(r) * kBins + b] = cs * inv;
         }
-        double mean = sum / static_cast<double>(cnt);
-        double variance = std::max(0.0, (sum_sq / static_cast<double>(cnt)) - mean * mean);
-        double std_dev = std::sqrt(variance);
-        double vdiff_mean = (vdiff_cnt > 0) ? (vdiff_sum / static_cast<double>(vdiff_cnt)) : 0.0;
-        double score_var = std_dev + 0.5 * vdiff_mean;
-        if (score_var >= 1.5) candidates.push_back({by, score_var});
     }
 
-    if (candidates.empty()) return ShiftResult{false, 0, top_s * 2, bot_s * 2};
+    int min_dy = 3;
+    int min_ov = std::max(14, body_h / 9);
+    int max_dy = body_h - min_ov;
+    if (max_dy < min_dy) return ShiftResult{false, 0, top_s * 2, bot_s * 2};
 
+    struct ShiftCand {
+        int dy_half;
+        double coarse_mad;
+    };
+    std::vector<ShiftCand> coarse_cands;
+    coarse_cands.reserve(static_cast<size_t>(max_dy - min_dy + 1));
+
+    for (int dy = min_dy; dy <= max_dy; ++dy) {
+        int ov = body_h - dy;
+        double mad_sum = 0.0;
+        double sum_p = 0.0, sum_p2 = 0.0;
+        for (int r = 0; r < ov; ++r) {
+            const float* pr = &p_prof[static_cast<size_t>(dy + r) * kBins];
+            const float* cr = &c_prof[static_cast<size_t>(r) * kBins];
+            for (int b = 0; b < kBins; ++b) {
+                float pv = pr[b];
+                mad_sum += std::fabs(pv - cr[b]);
+                sum_p += pv;
+                sum_p2 += static_cast<double>(pv) * static_cast<double>(pv);
+            }
+        }
+        double cnt = static_cast<double>(ov * kBins);
+        double mad = mad_sum / cnt;
+        double mean_p = sum_p / cnt;
+        double var_p = std::max(0.0, (sum_p2 / cnt) - mean_p * mean_p);
+        // Ignore completely flat regions unless they match nearly identically.
+        if (var_p < 4.0 && mad > 1.5) continue;
+        if (mad <= 22.0) {
+            coarse_cands.push_back({dy, mad});
+        }
+    }
+
+    if (coarse_cands.empty()) return ShiftResult{false, 0, top_s * 2, bot_s * 2};
+
+    std::sort(coarse_cands.begin(), coarse_cands.end(), [](const ShiftCand& a, const ShiftCand& b) {
+        return a.coarse_mad < b.coarse_mad;
+    });
+
+    // Pick up to 6 well-separated candidate shifts for exact pixel verification.
+    std::vector<int> verify_dys;
+    for (const auto& c : coarse_cands) {
+        bool near_existing = false;
+        for (int existing : verify_dys) {
+            if (std::abs(existing - c.dy_half) < 4) {
+                near_existing = true;
+                break;
+            }
+        }
+        if (!near_existing) {
+            verify_dys.push_back(c.dy_half);
+            if (verify_dys.size() >= 6) break;
+        }
+    }
+
+    // Stage 2: Exact half-res pixel MAD + NCC verification across changing columns.
     bool has_best = false;
     int best_verified_dy_half = 0;
-    double best_verified_mad = 999.0;
+    double best_verified_score = -1e9;
 
-    for (const auto& cand_band : candidates) {
-        int band_y = cand_band.by;
-        size_t tpl_sz = static_cast<size_t>(band_h) * static_cast<size_t>(bw);
-        std::vector<double> tpl(tpl_sz);
-        double tpl_sum = 0.0;
-        for (int r = 0; r < band_h; ++r) {
-            size_t ro = static_cast<size_t>(top_s + band_y + r) * static_cast<size_t>(hw);
-            for (int c = 0; c < bw; ++c) {
-                double v = prev_g.data[ro + static_cast<size_t>(x0 + c)];
-                tpl[static_cast<size_t>(r) * static_cast<size_t>(bw) + static_cast<size_t>(c)] = v;
-                tpl_sum += v;
-            }
-        }
-        double tpl_mean = tpl_sum / static_cast<double>(tpl_sz);
-        double tpl_norm_sq = 0.0;
-        for (double& v : tpl) {
-            v -= tpl_mean;
-            tpl_norm_sq += v * v;
-        }
-        double tpl_norm = std::sqrt(tpl_norm_sq);
-        if (tpl_norm < 1e-3) continue;
-
-        int max_y = band_y - 3;
-        if (max_y < 0) continue;
-
-        double best_score = -1.0;
-        double best_mad = 999.0;
-        int best_dy_half = -1;
-
-        for (int y_c = 0; y_c <= max_y; ++y_c) {
-            double mad_sum = 0.0, c_sum = 0.0;
-            for (int r = 0; r < band_h; ++r) {
-                size_t ro_c = static_cast<size_t>(top_s + y_c + r) * static_cast<size_t>(hw);
-                size_t ro_p = static_cast<size_t>(top_s + band_y + r) * static_cast<size_t>(hw);
-                for (int c = 0; c < bw; ++c) {
-                    double cv = curr_g.data[ro_c + static_cast<size_t>(x0 + c)];
-                    double pv = prev_g.data[ro_p + static_cast<size_t>(x0 + c)];
-                    mad_sum += std::fabs(cv - pv);
-                    c_sum += cv;
-                }
-            }
-            double mad = mad_sum / static_cast<double>(tpl_sz);
-            if (mad > 24.0) continue;
-
-            double c_mean = c_sum / static_cast<double>(tpl_sz);
-            double c_norm_sq = 0.0, dot = 0.0;
-            for (int r = 0; r < band_h; ++r) {
-                size_t ro_c = static_cast<size_t>(top_s + y_c + r) * static_cast<size_t>(hw);
-                size_t ro_t = static_cast<size_t>(r) * static_cast<size_t>(bw);
-                for (int c = 0; c < bw; ++c) {
-                    double czm = curr_g.data[ro_c + static_cast<size_t>(x0 + c)] - c_mean;
-                    c_norm_sq += czm * czm;
-                    dot += tpl[ro_t + static_cast<size_t>(c)] * czm;
-                }
-            }
-            double denom = tpl_norm * std::sqrt(c_norm_sq);
-            double ncc = (denom > 1e-3) ? (dot / denom) : 0.0;
-            double score = ncc - (mad / 120.0);
-            if (score > best_score) {
-                best_score = score;
-                best_mad = mad;
-                best_dy_half = band_y - y_c;
-            }
-        }
-
-        if (best_dy_half < 0 || best_score < 0.78 || best_mad > 15.0) continue;
-
-        int ov_h = body_h - best_dy_half;
+    for (int dy_h : verify_dys) {
+        int ov_h = body_h - dy_h;
         if (ov_h < 12) continue;
+        int rstep = std::max(1, ov_h / 72);
 
-        double full_mad_sum = 0.0;
-        size_t full_cnt = static_cast<size_t>(ov_h) * static_cast<size_t>(bw);
-        for (int r = 0; r < ov_h; ++r) {
-            size_t ro_p = static_cast<size_t>(top_s + best_dy_half + r) * static_cast<size_t>(hw);
+        double mad_sum = 0.0;
+        double sum_p = 0.0, sum_c = 0.0;
+        size_t cnt = 0;
+        for (int r = 0; r < ov_h; r += rstep) {
+            size_t ro_p = static_cast<size_t>(top_s + dy_h + r) * static_cast<size_t>(hw);
             size_t ro_c = static_cast<size_t>(top_s + r) * static_cast<size_t>(hw);
-            for (int c = 0; c < bw; ++c) {
-                full_mad_sum += std::fabs(
-                    prev_g.data[ro_p + static_cast<size_t>(x0 + c)] -
-                    curr_g.data[ro_c + static_cast<size_t>(x0 + c)]
-                );
+            for (int x = x0; x < x1; ++x) {
+                double pv = prev_g.data[ro_p + static_cast<size_t>(x)];
+                double cv = curr_g.data[ro_c + static_cast<size_t>(x)];
+                mad_sum += std::fabs(pv - cv);
+                sum_p += pv;
+                sum_c += cv;
+                ++cnt;
             }
         }
-        double full_mad = full_mad_sum / static_cast<double>(full_cnt);
-        if (full_mad <= 14.5 && full_mad < best_verified_mad) {
-            best_verified_mad = full_mad;
-            best_verified_dy_half = best_dy_half;
+        if (cnt == 0) continue;
+        double mad = mad_sum / static_cast<double>(cnt);
+        if (mad > 16.5) continue;
+
+        double mp = sum_p / static_cast<double>(cnt);
+        double mc = sum_c / static_cast<double>(cnt);
+        double np2 = 0.0, nc2 = 0.0, dot = 0.0;
+        for (int r = 0; r < ov_h; r += rstep) {
+            size_t ro_p = static_cast<size_t>(top_s + dy_h + r) * static_cast<size_t>(hw);
+            size_t ro_c = static_cast<size_t>(top_s + r) * static_cast<size_t>(hw);
+            for (int x = x0; x < x1; ++x) {
+                double dp = prev_g.data[ro_p + static_cast<size_t>(x)] - mp;
+                double dc = curr_g.data[ro_c + static_cast<size_t>(x)] - mc;
+                np2 += dp * dp;
+                nc2 += dc * dc;
+                dot += dp * dc;
+            }
+        }
+        double denom = std::sqrt(np2 * nc2);
+        double ncc = (denom > 1e-3) ? (dot / denom) : (mad < 1.5 ? 1.0 : 0.0);
+        if (ncc < 0.72 && mad > 3.5) continue;
+
+        double score = ncc - (mad / 40.0);
+        if (score > best_verified_score) {
+            best_verified_score = score;
+            best_verified_dy_half = dy_h;
             has_best = true;
-            if (full_mad < 2.5) break;
+            if (mad < 1.8 && ncc > 0.96) break;
         }
     }
 
     if (!has_best) return ShiftResult{false, 0, top_s * 2, bot_s * 2};
 
+    // Stage 3: Full-resolution RGB refinement within +-3 px over active columns.
     int top_px = top_s * 2;
     int bot_px = bot_s * 2;
-    int fx0 = std::max(2, static_cast<int>(w * 0.08));
-    int fx1 = std::min(w, std::max(fx0 + 16, static_cast<int>(w * 0.90)));
+    int fx0 = std::max(0, x0 * 2);
+    int fx1 = std::min(w, std::max(fx0 + 16, x1 * 2));
     int body_px = h - top_px - bot_px;
     int base_dy = best_verified_dy_half * 2;
 
@@ -784,7 +864,7 @@ ShiftResult find_vertical_shift(const RgbFrame& prev_rgb, const RgbFrame& curr_r
         }
     }
 
-    if (best_full_err > 15.0) return ShiftResult{false, 0, top_px, bot_px};
+    if (best_full_err > 17.0) return ShiftResult{false, 0, top_px, bot_px};
     return ShiftResult{true, best_full_dy, top_px, bot_px};
 }
 
@@ -841,46 +921,103 @@ std::vector<uint8_t> peek_tail_rows(const std::vector<std::vector<uint8_t>>& chu
     return flat;
 }
 
-void write_preview_png(const std::vector<std::vector<uint8_t>>& chunks, int total_height, int width, const std::string& preview_path) {
-    if (preview_path.empty() || chunks.empty() || total_height <= 0 || width <= 0) return;
-    constexpr int max_w = 240;
-    constexpr int max_h = 480;
-    double ratio = std::min(1.0, static_cast<double>(max_w) / static_cast<double>(width));
-    int src_rows = std::min(total_height, static_cast<int>(std::ceil(static_cast<double>(max_h) / std::max(1e-6, ratio))) + 2);
-    auto strip = peek_tail_rows(chunks, width, src_rows);
-    int actual_rows = static_cast<int>(strip.size() / (static_cast<size_t>(width) * 3));
-    if (actual_rows <= 0) return;
+struct AsyncPreviewWriter {
+    std::string preview_path;
+    std::mutex mu;
+    std::condition_variable cv;
+    std::vector<uint8_t> pending_strip;
+    int pending_width = 0;
+    int pending_rows = 0;
+    bool has_job = false;
+    bool stop = false;
+    std::thread worker;
 
-    std::string header = "P6\n" + std::to_string(width) + " " + std::to_string(actual_rows) + "\n255\n";
-    std::string tmp = preview_path + ".tmp.png";
-    std::string magick = command_exists("magick") ? "magick" : (command_exists("convert") ? "convert" : "");
-    if (!magick.empty()) {
-        std::vector<std::string> cmd = {magick, "ppm:-"};
-        int out_h = actual_rows;
-        if (width > max_w) {
-            out_h = std::max(1, static_cast<int>(std::llround(static_cast<double>(actual_rows) * ratio)));
-            cmd.emplace_back("-resize");
-            cmd.emplace_back(std::to_string(max_w) + "x" + std::to_string(out_h) + "!");
-        }
-        if (out_h > max_h) {
-            int top_off = out_h - max_h;
-            int out_w = std::min(width, max_w);
-            cmd.emplace_back("-crop");
-            cmd.emplace_back(std::to_string(out_w) + "x" + std::to_string(max_h) + "+0+" + std::to_string(top_off));
-            cmd.emplace_back("+repage");
-        }
-        cmd.emplace_back("-quality");
-        cmd.emplace_back("10");
-        cmd.emplace_back("PNG:" + tmp);
-
-        std::string payload = header;
-        payload.append(reinterpret_cast<const char*>(strip.data()), strip.size());
-        if (pipe_bytes_to_cmd(cmd, payload.data(), payload.size())) {
-            std::error_code ec;
-            fs::rename(tmp, preview_path, ec);
+    explicit AsyncPreviewWriter(std::string path) : preview_path(std::move(path)) {
+        if (!preview_path.empty()) {
+            worker = std::thread([this]() { run(); });
         }
     }
-}
+
+    ~AsyncPreviewWriter() {
+        shutdown();
+    }
+
+    void submit(const std::vector<std::vector<uint8_t>>& chunks, int total_height, int width) {
+        if (preview_path.empty() || chunks.empty() || total_height <= 0 || width <= 0) return;
+        constexpr int max_w = 240;
+        constexpr int max_h = 480;
+        double ratio = std::min(1.0, static_cast<double>(max_w) / static_cast<double>(width));
+        int src_rows = std::min(total_height, static_cast<int>(std::ceil(static_cast<double>(max_h) / std::max(1e-6, ratio))) + 2);
+        auto strip = peek_tail_rows(chunks, width, src_rows);
+        int actual_rows = static_cast<int>(strip.size() / (static_cast<size_t>(width) * 3));
+        if (actual_rows <= 0) return;
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            pending_strip = std::move(strip);
+            pending_width = width;
+            pending_rows = actual_rows;
+            has_job = true;
+        }
+        cv.notify_one();
+    }
+
+    void shutdown() {
+        if (!worker.joinable()) return;
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            stop = true;
+        }
+        cv.notify_one();
+        worker.join();
+    }
+
+    void run() {
+        std::string magick = command_exists("magick") ? "magick" : (command_exists("convert") ? "convert" : "");
+        if (magick.empty()) return;
+        while (true) {
+            std::vector<uint8_t> strip;
+            int width = 0, actual_rows = 0;
+            {
+                std::unique_lock<std::mutex> lk(mu);
+                cv.wait(lk, [this]() { return stop || has_job; });
+                if (stop) break;
+                strip = std::move(pending_strip);
+                width = pending_width;
+                actual_rows = pending_rows;
+                has_job = false;
+            }
+            constexpr int max_w = 240;
+            constexpr int max_h = 480;
+            double ratio = std::min(1.0, static_cast<double>(max_w) / static_cast<double>(width));
+            std::string header = "P6\n" + std::to_string(width) + " " + std::to_string(actual_rows) + "\n255\n";
+            std::string tmp = preview_path + ".tmp.png";
+            std::vector<std::string> cmd = {magick, "ppm:-"};
+            int out_h = actual_rows;
+            if (width > max_w) {
+                out_h = std::max(1, static_cast<int>(std::llround(static_cast<double>(actual_rows) * ratio)));
+                cmd.emplace_back("-resize");
+                cmd.emplace_back(std::to_string(max_w) + "x" + std::to_string(out_h) + "!");
+            }
+            if (out_h > max_h) {
+                int top_off = out_h - max_h;
+                int out_w = std::min(width, max_w);
+                cmd.emplace_back("-crop");
+                cmd.emplace_back(std::to_string(out_w) + "x" + std::to_string(max_h) + "+0+" + std::to_string(top_off));
+                cmd.emplace_back("+repage");
+            }
+            cmd.emplace_back("-quality");
+            cmd.emplace_back("10");
+            cmd.emplace_back("PNG:" + tmp);
+
+            std::string payload = header;
+            payload.append(reinterpret_cast<const char*>(strip.data()), strip.size());
+            if (pipe_bytes_to_cmd(cmd, payload.data(), payload.size())) {
+                std::error_code ec;
+                fs::rename(tmp, preview_path, ec);
+            }
+        }
+    }
+};
 
 bool save_canvas_png(const std::vector<std::vector<uint8_t>>& chunks, int width, int total_height, const std::string& out_path) {
     std::string header = "P6\n" + std::to_string(width) + " " + std::to_string(total_height) + "\n255\n";
@@ -940,7 +1077,7 @@ int cmd_scroll_capture(int argc, char** argv) {
         return 1;
     }
 
-    int sticky_bot_px = 0;
+    int last_sticky_bot_px = 0;
     std::vector<std::vector<uint8_t>> body_chunks;
     body_chunks.push_back(first.rgb);
     int canvas_width = first.width;
@@ -952,7 +1089,8 @@ int cmd_scroll_capture(int argc, char** argv) {
     int no_overlap_streak = 0;
     bool cancel_requested = false;
 
-    write_preview_png(body_chunks, total_height, canvas_width, preview_path);
+    AsyncPreviewWriter preview_writer(preview_path);
+    preview_writer.submit(body_chunks, total_height, canvas_width);
     emit_json_line(
         "{\"type\":\"progress\",\"frames\":" + std::to_string(frames) +
         ",\"width\":" + std::to_string(canvas_width) +
@@ -961,13 +1099,14 @@ int cmd_scroll_capture(int argc, char** argv) {
     );
 
     auto last_capture = std::chrono::steady_clock::now();
+    auto last_preview = last_capture;
     std::string stdin_buf;
 
     while (!g_scroll_stop && !cancel_requested) {
         struct pollfd pfd{};
         pfd.fd = STDIN_FILENO;
         pfd.events = POLLIN;
-        int pr = ::poll(&pfd, 1, 40);
+        int pr = ::poll(&pfd, 1, 25);
         bool force_snap = false;
 
         if (pr > 0 && (pfd.revents & (POLLIN | POLLHUP | POLLERR))) {
@@ -1008,28 +1147,41 @@ int cmd_scroll_capture(int argc, char** argv) {
 
         ShiftResult sr = find_vertical_shift(last_frame, curr);
         if (sr.valid && sr.dy == 0) continue;
+
+        bool forced_append = false;
         if (!sr.valid) {
-            ++no_overlap_streak;
-            if (no_overlap_streak >= 2) {
-                emit_json_line(
-                    "{\"type\":\"status\",\"status\":\"too_fast\",\"message\":\"Scroll slightly slower for overlap\","
-                    "\"frames\":" + std::to_string(frames) +
-                    ",\"width\":" + std::to_string(canvas_width) +
-                    ",\"height\":" + std::to_string(total_height) + "}"
-                );
+            if (force_snap) {
+                // Allow explicit Snap button to append cleanly even if user jumped past overlap.
+                forced_append = true;
+                sr.dy = std::max(1, curr.height - sr.top_px - sr.bot_px);
+                sr.valid = true;
+            } else {
+                ++no_overlap_streak;
+                if (no_overlap_streak >= 2) {
+                    emit_json_line(
+                        "{\"type\":\"status\",\"status\":\"too_fast\",\"message\":\"Scroll slightly slower (or click Snap)\","
+                        "\"frames\":" + std::to_string(frames) +
+                        ",\"width\":" + std::to_string(canvas_width) +
+                        ",\"height\":" + std::to_string(total_height) + "}"
+                    );
+                }
+                continue;
             }
-            continue;
         }
 
         no_overlap_streak = 0;
         int dy = sr.dy;
         int h = curr.height;
-        if (sr.bot_px > sticky_bot_px) sticky_bot_px = sr.bot_px;
+        int sticky_bot_px = std::min(sr.bot_px, h / 5);
 
-        bool strip_footer = (sticky_bot_px > 0 && total_height > sticky_bot_px + dy);
-        int base_height = strip_footer ? (total_height - sticky_bot_px) : total_height;
-        int slice_start = strip_footer ? (h - sticky_bot_px - dy) : (h - dy);
+        bool strip_footer = (!forced_append && last_sticky_bot_px > 0 && sticky_bot_px > 0 && total_height > last_sticky_bot_px + dy);
+        int base_height = strip_footer ? (total_height - last_sticky_bot_px) : total_height;
+        int slice_start = forced_append
+            ? std::min(h - 1, sr.top_px)
+            : (strip_footer ? (h - sticky_bot_px - dy) : (h - dy));
+        slice_start = std::max(0, std::min(h - 1, slice_start));
         int slice_rows = h - slice_start;
+        if (slice_rows <= 0) continue;
 
         if (base_height + slice_rows > kMaxCanvasHeight) {
             emit_json_line(
@@ -1043,12 +1195,12 @@ int cmd_scroll_capture(int argc, char** argv) {
         }
 
         if (strip_footer) {
-            trim_tail_rows(body_chunks, canvas_width, sticky_bot_px);
-            total_height -= sticky_bot_px;
+            trim_tail_rows(body_chunks, canvas_width, last_sticky_bot_px);
+            total_height -= last_sticky_bot_px;
         }
 
         int seam = std::min({4, total_height, slice_rows});
-        if (seam >= 2 && sticky_bot_px == 0) {
+        if (!forced_append && seam >= 2 && sticky_bot_px == 0 && (h - dy - seam) >= 0) {
             auto tail = trim_tail_rows(body_chunks, canvas_width, seam);
             size_t ref_off = static_cast<size_t>(h - dy - seam) * row_bytes;
             if (tail.size() == static_cast<size_t>(seam) * row_bytes && ref_off + tail.size() <= curr.rgb.size()) {
@@ -1074,10 +1226,15 @@ int cmd_scroll_capture(int argc, char** argv) {
                                        curr.rgb.begin() + static_cast<ptrdiff_t>(s_off + s_bytes));
         body_chunks.push_back(std::move(new_slice));
         total_height += slice_rows;
+        last_sticky_bot_px = sticky_bot_px;
         last_frame = std::move(curr);
         ++frames;
 
-        write_preview_png(body_chunks, total_height, canvas_width, preview_path);
+        auto pnow = std::chrono::steady_clock::now();
+        if (std::chrono::duration<double>(pnow - last_preview).count() >= 0.30) {
+            preview_writer.submit(body_chunks, total_height, canvas_width);
+            last_preview = pnow;
+        }
         emit_json_line(
             "{\"type\":\"progress\",\"frames\":" + std::to_string(frames) +
             ",\"width\":" + std::to_string(canvas_width) +
@@ -1086,6 +1243,8 @@ int cmd_scroll_capture(int argc, char** argv) {
             ",\"status\":\"ok\",\"preview\":\"" + json_escape(preview_path) + "\"}"
         );
     }
+
+    preview_writer.shutdown();
 
     if (cancel_requested) {
         emit_json_line("{\"type\":\"cancelled\"}");
