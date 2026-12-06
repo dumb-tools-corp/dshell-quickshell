@@ -27,8 +27,6 @@ PopupBase {
 
     // Active view: "main" | "general" | "appearance" | "wifi" | "bluetooth" | "battery" | "audio" | "display"
     property string activeView: "main"
-    property bool powerMenuOpen: false
-    property string confirmPowerAction: ""
     property var usbDrives: []
 
     // Focus rings stay hidden for mouse opens/clicks and appear only once the user navigates by keyboard.
@@ -64,7 +62,7 @@ PopupBase {
     }
     readonly property bool hasMedia: !!activePlayer && String(activePlayer.trackTitle || "").length > 0
 
-    escapeCloses: root.activeView === "main" && !root.powerMenuOpen
+    escapeCloses: root.activeView === "main"
 
     readonly property int activeColHeight: {
         if (activeView === "general") return generalLoader.item ? generalLoader.item.implicitHeight : mainCol.implicitHeight;
@@ -80,8 +78,6 @@ PopupBase {
     function openView(name) {
         if (root.activeView === name) return;
         root.viewDir = (name === "main") ? -1 : 1;
-        root.powerMenuOpen = false;
-        root.confirmPowerAction = "";
         root.activeView = name;
         viewScroll.contentY = 0;
         viewTransitionAnim.restart();
@@ -95,34 +91,9 @@ PopupBase {
         }
     }
 
-    function triggerPowerAction(action) {
-        if (action === "lock") {
-            root.dismiss();
-            Quickshell.execDetached([
-                "sh", "-c",
-                "timeout 2 quickshell ipc call lockscreen lock >/dev/null 2>&1 || pidof hyprlock >/dev/null 2>&1 || exec hyprlock"
-            ]);
-            return;
-        }
-        if (action === "sleep") {
-            root.dismiss();
-            Quickshell.execDetached([
-                "sh", "-c",
-                "(timeout 2 quickshell ipc call lockscreen lock >/dev/null 2>&1 || pidof hyprlock >/dev/null 2>&1 || (hyprlock >/dev/null 2>&1 &)); sleep 0.2; exec \"$1\" graceful-sleep --force",
-                "_", Config.helperBin
-            ]);
-            return;
-        }
-        if (root.confirmPowerAction !== action) {
-            root.confirmPowerAction = action;
-            confirmResetTimer.restart();
-            return;
-        }
-        root.confirmPowerAction = "";
-        confirmResetTimer.stop();
+    function openPowerMenu() {
         root.dismiss();
-        if (action === "reboot") Quickshell.execDetached(["systemctl", "reboot"]);
-        else if (action === "poweroff") Quickshell.execDetached(["systemctl", "poweroff"]);
+        Quickshell.execDetached(["quickshell", "ipc", "call", "powermenu", "open"]);
     }
 
     function ejectDrive(d) {
@@ -173,21 +144,11 @@ PopupBase {
         onTriggered: if (!usbScanProc.running) usbScanProc.running = true
     }
 
-    Timer {
-        id: confirmResetTimer
-        interval: 3500
-        repeat: false
-        onTriggered: root.confirmPowerAction = ""
-    }
-
     Shortcut {
         sequence: "Escape"
         enabled: root.visible && !root.escapeCloses
         onActivated: {
-            if (root.powerMenuOpen) {
-                root.powerMenuOpen = false;
-                root.confirmPowerAction = "";
-            } else if (root.activeView === "wifi" && wifiLoader.item && wifiLoader.item.hasPrompt) {
+            if (root.activeView === "wifi" && wifiLoader.item && wifiLoader.item.hasPrompt) {
                 if (typeof wifiLoader.item.cancelPrompt === "function") wifiLoader.item.cancelPrompt();
                 if (typeof wifiLoader.item.cancelHiddenForm === "function") wifiLoader.item.cancelHiddenForm();
                 if (typeof wifiLoader.item.cancelHotspotForm === "function") wifiLoader.item.cancelHotspotForm();
@@ -226,8 +187,6 @@ PopupBase {
                 root.activeView = "main";
             }
             root.viewAnim = 1.0;
-            root.powerMenuOpen = false;
-            root.confirmPowerAction = "";
             viewScroll.contentY = 0;
             Caffeine.refresh();
             Battery.refreshPowerProfile();
@@ -239,8 +198,6 @@ PopupBase {
             Qt.callLater(() => { if (root.open && root.activeView === "main") tileNetwork.forceActiveFocus(); });
         } else {
             root.keyboardNavActive = false;
-            root.powerMenuOpen = false;
-            root.confirmPowerAction = "";
         }
     }
 
@@ -339,25 +296,23 @@ PopupBase {
                             }
                         }
 
-                        // Single Power button -> opens anchored Power actions popup (Lock, Sleep, Reboot, Shut Down)
+                        // Single Power button -> opens the Super+Esc PowerMenu overlay
                         Rectangle {
                             id: powerMenuBtn
                             readonly property bool focusRing: activeFocus && root.keyboardNavActive
 
                             activeFocusOnTab: true
                             Accessible.role: Accessible.Button
-                            Accessible.name: "Power options"
+                            Accessible.name: "Open power menu"
                             width: 28
                             height: 28
                             radius: Config.cornerRadius
-                            color: root.powerMenuOpen
-                                 ? Theme.alpha(Theme.error, 0.22)
-                                 : ((powerBtnMouse.containsMouse || focusRing) ? Theme.alpha(Theme.error, 0.16) : "transparent")
+                            color: (powerBtnMouse.containsMouse || focusRing) ? Theme.alpha(Theme.error, 0.18) : "transparent"
                             border.width: focusRing ? 2 : 1
-                            border.color: root.powerMenuOpen ? Theme.error : (focusRing ? Theme.primary : Theme.outline_variant)
+                            border.color: focusRing ? Theme.primary : Theme.outline_variant
 
-                            Keys.onReturnPressed: { root.confirmPowerAction = ""; root.powerMenuOpen = !root.powerMenuOpen; }
-                            Keys.onSpacePressed: { root.confirmPowerAction = ""; root.powerMenuOpen = !root.powerMenuOpen; }
+                            Keys.onReturnPressed: root.openPowerMenu()
+                            Keys.onSpacePressed: root.openPowerMenu()
                             KeyNavigation.down: tileBt
 
                             Text {
@@ -365,7 +320,7 @@ PopupBase {
                                 text: "󰐥"
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Math.max(11, Math.round(14 * Config.fontScale))
-                                color: (root.powerMenuOpen || powerBtnMouse.containsMouse) ? Theme.error : Theme.foreground
+                                color: powerBtnMouse.containsMouse ? Theme.error : Theme.foreground
                             }
 
                             MouseArea {
@@ -375,8 +330,7 @@ PopupBase {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     root.keyboardNavActive = false;
-                                    root.confirmPowerAction = "";
-                                    root.powerMenuOpen = !root.powerMenuOpen;
+                                    root.openPowerMenu();
                                 }
                             }
                         }
@@ -958,103 +912,6 @@ PopupBase {
                         showBack: true
                         active: root.open && root.activeView === "display"
                         onBackClicked: root.openView("main")
-                    }
-                }
-            }
-        }
-
-        // Click-outside dismiss scrim for the anchored Power actions popup
-        MouseArea {
-            anchors.fill: parent
-            visible: root.powerMenuOpen && root.activeView === "main"
-            z: 48
-            onClicked: {
-                root.powerMenuOpen = false;
-                root.confirmPowerAction = "";
-            }
-        }
-
-        // Anchored Power actions popup (Lock, Sleep, Reboot, Shut Down) below the top-right Power button
-        Rectangle {
-            id: powerPopover
-            visible: root.powerMenuOpen && root.activeView === "main"
-            z: 50
-            anchors.top: parent.top
-            anchors.right: parent.right
-            anchors.topMargin: 48
-            anchors.rightMargin: 14
-            width: 176
-            height: powerMenuCol.implicitHeight + 12
-            radius: Theme.popupRadius
-            color: Theme.alpha(Theme.surface, 0.98)
-            border.width: Theme.popupBorderWidth
-            border.color: Theme.popupBorderColor
-
-            MouseArea { anchors.fill: parent }
-
-            ColumnLayout {
-                id: powerMenuCol
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 6
-                spacing: 3
-
-                Repeater {
-                    model: [
-                        { id: "lock",     label: "Lock",      confirmLabel: "Lock",              glyph: "󰌾", danger: false },
-                        { id: "sleep",    label: "Sleep",     confirmLabel: "Sleep",             glyph: "󰤄", danger: false },
-                        { id: "reboot",   label: "Reboot",    confirmLabel: "Confirm Reboot",    glyph: "󰑐", danger: true  },
-                        { id: "poweroff", label: "Shut Down", confirmLabel: "Confirm Shut Down", glyph: "󰐥", danger: true  }
-                    ]
-                    delegate: Rectangle {
-                        id: pMenuItem
-                        required property var modelData
-                        readonly property bool armed: root.confirmPowerAction === modelData.id
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 32
-                        radius: Config.cornerRadius
-                        Accessible.role: Accessible.MenuItem
-                        Accessible.name: pMenuItem.armed ? pMenuItem.modelData.confirmLabel : pMenuItem.modelData.label
-                        color: armed ? Theme.error
-                             : (pmM.containsMouse
-                                ? (modelData.danger ? Theme.alpha(Theme.error, 0.18) : Theme.surface_variant)
-                                : "transparent")
-                        border.width: armed ? 1 : 0
-                        border.color: Theme.error
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 8
-
-                            Text {
-                                text: pMenuItem.modelData.glyph
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Math.max(11, Math.round(14 * Config.fontScale))
-                                color: pMenuItem.armed ? Theme.on_error
-                                     : (pMenuItem.modelData.danger && pmM.containsMouse ? Theme.error : Theme.on_surface_variant)
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: pMenuItem.armed ? pMenuItem.modelData.confirmLabel : pMenuItem.modelData.label
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.bold: pMenuItem.armed
-                                color: pMenuItem.armed ? Theme.on_error
-                                     : (pMenuItem.modelData.danger && pmM.containsMouse ? Theme.error : Theme.foreground)
-                            }
-                        }
-
-                        MouseArea {
-                            id: pmM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.triggerPowerAction(pMenuItem.modelData.id)
-                        }
                     }
                 }
             }

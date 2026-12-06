@@ -265,46 +265,113 @@ ColumnLayout {
 
     Divider {}
 
-    // ---- BAR OPACITY ----
+    // ---- BAR OPACITY & BEHAVIOUR ----
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 4
+        spacing: 10
 
-        RowLayout {
+        SectionLabel { title: "BEHAVIOUR" }
+
+        ColumnLayout {
             Layout.fillWidth: true
-            Text {
+            spacing: 4
+
+            RowLayout {
                 Layout.fillWidth: true
-                text: "Bar opacity"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.foreground
+                Text {
+                    Layout.fillWidth: true
+                    text: "Bar opacity"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.foreground
+                }
+                Text {
+                    text: Math.round(Config.barOpacity * 100) + "%"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                    color: Theme.on_surface_variant
+                }
             }
-            Text {
-                text: Math.round(Config.barOpacity * 100) + "%"
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                color: Theme.on_surface_variant
+
+            QsSlider {
+                glyph: "󰂵"
+                accessibleName: "Bar background opacity"
+                showPercent: false
+                value: Config.barOpacity
+                maxValue: 1.0
+                keyStep: 0.05
+                onMoved: (v) => {
+                    const clamped = Math.round(Math.max(0.0, Math.min(1.0, v)) * 20) / 20;
+                    Config.set("barOpacity", clamped);
+                    if (clamped < 0.99 && !Config.barTransparent) Config.set("barTransparent", true);
+                    else if (clamped >= 0.99 && Config.barTransparent) Config.set("barTransparent", false);
+                }
+                onGlyphClicked: {
+                    const next = !Config.barTransparent;
+                    HyprSettings.setConfig("barTransparent", next, "Transparent bar");
+                    if (next && Config.barOpacity >= 0.7) Config.set("barOpacity", 0.0);
+                    else if (!next && Config.barOpacity < 0.5) Config.set("barOpacity", 1.0);
+                }
             }
         }
 
-        QsSlider {
-            glyph: "󰂵"
-            accessibleName: "Bar background opacity"
-            showPercent: false
-            value: Config.barOpacity
-            maxValue: 1.0
-            keyStep: 0.05
-            onMoved: (v) => {
-                const clamped = Math.round(Math.max(0.0, Math.min(1.0, v)) * 20) / 20;
-                Config.set("barOpacity", clamped);
-                if (clamped < 0.99 && !Config.barTransparent) Config.set("barTransparent", true);
-                else if (clamped >= 0.99 && Config.barTransparent) Config.set("barTransparent", false);
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Transparent top bar"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            ToggleSwitch {
+                checked: Config.barTransparent
+                Accessible.name: "Transparent top bar"
+                onToggled: {
+                    const next = !Config.barTransparent;
+                    HyprSettings.setConfig("barTransparent", next, "Transparent bar");
+                    if (next && Config.barOpacity >= 0.7) HyprSettings.setConfig("barOpacity", 0.0, "Bar opacity");
+                    else if (!next && Config.barOpacity < 0.5) HyprSettings.setConfig("barOpacity", 1.0, "Bar opacity");
+                }
             }
-            onGlyphClicked: {
-                const next = !Config.barTransparent;
-                HyprSettings.setConfig("barTransparent", next, "Transparent bar");
-                if (next && Config.barOpacity >= 0.7) Config.set("barOpacity", 0.0);
-                else if (!next && Config.barOpacity < 0.5) Config.set("barOpacity", 1.0);
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Dynamic bar opacity"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            ToggleSwitch {
+                checked: Config.barTransparent && Config.barDynamicOpacity
+                interactive: Config.barTransparent
+                Accessible.name: "Dynamic bar opacity"
+                onToggled: if (Config.barTransparent) HyprSettings.setConfig("barDynamicOpacity", !Config.barDynamicOpacity, "Dynamic bar opacity")
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Auto-color folder names"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            ToggleSwitch {
+                checked: Config.folderSmartContrast
+                Accessible.name: "Auto-color folder names"
+                onToggled: HyprSettings.setConfig("folderSmartContrast", !Config.folderSmartContrast, "Folder auto text color")
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Auto-hide bar"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            ToggleSwitch {
+                checked: Config.autoHideBar
+                Accessible.name: "Auto-hide bar"
+                onToggled: HyprSettings.setConfig("autoHideBar", !Config.autoHideBar, "Auto-hide bar")
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Collapsible system tray"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            ToggleSwitch {
+                checked: Config.barZoneOf("tray") !== "" && Config.trayCollapsible
+                interactive: Config.barZoneOf("tray") !== ""
+                Accessible.name: "Collapsible system tray"
+                onToggled: {
+                    if (Config.barZoneOf("tray") !== "")
+                        HyprSettings.setConfig("trayCollapsible", !Config.trayCollapsible, "Collapsible system tray");
+                }
             }
         }
     }
