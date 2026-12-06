@@ -185,7 +185,7 @@ PopupBase {
     Shortcut { sequence: "6"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("appearance") }
     Shortcut { sequence: "7"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("battery") }
     Shortcut { sequence: "8"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("display") }
-    Shortcut { sequence: "9"; enabled: root.visible && root.activeView === "main"; onActivated: FocusModes.toggleMode(FocusModes.activeMode.length > 0 ? FocusModes.activeMode : "focus") }
+    Shortcut { sequence: "9"; enabled: root.visible && root.activeView === "main"; onActivated: FocusModes.toggleMode(FocusModes.activeMode.length > 0 ? FocusModes.activeMode : "presentation") }
     Shortcut { sequence: "0"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
     Shortcut { sequence: "P"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("power") }
 
@@ -535,7 +535,7 @@ PopupBase {
                             showFocusRing: root.keyboardNavActive
                             glyph: Display.count >= 2 ? "󰍺" : "󰍹"
                             title: "Displays"
-                            subtitle: Display.primarySummary
+                            subtitle: ""
                             active: Display.count >= 2
                             hasDetail: true
                             onClicked: root.openView("display")
@@ -549,11 +549,15 @@ PopupBase {
                             id: tileFocus
                             showFocusRing: root.keyboardNavActive
                             readonly property bool inMode: FocusModes.activeMode.length > 0
-                            glyph: inMode ? FocusModes.getMeta(FocusModes.activeMode).icon : "󰔟"
-                            title: inMode ? (FocusModes.getMeta(FocusModes.activeMode).label + " Mode") : "Focus Mode"
-                            subtitle: inMode ? "Click to exit" : "DND · Auto-hide"
+                            glyph: inMode ? FocusModes.getMeta(FocusModes.activeMode).icon : "󰐨"
+                            title: inMode
+                                ? (FocusModes.activeMode === "presentation"
+                                    ? "Presentation"
+                                    : (FocusModes.getMeta(FocusModes.activeMode).label + " Mode"))
+                                : "Presentation"
+                            subtitle: inMode ? "Click to exit" : "DND · Caffeine"
                             active: inMode
-                            onClicked: FocusModes.toggleMode(inMode ? FocusModes.activeMode : "focus")
+                            onClicked: FocusModes.toggleMode(inMode ? FocusModes.activeMode : "presentation")
                             KeyNavigation.up: tilePower
                             KeyNavigation.right: tileGeneral
                             KeyNavigation.down: root.hasMedia ? mediaPlayBtn : outputSlider

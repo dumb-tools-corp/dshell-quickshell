@@ -17,27 +17,26 @@ Rectangle {
     property color scrimColor: "transparent"
     property color scrimBorder: "transparent"
 
-    // Find the primary or active player
+    // Only show when a player is actively playing media with a track title
     readonly property var activePlayer: {
         if (!Mpris.players || !Mpris.players.values || Mpris.players.values.length === 0) return null;
         for (let i = 0; i < Mpris.players.values.length; i++) {
             let p = Mpris.players.values[i];
-            if (p && p.isPlaying) return p;
+            if (p && p.isPlaying && p.trackTitle && p.trackTitle.length > 0) return p;
         }
-        return Mpris.players.values[0];
+        return null;
     }
 
-    readonly property bool hasMedia: activePlayer !== null && activePlayer.trackTitle && activePlayer.trackTitle.length > 0
+    readonly property bool hasMedia: activePlayer !== null
     readonly property bool isHovered: hoverHandler.hovered && (!parentBar || parentBar.pointerInsideBar)
-    readonly property bool isActive: !!parentBar && parentBar.activePopup === popupName
     visible: hasMedia
     height: Theme.barHeight
     width: visible ? (contentRow.implicitWidth + 14) : 0
-    color: (isHovered || isActive) ? root.hoverColor : "transparent"
+    color: isHovered ? root.hoverColor : "transparent"
     radius: Theme.moduleRadius
 
     Rectangle {
-        visible: root.useScrim && !root.isHovered && !root.isActive
+        visible: root.useScrim && !root.isHovered
         anchors.centerIn: parent
         width: parent.width - 2
         height: Math.max(18, Theme.barHeight - 4)
@@ -51,24 +50,7 @@ Rectangle {
     Row {
         id: contentRow
         anchors.centerIn: parent
-        spacing: 6
-
-        // Icon
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: {
-                if (!root.activePlayer) return "󰝚";
-                if (!root.activePlayer.isPlaying) return "󰏤";
-                if (root.activePlayer.identity && root.activePlayer.identity.toLowerCase().indexOf("spotify") !== -1) return "";
-                return "󰝚";
-            }
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSize
-            font.bold: true
-            color: (root.activePlayer && root.activePlayer.isPlaying) ? root.fgColor : root.mutedColor
-            style: Text.Normal
-            Behavior on color { ColorAnimation { duration: 200 } }
-        }
+        spacing: 0
 
         // Title text (truncated to 27 chars like waybar)
         Text {
@@ -86,9 +68,9 @@ Rectangle {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             font.bold: true
-            font.italic: root.activePlayer && !root.activePlayer.isPlaying
-            color: (root.activePlayer && root.activePlayer.isPlaying) ? root.fgColor : root.mutedColor
-            style: Text.Normal
+            color: root.fgColor
+            style: root.textHalo ? Text.Outline : Text.Normal
+            styleColor: root.haloColor
             Behavior on color { ColorAnimation { duration: 200 } }
         }
     }
@@ -104,14 +86,8 @@ Rectangle {
         hoverEnabled: false
         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-        onClicked: (mouse) => {
-            if (mouse.button === Qt.RightButton) {
-                if (root.activePlayer) root.activePlayer.togglePlaying();
-            } else {
-                if (parentBar) {
-                    parentBar.activePopup = (parentBar.activePopup === root.popupName ? "" : root.popupName);
-                }
-            }
+        onClicked: {
+            if (root.activePlayer) root.activePlayer.togglePlaying();
         }
 
         onWheel: (wheel) => {

@@ -26,7 +26,6 @@ ColumnLayout {
         showBack: root.showBack
         glyph: "󰏘"
         title: "Appearance"
-        subtitle: Theme.isDark ? "Dark mode" : "Light mode"
         onBackClicked: root.backClicked()
     }
 

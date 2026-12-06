@@ -238,7 +238,6 @@ ColumnLayout {
         showBack: root.showBack
         glyph: "󰍹"
         title: "Displays"
-        subtitle: Display.primarySummary
         onBackClicked: root.backClicked()
 
         IconButton {

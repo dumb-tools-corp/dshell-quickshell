@@ -1090,17 +1090,6 @@ PanelWindow {
     }
 
     LazyLoader {
-        activeAsync: barWindow.activePopup === "mpris" || barWindow.isPopupClosing("mpris")
-        onActiveChanged: if (!active) Qt.callLater(gc)
-        MprisPopup {
-            parentBar: barWindow
-            anchorItem: barWindow.moduleItem("mpris")
-            player: barWindow.moduleItem("mpris") ? barWindow.moduleItem("mpris").activePlayer : null
-            open: barWindow.activePopup === "mpris"
-        }
-    }
-
-    LazyLoader {
         activeAsync: barWindow.activePopup === "settings" || barWindow.isPopupClosing("settings")
         onActiveChanged: if (!active) Qt.callLater(gc)
         SettingsPopup {
