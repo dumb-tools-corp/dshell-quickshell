@@ -336,13 +336,11 @@ PopupBase {
                                 }
 
                                 Rectangle {
-                                    visible: ShellHealth.hasAlert || ShellHealth.totalUpdates > 0
+                                    visible: ShellHealth.hasAlert
                                     width: 6
                                     height: 6
                                     radius: 3
-                                    color: ShellHealth.hasAlert
-                                        ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
-                                        : Theme.primary
+                                    color: ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning
                                 }
 
                                 Text {
