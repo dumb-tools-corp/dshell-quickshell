@@ -176,7 +176,7 @@ PopupBase {
         onActivated: root.openView("main")
     }
 
-    // Quick-jump numeric shortcuts matching the 2x5 QuickTile grid (1-9, 0) + P for Power
+    // Quick-jump numeric shortcuts matching the QuickTile grid (1-9) + P for Power
     Shortcut { sequence: "1"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("wifi") }
     Shortcut { sequence: "2"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("bluetooth") }
     Shortcut { sequence: "3"; enabled: root.visible && root.activeView === "main"; onActivated: root.toggleDndAction() }
@@ -186,7 +186,6 @@ PopupBase {
     Shortcut { sequence: "7"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("battery") }
     Shortcut { sequence: "8"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("display") }
     Shortcut { sequence: "9"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
-    Shortcut { sequence: "0"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
     Shortcut { sequence: "P"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("power") }
 
     Component.onCompleted: Brightness.refresh()

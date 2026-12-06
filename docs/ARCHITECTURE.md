@@ -23,9 +23,9 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
   (modules/*.qml)          (popups/panels/*.qml)     LockScreen · Launcher
   BarIconModule base        BatteryPanel · WifiPanel  NotificationDaemon
   Battery/Network/BT/       BluetoothPanel · AudioPanel  Desktop · CaptureStudio
-  Volume/Caffeine/Clock     DisplayPanel · General*   WindowSwitcher · SnapOverlay
-  Workspaces/Layout/Tray                              PolkitDialog · BluetoothPairingDialog
-                                                      OsdOverlay · PowerMenu · WidgetPermissionDialog
+  Volume/Caffeine/Clock     DisplayPanel · Appearance*   WindowSwitcher · SnapOverlay
+  Workspaces/Layout/Tray    PowerPanel · SystemStatus*   PolkitDialog · BluetoothPairingDialog
+                            GeneralSettingsPanel         OsdOverlay · WidgetPermissionDialog
                                    │
                         ┌──────────┴──────────┐
                         ▼                     ▼
@@ -116,7 +116,8 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 │   ├── WifiPopup.qml           # Thin wrapper around panels/WifiPanel
 │   ├── BluetoothPopup.qml      # Thin wrapper around panels/BluetoothPanel
 │   ├── VolumePopup.qml         # Thin wrapper around panels/AudioPanel
-│   ├── MprisPopup.qml          # Media player popup (seek bar, shuffle/loop toggles, multi-player tabs)
+│   ├── AppearancePopup.qml     # Thin wrapper around panels/AppearancePanel
+│   ├── PowerPopup.qml          # Standalone bar power menu wrapping panels/PowerPanel (Super+Esc)
 │   ├── CalendarPopup.qml       # Calendar + dsearch agenda popup
 │   ├── ClockFormatPopup.qml    # Quick clock format switcher
 │   ├── TrayMenuPopup.qml       # Keyboard-navigable D-Bus menu for system tray items
@@ -125,22 +126,24 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 │   ├── NotificationCenter.qml  # Slide-over notification history drawer with grouping & keyboard navigation
 │   └── panels/                 # Single-source reusable domain panels
 │       ├── BatteryPanel.qml    # 24h chart (on-demand), hardware & peripheral stats, calibration drift indicator, 80% saver, top-up once, power profiles
-│       ├── WifiPanel.qml       # Connected card, inline QR share, concurrent Hotspot, Enterprise EAP, hidden networks & list (+ WifiWiredCard, WifiVpnSection)
+│       ├── WifiPanel.qml       # Connected card, inline QR share, concurrent Hotspot, Enterprise EAP, hidden networks & list (+ WifiWiredCard, WifiVpnSection, WifiHotspotCard)
 │       ├── BluetoothPanel.qml  # Device list, battery %, connect/disconnect, scan
 │       ├── AudioPanel.qml      # Output/input sliders, over-amplification, sink routing, recording streams & card profiles
-│       ├── DisplayPanel.qml    # Multi-monitor drag canvas, presets, 15s revert banner, VRR verification, scale/mode/rotation & DDC brightness
-│       ├── GeneralSettingsPanel.qml # Bar behaviour, BarLayoutEditor, live ShellHealth diagnostics & hidden tray restore
+│       ├── DisplayPanel.qml    # Multi-monitor drag canvas, presets, 15s revert banner, VRR verification, scale/mode/rotation, UI font scale & DDC brightness
+│       ├── AppearancePanel.qml # Dark/Light mode, wallpaper picker/slideshow, bar behaviour & 4-step dynamic/manual bar opacity
+│       ├── PowerPanel.qml      # Session power actions (Lock, Sleep, Log Out, Restart, Shut Down) with inline confirmation & single-key shortcuts
+│       ├── SystemStatusPanel.qml # User system monitor (live CPU/sparkline, RAM, Disk /, per-core bars, top processes) & ShellHealth issue alerts
+│       ├── GeneralSettingsPanel.qml # BarLayoutEditor & hidden tray app restore
 │       └── BarLayoutEditor.qml # Interactive 3-zone bar module layout editor
 │
 ├── overlays/                   # Fullscreen & modal overlays
 │   ├── LockScreen.qml          # Two-stage ext-session-lock-v1 + PAM lockscreen with custom avatar picker, media controls, XKB layout & Caps/Num Lock
 │   ├── OsdOverlay.qml          # Native click-through OSD pill (volume, mic, brightness, power, Night Light, Caps/Num Lock, layout)
-│   ├── PowerMenu.qml           # Centered keyboard-driven session power menu (Lock, Sleep, Logout, Reboot, Shutdown)
 │   ├── CaptureStudio.qml       # Screenshot (region/window/fullscreen/scroll, Tab mode switch), MP4 recording & Color Picker (+ Capture* helper windows)
 │   ├── WindowSwitcher.qml      # Super+Tab live-thumbnail switcher with type-to-filter, close & Roman WS badges
 │   ├── SnapOverlay.qml         # Windows 11-style floating window snap preview, top snap bar & Snap Assist
 │   ├── KeybindsOverlay.qml     # Searchable Hyprland keybind cheatsheet
-│   ├── PolkitDialog.qml        # Native Polkit authentication prompt (multi-identity, lock-gated)
+│   ├── PolkitDialog.qml        # Native Polkit + in-shell password authentication prompt (multi-identity, lock-gated)
 │   ├── BluetoothPairingDialog.qml # Native BlueZ PIN/passkey/confirmation pairing dialog
 │   └── WidgetPermissionDialog.qml # Capability approval & audit review modal for external widget packages
 │
@@ -168,7 +171,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 
 ## 3. Lifecycle & Memory Strategy
 
-- **All bar popups are lazy-loaded**: Every one of the 9 bar popups in `Bar.qml` — `WifiPopup`, `VolumePopup`, `BluetoothPopup`, `BatteryPopup`, `TrayMenuPopup`, `CalendarPopup`, `ClockFormatPopup`, `MprisPopup`, and Control Center (`SettingsPopup`) — mounts on demand via `LazyLoader { activeAsync: barWindow.activePopup === "..." || barWindow._closingPopup === "..." }` and unloads after its close animation completes (`popupUnloadTimer`), followed by `gc()`. The bar hover tooltip is likewise lazy-loaded.
+- **All bar popups are lazy-loaded**: Every bar popup in `Bar.qml` — `WifiPopup`, `VolumePopup`, `BluetoothPopup`, `BatteryPopup`, `AppearancePopup`, `PowerPopup`, `TrayMenuPopup`, `CalendarPopup`, `ClockFormatPopup`, and Control Center (`SettingsPopup`) — mounts on demand via `LazyLoader { activeAsync: barWindow.activePopup === "..." || barWindow._closingPopup === "..." }` and unloads after its close animation completes (`popupUnloadTimer`), followed by `gc()`. The bar hover tooltip is likewise lazy-loaded.
 - **Warm-cached launcher**: `Launcher` mounts on its first IPC open via `LazyLoader` and stays warm for **5 minutes** after closing (`launcherUnloadTimer`, deferred while `item.busy` — active `dsearch` RAG streams, store saves, or paste timers — is true) before unloading with `gc()`.
 - **Lazy-loaded modal overlays**: `SettingsCenter`, `KeybindsOverlay`, `CaptureStudio`, `WindowSwitcher`, `SnapOverlay`, and `NotificationCenter` mount via `LazyLoader` on demand and call `gc()` on unload.
 - **Occlusion & lock-gated desktop widgets**: `widgets/Desktop.qml` renders each widget only on its assigned monitor and pauses all widget timers, `Process` pollers, network fetches, and continuous animations whenever `ShellState.screenLocked` is true or the monitor is occluded by a fullscreen/maximized window (`ShellState.isMonitorOccluded`).
@@ -183,7 +186,7 @@ Invoke any handler via `quickshell ipc call <target> <method> [args...]`:
 | Target | Methods | Source |
 | --- | --- | --- |
 | `bar` | `toggle`, `toggleAutoHide`, `setAutoHide(bool)`, `toggleTransparent`, `addModule(id, zone)`, `removeModule(id)`, `insertAt(zone, id, idx)`, `reorderInZone(zone, fromIdx, toIdx)`, `removeAt(zone, idx)`, `moveModule(id, dir)`, `jumpModule(id, zone)`, `resetLayout`, `getLayout` | `shell.qml` |
-| `popup` | `toggle(name)`, `close` (`battery`, `wifi`, `bluetooth`, `volume`, `settings`, `calendar`, `clockformat`, `mpris`) | `shell.qml` |
+| `popup` | `toggle(name)`, `close` (`battery`, `wifi`, `bluetooth`, `volume`, `appearance`, `power`, `settings`, `calendar`, `clockformat`) | `shell.qml` |
 | `launcher` | `toggle(mode)`, `open(mode)`, `close`, `dmenu(prompt, in, out)`, `reindex`, `reloadConfig` | `shell.qml` |
 | `wallpaper` | `toggle`, `open`, `close`, `random` | `shell.qml` |
 | `widgets` | `picker`, `openPicker`, `toggle`, `toggleButton`, `toggleSnap`, `preset(name)`, `savePreset(name)`, `reset` | `shell.qml` |
@@ -195,12 +198,11 @@ Invoke any handler via `quickshell ipc call <target> <method> [args...]`:
 | `notifications` | `toggleDnd`, `setDnd(bool)`, `isDnd`, `clear`, `clearHistory`, `toggleCenter`, `openCenter`, `closeCenter`, `unread` | `services/NotificationDaemon.qml` |
 | `capture` | `toggle(mode)`, `open(mode)`, `region`, `window`, `fullscreen`, `scroll`, `record`, `color`, `colorpicker`, `stop`, `finishScroll`, `cancel`, `pin(path)`, `edit(path)`, `clipboardEdit` | `overlays/CaptureStudio.qml` |
 | `osd` | `volumeUp`, `volumeDown`, `volumeToggle`, `micToggle`, `brightnessUp`, `brightnessDown`, `display(icon, label, pct)`, `caps(bool)`, `num(bool)`, `checkCaps`, `checkNum`, `layout(name)` | `overlays/OsdOverlay.qml` |
-| `powermenu` | `toggle`, `open`, `close` | `overlays/PowerMenu.qml` |
+| `powermenu` | `toggle`, `open`, `close` (routes to bar `PowerPopup`) | `shell.qml` |
 | `switcher` | `toggle`, `open`, `close`, `next`, `prev` | `overlays/WindowSwitcher.qml` |
 | `snap` | `update(payload)`, `assist(payload)`, `hide` | `overlays/SnapOverlay.qml` |
 | `mode` | `set(name)`, `toggle(name)`, `off`, `status` | `services/FocusModes.qml` |
 | `keybinds` | `toggle`, `open`, `close` | `overlays/KeybindsOverlay.qml` |
-| `settings` | `toggle`, `open`, `openSection(name)`, `close` | `overlays/SettingsCenter.qml` |
 
 ---
 

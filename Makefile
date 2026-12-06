@@ -73,8 +73,9 @@ check: build/dshell-ctl test-ctl
 		-exec grep -L "IpcHandler" {} + | xargs /usr/bin/qmllint
 	@echo "==> Validating JSON manifests & data files..."
 	@python3 -c 'import glob, json, sys; files = sorted(glob.glob("widgets/builtin/*/manifest.json") + glob.glob("data/*.json")); [json.load(open(f)) for f in files]; print(f"Validated {len(files)} JSON files.")'
-	@echo "==> Checking widget worker scripts..."
+	@echo "==> Checking widget worker & shell helper scripts..."
 	@for s in widgets/builtin/*/worker.sh; do [ -f "$$s" ] && sh -n "$$s" || true; done
+	@for p in scripts/*.py; do [ -f "$$p" ] && python3 -B -m py_compile "$$p" || true; done
 	@echo "==> Verifying SQLite widget registry..."
 	@./build/dshell-ctl widget list | python3 -c 'import sys, json; d = json.load(sys.stdin); ws = d.get("widgets", []); bad = [w["id"] for w in ws if w.get("auditFlags")]; assert d.get("ok") and not bad, f"Audit flags: {bad}"; print(f"Registry OK: {len(ws)} widgets, 0 audit flags.")'
 	@if [ -f sddm/quickshell-lock/Main.qml ] && [ -f /usr/share/sddm/themes/quickshell-lock/Main.qml ]; then \

@@ -348,7 +348,7 @@ Singleton {
         id: startupUpdatesTimer
         interval: 12000
         repeat: false
-        running: true
+        running: false
         onTriggered: root.refreshUpdates(false)
     }
 
@@ -356,7 +356,7 @@ Singleton {
         id: periodicUpdatesTimer
         interval: 1800000
         repeat: true
-        running: true
+        running: false
         onTriggered: root.refreshUpdates(true)
     }
 
