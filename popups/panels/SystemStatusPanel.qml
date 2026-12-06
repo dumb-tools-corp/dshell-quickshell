@@ -173,13 +173,119 @@ ColumnLayout {
         showBack: root.showBack
         glyph: "󰀄"
         title: root.userName
-        subtitle: ShellHealth.hasAlert
-            ? (ShellHealth.alertCount + (ShellHealth.alertCount === 1 ? " health alert" : " health alerts"))
-            : "System & Health"
+        subtitle: ShellHealth.rssMb > 0
+            ? ("Shell " + Math.round(ShellHealth.rssMb) + " MB RSS")
+            : "System"
         onBackClicked: root.backClicked()
+
+        RowLayout {
+            spacing: 6
+
+            Rectangle {
+                width: 6
+                height: 6
+                radius: 3
+                color: ShellHealth.hasIssues
+                    ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
+                    : Theme.success
+            }
+
+            Text {
+                text: ShellHealth.hasIssues
+                    ? (ShellHealth.issueCount + (ShellHealth.issueCount === 1 ? " issue" : " issues"))
+                    : "Healthy"
+                font.family: Theme.fontFamily
+                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                font.bold: true
+                color: ShellHealth.hasIssues
+                    ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
+                    : Theme.success
+            }
+        }
     }
 
     Divider {}
+
+    // Active shell health issue cards (shown only when an issue exists)
+    ColumnLayout {
+        visible: ShellHealth.hasIssues
+        Layout.fillWidth: true
+        spacing: 6
+
+        Repeater {
+            model: Array.isArray(ShellHealth.issues) ? ShellHealth.issues : []
+            delegate: Rectangle {
+                id: issueRow
+                required property var modelData
+                readonly property bool isUnit: String(modelData.id || "").indexOf("unit:") === 0
+                readonly property string unitName: isUnit ? String(modelData.id).slice(5) : ""
+                Layout.fillWidth: true
+                implicitHeight: issueInner.implicitHeight + 12
+                radius: Config.cornerRadius
+                color: Theme.alpha(
+                    modelData.severity === "error" ? Theme.error : (modelData.severity === "info" ? Theme.primary : Theme.warning),
+                    0.12
+                )
+                border.width: 1
+                border.color: Theme.alpha(
+                    modelData.severity === "error" ? Theme.error : (modelData.severity === "info" ? Theme.primary : Theme.warning),
+                    0.4
+                )
+
+                RowLayout {
+                    id: issueInner
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 8
+
+                    Rectangle {
+                        width: 7
+                        height: 7
+                        radius: 4
+                        color: issueRow.modelData.severity === "error"
+                            ? Theme.error
+                            : (issueRow.modelData.severity === "info" ? Theme.primary : Theme.warning)
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: String(issueRow.modelData.message || "")
+                        wrapMode: Text.WordWrap
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                        color: Theme.foreground
+                    }
+
+                    Rectangle {
+                        visible: issueRow.isUnit
+                        width: 54
+                        height: 22
+                        radius: Config.cornerRadius
+                        color: rstUnitM.containsMouse ? Theme.primary : Theme.surface_variant
+                        border.width: 1
+                        border.color: Theme.outline_variant
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Restart"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
+                            font.bold: true
+                            color: rstUnitM.containsMouse ? Theme.on_primary : Theme.foreground
+                        }
+                        MouseArea {
+                            id: rstUnitM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellHealth.restartUnit(issueRow.unitName)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Divider { visible: ShellHealth.hasIssues }
 
     // ---- PACKAGE UPDATES (COUNTS ONLY: PACMAN / YAY / FLATPAK, AUTO-REFRESHED) ----
     ColumnLayout {
@@ -403,120 +509,6 @@ ColumnLayout {
             onClicked: {
                 root.requestDismiss();
                 ShellHealth.requestInstallUpdates();
-            }
-        }
-    }
-
-    Divider {}
-
-    // ---- HEALTH STATUS & MEMORY FOOTPRINT (AUTO-CHECKED, NO HEADING) ----
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 8
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 7
-
-            Rectangle {
-                width: 7
-                height: 7
-                radius: 4
-                color: ShellHealth.hasIssues
-                    ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
-                    : Theme.success
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: ShellHealth.hasIssues
-                    ? (ShellHealth.issueCount + (ShellHealth.issueCount === 1 ? " issue" : " issues"))
-                    : "Healthy"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-                color: ShellHealth.hasIssues
-                    ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
-                    : Theme.success
-            }
-
-            Text {
-                text: ShellHealth.memorySummary
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                color: Theme.on_surface_variant
-            }
-        }
-
-        Repeater {
-            model: Array.isArray(ShellHealth.issues) ? ShellHealth.issues : []
-            delegate: Rectangle {
-                id: issueRow
-                required property var modelData
-                readonly property bool isUnit: String(modelData.id || "").indexOf("unit:") === 0
-                readonly property string unitName: isUnit ? String(modelData.id).slice(5) : ""
-                Layout.fillWidth: true
-                implicitHeight: issueInner.implicitHeight + 12
-                radius: Config.cornerRadius
-                color: Theme.alpha(
-                    modelData.severity === "error" ? Theme.error : (modelData.severity === "info" ? Theme.primary : Theme.warning),
-                    0.12
-                )
-                border.width: 1
-                border.color: Theme.alpha(
-                    modelData.severity === "error" ? Theme.error : (modelData.severity === "info" ? Theme.primary : Theme.warning),
-                    0.4
-                )
-
-                RowLayout {
-                    id: issueInner
-                    anchors.fill: parent
-                    anchors.margins: 6
-                    spacing: 8
-
-                    Rectangle {
-                        width: 7
-                        height: 7
-                        radius: 4
-                        color: issueRow.modelData.severity === "error"
-                            ? Theme.error
-                            : (issueRow.modelData.severity === "info" ? Theme.primary : Theme.warning)
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: String(issueRow.modelData.message || "")
-                        wrapMode: Text.WordWrap
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                        color: Theme.foreground
-                    }
-
-                    Rectangle {
-                        visible: issueRow.isUnit
-                        width: 54
-                        height: 22
-                        radius: Config.cornerRadius
-                        color: rstUnitM.containsMouse ? Theme.primary : Theme.surface_variant
-                        border.width: 1
-                        border.color: Theme.outline_variant
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Restart"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
-                            font.bold: true
-                            color: rstUnitM.containsMouse ? Theme.on_primary : Theme.foreground
-                        }
-                        MouseArea {
-                            id: rstUnitM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ShellHealth.restartUnit(issueRow.unitName)
-                        }
-                    }
-                }
             }
         }
     }
