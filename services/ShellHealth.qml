@@ -63,6 +63,25 @@ Singleton {
     property real _lastUpdatesCheckMs: 0
     readonly property int totalUpdates: pacmanUpdates + yayUpdates + flatpakUpdates
 
+    // In-shell system upgrade & repurposed PolkitDialog password prompt state
+    property bool updatesInstalling: false
+    property string updatesStage: ""
+    property string updatesProgressLine: ""
+    property string updatesLastError: ""
+
+    property bool passwordPromptActive: false
+    property string passwordPromptTitle: ""
+    property string passwordPromptSubtitle: ""
+    property string passwordPromptMessage: ""
+    property string passwordPromptActionLabel: "Authenticate"
+    property string passwordPromptGlyph: "󰌾"
+    property string passwordPromptError: ""
+    property bool passwordPromptBusy: false
+    property int passwordPromptShakeNonce: 0
+    property string _pendingPassword: ""
+    property var _pendingUpgradeFlags: []
+    property bool _upgradeDoneReceived: false
+
     function reportIssue(id, msg, severity) {
         const key = String(id || "").trim();
         const message = String(msg || "").trim();
@@ -119,6 +138,148 @@ Singleton {
         if (!force && root.updatesChecked && (now - root._lastUpdatesCheckMs) < 900000) return;
         root.updatesChecking = true;
         updatesProbeProc.running = true;
+    }
+
+    function requestInstallUpdates() {
+        if (root.updatesInstalling || root.totalUpdates <= 0) return;
+        const flags = [];
+        const parts = [];
+        const needPacman = root.pacmanUpdates > 0 && root.hasPacman;
+        const needYay = root.yayUpdates > 0 && root.hasYay;
+        const needFlatpak = root.flatpakUpdates > 0 && root.hasFlatpak;
+        if (needPacman) {
+            flags.push("--pacman");
+            parts.push(root.pacmanUpdates + " Pacman");
+        }
+        if (needYay) {
+            flags.push("--yay");
+            parts.push(root.yayUpdates + " AUR");
+        }
+        if (needFlatpak) {
+            flags.push("--flatpak");
+            parts.push(root.flatpakUpdates + " Flatpak");
+        }
+        if (flags.length === 0) return;
+
+        root.updatesLastError = "";
+        root.updatesProgressLine = "";
+        root._pendingUpgradeFlags = flags;
+
+        // Flatpak-only upgrades do not need a sudo password (Flatpak uses Polkit natively if system-scoped).
+        if (!needPacman && !needYay && needFlatpak) {
+            root._launchUpgradeProc(flags.concat(["--no-sudo"]), "");
+            return;
+        }
+
+        const total = root.totalUpdates;
+        root.passwordPromptGlyph = "󰚰";
+        root.passwordPromptTitle = "Install System Updates";
+        root.passwordPromptSubtitle = "System Upgrade";
+        root.passwordPromptMessage = "Enter your password to install "
+            + total + (total === 1 ? " update" : " updates")
+            + " (" + parts.join(", ") + ").";
+        root.passwordPromptActionLabel = "Install Updates";
+        root.passwordPromptError = "";
+        root.passwordPromptBusy = false;
+        root.passwordPromptActive = true;
+    }
+
+    function submitPasswordPrompt(password) {
+        if (!root.passwordPromptActive || root.passwordPromptBusy) return;
+        const pw = String(password || "");
+        if (pw.length === 0) {
+            root.passwordPromptError = "Please enter your password.";
+            root.passwordPromptShakeNonce++;
+            return;
+        }
+        root.passwordPromptError = "";
+        root.passwordPromptBusy = true;
+        root._launchUpgradeProc(root._pendingUpgradeFlags, pw);
+    }
+
+    function cancelPasswordPrompt() {
+        if (root.passwordPromptBusy && upgradeProc.running) {
+            upgradeProc.running = false;
+        }
+        root._pendingPassword = "";
+        root.passwordPromptActive = false;
+        root.passwordPromptBusy = false;
+        root.passwordPromptError = "";
+    }
+
+    function cancelInstallUpdates() {
+        if (upgradeProc.running) {
+            upgradeProc.running = false;
+        }
+        root._pendingPassword = "";
+        root.updatesInstalling = false;
+        root.updatesStage = "";
+        root.updatesProgressLine = "";
+        root.updatesLastError = "Upgrade cancelled.";
+        root.refreshUpdates(true);
+    }
+
+    function _launchUpgradeProc(flags, pw) {
+        if (upgradeProc.running) return;
+        root._pendingPassword = String(pw || "");
+        root._upgradeDoneReceived = false;
+        const script = Quickshell.env("HOME") + "/.config/quickshell/scripts/system-upgrade.py";
+        upgradeProc.command = ["python3", script].concat(flags);
+        upgradeProc.stdinEnabled = root._pendingPassword.length > 0;
+        upgradeProc.running = true;
+    }
+
+    function _handleUpgradeLine(rawLine) {
+        const line = String(rawLine || "").trim();
+        if (!line) return;
+        if (line === "AUTH_OK") {
+            root.passwordPromptActive = false;
+            root.passwordPromptBusy = false;
+            root.passwordPromptError = "";
+            root.updatesInstalling = true;
+            root.updatesStage = "Starting system upgrade…";
+            root.updatesProgressLine = "";
+            return;
+        }
+        if (line === "AUTH_FAIL") {
+            root.passwordPromptBusy = false;
+            root.passwordPromptError = "Incorrect password. Please try again.";
+            root.passwordPromptShakeNonce++;
+            return;
+        }
+        if (line.indexOf("STAGE|") === 0) {
+            root.updatesStage = line.slice(6);
+            return;
+        }
+        if (line.indexOf("LOG|") === 0) {
+            root.updatesProgressLine = line.slice(4);
+            return;
+        }
+        if (line.indexOf("DONE|") === 0) {
+            root._upgradeDoneReceived = true;
+            const rest = line.slice(5);
+            const sep = rest.indexOf("|");
+            const rc = sep >= 0 ? (parseInt(rest.slice(0, sep)) || 0) : (parseInt(rest) || 0);
+            const msg = sep >= 0 ? rest.slice(sep + 1).trim() : "";
+            root.updatesInstalling = false;
+            root.updatesStage = "";
+            root.updatesProgressLine = "";
+            if (rc === 0) {
+                root.updatesLastError = "";
+                Notify.send("System Updated", msg || "All updates installed successfully.", {
+                    glyph: "󰚰",
+                    key: "dshell-updates"
+                });
+            } else {
+                root.updatesLastError = msg || ("Upgrade failed (exit " + rc + ")");
+                Notify.send("Update Failed", root.updatesLastError, {
+                    glyph: "󰅙",
+                    urgency: "critical",
+                    key: "dshell-updates"
+                });
+            }
+            root.refreshUpdates(true);
+        }
     }
 
     function _parseProcStatus(raw) {
@@ -233,6 +394,36 @@ Singleton {
             }
         }
         onExited: root.updatesChecking = false
+    }
+
+    Process {
+        id: upgradeProc
+        onStarted: {
+            if (root._pendingPassword.length > 0) {
+                upgradeProc.write(root._pendingPassword + "\n");
+                root._pendingPassword = "";
+                upgradeProc.stdinEnabled = false;
+            }
+        }
+        stdout: SplitParser {
+            onRead: (line) => root._handleUpgradeLine(line)
+        }
+        onExited: (code) => {
+            root._pendingPassword = "";
+            if (root.passwordPromptActive && root.passwordPromptBusy) {
+                root.passwordPromptBusy = false;
+                root.passwordPromptError = "Authentication failed. Please try again.";
+                root.passwordPromptShakeNonce++;
+            } else if (root.updatesInstalling && !root._upgradeDoneReceived) {
+                root.updatesInstalling = false;
+                root.updatesStage = "";
+                root.updatesProgressLine = "";
+                if (code !== 0) {
+                    root.updatesLastError = "Upgrade stopped unexpectedly (exit " + code + ").";
+                }
+                root.refreshUpdates(true);
+            }
+        }
     }
 
     Process {

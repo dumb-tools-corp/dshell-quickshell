@@ -16,7 +16,7 @@ Row {
     property color haloColor: "transparent"
 
     spacing: 2
-    visible: Config.showActivityPill && (ShellState.hasActivity || !!ShellState.cameraInUse || !!ShellState.screenShareActive || ShellHealth.hasAlert)
+    visible: Config.showActivityPill && (ShellState.hasActivity || !!ShellState.cameraInUse || !!ShellState.screenShareActive || ShellHealth.updatesInstalling || ShellHealth.hasAlert)
     height: Theme.barHeight
 
     // 0. Pre-Record Countdown Bar Pill (replaces screen-center countdown overlay)
@@ -449,6 +449,93 @@ Row {
 
         HoverHandler {
             id: shareHover
+        }
+    }
+
+    // 8. In-Shell System Update Progress Indicator
+    Rectangle {
+        id: updatePill
+        visible: ShellHealth.updatesInstalling
+        anchors.verticalCenter: parent.verticalCenter
+        width: updateRow.implicitWidth + 12
+        height: Theme.barHeight
+        radius: Theme.moduleRadius
+        color: updateM.containsMouse ? root.hoverColor : "transparent"
+
+        readonly property bool isHovered: updateM.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
+        readonly property string tooltipText: {
+            const stage = ShellHealth.updatesStage || "Installing system updates…";
+            return ShellHealth.updatesProgressLine.length > 0
+                ? (stage + "\n" + ShellHealth.updatesProgressLine)
+                : stage;
+        }
+        onIsHoveredChanged: {
+            if (!root.parentBar || !root.parentBar.showTooltip) return;
+            if (isHovered && root.parentBar.activePopup === "") {
+                root.parentBar.showTooltip(updatePill, tooltipText);
+            } else {
+                root.parentBar.hideTooltip(updatePill);
+            }
+        }
+        onTooltipTextChanged: {
+            if (isHovered && root.parentBar && root.parentBar.updateTooltip) {
+                root.parentBar.updateTooltip(updatePill, tooltipText);
+            }
+        }
+        onVisibleChanged: {
+            if (!visible && root.parentBar && root.parentBar.hideTooltip) {
+                root.parentBar.hideTooltip(updatePill);
+            }
+        }
+
+        Row {
+            id: updateRow
+            anchors.centerIn: parent
+            spacing: 5
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "󰚰"
+                color: Theme.primary
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
+                SequentialAnimation on opacity {
+                    running: ShellHealth.updatesInstalling
+                    loops: Animation.Infinite
+                    NumberAnimation { to: 0.35; duration: 600 }
+                    NumberAnimation { to: 1.0; duration: 600 }
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Updating…"
+                color: root.fgColor
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.bold: true
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
+            }
+        }
+
+        MouseArea {
+            id: updateM
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                if (root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(updatePill);
+                ShellHealth.pendingSettingsView = "status";
+                if (root.parentBar) {
+                    if (root.parentBar.activePopup === "settings") {
+                        root.parentBar.activePopup = "";
+                        Qt.callLater(() => { if (root.parentBar) root.parentBar.activePopup = "settings"; });
+                    } else {
+                        root.parentBar.activePopup = "settings";
+                    }
+                }
+            }
         }
     }
 

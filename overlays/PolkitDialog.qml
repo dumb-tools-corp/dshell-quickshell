@@ -15,6 +15,10 @@ Scope {
     property int shakeNonce: 0
     property bool busy: false
 
+    readonly property bool hasPolkitFlow: agent.isActive && !!agent.flow
+    readonly property bool isCustomMode: !hasPolkitFlow && ShellHealth.passwordPromptActive
+    readonly property bool isBusy: isCustomMode ? ShellHealth.passwordPromptBusy : root.busy
+
     readonly property var targetScreen: {
         const fm = Hyprland.focusedMonitor;
         if (fm) {
@@ -112,8 +116,18 @@ Scope {
         }
     }
 
+    Connections {
+        target: ShellHealth
+        function onPasswordPromptActiveChanged() {
+            if (ShellHealth.passwordPromptActive) {
+                root.showPw = false;
+                root.refreshCapsLock();
+            }
+        }
+    }
+
     LazyLoader {
-        active: !ShellState.screenLocked && agent.isActive && !!agent.flow
+        active: !ShellState.screenLocked && (root.hasPolkitFlow || ShellHealth.passwordPromptActive)
 
         PanelWindow {
             id: win
@@ -126,12 +140,16 @@ Scope {
             WlrLayershell.namespace: "quickshell-polkit"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-            readonly property var flow: agent.flow
-            readonly property var identityList: root.identityListFor(win.flow)
-            readonly property string authUser: root.identityLabel(win.flow)
+            readonly property bool customMode: root.isCustomMode
+            readonly property var flow: win.customMode ? null : agent.flow
+            readonly property var identityList: win.customMode ? [] : root.identityListFor(win.flow)
+            readonly property string authUser: win.customMode ? (Quickshell.env("USER") || "") : root.identityLabel(win.flow)
+            readonly property bool isError: win.customMode
+                ? (ShellHealth.passwordPromptError.length > 0)
+                : (!!win.flow && (win.flow.failed || win.flow.supplementaryIsError))
 
             function selectIdentity(item) {
-                if (!win.flow || !item) return;
+                if (win.customMode || !win.flow || !item) return;
                 try {
                     if (typeof win.flow.selectIdentity === "function") {
                         win.flow.selectIdentity(item);
@@ -145,6 +163,13 @@ Scope {
             }
 
             function submit() {
+                if (win.customMode) {
+                    if (ShellHealth.passwordPromptBusy) return;
+                    const val = pwIn.text;
+                    pwIn.text = "";
+                    ShellHealth.submitPasswordPrompt(val);
+                    return;
+                }
                 if (root.busy || !win.flow || !win.flow.isResponseRequired) return;
                 const val = pwIn.text;
                 pwIn.text = "";
@@ -153,8 +178,12 @@ Scope {
             }
 
             function cancel() {
-                root.busy = false;
                 pwIn.text = "";
+                if (win.customMode) {
+                    ShellHealth.cancelPasswordPrompt();
+                    return;
+                }
+                root.busy = false;
                 if (win.flow) win.flow.cancelAuthenticationRequest();
             }
 
@@ -224,6 +253,17 @@ Scope {
                         }
                     }
 
+                    Connections {
+                        target: ShellHealth
+                        function onPasswordPromptShakeNonceChanged() {
+                            if (win.customMode) {
+                                shakeAnim.restart();
+                                pwIn.text = "";
+                                pwIn.forceActiveFocus();
+                            }
+                        }
+                    }
+
                     ColumnLayout {
                         id: cardCol
                         anchors.left: parent.left
@@ -246,7 +286,7 @@ Scope {
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "󰌾"
+                                    text: win.customMode ? (ShellHealth.passwordPromptGlyph || "󰌾") : "󰌾"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Math.round(20 * Config.fontScale)
                                     color: Theme.primary
@@ -258,7 +298,7 @@ Scope {
                                 spacing: 2
                                 Text {
                                     Layout.fillWidth: true
-                                    text: "Authentication Required"
+                                    text: win.customMode ? (ShellHealth.passwordPromptTitle || "Authentication Required") : "Authentication Required"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeLarge
                                     font.bold: true
@@ -270,7 +310,11 @@ Scope {
                                     text: {
                                         const parts = [];
                                         if (win.authUser.length > 0) parts.push("User: " + win.authUser);
-                                        if (win.flow && win.flow.actionId) parts.push(String(win.flow.actionId));
+                                        if (win.customMode) {
+                                            if (ShellHealth.passwordPromptSubtitle) parts.push(ShellHealth.passwordPromptSubtitle);
+                                        } else if (win.flow && win.flow.actionId) {
+                                            parts.push(String(win.flow.actionId));
+                                        }
                                         return parts.join("  ·  ");
                                     }
                                     elide: Text.ElideMiddle
@@ -283,7 +327,9 @@ Scope {
 
                         Text {
                             Layout.fillWidth: true
-                            text: win.flow ? String(win.flow.message || "Enter your password to authorize this action.") : ""
+                            text: win.customMode
+                                ? ShellHealth.passwordPromptMessage
+                                : (win.flow ? String(win.flow.message || "Enter your password to authorize this action.") : "")
                             wrapMode: Text.Wrap
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
@@ -363,7 +409,7 @@ Scope {
                             Rectangle {
                                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                                 height: 2
-                                color: (win.flow && (win.flow.failed || win.flow.supplementaryIsError)) ? Theme.error : Theme.primary
+                                color: win.isError ? Theme.error : Theme.primary
                             }
 
                             RowLayout {
@@ -380,7 +426,7 @@ Scope {
                                     verticalAlignment: Text.AlignVCenter
                                     focus: true
                                     activeFocusOnTab: true
-                                    enabled: !root.busy
+                                    enabled: !root.isBusy
                                     KeyNavigation.tab: cancelBtn
                                     KeyNavigation.backtab: authBtn
                                     echoMode: (root.showPw || (win.flow && win.flow.responseVisible)) ? TextInput.Normal : TextInput.Password
@@ -403,7 +449,7 @@ Scope {
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         visible: pwIn.text.length === 0
-                                        text: root.busy ? "Authenticating…" : ((win.flow && win.flow.inputPrompt) ? win.flow.inputPrompt : "Password")
+                                        text: root.isBusy ? "Authenticating…" : ((win.flow && win.flow.inputPrompt) ? win.flow.inputPrompt : "Password")
                                         color: Theme.on_surface_variant
                                         font: pwIn.font
                                     }
@@ -440,7 +486,8 @@ Scope {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             text: {
-                                if (root.busy) return "Authenticating…";
+                                if (root.isBusy) return "Authenticating…";
+                                if (win.customMode) return ShellHealth.passwordPromptError;
                                 if (!win.flow) return "";
                                 if (win.flow.supplementaryMessage && win.flow.supplementaryMessage.length > 0)
                                     return win.flow.supplementaryMessage;
@@ -450,7 +497,7 @@ Scope {
                             font.family: Theme.fontFamily
                             font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
                             font.bold: true
-                            color: (!root.busy && win.flow && (win.flow.failed || win.flow.supplementaryIsError)) ? Theme.error : Theme.on_surface_variant
+                            color: (!root.isBusy && win.isError) ? Theme.error : Theme.on_surface_variant
                         }
 
                         RowLayout {
@@ -479,28 +526,31 @@ Scope {
 
                             Rectangle {
                                 id: authBtn
-                                width: 128; height: 32; radius: Config.cornerRadius
+                                width: Math.max(128, authBtnTxt.implicitWidth + 28); height: 32; radius: Config.cornerRadius
                                 activeFocusOnTab: true
                                 KeyNavigation.tab: pwIn
                                 KeyNavigation.backtab: cancelBtn
-                                opacity: root.busy ? 0.72 : 1.0
+                                opacity: root.isBusy ? 0.72 : 1.0
                                 color: (aM.containsMouse || activeFocus) ? Qt.lighter(Theme.primary, 1.1) : Theme.primary
                                 border.width: activeFocus ? 1.5 : 0
                                 border.color: Theme.foreground
                                 Accessible.role: Accessible.Button
-                                Accessible.name: "Authenticate"
+                                Accessible.name: authBtnTxt.text
                                 Keys.onReturnPressed: win.submit()
                                 Keys.onEnterPressed: win.submit()
                                 Keys.onSpacePressed: win.submit()
                                 Text {
+                                    id: authBtnTxt
                                     anchors.centerIn: parent
-                                    text: root.busy ? "Authenticating…" : "Authenticate"
+                                    text: root.isBusy
+                                        ? "Authenticating…"
+                                        : (win.customMode ? (ShellHealth.passwordPromptActionLabel || "Authenticate") : "Authenticate")
                                     color: Theme.on_primary
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeSmall
                                     font.bold: true
                                 }
-                                MouseArea { id: aM; anchors.fill: parent; enabled: !root.busy; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.submit() }
+                                MouseArea { id: aM; anchors.fill: parent; enabled: !root.isBusy; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.submit() }
                             }
                         }
                     }

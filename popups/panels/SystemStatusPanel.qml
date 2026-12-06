@@ -1,12 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import "../../widgets/WidgetUtils.js" as WidgetUtils
 import "../.."
 import ".."
 
 // System Status subview (opened from the User/Session header pill in Control Center):
-// displays Shell Health diagnostics + pacman / yay / flatpak update counts.
+// displays Shell Health diagnostics + pacman / yay / flatpak update counts and in-shell installer.
 ColumnLayout {
     id: root
 
@@ -16,23 +15,6 @@ ColumnLayout {
     signal requestDismiss()
 
     readonly property string userName: Quickshell.env("USER") || "user"
-
-    function launchSystemUpgrade() {
-        const parts = [];
-        if (ShellHealth.pacmanUpdates > 0 || ShellHealth.yayUpdates > 0) {
-            if (ShellHealth.hasYay) parts.push("yay -Syu");
-            else parts.push("sudo pacman -Syu");
-        }
-        if (ShellHealth.flatpakUpdates > 0 && ShellHealth.hasFlatpak) {
-            parts.push("flatpak update");
-        }
-        if (parts.length === 0) return;
-        const script = parts.join(" && ") + "; echo; printf 'Done. Press Enter to close…'; read _";
-        const termCmd = WidgetUtils.terminalExecArgs(Config.terminalCmd, ["sh", "-c", script]);
-        const scoped = ["systemd-run", "--user", "--scope", "--slice=app.slice", "--collect", "--"].concat(termCmd);
-        root.requestDismiss();
-        Quickshell.execDetached(scoped);
-    }
 
     onActiveChanged: {
         if (active) {
@@ -72,21 +54,24 @@ ColumnLayout {
             spacing: 8
             SectionLabel { Layout.fillWidth: true; title: "SYSTEM UPDATES" }
             Text {
-                text: ShellHealth.updatesChecking
-                    ? "Checking…"
-                    : (ShellHealth.updatesChecked
-                        ? (ShellHealth.totalUpdates > 0 ? (ShellHealth.totalUpdates + " available") : "Up to date")
-                        : "—")
+                text: ShellHealth.updatesInstalling
+                    ? "Installing…"
+                    : (ShellHealth.updatesChecking
+                        ? "Checking…"
+                        : (ShellHealth.updatesChecked
+                            ? (ShellHealth.totalUpdates > 0 ? (ShellHealth.totalUpdates + " available") : "Up to date")
+                            : "—"))
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
                 font.bold: true
-                color: ShellHealth.totalUpdates > 0 ? Theme.primary : Theme.success
+                color: (ShellHealth.updatesInstalling || ShellHealth.totalUpdates > 0) ? Theme.primary : Theme.success
             }
             Rectangle {
                 width: 54
                 height: 20
                 radius: Config.cornerRadius
-                color: updRefM.containsMouse ? Theme.primary : Theme.surface_variant
+                opacity: ShellHealth.updatesInstalling ? 0.45 : 1.0
+                color: (updRefM.containsMouse && !ShellHealth.updatesInstalling) ? Theme.primary : Theme.surface_variant
                 border.width: 1
                 border.color: Theme.outline_variant
                 Text {
@@ -95,11 +80,12 @@ ColumnLayout {
                     font.family: Theme.fontFamily
                     font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
                     font.bold: true
-                    color: updRefM.containsMouse ? Theme.on_primary : Theme.foreground
+                    color: (updRefM.containsMouse && !ShellHealth.updatesInstalling) ? Theme.on_primary : Theme.foreground
                 }
                 MouseArea {
                     id: updRefM
                     anchors.fill: parent
+                    enabled: !ShellHealth.updatesInstalling
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: ShellHealth.refreshUpdates(true)
@@ -172,11 +158,140 @@ ColumnLayout {
             }
         }
 
+        // Live in-shell installation progress card
+        Rectangle {
+            visible: ShellHealth.updatesInstalling
+            Layout.fillWidth: true
+            implicitHeight: progCol.implicitHeight + 16
+            radius: Config.cornerRadius
+            color: Theme.alpha(Theme.primary, 0.10)
+            border.width: 1
+            border.color: Theme.alpha(Theme.primary, 0.45)
+
+            ColumnLayout {
+                id: progCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: 10
+                spacing: 4
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        text: "󰚰"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                        color: Theme.primary
+                        SequentialAnimation on opacity {
+                            running: ShellHealth.updatesInstalling
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 0.35; duration: 600 }
+                            NumberAnimation { to: 1.0; duration: 600 }
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: ShellHealth.updatesStage || "Installing updates…"
+                        elide: Text.ElideRight
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.bold: true
+                        color: Theme.foreground
+                    }
+
+                    Rectangle {
+                        width: 54
+                        height: 20
+                        radius: Config.cornerRadius
+                        color: cancelUpdM.containsMouse ? Theme.error : Theme.surface_variant
+                        border.width: 1
+                        border.color: cancelUpdM.containsMouse ? Theme.error : Theme.outline_variant
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Cancel"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
+                            font.bold: true
+                            color: cancelUpdM.containsMouse ? Theme.on_error : Theme.foreground
+                        }
+                        MouseArea {
+                            id: cancelUpdM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellHealth.cancelInstallUpdates()
+                        }
+                    }
+                }
+
+                Text {
+                    visible: ShellHealth.updatesProgressLine.length > 0
+                    Layout.fillWidth: true
+                    text: ShellHealth.updatesProgressLine
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
+                    color: Theme.on_surface_variant
+                }
+            }
+        }
+
+        // Last upgrade error notice (dismissible)
+        Rectangle {
+            visible: !ShellHealth.updatesInstalling && ShellHealth.updatesLastError.length > 0
+            Layout.fillWidth: true
+            implicitHeight: updErrRow.implicitHeight + 12
+            radius: Config.cornerRadius
+            color: Theme.alpha(Theme.error, 0.14)
+            border.width: 1
+            border.color: Theme.alpha(Theme.error, 0.48)
+
+            RowLayout {
+                id: updErrRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: 8
+                spacing: 6
+
+                Text {
+                    Layout.fillWidth: true
+                    text: ShellHealth.updatesLastError
+                    wrapMode: Text.Wrap
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                    color: Theme.foreground
+                }
+
+                Text {
+                    text: "󰅖"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                    color: errDismissM.containsMouse ? Theme.foreground : Theme.on_surface_variant
+                    MouseArea {
+                        id: errDismissM
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ShellHealth.updatesLastError = ""
+                    }
+                }
+            }
+        }
+
         FooterButton {
-            visible: ShellHealth.totalUpdates > 0
+            visible: !ShellHealth.updatesInstalling && ShellHealth.totalUpdates > 0
             glyph: "󰚰"
-            label: "Install " + ShellHealth.totalUpdates + (ShellHealth.totalUpdates === 1 ? " Update" : " Updates") + " in Terminal"
-            onClicked: root.launchSystemUpgrade()
+            label: "Install " + ShellHealth.totalUpdates + (ShellHealth.totalUpdates === 1 ? " Update" : " Updates")
+            onClicked: {
+                root.requestDismiss();
+                ShellHealth.requestInstallUpdates();
+            }
         }
     }
 
