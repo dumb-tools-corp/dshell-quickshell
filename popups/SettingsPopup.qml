@@ -326,7 +326,9 @@ PopupBase {
                                 }
 
                                 Text {
+                                    Layout.fillWidth: true
                                     text: root.userName
+                                    elide: Text.ElideRight
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeSmall
                                     font.bold: true
@@ -341,19 +343,6 @@ PopupBase {
                                     color: ShellHealth.hasAlert
                                         ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
                                         : Theme.primary
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: ShellHealth.hasAlert
-                                        ? (ShellHealth.alertCount + (ShellHealth.alertCount === 1 ? " alert" : " alerts"))
-                                        : (ShellHealth.totalUpdates > 0
-                                            ? (ShellHealth.totalUpdates + (ShellHealth.totalUpdates === 1 ? " update" : " updates"))
-                                            : "")
-                                    elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                                    color: ShellHealth.hasAlert ? Theme.warning : Theme.primary
                                 }
 
                                 Text {
