@@ -173,33 +173,25 @@ ColumnLayout {
         showBack: root.showBack
         glyph: "󰀄"
         title: root.userName
-        subtitle: ShellHealth.rssMb > 0
-            ? ("Shell " + Math.round(ShellHealth.rssMb) + " MB RSS")
-            : "System"
         onBackClicked: root.backClicked()
 
         RowLayout {
+            visible: ShellHealth.hasIssues
             spacing: 6
 
             Rectangle {
                 width: 6
                 height: 6
                 radius: 3
-                color: ShellHealth.hasIssues
-                    ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
-                    : Theme.success
+                color: ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning
             }
 
             Text {
-                text: ShellHealth.hasIssues
-                    ? (ShellHealth.issueCount + (ShellHealth.issueCount === 1 ? " issue" : " issues"))
-                    : "Healthy"
+                text: ShellHealth.issueCount + (ShellHealth.issueCount === 1 ? " issue" : " issues")
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
                 font.bold: true
-                color: ShellHealth.hasIssues
-                    ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
-                    : Theme.success
+                color: ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning
             }
         }
     }
@@ -297,16 +289,14 @@ ColumnLayout {
             spacing: 8
             SectionLabel { Layout.fillWidth: true; title: "SYSTEM UPDATES" }
             Text {
-                visible: !ShellHealth.updatesInstalling
+                visible: !ShellHealth.updatesInstalling && (ShellHealth.updatesChecking || ShellHealth.totalUpdates > 0)
                 text: ShellHealth.updatesChecking
                     ? "Checking…"
-                    : (ShellHealth.updatesChecked
-                        ? (ShellHealth.totalUpdates > 0 ? (ShellHealth.totalUpdates + " available") : "Up to date")
-                        : "—")
+                    : (ShellHealth.totalUpdates + " available")
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
                 font.bold: true
-                color: ShellHealth.totalUpdates > 0 ? Theme.primary : Theme.success
+                color: Theme.primary
             }
         }
 
