@@ -882,7 +882,7 @@ Singleton {
     Process {
         id: nmMonitor
         running: true
-        command: ["nmcli", "monitor"]
+        command: [Quickshell.env("HOME") + "/.local/bin/dshell-ctl", "nm-monitor"]
         stdout: SplitParser {
             onRead: (line) => {
                 if (root.isRelevantNmEvent(line)) refreshDebounce.restart();

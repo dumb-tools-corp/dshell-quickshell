@@ -13,9 +13,10 @@ var BAR_MODULE_CATALOG = [
     { id: "caffeine", label: "Caffeine",      shortLabel: "Caf",    icon: "󰅶", legacyKey: "showCaffeine",          repeatable: false },
     { id: "net",      label: "Wi-Fi",         shortLabel: "Wi-Fi",  icon: "󰤨", legacyKey: "showNetwork",           repeatable: false },
     { id: "vol",      label: "Volume",        shortLabel: "Vol",    icon: "󰕾", legacyKey: "",                      repeatable: false },
-    { id: "bell",     label: "Notifications", shortLabel: "Bell",   icon: "󰂚", legacyKey: "showNotificationsBell", repeatable: false },
-    { id: "bat",      label: "Battery",       shortLabel: "Bat",    icon: "󰁹", legacyKey: "showBattery",           repeatable: false },
-    { id: "sep",      label: "Separator",     shortLabel: "|",      icon: "|",  legacyKey: "",                      repeatable: true }
+    { id: "bell",       label: "Notifications", shortLabel: "Bell",   icon: "󰂚", legacyKey: "showNotificationsBell", repeatable: false },
+    { id: "bat",        label: "Battery",       shortLabel: "Bat",    icon: "󰁹", legacyKey: "showBattery",           repeatable: false },
+    { id: "appearance", label: "Appearance",    shortLabel: "Theme",  icon: "󰏘", legacyKey: "",                      repeatable: false },
+    { id: "sep",        label: "Separator",     shortLabel: "|",      icon: "|",  legacyKey: "",                      repeatable: true }
 ];
 
 var DEFAULT_BAR = {
@@ -26,7 +27,7 @@ var DEFAULT_BAR = {
 
 var DEFAULT_BAR_LEFT_ORDER = ["ws", "layout", "mpris", "activity"];
 var DEFAULT_BAR_RIGHT_ORDER = ["tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"];
-var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "bt", "caffeine", "net", "vol", "bell", "bat", "sep"];
+var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "bt", "caffeine", "net", "vol", "bell", "bat", "appearance", "sep"];
 
 function defaultBarCopy() {
     return {

@@ -674,6 +674,7 @@ PanelWindow {
             if (id === "vol") return compVol;
             if (id === "bell") return compBell;
             if (id === "bat") return compBat;
+            if (id === "appearance") return compAppearance;
             if (id === "sep") return compSep;
             return null;
         }
@@ -839,6 +840,20 @@ PanelWindow {
                 useScrim: barWindow.modIsSplit("bat")
                 scrimColor: barWindow.modScrimBg("bat")
                 scrimBorder: barWindow.modScrimBorder("bat")
+            }
+        }
+        Component {
+            id: compAppearance
+            AppearanceModule {
+                parentBar: barWindow
+                visible: true
+                fgColor: barWindow.modFg("appearance")
+                hoverColor: barWindow.modHover("appearance")
+                textHalo: barWindow.modIsBusy("appearance")
+                haloColor: barWindow.modHalo("appearance")
+                useScrim: barWindow.modIsSplit("appearance")
+                scrimColor: barWindow.modScrimBg("appearance")
+                scrimBorder: barWindow.modScrimBorder("appearance")
             }
         }
         Component {
@@ -1068,6 +1083,16 @@ PanelWindow {
             parentBar: barWindow
             anchorItem: settingsCornerHotspot
             open: barWindow.activePopup === "settings"
+        }
+    }
+
+    LazyLoader {
+        activeAsync: barWindow.activePopup === "appearance" || barWindow.isPopupClosing("appearance")
+        onActiveChanged: if (!active) Qt.callLater(gc)
+        AppearancePopup {
+            parentBar: barWindow
+            anchorItem: barWindow.moduleItem("appearance") || settingsCornerHotspot
+            open: barWindow.activePopup === "appearance"
         }
     }
 

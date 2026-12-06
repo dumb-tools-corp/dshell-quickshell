@@ -43,6 +43,7 @@ int main(int argc, char** argv) {
     if (sub == "set-avatar")         return cmd_set_avatar(sub_argc, sub_argv);
     if (sub == "bluez-agent")        return cmd_bluez_agent(sub_argc, sub_argv);
     if (sub == "screensaver-bridge") return cmd_screensaver_bridge(sub_argc, sub_argv);
+    if (sub == "nm-monitor")         return cmd_nm_monitor(sub_argc, sub_argv);
 
     // Widget platform registry & SQLite persistence
     if (sub == "widget")             return cmd_widget(sub_argc, sub_argv);

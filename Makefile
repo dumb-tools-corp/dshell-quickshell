@@ -37,7 +37,34 @@ all: build/dshell-ctl
 install: install-helper
 	@if [ -d "$(DTHEME_DIR)" ] && [ -f "$(DTHEME_DIR)/Makefile" ]; then 		$(MAKE) -C "$(DTHEME_DIR)" PREFIX="$(PREFIX)" install; 	else 		echo "Note: dtheme not found at '$(DTHEME_DIR)'; installed dshell-ctl only." >&2; 	fi
 
-check: build/dshell-ctl
+test-ctl: build/dshell-ctl
+	@echo "==> Running dshell-ctl isolated unit/smoke tests..."
+	@python3 -c 'import json, os, subprocess, tempfile; \
+		binp = os.path.abspath("build/dshell-ctl"); \
+		td = tempfile.mkdtemp(prefix="dshell-ctl-test-"); \
+		env = dict(os.environ, XDG_DATA_HOME=os.path.join(td, "data"), XDG_CONFIG_HOME=os.path.join(td, "cfg")); \
+		af = os.path.join(td, "atomic.json"); \
+		r = subprocess.run([binp, "atomic-write", af], input="{\"ok\":1}\n", text=True, capture_output=True, env=env); \
+		assert r.returncode == 0 and open(af).read().strip() == "{\"ok\":1}", r.stderr; \
+		pkg = os.path.join(td, "sample-widget"); os.makedirs(pkg); \
+		open(os.path.join(pkg, "manifest.json"), "w").write(json.dumps({"schemaVersion":1,"id":"test_pkg","name":"Test Pkg","version":"1.0.0","category":"Utilities","entry":"Widget.qml","permissions":[{"id":"storage","reason":"test"}]})); \
+		open(os.path.join(pkg, "Widget.qml"), "w").write("import QtQuick\nItem {}\n"); \
+		r = subprocess.run([binp, "widget", "register", pkg, "--no-notify"], text=True, capture_output=True, env=env); \
+		assert r.returncode == 0 and json.loads(r.stdout).get("ok"), r.stdout + r.stderr; \
+		r = subprocess.run([binp, "widget", "approve", "test_pkg", "--all", "--no-notify"], text=True, capture_output=True, env=env); \
+		assert r.returncode == 0 and json.loads(r.stdout).get("ok"), r.stdout + r.stderr; \
+		r = subprocess.run([binp, "widget", "kv-set", "test_pkg", "data", "k1", "{\"v\":42}"], text=True, capture_output=True, env=env); \
+		assert r.returncode == 0, r.stdout + r.stderr; \
+		r = subprocess.run([binp, "widget", "kv-get", "test_pkg", "data", "k1"], text=True, capture_output=True, env=env); \
+		assert r.returncode == 0 and json.loads(r.stdout).get("value") == {"v": 42}, r.stdout + r.stderr; \
+		r = subprocess.run([binp, "widget", "remove", "test_pkg", "--no-notify"], text=True, capture_output=True, env=env); \
+		assert r.returncode == 0 and json.loads(r.stdout).get("ok"), r.stdout + r.stderr; \
+		r = subprocess.run([binp, "battery-history"], text=True, capture_output=True, env=env); \
+		assert r.returncode == 0 and isinstance(json.loads(r.stdout), dict), r.stdout + r.stderr; \
+		import shutil; shutil.rmtree(td); \
+		print("dshell-ctl tests OK (atomic-write, widget SQLite CRUD/KV, battery-history).")'
+
+check: build/dshell-ctl test-ctl
 	@echo "==> Linting QML files with qmllint (skipping IpcHandler files with typed ': void' signatures)..."
 	@find . -maxdepth 4 -name '*.qml' \
 		-not -path './.git/*' \
@@ -65,4 +92,4 @@ clean:
 		echo "Note: dtheme not found at '$(DTHEME_DIR)'; skipped dtheme clean." >&2; \
 	fi
 
-.PHONY: all install clean check helper install-helper install-sddm
+.PHONY: all install clean check test-ctl helper install-helper install-sddm

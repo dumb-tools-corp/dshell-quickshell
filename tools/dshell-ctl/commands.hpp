@@ -29,6 +29,7 @@ int cmd_pick_image(int argc, char** argv);
 int cmd_set_avatar(int argc, char** argv);
 int cmd_bluez_agent(int argc, char** argv);
 int cmd_screensaver_bridge(int argc, char** argv);
+int cmd_nm_monitor(int argc, char** argv);
 int cmd_hotspot_ctl(int argc, char** argv);
 
 // Widget platform registry & SQLite persistence (cmd_widgets.cpp)

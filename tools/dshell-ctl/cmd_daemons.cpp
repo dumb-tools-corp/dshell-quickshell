@@ -15,6 +15,7 @@
 #include <iostream>
 #include <map>
 #include <poll.h>
+#include <sys/prctl.h>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -985,6 +986,14 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
     if (owns_screensaver) api.release_name(session_bus, kSsBusName);
     api.flush_close_unref(session_bus);
     return 0;
+}
+
+int cmd_nm_monitor(int /*argc*/, char** /*argv*/) {
+    pid_t orig_ppid = ::getppid();
+    ::prctl(PR_SET_PDEATHSIG, SIGTERM);
+    if (::getppid() != orig_ppid) return 0;
+    ::execlp("nmcli", "nmcli", "monitor", static_cast<char*>(nullptr));
+    return 127;
 }
 
 } // namespace dshell

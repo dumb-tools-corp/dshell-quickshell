@@ -25,7 +25,7 @@ PopupBase {
         item: surfaceCard
     }
 
-    // Active view: "main" | "general" | "wifi" | "bluetooth" | "battery" | "audio" | "display"
+    // Active view: "main" | "general" | "appearance" | "wifi" | "bluetooth" | "battery" | "audio" | "display"
     property string activeView: "main"
     property string confirmPowerAction: ""
     property var usbDrives: []
@@ -67,6 +67,7 @@ PopupBase {
 
     readonly property int activeColHeight: {
         if (activeView === "general") return generalLoader.item ? generalLoader.item.implicitHeight : mainCol.implicitHeight;
+        if (activeView === "appearance") return appearanceLoader.item ? appearanceLoader.item.implicitHeight : mainCol.implicitHeight;
         if (activeView === "wifi") return wifiLoader.item ? wifiLoader.item.implicitHeight : mainCol.implicitHeight;
         if (activeView === "bluetooth") return btLoader.item ? btLoader.item.implicitHeight : mainCol.implicitHeight;
         if (activeView === "battery") return batteryLoader.item ? batteryLoader.item.implicitHeight : mainCol.implicitHeight;
@@ -205,6 +206,7 @@ PopupBase {
     Shortcut { sequence: "4"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("battery") }
     Shortcut { sequence: "5"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("display") }
     Shortcut { sequence: "6"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
+    Shortcut { sequence: "7"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("appearance") }
 
     Component.onCompleted: Brightness.refresh()
 
@@ -513,9 +515,11 @@ PopupBase {
                             showFocusRing: root.keyboardNavActive
                             glyph: Theme.isDark ? "󰖔" : "󰖙"
                             title: Theme.isDark ? "Dark Mode" : "Light Mode"
-                            subtitle: "Switch theme"
+                            subtitle: "Appearance"
                             active: !Theme.isDark
+                            hasDetail: true
                             onClicked: Theme.toggleMode()
+                            onDetailClicked: root.openView("appearance")
                             KeyNavigation.up: tileNightLight
                             KeyNavigation.left: tileCaffeine
                             KeyNavigation.down: tileDisplay
@@ -897,6 +901,20 @@ PopupBase {
                         width: generalLoader.width
                         showBack: true
                         onBackClicked: root.openView("main")
+                    }
+                }
+
+                Loader {
+                    id: appearanceLoader
+                    width: viewStage.width
+                    active: root.open && root.activeView === "appearance"
+                    visible: active
+                    sourceComponent: AppearancePanel {
+                        width: appearanceLoader.width
+                        showBack: true
+                        active: root.open && root.activeView === "appearance"
+                        onBackClicked: root.openView("main")
+                        onRequestDismiss: root.dismiss()
                     }
                 }
 
