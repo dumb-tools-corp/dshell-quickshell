@@ -47,7 +47,7 @@ Singleton {
     property string _mainKeyboardName: ""
     property bool screenLocked: false
     property int avatarRevision: 0
-    property string activeLayout: "dwindle"
+    property string activeLayout: "lua:floating"
 
     // ---- Per-monitor window occlusion & fullscreen state ----
     property bool activeWindowFullscreen: false
