@@ -297,17 +297,16 @@ ColumnLayout {
             spacing: 8
             SectionLabel { Layout.fillWidth: true; title: "SYSTEM UPDATES" }
             Text {
-                text: ShellHealth.updatesInstalling
-                    ? "Installing…"
-                    : (ShellHealth.updatesChecking
-                        ? "Checking…"
-                        : (ShellHealth.updatesChecked
-                            ? (ShellHealth.totalUpdates > 0 ? (ShellHealth.totalUpdates + " available") : "Up to date")
-                            : "—"))
+                visible: !ShellHealth.updatesInstalling
+                text: ShellHealth.updatesChecking
+                    ? "Checking…"
+                    : (ShellHealth.updatesChecked
+                        ? (ShellHealth.totalUpdates > 0 ? (ShellHealth.totalUpdates + " available") : "Up to date")
+                        : "—")
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
                 font.bold: true
-                color: (ShellHealth.updatesInstalling || ShellHealth.totalUpdates > 0) ? Theme.primary : Theme.success
+                color: ShellHealth.totalUpdates > 0 ? Theme.primary : Theme.success
             }
         }
 
