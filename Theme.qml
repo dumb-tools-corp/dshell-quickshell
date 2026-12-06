@@ -15,6 +15,8 @@ Singleton {
     // Bar and popup geometry is driven by the user's persisted settings.
     readonly property int barRadius: 0
     readonly property int barMargin: Config.barMargin
+    readonly property int barMarginLeft: Config.barMarginLeft
+    readonly property int barMarginRight: Config.barMarginRight
     // Fixed width of every icon module on the right (like Waybar)
     readonly property int moduleWidth: 31
     readonly property bool isBrutalist: true
@@ -126,30 +128,54 @@ Singleton {
         return Qt.rgba(c.r, c.g, c.b, a);
     }
 
+    function _runDtheme(args) {
+        const cmd = [root.dthemeBin].concat(args || []);
+        Quickshell.execDetached([
+            "sh", "-c",
+            "\"$@\" >/dev/null 2>&1; quickshell ipc call theme reload >/dev/null 2>&1 || true",
+            "_"
+        ].concat(cmd));
+        dthemeReloadTimer.restart();
+    }
+
+    Timer {
+        id: dthemeReloadTimer
+        interval: 350
+        repeat: false
+        onTriggered: {
+            root.lastText = "";
+            paletteFile.reload();
+            modeFile.reload();
+        }
+    }
+
     function toggleMode() {
-        Quickshell.execDetached([root.dthemeBin, "toggle"]);
+        root.mode = root.isDark ? "light" : "dark";
+        _runDtheme(["toggle"]);
     }
 
     function setMode(nextMode) {
         const m = String(nextMode || "").trim().toLowerCase();
         if (m !== "dark" && m !== "light") return;
-        Quickshell.execDetached([root.dthemeBin, m]);
+        root.mode = m;
+        _runDtheme([m]);
     }
 
     function setPreset(name) {
         const p = String(name || "").trim();
         if (p.length === 0) return;
-        Quickshell.execDetached([root.dthemeBin, "preset", "set", p]);
+        root.inspiration = p;
+        _runDtheme(["preset", "set", p]);
     }
 
     function setStrength(key, value) {
         const k = String(key || "").trim();
         if (k.length === 0) return;
-        Quickshell.execDetached([root.dthemeBin, "strength", "set", k, String(value)]);
+        _runDtheme(["strength", "set", k, String(value)]);
     }
 
     function reapply() {
-        Quickshell.execDetached([root.dthemeBin, "apply"]);
+        _runDtheme(["apply"]);
     }
 
     function applyWallpaper(path, outputName) {

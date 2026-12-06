@@ -39,6 +39,8 @@ Singleton {
     // Bar
     property int barHeight: 22
     property int barMargin: 0
+    property int barMarginLeft: 0
+    property int barMarginRight: 0
     property string barPosition: "top" // "top" | "bottom"
     readonly property var barModuleCatalog: BarLayout.BAR_MODULE_CATALOG
     readonly property var defaultBar: BarLayout.DEFAULT_BAR
@@ -146,7 +148,7 @@ Singleton {
     // Keys persisted to settings.json (legacy bar keys, transient snoozes & widget content are excluded).
     readonly property var persistedKeys: [
         "fontFamily", "fontScale", "cornerRadius",
-        "barHeight", "barMargin", "barPosition", "bar", "autoHideBar", "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
+        "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "barPosition", "bar", "autoHideBar", "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
         "trayCollapsible", "trayHiddenApps",
         "mutedNotificationApps", "notificationSounds", "clockFormat",
         "floatSnapEnabled", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
@@ -1133,6 +1135,8 @@ Singleton {
                         if (k === "bar") hadBarKey = true;
                     }
                 }
+                if (!parsed.hasOwnProperty("barMarginLeft")) root.barMarginLeft = root.barMargin;
+                if (!parsed.hasOwnProperty("barMarginRight")) root.barMarginRight = root.barMargin;
                 for (let j = 0; j < legacyReadKeys.length; j++) {
                     const lk = legacyReadKeys[j];
                     if (parsed.hasOwnProperty(lk)) {

@@ -1205,6 +1205,59 @@ ColumnLayout {
         }
     }
 
+    // Shell UI Font Scale (alongside monitor scale settings)
+    Divider {}
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 4
+
+        Text {
+            Layout.fillWidth: true
+            text: "UI Font Scale"
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.foreground
+        }
+
+        Repeater {
+            model: [
+                { val: 0.9, label: "90%" },
+                { val: 1.0, label: "100%" },
+                { val: 1.1, label: "110%" },
+                { val: 1.2, label: "120%" }
+            ]
+            delegate: Rectangle {
+                id: fsPill
+                required property var modelData
+                readonly property bool sel: Math.abs(Config.fontScale - modelData.val) < 0.03
+                implicitWidth: 42
+                implicitHeight: 24
+                radius: Config.cornerRadius
+                color: sel ? Theme.primary : (fsM.containsMouse ? Theme.surface_variant : Theme.surface)
+                border.width: 1
+                border.color: sel ? Theme.primary : Theme.outline_variant
+
+                Text {
+                    anchors.centerIn: parent
+                    text: fsPill.modelData.label
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                    font.bold: fsPill.sel
+                    color: fsPill.sel ? Theme.on_primary : Theme.foreground
+                }
+
+                MouseArea {
+                    id: fsM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: HyprSettings.setConfig("fontScale", fsPill.modelData.val, "UI Font Scale")
+                }
+            }
+        }
+    }
+
     // Save / Reset persistent monitor layout bar
     RowLayout {
         visible: Display.monitors.length > 0

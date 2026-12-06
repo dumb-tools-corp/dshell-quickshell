@@ -23,8 +23,8 @@ PanelWindow {
         right: true
     }
     margins {
-        left: Theme.barMargin
-        right: Theme.barMargin
+        left: Theme.barMarginLeft
+        right: Theme.barMarginRight
         top: barWindow.isBottom ? 0 : Theme.barMargin
         bottom: barWindow.isBottom ? Theme.barMargin : 0
     }

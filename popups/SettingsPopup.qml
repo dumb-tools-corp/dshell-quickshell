@@ -199,14 +199,14 @@ PopupBase {
         onActivated: root.openView("main")
     }
 
-    // Quick-jump numeric shortcuts on the main Control Center view (1-6)
+    // Quick-jump numeric shortcuts in visual top-to-bottom, left-to-right flowing order (1-7)
     Shortcut { sequence: "1"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("wifi") }
     Shortcut { sequence: "2"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("bluetooth") }
-    Shortcut { sequence: "3"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("audio") }
+    Shortcut { sequence: "3"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("appearance") }
     Shortcut { sequence: "4"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("battery") }
     Shortcut { sequence: "5"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("display") }
     Shortcut { sequence: "6"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
-    Shortcut { sequence: "7"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("appearance") }
+    Shortcut { sequence: "7"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("audio") }
 
     Component.onCompleted: Brightness.refresh()
 
