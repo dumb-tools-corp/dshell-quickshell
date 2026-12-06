@@ -334,12 +334,13 @@ PopupBase {
                                 }
 
                                 Rectangle {
+                                    visible: ShellHealth.hasAlert || ShellHealth.totalUpdates > 0
                                     width: 6
                                     height: 6
                                     radius: 3
                                     color: ShellHealth.hasAlert
                                         ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
-                                        : (ShellHealth.totalUpdates > 0 ? Theme.primary : Theme.success)
+                                        : Theme.primary
                                 }
 
                                 Text {
@@ -348,13 +349,11 @@ PopupBase {
                                         ? (ShellHealth.alertCount + (ShellHealth.alertCount === 1 ? " alert" : " alerts"))
                                         : (ShellHealth.totalUpdates > 0
                                             ? (ShellHealth.totalUpdates + (ShellHealth.totalUpdates === 1 ? " update" : " updates"))
-                                            : "Healthy")
+                                            : "")
                                     elide: Text.ElideRight
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                                    color: ShellHealth.hasAlert
-                                        ? Theme.warning
-                                        : (ShellHealth.totalUpdates > 0 ? Theme.primary : Theme.on_surface_variant)
+                                    color: ShellHealth.hasAlert ? Theme.warning : Theme.primary
                                 }
 
                                 Text {
