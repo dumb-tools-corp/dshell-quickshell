@@ -185,7 +185,7 @@ PopupBase {
     Shortcut { sequence: "6"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("appearance") }
     Shortcut { sequence: "7"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("battery") }
     Shortcut { sequence: "8"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("display") }
-    Shortcut { sequence: "9"; enabled: root.visible && root.activeView === "main"; onActivated: FocusModes.toggleMode(FocusModes.activeMode.length > 0 ? FocusModes.activeMode : "presentation") }
+    Shortcut { sequence: "9"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
     Shortcut { sequence: "0"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
     Shortcut { sequence: "P"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("power") }
 
@@ -525,7 +525,7 @@ PopupBase {
                             onDetailClicked: root.openView("battery")
                             KeyNavigation.up: tileCaffeine
                             KeyNavigation.right: tileDisplay
-                            KeyNavigation.down: tileFocus
+                            KeyNavigation.down: tileGeneral
                         }
 
                         QuickTile {
@@ -533,7 +533,7 @@ PopupBase {
                             showFocusRing: root.keyboardNavActive
                             glyph: Display.count >= 2 ? "󰍺" : "󰍹"
                             title: "Displays"
-                            subtitle: ""
+                            subtitle: Display.primarySummary
                             active: Display.count >= 2
                             hasDetail: true
                             onClicked: root.openView("display")
@@ -544,25 +544,8 @@ PopupBase {
                         }
 
                         QuickTile {
-                            id: tileFocus
-                            showFocusRing: root.keyboardNavActive
-                            readonly property bool inMode: FocusModes.activeMode.length > 0
-                            glyph: inMode ? FocusModes.getMeta(FocusModes.activeMode).icon : "󰐨"
-                            title: inMode
-                                ? (FocusModes.activeMode === "presentation"
-                                    ? "Presentation"
-                                    : (FocusModes.getMeta(FocusModes.activeMode).label + " Mode"))
-                                : "Presentation"
-                            subtitle: inMode ? "Click to exit" : "DND · Caffeine"
-                            active: inMode
-                            onClicked: FocusModes.toggleMode(inMode ? FocusModes.activeMode : "presentation")
-                            KeyNavigation.up: tilePower
-                            KeyNavigation.right: tileGeneral
-                            KeyNavigation.down: root.hasMedia ? mediaPlayBtn : outputSlider
-                        }
-
-                        QuickTile {
                             id: tileGeneral
+                            Layout.columnSpan: 2
                             showFocusRing: root.keyboardNavActive
                             glyph: "󰒓"
                             title: "General"
@@ -572,7 +555,6 @@ PopupBase {
                             onClicked: root.openView("general")
                             onDetailClicked: root.openView("general")
                             KeyNavigation.up: tileDisplay
-                            KeyNavigation.left: tileFocus
                             KeyNavigation.down: root.hasMedia ? mediaPlayBtn : outputSlider
                         }
                     }
@@ -662,7 +644,7 @@ PopupBase {
                                     accessibleName: "Previous track"
                                     glyph: "󰒮"
                                     onClicked: if (root.activePlayer && root.activePlayer.canGoPrevious) root.activePlayer.previous()
-                                    KeyNavigation.up: tileFocus
+                                    KeyNavigation.up: tileGeneral
                                     KeyNavigation.right: mediaPlayBtn
                                     KeyNavigation.down: outputSlider
                                 }
@@ -674,7 +656,7 @@ PopupBase {
                                     active: !!(root.activePlayer && root.activePlayer.isPlaying)
                                     glyph: (root.activePlayer && root.activePlayer.isPlaying) ? "󰏤" : "󰐊"
                                     onClicked: if (root.activePlayer && root.activePlayer.canTogglePlaying) root.activePlayer.togglePlaying()
-                                    KeyNavigation.up: tileFocus
+                                    KeyNavigation.up: tileGeneral
                                     KeyNavigation.left: mediaPrevBtn
                                     KeyNavigation.right: mediaNextBtn
                                     KeyNavigation.down: outputSlider
@@ -715,7 +697,7 @@ PopupBase {
                                 muted: Audio.sinkMuted
                                 onGlyphClicked: Audio.toggleNodeMute(Audio.sink)
                                 onMoved: (v) => Audio.setNodeVolume(Audio.sink, v)
-                                KeyNavigation.up: root.hasMedia ? mediaPlayBtn : tileFocus
+                                KeyNavigation.up: root.hasMedia ? mediaPlayBtn : tileGeneral
                                 KeyNavigation.down: brightnessSlider.visible ? brightnessSlider : userPill
                             }
 
