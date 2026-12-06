@@ -274,7 +274,7 @@ ColumnLayout {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 4
+            spacing: 6
 
             RowLayout {
                 Layout.fillWidth: true
@@ -286,31 +286,81 @@ ColumnLayout {
                     color: Theme.foreground
                 }
                 Text {
-                    text: Math.round(Config.barOpacity * 100) + "%"
+                    text: {
+                        const pct = Math.round(Config.barOpacity * 100);
+                        if (pct <= 0) return "Transparent";
+                        if (pct >= 100) return "Solid";
+                        return pct + "%";
+                    }
                     font.family: Theme.fontFamily
                     font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                    color: Theme.on_surface_variant
+                    font.bold: true
+                    color: Theme.primary
                 }
             }
 
-            QsSlider {
-                glyph: "󰂵"
-                accessibleName: "Bar background opacity"
-                showPercent: false
-                value: Config.barOpacity
-                maxValue: 1.0
-                keyStep: 0.05
-                onMoved: (v) => {
-                    const clamped = Math.round(Math.max(0.0, Math.min(1.0, v)) * 20) / 20;
-                    Config.set("barOpacity", clamped);
-                    if (clamped < 0.99 && !Config.barTransparent) Config.set("barTransparent", true);
-                    else if (clamped >= 0.99 && Config.barTransparent) Config.set("barTransparent", false);
+            // Sleek full-width inline opacity slider (updates live at 60fps; persists on release)
+            Item {
+                id: opTrack
+                Layout.fillWidth: true
+                implicitHeight: 22
+                Accessible.role: Accessible.Slider
+                Accessible.name: "Bar background opacity, " + Math.round(Config.barOpacity * 100) + "%"
+
+                readonly property real norm: Math.max(0, Math.min(1, Config.barOpacity))
+
+                function applyRatio(r, commit) {
+                    const snapped = Math.round(Math.max(0.0, Math.min(1.0, r)) * 100) / 100;
+                    const wantTrans = snapped < 0.99;
+                    if (commit) {
+                        Config.set("barOpacity", snapped);
+                        if (Config.barTransparent !== wantTrans) Config.set("barTransparent", wantTrans);
+                    } else {
+                        Config.barOpacity = snapped;
+                        if (Config.barTransparent !== wantTrans) Config.barTransparent = wantTrans;
+                    }
                 }
-                onGlyphClicked: {
-                    const next = !Config.barTransparent;
-                    HyprSettings.setConfig("barTransparent", next, "Transparent bar");
-                    if (next && Config.barOpacity >= 0.7) Config.set("barOpacity", 0.0);
-                    else if (!next && Config.barOpacity < 0.5) Config.set("barOpacity", 1.0);
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: 6
+                    radius: Config.cornerRadius
+                    color: Theme.surface_variant
+                    border.width: 1
+                    border.color: Theme.outline_variant
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: Math.round(parent.width * opTrack.norm)
+                        radius: Config.cornerRadius
+                        color: Theme.primary
+                    }
+                }
+
+                Rectangle {
+                    width: 12
+                    height: 16
+                    radius: Config.cornerRadius
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: Math.round((opTrack.width - width) * opTrack.norm)
+                    color: opMouse.pressed ? Theme.primary : Theme.foreground
+                    border.width: 1
+                    border.color: Theme.primary
+                }
+
+                MouseArea {
+                    id: opMouse
+                    anchors.fill: parent
+                    preventStealing: true
+                    cursorShape: Qt.PointingHandCursor
+                    onPressed: (m) => opTrack.applyRatio(opTrack.width > 0 ? (m.x / opTrack.width) : 0, false)
+                    onPositionChanged: (m) => {
+                        if (pressed) opTrack.applyRatio(opTrack.width > 0 ? (m.x / opTrack.width) : 0, false);
+                    }
+                    onReleased: (m) => opTrack.applyRatio(opTrack.width > 0 ? (m.x / opTrack.width) : 0, true)
                 }
             }
         }

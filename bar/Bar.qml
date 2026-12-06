@@ -117,9 +117,9 @@ PanelWindow {
     //   between dark theme ink (over light wallpapers) and light ink (over dark wallpapers),
     //   only adding dynamic surface opacity when a mid-tone/split wallpaper has low contrast
     //   for BOTH inks (and only when Config.barDynamicOpacity is enabled).
-    readonly property real baseBgAlpha: Config.barTransparent
-        ? Math.max(0.0, Math.min(0.65, Config.barOpacity))
-        : (Config.autoHideBar ? Math.min(0.95, Math.max(0.0, Config.barOpacity)) : Math.max(0.0, Math.min(1.0, Config.barOpacity)))
+    readonly property real baseBgAlpha: Config.autoHideBar
+        ? Math.min(0.95, Math.max(0.0, Config.barOpacity))
+        : Math.max(0.0, Math.min(1.0, Config.barOpacity))
 
     readonly property bool dynamicOpacityActive: Config.barDynamicOpacity && (Config.barTransparent || baseBgAlpha < 0.75)
     readonly property bool wallpaperSamplingActive: (Config.barTransparent || baseBgAlpha < 0.75) && (Config.barDynamicOpacity || !Theme.isDark)
