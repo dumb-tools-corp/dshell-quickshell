@@ -4,10 +4,13 @@
 Security properties:
 - Reads the sudo password once from stdin (never passed via argv, env, or temp files).
 - Forks a new session leader with an isolated PTY as its controlling terminal so
-  `sudo -k -S -p '' -v` and all subsequent `sudo` calls (including inside `yay`) share
-  one TTY credential without prompting a second time.
-- Clears the password from memory immediately after `sudo -v` completes and revokes the
-  sudo timestamp (`sudo -k`) on exit.
+  `sudo -S -p '' -v` caches the credential for all subsequent `sudo` calls (including
+  inside `yay`) without prompting a second time.
+- Verifies cached sudo via `sudo -n -v` and immediately clears the password from memory.
+- If the system's sudoers disables TTY credential caching (e.g. `timestamp_timeout=0`
+  or `timestamp_type=ppid`), falls back to an in-memory `SO_PEERCRED`-restricted Unix
+  socket for `SUDO_ASKPASS` (still never writing the password to disk).
+- Explicitly revokes sudo credentials (`sudo -k`) and cleans up on exit.
 """
 
 import argparse
@@ -16,9 +19,13 @@ import os
 import pty
 import re
 import select
+import shutil
 import signal
+import socket
+import struct
 import subprocess
 import sys
+import tempfile
 import termios
 import threading
 import time
@@ -37,6 +44,76 @@ def emit(line: str) -> None:
 def clean_line(raw: str) -> str:
     text = ANSI_RE.sub("", raw).strip()
     return " ".join(text.split())
+
+
+def drain_pty(master_fd: int) -> None:
+    while True:
+        r, _, _ = select.select([master_fd], [], [], 0.02)
+        if not r:
+            break
+        try:
+            if not os.read(master_fd, 4096):
+                break
+        except OSError:
+            break
+
+
+def start_askpass_server(pw_holder: list[str]) -> tuple[str, str, socket.socket, threading.Event]:
+    """Start a UID-checked Unix-socket SUDO_ASKPASS fallback (password stays in RAM)."""
+    runtime_base = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    tmp_dir = tempfile.mkdtemp(prefix="dshell-askpass-", dir=runtime_base)
+    os.chmod(tmp_dir, 0o700)
+    sock_path = os.path.join(tmp_dir, "sock")
+    script_path = os.path.join(tmp_dir, "askpass.py")
+
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(sock_path)
+    os.chmod(sock_path, 0o600)
+    srv.listen(4)
+    srv.settimeout(0.25)
+
+    my_uid = os.getuid()
+    stop_ev = threading.Event()
+
+    def serve() -> None:
+        while not stop_ev.is_set():
+            try:
+                conn, _ = srv.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            try:
+                cred = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+                _pid, uid, _gid = struct.unpack("3i", cred)
+                if uid == my_uid and pw_holder[0]:
+                    conn.sendall((pw_holder[0] + "\n").encode("utf-8"))
+            except OSError:
+                pass
+            finally:
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+
+    t = threading.Thread(target=serve, daemon=True)
+    t.start()
+
+    with open(script_path, "w", encoding="utf-8") as f:
+        f.write(
+            "#!/usr/bin/env python3\n"
+            "import socket, sys\n"
+            f"s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\n"
+            f"s.connect({sock_path!r})\n"
+            "data = b''\n"
+            "while True:\n"
+            "    c = s.recv(4096)\n"
+            "    if not c: break\n"
+            "    data += c\n"
+            "sys.stdout.buffer.write(data)\n"
+        )
+    os.chmod(script_path, 0o700)
+    return tmp_dir, script_path, srv, stop_ev
 
 
 def run_in_pty(cmd: list[str], slave_fd: int, master_fd: int, env: dict, stop_flag: list[bool]) -> tuple[int, str]:
@@ -109,14 +186,15 @@ def run_in_pty(cmd: list[str], slave_fd: int, master_fd: int, env: dict, stop_fl
 
 
 def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, master_fd: int, slave_fd: int) -> int:
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
     os.setsid()
     fcntl.ioctl(slave_fd, termios.TIOCSCTTY, 0)
 
-    pw = ""
+    pw_holder = [""]
     if need_sudo:
         with os.fdopen(pw_r, "r", encoding="utf-8", errors="replace") as f:
-            pw = f.readline().rstrip("\r\n")
-        if not pw:
+            pw_holder[0] = f.readline().rstrip("\r\n")
+        if not pw_holder[0]:
             emit("AUTH_FAIL")
             return 2
     else:
@@ -128,6 +206,10 @@ def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, mas
 
     stop_flag = [False]
     keepalive_stop = threading.Event()
+    askpass_dir = ""
+    askpass_sock = None
+    askpass_stop = None
+    use_askpass = False
 
     def handle_sigterm(_signum, _frame):
         stop_flag[0] = True
@@ -138,83 +220,114 @@ def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, mas
 
     try:
         if need_sudo:
+            # 1. Clear any stale timestamp on this PTY separately (never combine -k with -v,
+            #    because `sudo -k -v` refuses to write a cached timestamp!).
+            try:
+                subprocess.run(
+                    ["sudo", "-k"],
+                    stdin=slave_fd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    env=env,
+                    timeout=5,
+                )
+            except Exception:
+                pass
+
+            # 2. Validate password and record TTY credential on our isolated PTY.
             auth_proc = subprocess.Popen(
-                ["sudo", "-k", "-S", "-p", "", "-v"],
+                ["sudo", "-S", "-p", "", "-v"],
                 stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stdout=slave_fd,
+                stderr=slave_fd,
                 env=env,
             )
             try:
-                auth_proc.communicate((pw + "\n").encode("utf-8"), timeout=15)
+                auth_proc.communicate((pw_holder[0] + "\n").encode("utf-8"), timeout=15)
             except subprocess.TimeoutExpired:
                 auth_proc.kill()
                 auth_proc.wait()
-                pw = ""
+                pw_holder[0] = ""
                 emit("AUTH_FAIL")
                 return 2
-            finally:
-                pw = ""
+
+            drain_pty(master_fd)
 
             if auth_proc.returncode != 0:
+                pw_holder[0] = ""
                 emit("AUTH_FAIL")
                 return 2
 
-            emit("AUTH_OK")
+            # 3. Verify whether `sudo -n -v` sees the cached TTY timestamp.
+            check_rc = subprocess.run(
+                ["sudo", "-n", "-v"],
+                stdin=slave_fd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                timeout=5,
+            ).returncode
 
-            def keepalive_loop():
-                while not keepalive_stop.wait(45.0):
-                    try:
-                        subprocess.run(
-                            ["sudo", "-n", "-v"],
-                            stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL,
-                            env=env,
-                            timeout=10,
-                        )
-                    except Exception:
-                        pass
+            if check_rc == 0:
+                # Standard path: TTY credential cached; wipe password from RAM right away.
+                pw_holder[0] = ""
+                emit("AUTH_OK")
 
-            ka_thread = threading.Thread(target=keepalive_loop, daemon=True)
-            ka_thread.start()
+                def keepalive_loop():
+                    while not keepalive_stop.wait(45.0):
+                        try:
+                            subprocess.run(
+                                ["sudo", "-n", "-v"],
+                                stdin=slave_fd,
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL,
+                                env=env,
+                                timeout=10,
+                            )
+                        except Exception:
+                            pass
+
+                threading.Thread(target=keepalive_loop, daemon=True).start()
+            else:
+                # Fallback for sudoers with `timestamp_timeout=0` or `timestamp_type=ppid`:
+                # serve password strictly over an in-memory UID-checked Unix socket.
+                use_askpass = True
+                askpass_dir, askpass_script, askpass_sock, askpass_stop = start_askpass_server(pw_holder)
+                env["SUDO_ASKPASS"] = askpass_script
+                emit("AUTH_OK")
         else:
             emit("AUTH_OK")
 
         if args.pacman and not stop_flag[0]:
             emit("STAGE|Updating Pacman packages…")
-            rc, last = run_in_pty(
-                ["sudo", "-n", "pacman", "-Syu", "--noconfirm"],
-                slave_fd,
-                master_fd,
-                env,
-                stop_flag,
+            pac_cmd = (
+                ["sudo", "-A", "pacman", "-Syu", "--noconfirm"]
+                if use_askpass
+                else ["sudo", "-n", "pacman", "-Syu", "--noconfirm"]
             )
+            rc, last = run_in_pty(pac_cmd, slave_fd, master_fd, env, stop_flag)
             if rc != 0:
                 emit(f"DONE|{rc}|Pacman failed: {last or f'exit {rc}'}")
                 return rc
 
         if args.yay and not stop_flag[0]:
             emit("STAGE|Updating AUR packages…")
-            rc, last = run_in_pty(
-                [
-                    "yay",
-                    "-Sua",
-                    "--noconfirm",
-                    "--answerdiff",
-                    "None",
-                    "--answerclean",
-                    "None",
-                    "--answeredit",
-                    "None",
-                    "--answerupgrade",
-                    "None",
-                ],
-                slave_fd,
-                master_fd,
-                env,
-                stop_flag,
-            )
+            yay_cmd = [
+                "yay",
+                "-Sua",
+                "--noconfirm",
+                "--answerdiff",
+                "None",
+                "--answerclean",
+                "None",
+                "--answeredit",
+                "None",
+                "--answerupgrade",
+                "None",
+            ]
+            if use_askpass:
+                yay_cmd.extend(["--sudoflags", "-A"])
+            rc, last = run_in_pty(yay_cmd, slave_fd, master_fd, env, stop_flag)
             if rc != 0:
                 emit(f"DONE|{rc}|AUR update failed: {last or f'exit {rc}'}")
                 return rc
@@ -239,12 +352,22 @@ def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, mas
         emit("DONE|0|All updates installed successfully")
         return 0
     finally:
+        pw_holder[0] = ""
         keepalive_stop.set()
+        if askpass_stop is not None:
+            askpass_stop.set()
+        if askpass_sock is not None:
+            try:
+                askpass_sock.close()
+            except OSError:
+                pass
+        if askpass_dir:
+            shutil.rmtree(askpass_dir, ignore_errors=True)
         if need_sudo:
             try:
                 subprocess.run(
                     ["sudo", "-k"],
-                    stdin=subprocess.DEVNULL,
+                    stdin=slave_fd,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     env=env,
