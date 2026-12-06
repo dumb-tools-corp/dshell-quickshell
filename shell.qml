@@ -215,6 +215,39 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "powermenu"
+        function _focusedBar() {
+            const fm = Hyprland.focusedMonitor;
+            const focused = fm ? fm.name : "";
+            for (let i = 0; i < bars.instances.length; i++) {
+                const b = bars.instances[i];
+                if (b.screen && b.screen.name === focused) return b;
+            }
+            return bars.instances.length > 0 ? bars.instances[0] : null;
+        }
+        function toggle(): void {
+            const target = _focusedBar();
+            for (let i = 0; i < bars.instances.length; i++) {
+                const b = bars.instances[i];
+                if (b === target) b.activePopup = (b.activePopup === "power" ? "" : "power");
+                else b.activePopup = "";
+            }
+        }
+        function open(): void {
+            const target = _focusedBar();
+            for (let i = 0; i < bars.instances.length; i++) {
+                const b = bars.instances[i];
+                b.activePopup = (b === target) ? "power" : "";
+            }
+        }
+        function close(): void {
+            for (let i = 0; i < bars.instances.length; i++) {
+                if (bars.instances[i].activePopup === "power") bars.instances[i].activePopup = "";
+            }
+        }
+    }
+
+    IpcHandler {
         target: "launcher"
         function toggle(mode: string): void { root.callLauncher("toggle", [mode]); }
         function open(mode: string): void { root.callLauncher("present", [mode]); }
@@ -329,7 +362,6 @@ ShellRoot {
     WidgetPermissionDialog {}
     WindowSwitcher {}
     KeybindsOverlay {}
-    PowerMenu {}
     OsdOverlay {}
     SnapOverlay {}
 

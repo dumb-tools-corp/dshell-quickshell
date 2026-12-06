@@ -265,12 +265,72 @@ ColumnLayout {
 
     Divider {}
 
-    // ---- BAR OPACITY & BEHAVIOUR ----
+    // ---- BEHAVIOUR & BAR OPACITY ----
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 10
 
         SectionLabel { title: "BEHAVIOUR" }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Transparent top bar"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            ToggleSwitch {
+                checked: Config.barTransparent
+                Accessible.name: "Transparent top bar"
+                onToggled: {
+                    const next = !Config.barTransparent;
+                    HyprSettings.setConfig("barTransparent", next, "Transparent bar");
+                    if (next && Config.barOpacity >= 0.7) HyprSettings.setConfig("barOpacity", 0.0, "Bar opacity");
+                    else if (!next && Config.barOpacity < 0.5) HyprSettings.setConfig("barOpacity", 1.0, "Bar opacity");
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Dynamic bar opacity"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            ToggleSwitch {
+                checked: Config.barTransparent && Config.barDynamicOpacity
+                interactive: Config.barTransparent
+                Accessible.name: "Dynamic bar opacity"
+                onToggled: if (Config.barTransparent) HyprSettings.setConfig("barDynamicOpacity", !Config.barDynamicOpacity, "Dynamic bar opacity")
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Auto-color folder names"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            ToggleSwitch {
+                checked: Config.folderSmartContrast
+                Accessible.name: "Auto-color folder names"
+                onToggled: HyprSettings.setConfig("folderSmartContrast", !Config.folderSmartContrast, "Folder auto text color")
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Auto-hide bar"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            ToggleSwitch {
+                checked: Config.autoHideBar
+                Accessible.name: "Auto-hide bar"
+                onToggled: HyprSettings.setConfig("autoHideBar", !Config.autoHideBar, "Auto-hide bar")
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Collapsible system tray"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            ToggleSwitch {
+                checked: Config.barZoneOf("tray") !== "" && Config.trayCollapsible
+                interactive: Config.barZoneOf("tray") !== ""
+                Accessible.name: "Collapsible system tray"
+                onToggled: {
+                    if (Config.barZoneOf("tray") !== "")
+                        HyprSettings.setConfig("trayCollapsible", !Config.trayCollapsible, "Collapsible system tray");
+                }
+            }
+        }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -361,66 +421,6 @@ ColumnLayout {
                         if (pressed) opTrack.applyRatio(opTrack.width > 0 ? (m.x / opTrack.width) : 0, false);
                     }
                     onReleased: (m) => opTrack.applyRatio(opTrack.width > 0 ? (m.x / opTrack.width) : 0, true)
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Transparent top bar"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
-            ToggleSwitch {
-                checked: Config.barTransparent
-                Accessible.name: "Transparent top bar"
-                onToggled: {
-                    const next = !Config.barTransparent;
-                    HyprSettings.setConfig("barTransparent", next, "Transparent bar");
-                    if (next && Config.barOpacity >= 0.7) HyprSettings.setConfig("barOpacity", 0.0, "Bar opacity");
-                    else if (!next && Config.barOpacity < 0.5) HyprSettings.setConfig("barOpacity", 1.0, "Bar opacity");
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Dynamic bar opacity"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
-            ToggleSwitch {
-                checked: Config.barTransparent && Config.barDynamicOpacity
-                interactive: Config.barTransparent
-                Accessible.name: "Dynamic bar opacity"
-                onToggled: if (Config.barTransparent) HyprSettings.setConfig("barDynamicOpacity", !Config.barDynamicOpacity, "Dynamic bar opacity")
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Auto-color folder names"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
-            ToggleSwitch {
-                checked: Config.folderSmartContrast
-                Accessible.name: "Auto-color folder names"
-                onToggled: HyprSettings.setConfig("folderSmartContrast", !Config.folderSmartContrast, "Folder auto text color")
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Auto-hide bar"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
-            ToggleSwitch {
-                checked: Config.autoHideBar
-                Accessible.name: "Auto-hide bar"
-                onToggled: HyprSettings.setConfig("autoHideBar", !Config.autoHideBar, "Auto-hide bar")
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Collapsible system tray"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
-            ToggleSwitch {
-                checked: Config.barZoneOf("tray") !== "" && Config.trayCollapsible
-                interactive: Config.barZoneOf("tray") !== ""
-                Accessible.name: "Collapsible system tray"
-                onToggled: {
-                    if (Config.barZoneOf("tray") !== "")
-                        HyprSettings.setConfig("trayCollapsible", !Config.trayCollapsible, "Collapsible system tray");
                 }
             }
         }

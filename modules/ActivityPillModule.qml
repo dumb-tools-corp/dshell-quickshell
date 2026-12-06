@@ -15,7 +15,7 @@ Row {
     property bool textHalo: false
     property color haloColor: "transparent"
 
-    spacing: 5
+    spacing: 2
     visible: Config.showActivityPill && (ShellState.hasActivity || !!ShellState.cameraInUse || !!ShellState.screenShareActive || ShellHealth.hasAlert)
     height: Theme.barHeight
 
@@ -23,12 +23,10 @@ Row {
     Rectangle {
         visible: ShellState.recordCountdownActive && !ShellState.recording
         anchors.verticalCenter: parent.verticalCenter
-        width: recCdRow.implicitWidth + 14
-        height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.warning, recCdM.containsMouse ? 0.34 : 0.22)
-        border.width: 1
-        border.color: Theme.alpha(Theme.warning, 0.78)
+        width: recCdRow.implicitWidth + 12
+        height: Theme.barHeight
+        radius: Theme.moduleRadius
+        color: recCdM.containsMouse ? root.hoverColor : "transparent"
 
         Row {
             id: recCdRow
@@ -36,7 +34,7 @@ Row {
             spacing: 5
 
             Rectangle {
-                width: 6; height: 6; radius: Config.cornerRadius
+                width: 6; height: 6; radius: 3
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.error
                 SequentialAnimation on opacity {
@@ -52,8 +50,10 @@ Row {
                 text: "REC in " + ShellState.recordCountdownRemaining + "s"
                 color: Theme.warning
                 font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
         }
 
@@ -70,12 +70,10 @@ Row {
     Rectangle {
         visible: ShellState.recording
         anchors.verticalCenter: parent.verticalCenter
-        width: recRow.implicitWidth + 14
-        height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.error, recM.containsMouse ? 0.34 : 0.22)
-        border.width: 1
-        border.color: Theme.alpha(Theme.error, 0.72)
+        width: recRow.implicitWidth + 12
+        height: Theme.barHeight
+        radius: Theme.moduleRadius
+        color: recM.containsMouse ? root.hoverColor : "transparent"
 
         Row {
             id: recRow
@@ -83,7 +81,7 @@ Row {
             spacing: 5
 
             Rectangle {
-                width: 6; height: 6; radius: Config.cornerRadius
+                width: 6; height: 6; radius: 3
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.error
                 SequentialAnimation on opacity {
@@ -99,8 +97,10 @@ Row {
                 text: "REC " + ShellState.formatMMSS(ShellState.recordingSeconds)
                 color: Theme.error
                 font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
         }
 
@@ -117,12 +117,10 @@ Row {
     Rectangle {
         visible: ShellState.scrollCapturing
         anchors.verticalCenter: parent.verticalCenter
-        width: scrRow.implicitWidth + 14
-        height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.primary, scrM.containsMouse ? 0.34 : 0.22)
-        border.width: 1
-        border.color: Theme.alpha(Theme.primary, 0.72)
+        width: scrRow.implicitWidth + 12
+        height: Theme.barHeight
+        radius: Theme.moduleRadius
+        color: scrM.containsMouse ? root.hoverColor : "transparent"
 
         Row {
             id: scrRow
@@ -132,15 +130,20 @@ Row {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "󰹑"
                 color: Theme.primary
-                font.family: Theme.fontFamily; font.pixelSize: 11
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Scroll " + ShellState.scrollFrames + "f"
                 color: root.fgColor
                 font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
         }
 
@@ -161,31 +164,33 @@ Row {
     Rectangle {
         visible: ShellState.activeMode.length > 0
         anchors.verticalCenter: parent.verticalCenter
-        width: modeRow.implicitWidth + 14
-        height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.primary, modeM.containsMouse ? 0.32 : 0.18)
-        border.width: 1
-        border.color: Theme.alpha(Theme.primary, 0.55)
+        width: modeRow.implicitWidth + 12
+        height: Theme.barHeight
+        radius: Theme.moduleRadius
+        color: modeM.containsMouse ? root.hoverColor : "transparent"
 
         Row {
             id: modeRow
             anchors.centerIn: parent
-            spacing: 4
+            spacing: 5
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: FocusModes.getMeta(ShellState.activeMode).icon
                 color: Theme.primary
-                font.family: Theme.fontFamily; font.pixelSize: 11
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: FocusModes.getMeta(ShellState.activeMode).label
                 color: root.fgColor
                 font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
-                style: Text.Normal
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
         }
 
@@ -203,11 +208,9 @@ Row {
         visible: ShellState.timerRunning
         anchors.verticalCenter: parent.verticalCenter
         width: tmrRow.implicitWidth + 12
-        height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.surface_variant, tmrM.containsMouse ? 0.9 : 0.65)
-        border.width: 1
-        border.color: Theme.alpha(Theme.outline, 0.7)
+        height: Theme.barHeight
+        radius: Theme.moduleRadius
+        color: tmrM.containsMouse ? root.hoverColor : "transparent"
 
         Row {
             id: tmrRow
@@ -217,15 +220,20 @@ Row {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "󰔟"
                 color: Theme.primary
-                font.family: Theme.fontFamily; font.pixelSize: 11
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: ShellState.formatMMSS(ShellState.timerRemainingSecs)
                 color: root.fgColor
                 font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
         }
 
@@ -250,13 +258,9 @@ Row {
         visible: ShellState.micInUse
         anchors.verticalCenter: parent.verticalCenter
         width: micRow.implicitWidth + 10
-        height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
-        color: Audio.sourceMuted
-               ? Theme.alpha(Theme.error, micHover.hovered ? 0.30 : 0.20)
-               : Theme.alpha(Theme.warning, micHover.hovered ? 0.28 : 0.18)
-        border.width: 1
-        border.color: Audio.sourceMuted ? Theme.alpha(Theme.error, 0.72) : Theme.alpha(Theme.warning, 0.65)
+        height: Theme.barHeight
+        radius: Theme.moduleRadius
+        color: micHover.hovered ? root.hoverColor : "transparent"
 
         readonly property string tooltipText: {
             const base = ShellState.micStreams.length > 0
@@ -290,7 +294,7 @@ Row {
             anchors.centerIn: parent
             spacing: 4
             Rectangle {
-                width: 5; height: 5; radius: Config.cornerRadius
+                width: 5; height: 5; radius: 3
                 anchors.verticalCenter: parent.verticalCenter
                 color: Audio.sourceMuted ? Theme.error : Theme.warning
             }
@@ -299,7 +303,9 @@ Row {
                 text: Audio.sourceMuted ? "󰍭" : "󰍬"
                 color: Audio.sourceMuted ? Theme.error : Theme.warning
                 font.family: Theme.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: Theme.fontSizeSmall
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
         }
 
@@ -322,11 +328,9 @@ Row {
         visible: !!ShellState.cameraInUse
         anchors.verticalCenter: parent.verticalCenter
         width: camRow.implicitWidth + 10
-        height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.error, camHover.hovered ? 0.30 : 0.20)
-        border.width: 1
-        border.color: Theme.alpha(Theme.error, 0.72)
+        height: Theme.barHeight
+        radius: Theme.moduleRadius
+        color: camHover.hovered ? root.hoverColor : "transparent"
         Accessible.role: Accessible.Indicator
         Accessible.name: camPill.tooltipText
 
@@ -360,7 +364,7 @@ Row {
             anchors.centerIn: parent
             spacing: 4
             Rectangle {
-                width: 5; height: 5; radius: Config.cornerRadius
+                width: 5; height: 5; radius: 3
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.error
             }
@@ -370,6 +374,8 @@ Row {
                 color: Theme.error
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
         }
 
@@ -384,11 +390,9 @@ Row {
         visible: !!ShellState.screenShareActive
         anchors.verticalCenter: parent.verticalCenter
         width: shareRow.implicitWidth + 10
-        height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.warning, shareHover.hovered ? 0.30 : 0.20)
-        border.width: 1
-        border.color: Theme.alpha(Theme.warning, 0.72)
+        height: Theme.barHeight
+        radius: Theme.moduleRadius
+        color: shareHover.hovered ? root.hoverColor : "transparent"
         Accessible.role: Accessible.Indicator
         Accessible.name: sharePill.tooltipText
 
@@ -422,7 +426,7 @@ Row {
             anchors.centerIn: parent
             spacing: 4
             Rectangle {
-                width: 5; height: 5; radius: Config.cornerRadius
+                width: 5; height: 5; radius: 3
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.warning
                 SequentialAnimation on opacity {
@@ -438,6 +442,8 @@ Row {
                 color: Theme.warning
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
         }
 
@@ -451,13 +457,11 @@ Row {
         id: healthPill
         visible: ShellHealth.hasAlert
         anchors.verticalCenter: parent.verticalCenter
-        width: healthRow.implicitWidth + 12
-        height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
+        width: healthRow.implicitWidth + 10
+        height: Theme.barHeight
+        radius: Theme.moduleRadius
         readonly property color accentCol: ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning
-        color: Theme.alpha(accentCol, healthM.containsMouse ? 0.34 : 0.20)
-        border.width: 1
-        border.color: Theme.alpha(accentCol, 0.72)
+        color: healthM.containsMouse ? root.hoverColor : "transparent"
 
         readonly property bool isHovered: healthM.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
         readonly property string tooltipText: {
@@ -500,14 +504,18 @@ Row {
                 color: healthPill.accentCol
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: String(ShellHealth.alertCount)
                 color: healthPill.accentCol
                 font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
+                style: root.textHalo ? Text.Outline : Text.Normal
+                styleColor: root.haloColor
             }
         }
 
@@ -518,7 +526,7 @@ Row {
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 if (root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(healthPill);
-                ShellHealth.pendingSettingsView = "general";
+                ShellHealth.pendingSettingsView = "status";
                 if (root.parentBar) {
                     if (root.parentBar.activePopup === "settings") {
                         root.parentBar.activePopup = "";

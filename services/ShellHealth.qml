@@ -51,6 +51,18 @@ Singleton {
         ? (Math.round(rssMb) + " MB RSS (" + Math.round(anonMb) + " MB heap)")
         : "—"
 
+    // Package update counts (pacman / yay AUR / flatpak — counts only, never lists packages)
+    property int pacmanUpdates: 0
+    property int yayUpdates: 0
+    property int flatpakUpdates: 0
+    property bool hasPacman: false
+    property bool hasYay: false
+    property bool hasFlatpak: false
+    property bool updatesChecking: false
+    property bool updatesChecked: false
+    property real _lastUpdatesCheckMs: 0
+    readonly property int totalUpdates: pacmanUpdates + yayUpdates + flatpakUpdates
+
     function reportIssue(id, msg, severity) {
         const key = String(id || "").trim();
         const message = String(msg || "").trim();
@@ -99,6 +111,14 @@ Singleton {
 
     function refreshServices() {
         if (!serviceWatchdogProc.running) serviceWatchdogProc.running = true;
+    }
+
+    function refreshUpdates(force) {
+        if (updatesProbeProc.running) return;
+        const now = Date.now();
+        if (!force && root.updatesChecked && (now - root._lastUpdatesCheckMs) < 900000) return;
+        root.updatesChecking = true;
+        updatesProbeProc.running = true;
     }
 
     function _parseProcStatus(raw) {
@@ -161,6 +181,58 @@ Singleton {
             root.refreshMemory();
             root.refreshServices();
         }
+    }
+
+    Timer {
+        id: startupUpdatesTimer
+        interval: 12000
+        repeat: false
+        running: true
+        onTriggered: root.refreshUpdates(false)
+    }
+
+    Timer {
+        id: periodicUpdatesTimer
+        interval: 1800000
+        repeat: true
+        running: true
+        onTriggered: root.refreshUpdates(true)
+    }
+
+    Process {
+        id: updatesProbeProc
+        command: [
+            "sh", "-c",
+            "if command -v checkupdates >/dev/null 2>&1; then " +
+            "  c=$(timeout 15 checkupdates 2>/dev/null | wc -l); echo \"PACMAN|1|${c:-0}\"; " +
+            "elif command -v pacman >/dev/null 2>&1; then " +
+            "  c=$(timeout 10 pacman -Qu 2>/dev/null | wc -l); echo \"PACMAN|1|${c:-0}\"; " +
+            "else echo 'PACMAN|0|0'; fi; " +
+            "if command -v yay >/dev/null 2>&1; then " +
+            "  c=$(timeout 15 yay -Qua 2>/dev/null | wc -l); echo \"YAY|1|${c:-0}\"; " +
+            "else echo 'YAY|0|0'; fi; " +
+            "if command -v flatpak >/dev/null 2>&1; then " +
+            "  c=$(timeout 15 flatpak remote-ls --updates --columns=application 2>/dev/null | grep -c '\\S' || true); echo \"FLATPAK|1|${c:-0}\"; " +
+            "else echo 'FLATPAK|0|0'; fi"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = String(text || "").split(/\r?\n/);
+                for (let i = 0; i < lines.length; i++) {
+                    const p = lines[i].trim().split("|");
+                    if (p.length < 3) continue;
+                    const avail = p[1] === "1";
+                    const cnt = Math.max(0, parseInt(p[2]) || 0);
+                    if (p[0] === "PACMAN") { root.hasPacman = avail; root.pacmanUpdates = cnt; }
+                    else if (p[0] === "YAY") { root.hasYay = avail; root.yayUpdates = cnt; }
+                    else if (p[0] === "FLATPAK") { root.hasFlatpak = avail; root.flatpakUpdates = cnt; }
+                }
+                root._lastUpdatesCheckMs = Date.now();
+                root.updatesChecked = true;
+                root.updatesChecking = false;
+            }
+        }
+        onExited: root.updatesChecking = false
     }
 
     Process {

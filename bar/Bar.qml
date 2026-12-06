@@ -1096,6 +1096,16 @@ PanelWindow {
         }
     }
 
+    LazyLoader {
+        activeAsync: barWindow.activePopup === "power" || barWindow.isPopupClosing("power")
+        onActiveChanged: if (!active) Qt.callLater(gc)
+        PowerPopup {
+            parentBar: barWindow
+            anchorItem: settingsCornerHotspot
+            open: barWindow.activePopup === "power"
+        }
+    }
+
     // Shared bar icon hover tooltip (lazy-loaded, non-interactive click-through overlay)
     LazyLoader {
         active: barWindow.tooltipVisible && barWindow.tooltipAnchor !== null && barWindow.tooltipText.length > 0

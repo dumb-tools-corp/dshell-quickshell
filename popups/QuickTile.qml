@@ -14,7 +14,6 @@ Rectangle {
     property bool active: false
     property bool hasDetail: false
     property bool showFocusRing: false
-    property string shortcutKey: ""
     readonly property bool focusHighlighted: activeFocus && showFocusRing
     signal clicked()
     signal detailClicked()
@@ -110,26 +109,13 @@ Rectangle {
                 font.pixelSize: 14
                 color: root.active ? Theme.on_primary : Theme.on_surface_variant
             }
-        MouseArea {
-            id: detailMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.detailClicked()
+            MouseArea {
+                id: detailMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.detailClicked()
+            }
         }
-    }
-    }
-
-    Text {
-        visible: root.shortcutKey.length > 0
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.topMargin: 3
-        anchors.rightMargin: 5
-        text: root.shortcutKey
-        font.family: Theme.fontFamily
-        font.pixelSize: 9
-        font.bold: true
-        color: root.active ? Theme.alpha(Theme.on_primary, 0.55) : Theme.alpha(Theme.on_surface_variant, 0.55)
     }
 }

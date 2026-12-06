@@ -25,10 +25,9 @@ PopupBase {
         item: surfaceCard
     }
 
-    // Active view: "main" | "general" | "appearance" | "power" | "wifi" | "bluetooth" | "battery" | "audio" | "display"
+    // Active view: "main" | "status" | "general" | "appearance" | "power" | "wifi" | "bluetooth" | "battery" | "audio" | "display"
     property string activeView: "main"
     property var usbDrives: []
-    property string uptimeSummary: ""
     readonly property string userName: Quickshell.env("USER") || "user"
     readonly property string avatarPath: {
         const home = Quickshell.env("HOME") || "";
@@ -71,6 +70,7 @@ PopupBase {
     escapeCloses: root.activeView === "main"
 
     readonly property int activeColHeight: {
+        if (activeView === "status") return statusLoader.item ? statusLoader.item.implicitHeight : mainCol.implicitHeight;
         if (activeView === "general") return generalLoader.item ? generalLoader.item.implicitHeight : mainCol.implicitHeight;
         if (activeView === "appearance") return appearanceLoader.item ? appearanceLoader.item.implicitHeight : mainCol.implicitHeight;
         if (activeView === "power") return powerLoader.item ? powerLoader.item.implicitHeight : mainCol.implicitHeight;
@@ -105,24 +105,6 @@ PopupBase {
         } else {
             Quickshell.execDetached(["quickshell", "ipc", "call", "notifications", "toggleDnd"]);
         }
-    }
-
-    function parseUptimeSummary(raw) {
-        const secs = Math.floor(parseFloat(String(raw || "").trim().split(/\s+/)[0]) || 0);
-        if (secs <= 0) { root.uptimeSummary = ""; return; }
-        const days = Math.floor(secs / 86400);
-        const hrs = Math.floor((secs % 86400) / 3600);
-        const mins = Math.floor((secs % 3600) / 60);
-        if (days > 0) root.uptimeSummary = "up " + days + "d " + hrs + "h";
-        else if (hrs > 0) root.uptimeSummary = "up " + hrs + "h " + mins + "m";
-        else root.uptimeSummary = "up " + Math.max(1, mins) + "m";
-    }
-
-    FileView {
-        id: headerUptimeFile
-        path: "/proc/uptime"
-        watchChanges: false
-        onLoaded: root.parseUptimeSummary(text())
     }
 
     function ejectDrive(d) {
@@ -227,7 +209,7 @@ PopupBase {
             Display.refresh();
             WifiState.refreshDetails();
             ShellHealth.refreshMemory();
-            headerUptimeFile.reload();
+            ShellHealth.refreshUpdates(false);
             if (!usbScanProc.running) usbScanProc.running = true;
             Qt.callLater(() => { if (root.open && root.activeView === "main") tileNetwork.forceActiveFocus(); });
         } else {
@@ -305,8 +287,8 @@ PopupBase {
                             border.width: focusRing ? 2 : 1
                             border.color: focusRing ? Theme.primary : Theme.outline_variant
 
-                            Keys.onReturnPressed: root.openView("general")
-                            Keys.onSpacePressed: root.openView("general")
+                            Keys.onReturnPressed: root.openView("status")
+                            Keys.onSpacePressed: root.openView("status")
                             KeyNavigation.down: tileNetwork
 
                             RowLayout {
@@ -357,18 +339,22 @@ PopupBase {
                                     radius: 3
                                     color: ShellHealth.hasAlert
                                         ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
-                                        : Theme.success
+                                        : (ShellHealth.totalUpdates > 0 ? Theme.primary : Theme.success)
                                 }
 
                                 Text {
                                     Layout.fillWidth: true
                                     text: ShellHealth.hasAlert
                                         ? (ShellHealth.alertCount + (ShellHealth.alertCount === 1 ? " alert" : " alerts"))
-                                        : root.uptimeSummary
+                                        : (ShellHealth.totalUpdates > 0
+                                            ? (ShellHealth.totalUpdates + (ShellHealth.totalUpdates === 1 ? " update" : " updates"))
+                                            : "Healthy")
                                     elide: Text.ElideRight
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                                    color: ShellHealth.hasAlert ? Theme.warning : Theme.on_surface_variant
+                                    color: ShellHealth.hasAlert
+                                        ? Theme.warning
+                                        : (ShellHealth.totalUpdates > 0 ? Theme.primary : Theme.on_surface_variant)
                                 }
 
                                 Text {
@@ -384,7 +370,7 @@ PopupBase {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: { root.keyboardNavActive = false; root.openView("general"); }
+                                onClicked: { root.keyboardNavActive = false; root.openView("status"); }
                             }
                         }
 
@@ -437,7 +423,6 @@ PopupBase {
 
                         QuickTile {
                             id: tileNetwork
-                            shortcutKey: "1"
                             showFocusRing: root.keyboardNavActive
                             glyph: WifiState.networkIcon
                             title: WifiState.wiredConnected && !WifiState.isConnected ? "Ethernet" : (WifiState.wiredConnected ? "Network" : "Wi-Fi")
@@ -470,7 +455,6 @@ PopupBase {
 
                         QuickTile {
                             id: tileBt
-                            shortcutKey: "2"
                             showFocusRing: root.keyboardNavActive
                             glyph: BluetoothPower.enabled ? "󰂯" : "󰂲"
                             title: "Bluetooth"
@@ -486,7 +470,6 @@ PopupBase {
 
                         QuickTile {
                             id: tileDnd
-                            shortcutKey: "3"
                             showFocusRing: root.keyboardNavActive
                             glyph: root.dndOn ? "󰂛" : "󰂚"
                             title: "Do Not Disturb"
@@ -505,7 +488,6 @@ PopupBase {
 
                         QuickTile {
                             id: tileNightLight
-                            shortcutKey: "4"
                             showFocusRing: root.keyboardNavActive
                             glyph: NightLight.enabled ? "󰖔" : "󰖨"
                             title: "Night Light"
@@ -519,7 +501,6 @@ PopupBase {
 
                         QuickTile {
                             id: tileCaffeine
-                            shortcutKey: "5"
                             showFocusRing: root.keyboardNavActive
                             glyph: Caffeine.active ? "󰅶" : "󰛊"
                             title: "Caffeine"
@@ -533,7 +514,6 @@ PopupBase {
 
                         QuickTile {
                             id: tileTheme
-                            shortcutKey: "6"
                             showFocusRing: root.keyboardNavActive
                             glyph: Theme.isDark ? "󰖔" : "󰖙"
                             title: Theme.isDark ? "Dark Mode" : "Light Mode"
@@ -549,7 +529,6 @@ PopupBase {
 
                         QuickTile {
                             id: tilePower
-                            shortcutKey: "7"
                             showFocusRing: root.keyboardNavActive
                             glyph: Battery.powerProfileGlyph
                             title: "Power Mode"
@@ -565,7 +544,6 @@ PopupBase {
 
                         QuickTile {
                             id: tileDisplay
-                            shortcutKey: "8"
                             showFocusRing: root.keyboardNavActive
                             glyph: Display.count >= 2 ? "󰍺" : "󰍹"
                             title: "Displays"
@@ -581,7 +559,6 @@ PopupBase {
 
                         QuickTile {
                             id: tileFocus
-                            shortcutKey: "9"
                             showFocusRing: root.keyboardNavActive
                             readonly property bool inMode: FocusModes.activeMode.length > 0
                             glyph: inMode ? FocusModes.getMeta(FocusModes.activeMode).icon : "󰔟"
@@ -596,14 +573,11 @@ PopupBase {
 
                         QuickTile {
                             id: tileGeneral
-                            shortcutKey: "0"
                             showFocusRing: root.keyboardNavActive
-                            glyph: ShellHealth.hasAlert ? "󰀦" : "󰒓"
+                            glyph: "󰒓"
                             title: "General"
-                            subtitle: ShellHealth.hasAlert
-                                ? (ShellHealth.alertCount + (ShellHealth.alertCount === 1 ? " health alert" : " health alerts"))
-                                : "Bar & settings"
-                            active: ShellHealth.hasAlert
+                            subtitle: "Bar & layout"
+                            active: false
                             hasDetail: true
                             onClicked: root.openView("general")
                             onDetailClicked: root.openView("general")
@@ -918,6 +892,20 @@ PopupBase {
                 // ================================================================
                 // LAZY-LOADED SHARED SUBMENU PANELS (mounted only while active)
                 // ================================================================
+                Loader {
+                    id: statusLoader
+                    width: viewStage.width
+                    active: root.open && root.activeView === "status"
+                    visible: active
+                    sourceComponent: SystemStatusPanel {
+                        width: statusLoader.width
+                        showBack: true
+                        active: root.open && root.activeView === "status"
+                        onBackClicked: root.openView("main")
+                        onRequestDismiss: root.dismiss()
+                    }
+                }
+
                 Loader {
                     id: generalLoader
                     width: viewStage.width
