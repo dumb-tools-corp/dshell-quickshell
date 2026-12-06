@@ -25,9 +25,15 @@ PopupBase {
         item: surfaceCard
     }
 
-    // Active view: "main" | "general" | "appearance" | "wifi" | "bluetooth" | "battery" | "audio" | "display"
+    // Active view: "main" | "general" | "appearance" | "power" | "wifi" | "bluetooth" | "battery" | "audio" | "display"
     property string activeView: "main"
     property var usbDrives: []
+    property string uptimeSummary: ""
+    readonly property string userName: Quickshell.env("USER") || "user"
+    readonly property string avatarPath: {
+        const home = Quickshell.env("HOME") || "";
+        return home.length > 0 ? ("file://" + home + "/.face?v=" + ShellState.avatarRevision) : "";
+    }
 
     // Focus rings stay hidden for mouse opens/clicks and appear only once the user navigates by keyboard.
     property bool keyboardNavActive: false
@@ -67,6 +73,7 @@ PopupBase {
     readonly property int activeColHeight: {
         if (activeView === "general") return generalLoader.item ? generalLoader.item.implicitHeight : mainCol.implicitHeight;
         if (activeView === "appearance") return appearanceLoader.item ? appearanceLoader.item.implicitHeight : mainCol.implicitHeight;
+        if (activeView === "power") return powerLoader.item ? powerLoader.item.implicitHeight : mainCol.implicitHeight;
         if (activeView === "wifi") return wifiLoader.item ? wifiLoader.item.implicitHeight : mainCol.implicitHeight;
         if (activeView === "bluetooth") return btLoader.item ? btLoader.item.implicitHeight : mainCol.implicitHeight;
         if (activeView === "battery") return batteryLoader.item ? batteryLoader.item.implicitHeight : mainCol.implicitHeight;
@@ -91,9 +98,31 @@ PopupBase {
         }
     }
 
-    function openPowerMenu() {
-        root.dismiss();
-        Quickshell.execDetached(["quickshell", "ipc", "call", "powermenu", "open"]);
+    function toggleDndAction() {
+        if (root.notifDaemon) {
+            root.notifDaemon.dnd = !root.notifDaemon.dnd;
+            root.notifDaemon.announce("Do Not Disturb", root.notifDaemon.dnd ? "On" : "Off");
+        } else {
+            Quickshell.execDetached(["quickshell", "ipc", "call", "notifications", "toggleDnd"]);
+        }
+    }
+
+    function parseUptimeSummary(raw) {
+        const secs = Math.floor(parseFloat(String(raw || "").trim().split(/\s+/)[0]) || 0);
+        if (secs <= 0) { root.uptimeSummary = ""; return; }
+        const days = Math.floor(secs / 86400);
+        const hrs = Math.floor((secs % 86400) / 3600);
+        const mins = Math.floor((secs % 3600) / 60);
+        if (days > 0) root.uptimeSummary = "up " + days + "d " + hrs + "h";
+        else if (hrs > 0) root.uptimeSummary = "up " + hrs + "h " + mins + "m";
+        else root.uptimeSummary = "up " + Math.max(1, mins) + "m";
+    }
+
+    FileView {
+        id: headerUptimeFile
+        path: "/proc/uptime"
+        watchChanges: false
+        onLoaded: root.parseUptimeSummary(text())
     }
 
     function ejectDrive(d) {
@@ -165,14 +194,18 @@ PopupBase {
         onActivated: root.openView("main")
     }
 
-    // Quick-jump numeric shortcuts in visual top-to-bottom, left-to-right flowing order (1-7)
+    // Quick-jump numeric shortcuts matching the 2x5 QuickTile grid (1-9, 0) + P for Power
     Shortcut { sequence: "1"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("wifi") }
     Shortcut { sequence: "2"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("bluetooth") }
-    Shortcut { sequence: "3"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("appearance") }
-    Shortcut { sequence: "4"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("battery") }
-    Shortcut { sequence: "5"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("display") }
-    Shortcut { sequence: "6"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
-    Shortcut { sequence: "7"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("audio") }
+    Shortcut { sequence: "3"; enabled: root.visible && root.activeView === "main"; onActivated: root.toggleDndAction() }
+    Shortcut { sequence: "4"; enabled: root.visible && root.activeView === "main"; onActivated: NightLight.toggle() }
+    Shortcut { sequence: "5"; enabled: root.visible && root.activeView === "main"; onActivated: Caffeine.toggle() }
+    Shortcut { sequence: "6"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("appearance") }
+    Shortcut { sequence: "7"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("battery") }
+    Shortcut { sequence: "8"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("display") }
+    Shortcut { sequence: "9"; enabled: root.visible && root.activeView === "main"; onActivated: FocusModes.toggleMode(FocusModes.activeMode.length > 0 ? FocusModes.activeMode : "focus") }
+    Shortcut { sequence: "0"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
+    Shortcut { sequence: "P"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("power") }
 
     Component.onCompleted: Brightness.refresh()
 
@@ -194,6 +227,7 @@ PopupBase {
             Display.refresh();
             WifiState.refreshDetails();
             ShellHealth.refreshMemory();
+            headerUptimeFile.reload();
             if (!usbScanProc.running) usbScanProc.running = true;
             Qt.callLater(() => { if (root.open && root.activeView === "main") tileNetwork.forceActiveFocus(); });
         } else {
@@ -252,67 +286,125 @@ PopupBase {
                     visible: root.activeView === "main"
                     spacing: 12
 
-                    // Header: Battery pill + All Settings button + Power action buttons
+                    // Header: User session & system status pill + Power submenu button
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 4
+                        spacing: 6
 
                         Rectangle {
-                            id: batPill
+                            id: userPill
                             readonly property bool focusRing: activeFocus && root.keyboardNavActive
                             activeFocusOnTab: true
                             Accessible.role: Accessible.Button
-                            Accessible.name: "Battery details, " + (Battery.hasBattery ? (Battery.percentage + "% " + Battery.statusText) : "AC power")
+                            Accessible.name: root.userName + " session status"
                             Layout.fillWidth: true
                             Layout.minimumWidth: 110
-                            height: 28
+                            height: 30
                             radius: Config.cornerRadius
-                            color: (batPillMouse.containsMouse || focusRing) ? Theme.surface_variant : "transparent"
+                            color: (userPillMouse.containsMouse || focusRing) ? Theme.surface_variant : "transparent"
                             border.width: focusRing ? 2 : 1
                             border.color: focusRing ? Theme.primary : Theme.outline_variant
 
-                            Keys.onReturnPressed: root.openView("battery")
-                            Keys.onSpacePressed: root.openView("battery")
+                            Keys.onReturnPressed: root.openView("general")
+                            Keys.onSpacePressed: root.openView("general")
                             KeyNavigation.down: tileNetwork
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 7
-                                anchors.rightMargin: 7
-                                spacing: 5
+                                anchors.leftMargin: 6
+                                anchors.rightMargin: 8
+                                spacing: 7
 
-                                Text { text: Battery.icon; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; color: Battery.color }
-                                Text { text: Battery.hasBattery ? (Battery.percentage + "%") : "AC"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground }
-                                Text { Layout.fillWidth: true; text: Battery.statusText; elide: Text.ElideRight; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); color: Theme.on_surface_variant }
-                                Text { text: "󰅂"; font.family: Theme.fontFamily; font.pixelSize: Math.max(10, Math.round(12 * Config.fontScale)); color: Theme.on_surface_variant }
+                                Rectangle {
+                                    Layout.preferredWidth: 20
+                                    Layout.preferredHeight: 20
+                                    radius: 10
+                                    color: Theme.surface_variant
+                                    border.width: 1
+                                    border.color: ShellHealth.hasAlert ? Theme.warning : Theme.outline_variant
+                                    clip: true
+
+                                    Image {
+                                        id: hdrAvatar
+                                        anchors.fill: parent
+                                        source: root.avatarPath
+                                        sourceSize: Qt.size(40, 40)
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        visible: status === Image.Ready
+                                    }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        visible: hdrAvatar.status !== Image.Ready
+                                        text: "󰀄"
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 12
+                                        color: Theme.primary
+                                    }
+                                }
+
+                                Text {
+                                    text: root.userName
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    font.bold: true
+                                    color: Theme.foreground
+                                }
+
+                                Rectangle {
+                                    width: 6
+                                    height: 6
+                                    radius: 3
+                                    color: ShellHealth.hasAlert
+                                        ? (ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning)
+                                        : Theme.success
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: ShellHealth.hasAlert
+                                        ? (ShellHealth.alertCount + (ShellHealth.alertCount === 1 ? " alert" : " alerts"))
+                                        : root.uptimeSummary
+                                    elide: Text.ElideRight
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                                    color: ShellHealth.hasAlert ? Theme.warning : Theme.on_surface_variant
+                                }
+
+                                Text {
+                                    text: "󰅂"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Math.max(10, Math.round(12 * Config.fontScale))
+                                    color: Theme.on_surface_variant
+                                }
                             }
 
                             MouseArea {
-                                id: batPillMouse
+                                id: userPillMouse
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: { root.keyboardNavActive = false; root.openView("battery"); }
+                                onClicked: { root.keyboardNavActive = false; root.openView("general"); }
                             }
                         }
 
-                        // Single Power button -> opens the Super+Esc PowerMenu overlay
+                        // Single Power button -> slides into PowerPanel subview
                         Rectangle {
                             id: powerMenuBtn
                             readonly property bool focusRing: activeFocus && root.keyboardNavActive
 
                             activeFocusOnTab: true
                             Accessible.role: Accessible.Button
-                            Accessible.name: "Open power menu"
-                            width: 28
-                            height: 28
+                            Accessible.name: "Power options"
+                            width: 30
+                            height: 30
                             radius: Config.cornerRadius
                             color: (powerBtnMouse.containsMouse || focusRing) ? Theme.alpha(Theme.error, 0.18) : "transparent"
                             border.width: focusRing ? 2 : 1
                             border.color: focusRing ? Theme.primary : Theme.outline_variant
 
-                            Keys.onReturnPressed: root.openPowerMenu()
-                            Keys.onSpacePressed: root.openPowerMenu()
+                            Keys.onReturnPressed: root.openView("power")
+                            Keys.onSpacePressed: root.openView("power")
                             KeyNavigation.down: tileBt
 
                             Text {
@@ -330,7 +422,7 @@ PopupBase {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     root.keyboardNavActive = false;
-                                    root.openPowerMenu();
+                                    root.openView("power");
                                 }
                             }
                         }
@@ -345,6 +437,7 @@ PopupBase {
 
                         QuickTile {
                             id: tileNetwork
+                            shortcutKey: "1"
                             showFocusRing: root.keyboardNavActive
                             glyph: WifiState.networkIcon
                             title: WifiState.wiredConnected && !WifiState.isConnected ? "Ethernet" : (WifiState.wiredConnected ? "Network" : "Wi-Fi")
@@ -370,13 +463,14 @@ PopupBase {
                             hasDetail: true
                             onClicked: root.openView("wifi")
                             onDetailClicked: root.openView("wifi")
-                            KeyNavigation.up: batPill
+                            KeyNavigation.up: userPill
                             KeyNavigation.right: tileBt
                             KeyNavigation.down: tileDnd
                         }
 
                         QuickTile {
                             id: tileBt
+                            shortcutKey: "2"
                             showFocusRing: root.keyboardNavActive
                             glyph: BluetoothPower.enabled ? "󰂯" : "󰂲"
                             title: "Bluetooth"
@@ -385,27 +479,21 @@ PopupBase {
                             hasDetail: true
                             onClicked: root.openView("bluetooth")
                             onDetailClicked: root.openView("bluetooth")
-                            KeyNavigation.up: batPill
+                            KeyNavigation.up: userPill
                             KeyNavigation.left: tileNetwork
                             KeyNavigation.down: tileNightLight
                         }
 
                         QuickTile {
                             id: tileDnd
+                            shortcutKey: "3"
                             showFocusRing: root.keyboardNavActive
                             glyph: root.dndOn ? "󰂛" : "󰂚"
                             title: "Do Not Disturb"
                             subtitle: root.dndOn ? "Silenced" : (root.notifDaemon && root.notifDaemon.history.count > 0 ? (root.notifDaemon.history.count + " saved") : "Off")
                             active: root.dndOn
                             hasDetail: true
-                            onClicked: {
-                                if (root.notifDaemon) {
-                                    root.notifDaemon.dnd = !root.notifDaemon.dnd;
-                                    root.notifDaemon.announce("Do Not Disturb", root.notifDaemon.dnd ? "On" : "Off");
-                                } else {
-                                    Quickshell.execDetached(["quickshell", "ipc", "call", "notifications", "toggleDnd"]);
-                                }
-                            }
+                            onClicked: root.toggleDndAction()
                             onDetailClicked: {
                                 root.dismiss();
                                 if (root.notifDaemon) root.notifDaemon.openCenter();
@@ -417,6 +505,7 @@ PopupBase {
 
                         QuickTile {
                             id: tileNightLight
+                            shortcutKey: "4"
                             showFocusRing: root.keyboardNavActive
                             glyph: NightLight.enabled ? "󰖔" : "󰖨"
                             title: "Night Light"
@@ -430,6 +519,7 @@ PopupBase {
 
                         QuickTile {
                             id: tileCaffeine
+                            shortcutKey: "5"
                             showFocusRing: root.keyboardNavActive
                             glyph: Caffeine.active ? "󰅶" : "󰛊"
                             title: "Caffeine"
@@ -443,6 +533,7 @@ PopupBase {
 
                         QuickTile {
                             id: tileTheme
+                            shortcutKey: "6"
                             showFocusRing: root.keyboardNavActive
                             glyph: Theme.isDark ? "󰖔" : "󰖙"
                             title: Theme.isDark ? "Dark Mode" : "Light Mode"
@@ -458,6 +549,7 @@ PopupBase {
 
                         QuickTile {
                             id: tilePower
+                            shortcutKey: "7"
                             showFocusRing: root.keyboardNavActive
                             glyph: Battery.powerProfileGlyph
                             title: "Power Mode"
@@ -473,6 +565,7 @@ PopupBase {
 
                         QuickTile {
                             id: tileDisplay
+                            shortcutKey: "8"
                             showFocusRing: root.keyboardNavActive
                             glyph: Display.count >= 2 ? "󰍺" : "󰍹"
                             title: "Displays"
@@ -488,6 +581,7 @@ PopupBase {
 
                         QuickTile {
                             id: tileFocus
+                            shortcutKey: "9"
                             showFocusRing: root.keyboardNavActive
                             readonly property bool inMode: FocusModes.activeMode.length > 0
                             glyph: inMode ? FocusModes.getMeta(FocusModes.activeMode).icon : "󰔟"
@@ -502,6 +596,7 @@ PopupBase {
 
                         QuickTile {
                             id: tileGeneral
+                            shortcutKey: "0"
                             showFocusRing: root.keyboardNavActive
                             glyph: ShellHealth.hasAlert ? "󰀦" : "󰒓"
                             title: "General"
@@ -657,7 +752,7 @@ PopupBase {
                                 onGlyphClicked: Audio.toggleNodeMute(Audio.sink)
                                 onMoved: (v) => Audio.setNodeVolume(Audio.sink, v)
                                 KeyNavigation.up: root.hasMedia ? mediaPlayBtn : tileFocus
-                                KeyNavigation.down: brightnessSlider.visible ? brightnessSlider : batPill
+                                KeyNavigation.down: brightnessSlider.visible ? brightnessSlider : userPill
                             }
 
                             Rectangle {
@@ -677,7 +772,7 @@ PopupBase {
                                 Keys.onSpacePressed: root.openView("audio")
                                 KeyNavigation.left: outputSlider
                                 KeyNavigation.up: root.hasMedia ? mediaNextBtn : tileGeneral
-                                KeyNavigation.down: brightnessSlider.visible ? dispDetailBtn : batPill
+                                KeyNavigation.down: brightnessSlider.visible ? dispDetailBtn : userPill
 
                                 Text {
                                     anchors.centerIn: parent
@@ -710,7 +805,7 @@ PopupBase {
                                 onGlyphClicked: Brightness.set(Brightness.percent <= 25 ? 80 : 25)
                                 onMoved: (v) => Brightness.set(Math.max(1, Math.round(v * 100)))
                                 KeyNavigation.up: outputSlider
-                                KeyNavigation.down: batPill
+                                KeyNavigation.down: userPill
                             }
 
                             Rectangle {
@@ -730,7 +825,7 @@ PopupBase {
                                 Keys.onSpacePressed: root.openView("display")
                                 KeyNavigation.left: brightnessSlider
                                 KeyNavigation.up: audioDetailBtn
-                                KeyNavigation.down: batPill
+                                KeyNavigation.down: userPill
 
                                 Text {
                                     anchors.centerIn: parent
@@ -844,6 +939,20 @@ PopupBase {
                         width: appearanceLoader.width
                         showBack: true
                         active: root.open && root.activeView === "appearance"
+                        onBackClicked: root.openView("main")
+                        onRequestDismiss: root.dismiss()
+                    }
+                }
+
+                Loader {
+                    id: powerLoader
+                    width: viewStage.width
+                    active: root.open && root.activeView === "power"
+                    visible: active
+                    sourceComponent: PowerPanel {
+                        width: powerLoader.width
+                        showBack: true
+                        active: root.open && root.activeView === "power"
                         onBackClicked: root.openView("main")
                         onRequestDismiss: root.dismiss()
                     }
