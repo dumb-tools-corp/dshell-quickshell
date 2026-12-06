@@ -886,8 +886,10 @@ PanelWindow {
     }
     Connections {
         target: Hyprland
-        function onFocusedWindowChanged() {
-            if (root.open) outsideDismissTimer.restart();
+        function onRawEvent(event) {
+            if (!root.open || !event) return;
+            const n = String(event.name || "");
+            if (n === "activewindow" || n === "activewindowv2") outsideDismissTimer.restart();
         }
     }
     Connections {
@@ -975,7 +977,16 @@ PanelWindow {
     function unitItem(q) { return bangCalc.unitItem(q); }
 
     // ------------------------------------------------------------------ item builders
-    function openUrl(u) { Quickshell.execDetached(["xdg-open", u]); }
+    function spawnScoped(args, workDir) {
+        if (!args || args.length === 0) return;
+        const cmd = ["systemd-run", "--user", "--scope", "--slice=app.slice", "--collect"];
+        if (workDir && String(workDir).length > 0) cmd.push("--working-directory=" + String(workDir));
+        cmd.push("--");
+        for (let i = 0; i < args.length; i++) cmd.push(String(args[i]));
+        Quickshell.execDetached(cmd);
+    }
+
+    function openUrl(u) { root.spawnScoped(["xdg-open", u]); }
 
     function urlItem(q) {
         const t = q.trim();
@@ -1021,7 +1032,12 @@ PanelWindow {
 
     function launchApp(e) {
         bumpApp(e.id);
-        e.execute();
+        const cmd = (e && e.command && e.command.length > 0) ? Array.from(e.command) : null;
+        if (cmd) {
+            root.spawnScoped(e.runInTerminal ? root.terminalExecArgs(cmd) : cmd, e.workingDirectory || "");
+        } else {
+            e.execute();
+        }
     }
 
     function buildAppActions(e, hiddenState) {
@@ -1038,7 +1054,15 @@ PanelWindow {
         const da = e.actions || [];
         for (let k = 0; k < da.length; k++) {
             const a = da[k];
-            acts.push({ label: a.name, run: () => { root.bumpApp(e.id); a.execute(); } });
+            acts.push({
+                label: a.name,
+                run: () => {
+                    root.bumpApp(e.id);
+                    const cmd = (a && a.command && a.command.length > 0) ? Array.from(a.command) : null;
+                    if (cmd) root.spawnScoped(e.runInTerminal ? root.terminalExecArgs(cmd) : cmd, e.workingDirectory || "");
+                    else a.execute();
+                }
+            });
         }
         acts.push({
             label: "Copy .desktop Path",
@@ -1329,7 +1353,7 @@ PanelWindow {
         if (!filePath) return;
         const ln = Number(line) > 0 ? Number(line) : 1;
         const cmd = ln > 1 ? ["nvim", "+" + ln, String(filePath)] : ["nvim", String(filePath)];
-        Quickshell.execDetached(editorInTerminal ? root.terminalExecArgs(cmd) : cmd);
+        root.spawnScoped(editorInTerminal ? root.terminalExecArgs(cmd) : cmd);
     }
 
     function openRagSource(source) {
@@ -1343,7 +1367,7 @@ PanelWindow {
             const pg = Number(source.page) || 0;
             const ln = Number(source.line) || 0;
             if (pg > 0 || ln > 0) root.openAtMatch(p, { page: pg, line: ln, needle: dsearch.ragQuery });
-            else Quickshell.execDetached(["xdg-open", p]);
+            else root.spawnScoped(["xdg-open", p]);
             dismiss();
         }
     }
@@ -1363,20 +1387,21 @@ PanelWindow {
     function openAtMatch(p, jump) {
         if (jump.page) {
             const vars = { file: p, page: jump.page, line: jump.line || 1, find: jump.needle };
-            if (pdfViewerCmd.length > 0) { Quickshell.execDetached(fillCmd(pdfViewerCmd, vars)); return; }
-            root.sh(
+            if (pdfViewerCmd.length > 0) { root.spawnScoped(fillCmd(pdfViewerCmd, vars)); return; }
+            root.spawnScoped([
+                "sh", "-c",
                 'f="$1"; pg="$2"; n="$3"; ' +
                 'if command -v zathura >/dev/null 2>&1; then zathura -P "$pg" -f "$n" "$f" 2>/dev/null || zathura -P "$pg" "$f"; ' +
                 'elif command -v okular >/dev/null 2>&1; then okular --page "$pg" --find "$n" "$f" 2>/dev/null || okular --page "$pg" "$f"; ' +
                 'elif command -v evince >/dev/null 2>&1; then evince --page-index="$pg" --find="$n" "$f" 2>/dev/null || evince --page-index="$pg" "$f"; ' +
                 'elif command -v mupdf >/dev/null 2>&1; then mupdf "$f" "$pg"; ' +
                 'else xdg-open "$f"; fi',
-                [p, String(jump.page), jump.needle]);
+                "_", p, String(jump.page), jump.needle]);
         } else if (jump.line) {
             const cmd = fillCmd(editorCmd, { file: p, page: 1, line: jump.line, find: jump.needle });
-            Quickshell.execDetached(editorInTerminal ? root.terminalExecArgs(cmd) : cmd);
+            root.spawnScoped(editorInTerminal ? root.terminalExecArgs(cmd) : cmd);
         } else {
-            Quickshell.execDetached(["xdg-open", p]);
+            root.spawnScoped(["xdg-open", p]);
         }
     }
 
@@ -1401,11 +1426,11 @@ PanelWindow {
         const acts = [
             jump && (jump.page || jump.line)
                 ? { label: jump.page ? ("Open at page " + jump.page) : ("Open at line " + jump.line), run: () => root.openAtMatch(p, jump) }
-                : { label: "Open", run: () => Quickshell.execDetached(["xdg-open", p]) },
+                : { label: "Open", run: () => root.spawnScoped(["xdg-open", p]) },
             { label: "Show in Folder", run: () => root.showInFolder(p) }
         ];
         if (jump && (jump.page || jump.line)) {
-            acts.push({ label: "Open (no jump)", run: () => Quickshell.execDetached(["xdg-open", p]) });
+            acts.push({ label: "Open (no jump)", run: () => root.spawnScoped(["xdg-open", p]) });
         }
         if (!isDir && isImageName(name)) {
             acts.push(
@@ -1419,7 +1444,7 @@ PanelWindow {
         acts.push(
             { label: "Open in Neovim (Ctrl+E)", run: () => root.openInNeovim(p, jump ? jump.line : 0) },
             { label: "Copy Path (Ctrl+C)", run: () => { Quickshell.execDetached(["wl-copy", p]); Notify.status("Copied path"); } },
-            { label: "Open Terminal Here", run: () => Quickshell.execDetached(root.terminalDirArgs(isDir ? p : dir)) }
+            { label: "Open Terminal Here", run: () => root.spawnScoped(root.terminalDirArgs(isDir ? p : dir)) }
         );
         return acts;
     }

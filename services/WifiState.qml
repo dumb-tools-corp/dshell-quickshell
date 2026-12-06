@@ -73,14 +73,26 @@ Singleton {
     property var tailscaleExitNodes: [] // [{ id, label, ip, online, active }]
     property string activeExitNodeId: ""
     property bool hotspotActive: false
-    property string hotspotName: ""     // NetworkManager connection ID (e.g. dshell-hotspot)
+    property string hotspotName: ""     // NetworkManager connection ID (e.g. dshell-hotspot or dshell-hotspot-ap0)
     property string hotspotSsid: ""     // Broadcast SSID (e.g. Quickshell-AP)
     property string hotspotDevice: ""   // AP interface (e.g. ap0 or wlp0s20f3)
+    property string hotspotIp: ""       // AP gateway IP (e.g. 10.42.99.1)
+    property int hotspotChannel: 0      // Active AP channel
+    property string hotspotBand: ""     // Active AP band ("bg" | "a" | "")
+    property string hotspotPassword: "" // Current active hotspot WPA passphrase
+    property var hotspotClients: []     // [{ mac, ip, host, signal }]
+    property bool hotspotBusy: false
     property bool hotspotSupportsConcurrent: false
     property bool hotspotSameChannelOnly: true
     property int hotspotStaChannel: 0
     property string hotspotStaBand: ""
-    readonly property bool hotspotConcurrent: hotspotActive && (isConnected || wiredConnected)
+    readonly property bool hotspotConcurrent: hotspotActive && (hotspotName === "dshell-hotspot-ap0" || isConnected || wiredConnected)
+    readonly property int hotspotClientCount: hotspotClients ? hotspotClients.length : 0
+    readonly property string hotspotActiveChannelInfo: {
+        if (hotspotChannel <= 0) return "";
+        const bandLabel = hotspotBand === "a" ? "5 GHz" : (hotspotBand === "bg" ? "2.4 GHz" : "");
+        return bandLabel ? ("Ch " + hotspotChannel + " (" + bandLabel + ")") : ("Ch " + hotspotChannel);
+    }
     readonly property string hotspotChannelInfo: {
         if (hotspotStaChannel <= 0) return "";
         const bandLabel = hotspotStaBand === "a" ? "5 GHz" : (hotspotStaBand === "bg" ? "2.4 GHz" : "");
@@ -107,6 +119,7 @@ Singleton {
 
     readonly property string networkIcon: {
         if (wiredConnected) return "󰈀";
+        if (hotspotActive && !isConnected) return "󰀂";
         if (!wifiOn) return "󰖪";
         if (!isConnected) return "󰤯";
         return signalGlyph(signalStrength);
@@ -133,7 +146,10 @@ Singleton {
         }
         if (hotspotActive) {
             const hsLabel = hotspotSsid || hotspotName || "Active";
-            lines.push("Hotspot: " + hsLabel + (hotspotConcurrent ? " (Concurrent)" : ""));
+            const meta = [];
+            meta.push(hotspotClientCount === 1 ? "1 client" : (hotspotClientCount + " clients"));
+            if (hotspotConcurrent) meta.push("Concurrent");
+            lines.push("Hotspot: " + hsLabel + " (" + meta.join(" · ") + ")");
         }
         if (vpnActive) {
             lines.push("VPN: " + activeVpnName);
@@ -435,9 +451,11 @@ Singleton {
             ? "concurrent"
             : "exclusive";
         const ifname = (wifiDev && wifiDev.name && String(wifiDev.name) !== "ap0") ? String(wifiDev.name) : "";
+        const wasActive = root.hotspotActive;
+        root.hotspotBusy = true;
         root._pendingForgetSsid = "";
-        root._pendingActionOk = "Started hotspot: " + name;
-        root._pendingActionFail = "Failed to start hotspot";
+        root._pendingActionOk = (wasActive ? "Updated hotspot: " : "Started hotspot: ") + name;
+        root._pendingActionFail = wasActive ? "Failed to update hotspot" : "Failed to start hotspot";
         root._lastActionStderr = "";
         actionProc.environment = ({
             HS_SSID: name,
@@ -453,6 +471,7 @@ Singleton {
 
     function stopHotspot() {
         if (!hotspotActive || actionProc.running) return;
+        root.hotspotBusy = true;
         root._pendingForgetSsid = "";
         root._pendingActionOk = "Stopped hotspot";
         root._pendingActionFail = "Failed to stop hotspot";
@@ -508,17 +527,70 @@ Singleton {
         const connState = (sections[4] || "").trim().toLowerCase();
 
         // 0. Parse Hotspot info first so we know its interface (e.g. ap0) before reading STA Wi-Fi IP
-        let hsName = "", hsSsid = "", hsDev = "";
+        let hsName = "", hsSsid = "", hsDev = "", hsIp = "", hsBand = "", hsPass = "";
+        let hsChan = 0;
+        const staList = [];
+        const leaseMap = ({});
         if (hotspotText.length > 0) {
-            const hsParts = hotspotText.split("\t");
-            hsName = (hsParts[0] || "").trim();
-            hsSsid = (hsParts[1] || "").trim() || hsName;
-            hsDev = (hsParts[2] || "").trim();
+            const hsLines = hotspotText.split("\n");
+            for (let i = 0; i < hsLines.length; i++) {
+                const line = hsLines[i];
+                if (!line) continue;
+                const p = line.split("\t");
+                const tag = (p[0] || "").trim();
+                if (tag === "STATE") {
+                    hsName = (p[1] || "").trim();
+                    hsSsid = (p[2] || "").trim() || hsName;
+                    hsDev = (p[3] || "").trim();
+                } else if (tag === "IP") {
+                    hsIp = (p[1] || "").trim();
+                } else if (tag === "CHAN") {
+                    const chParts = String(p[1] || "").trim().split(/\s+/);
+                    const chNum = parseInt(chParts[0] || "0", 10) || 0;
+                    const freq = parseFloat(chParts[1] || "0") || 0;
+                    if (chNum > 0) {
+                        hsChan = chNum;
+                        hsBand = (freq >= 4900 || chNum > 14) ? "a" : "bg";
+                    }
+                } else if (tag === "PASS") {
+                    hsPass = p.slice(1).join("\t").trim();
+                } else if (tag === "STA") {
+                    const mac = (p[1] || "").trim().toLowerCase();
+                    const sig = (p[2] || "").trim();
+                    if (mac.length > 0) staList.push({ mac: mac, signal: sig });
+                } else if (tag === "LEASE") {
+                    const mac = (p[1] || "").trim().toLowerCase();
+                    const ip = (p[2] || "").trim();
+                    const host = (p[3] || "").trim();
+                    if (mac.length > 0) {
+                        leaseMap[mac] = {
+                            ip: ip,
+                            host: (host && host !== "*") ? host : ""
+                        };
+                    }
+                }
+            }
+        }
+        const clients = [];
+        for (let i = 0; i < staList.length; i++) {
+            const st = staList[i];
+            const lease = leaseMap[st.mac];
+            clients.push({
+                mac: st.mac,
+                ip: lease ? lease.ip : "",
+                host: lease ? lease.host : "",
+                signal: st.signal
+            });
         }
         root.hotspotActive = hsName.length > 0;
         root.hotspotName = hsName;
         root.hotspotSsid = hsSsid;
         root.hotspotDevice = hsDev;
+        root.hotspotIp = hsIp;
+        root.hotspotChannel = hsChan;
+        root.hotspotBand = hsBand;
+        root.hotspotPassword = hsPass;
+        root.hotspotClients = clients;
 
         // 1. Parse `nmcli -t ... device show` blocks separated by blank lines
         let wConn = false, wIf = "", wName = "", wIp = "", wGw = "", wSpd = "";
@@ -719,6 +791,7 @@ Singleton {
                 root.actionCompleted(false, shown);
             }
             root.vpnBusyName = "";
+            root.hotspotBusy = false;
             refreshDebounce.restart();
         }
     }
@@ -739,17 +812,49 @@ Singleton {
             "echo '===SECTION==='; " +
             "nmcli -t -f NAME,UUID,TYPE,ACTIVE connection show 2>/dev/null; " +
             "echo '===SECTION==='; " +
-            "nmcli -t -f NAME,TYPE,DEVICE connection show --active 2>/dev/null | while IFS= read -r line; do " +
-            "  [ -z \"$line\" ] && continue; " +
-            "  dev=\"${line##*:}\"; rest=\"${line%:*}\"; typ=\"${rest##*:}\"; nm=\"${rest%:*}\"; " +
-            "  [ \"$typ\" != \"802-11-wireless\" ] && continue; " +
-            "  cname=$(printf '%s' \"$nm\" | sed 's/\\\\:/:/g'); " +
-            "  m=$(nmcli -g 802-11-wireless.mode connection show id \"$cname\" 2>/dev/null); " +
-            "  if [ \"$m\" = \"ap\" ]; then " +
-            "    s=$(nmcli -g 802-11-wireless.ssid connection show id \"$cname\" 2>/dev/null); " +
-            "    printf '%s\\t%s\\t%s\\n' \"$cname\" \"$s\" \"$dev\"; break; " +
+            "hs_state=''; " +
+            "if [ -f /run/dshell-hotspot/state.tab ] && [ -f /run/dshell-hotspot/hostapd.pid ]; then " +
+            "  hpid=$(cat /run/dshell-hotspot/hostapd.pid 2>/dev/null); " +
+            "  if [ -n \"$hpid\" ] && [ -r \"/proc/$hpid/comm\" ] && [ \"$(cat \"/proc/$hpid/comm\" 2>/dev/null)\" = \"hostapd\" ]; then " +
+            "    hs_state=$(cat /run/dshell-hotspot/state.tab 2>/dev/null); " +
             "  fi; " +
-            "done; " +
+            "fi; " +
+            "if [ -z \"$hs_state\" ]; then " +
+            "  hs_state=$(nmcli -t -f NAME,TYPE,DEVICE connection show --active 2>/dev/null | while IFS= read -r line; do " +
+            "    [ -z \"$line\" ] && continue; " +
+            "    dev=\"${line##*:}\"; rest=\"${line%:*}\"; typ=\"${rest##*:}\"; nm=\"${rest%:*}\"; " +
+            "    [ \"$typ\" != \"802-11-wireless\" ] && continue; " +
+            "    cname=$(printf '%s' \"$nm\" | sed 's/\\\\:/:/g'); " +
+            "    m=$(nmcli -g 802-11-wireless.mode connection show id \"$cname\" 2>/dev/null); " +
+            "    if [ \"$m\" = \"ap\" ]; then " +
+            "      s=$(nmcli -g 802-11-wireless.ssid connection show id \"$cname\" 2>/dev/null); " +
+            "      printf '%s\\t%s\\t%s\\n' \"$cname\" \"$s\" \"$dev\"; break; " +
+            "    fi; " +
+            "  done); " +
+            "fi; " +
+            "if [ -n \"$hs_state\" ]; then " +
+            "  printf 'STATE\\t%s\\n' \"$hs_state\"; " +
+            "  hs_cname=$(printf '%s' \"$hs_state\" | cut -f1); " +
+            "  hs_dev=$(printf '%s' \"$hs_state\" | cut -f3); " +
+            "  if [ -n \"$hs_dev\" ]; then " +
+            "    hs_ip=$(ip -4 -o addr show dev \"$hs_dev\" 2>/dev/null | awk '{split($4,a,\"/\"); print a[1]; exit}'); " +
+            "    [ -n \"$hs_ip\" ] && printf 'IP\\t%s\\n' \"$hs_ip\"; " +
+            "    hs_ch=$(iw dev \"$hs_dev\" info 2>/dev/null | awk '/channel /{gsub(/[()]/,\"\",$3); print $2, $3; exit}'); " +
+            "    [ -n \"$hs_ch\" ] && printf 'CHAN\\t%s\\n' \"$hs_ch\"; " +
+            "    iw dev \"$hs_dev\" station dump 2>/dev/null | awk '/^Station /{if(mac!=\"\") printf \"STA\\t%s\\t%s\\n\", mac, sig; mac=$2; sig=\"\"; next} /signal:/{sig=$2} END{if(mac!=\"\") printf \"STA\\t%s\\t%s\\n\", mac, sig}'; " +
+            "  fi; " +
+            "  if [ \"$hs_cname\" = \"dshell-hotspot-ap0\" ]; then " +
+            "    creds=\"${XDG_RUNTIME_DIR:-/tmp}/dshell-hotspot-creds\"; " +
+            "    if [ -r \"$creds\" ]; then pw=$(sed -n '3p' \"$creds\" 2>/dev/null); [ -n \"$pw\" ] && printf 'PASS\\t%s\\n' \"$pw\"; fi; " +
+            "    [ -r /run/dshell-hotspot/dnsmasq.leases ] && awk '{printf \"LEASE\\t%s\\t%s\\t%s\\n\", tolower($2), $3, $4}' /run/dshell-hotspot/dnsmasq.leases 2>/dev/null; " +
+            "  else " +
+            "    pw=$(nmcli -s -g 802-11-wireless-security.psk connection show id \"$hs_cname\" 2>/dev/null); " +
+            "    [ -n \"$pw\" ] && printf 'PASS\\t%s\\n' \"$pw\"; " +
+            "    for lf in /var/lib/NetworkManager/dnsmasq-*.leases; do " +
+            "      [ -r \"$lf\" ] && awk '{printf \"LEASE\\t%s\\t%s\\t%s\\n\", tolower($2), $3, $4}' \"$lf\" 2>/dev/null; " +
+            "    done; " +
+            "  fi; " +
+            "fi; " +
             "echo '===SECTION==='; " +
             "if command -v tailscale >/dev/null 2>&1; then tailscale status --json 2>/dev/null || echo '{}'; else echo '__NONE__'; fi; " +
             "echo '===SECTION==='; " +
@@ -787,4 +892,8 @@ Singleton {
     }
 
     Component.onCompleted: root.refreshDetails()
+    Component.onDestruction: {
+        nmMonitorRestartTimer.stop();
+        if (nmMonitor.running) nmMonitor.running = false;
+    }
 }

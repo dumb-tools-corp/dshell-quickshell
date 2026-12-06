@@ -1007,10 +1007,41 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
 
-                    Text {
-                        text: "ADAPTIVE SYNC (VRR)"
-                        font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.6
-                        color: Theme.on_surface_variant
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Text {
+                            text: "ADAPTIVE SYNC (VRR)"
+                            font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.6
+                            color: Theme.on_surface_variant
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        Text {
+                            readonly property int curVrr: typeof monCard.modelData.vrr === "number"
+                                ? monCard.modelData.vrr
+                                : (monCard.modelData.vrr ? 1 : 0)
+                            readonly property bool live: !!monCard.modelData.vrrLive
+                            readonly property bool cap: !!monCard.modelData.vrrCapable
+                            text: {
+                                if (!cap) return "Not supported";
+                                if (live) return "Active";
+                                if (curVrr === 2) return "Armed (fullscreen)";
+                                if (curVrr === 1) return "Pending";
+                                return "Off";
+                            }
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 9
+                            font.bold: cap && (live || curVrr > 0)
+                            color: {
+                                if (!cap) return Theme.outline;
+                                if (live) return Theme.success;
+                                if (curVrr === 2) return Theme.primary;
+                                return Theme.on_surface_variant;
+                            }
+                        }
                     }
 
                     RowLayout {
@@ -1022,6 +1053,8 @@ ColumnLayout {
                             delegate: Rectangle {
                                 id: vrrChip
                                 required property var modelData
+                                readonly property bool cap: !!monCard.modelData.vrrCapable
+                                readonly property bool allowed: cap || modelData.val === 0
                                 readonly property int curVrr: typeof monCard.modelData.vrr === "number"
                                     ? monCard.modelData.vrr
                                     : (monCard.modelData.vrr ? 1 : 0)
@@ -1030,7 +1063,8 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 implicitHeight: 24
                                 radius: Config.cornerRadius
-                                color: active ? Theme.primary : (vrrM.containsMouse ? Theme.surface : "transparent")
+                                opacity: allowed ? 1.0 : 0.42
+                                color: active ? Theme.primary : (vrrM.containsMouse && allowed ? Theme.surface : "transparent")
                                 border.width: 1
                                 border.color: active ? Theme.primary : Theme.outline_variant
 
@@ -1044,8 +1078,9 @@ ColumnLayout {
                                 MouseArea {
                                     id: vrrM
                                     anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
+                                    enabled: vrrChip.allowed
+                                    hoverEnabled: vrrChip.allowed
+                                    cursorShape: vrrChip.allowed ? Qt.PointingHandCursor : Qt.ForbiddenCursor
                                     onClicked: Display.setVrr(monCard.modelData.name, vrrChip.modelData.val)
                                 }
                             }

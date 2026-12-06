@@ -175,6 +175,12 @@ Singleton {
                 }
                 const cmRaw = String(m.colorManagementPreset || "auto").trim().toLowerCase();
                 const hw = (m.hardwareDetails && typeof m.hardwareDetails === "object") ? m.hardwareDetails : ({});
+                const liveVrr = !!m.vrr;
+                const capVrr = hw.vrrCapable !== undefined ? !!hw.vrrCapable : true;
+                const cfgVrr = (root.configuredVrr && root.configuredVrr[String(m.name)] !== undefined)
+                    ? Number(root.configuredVrr[String(m.name)])
+                    : (typeof m.vrr === "number" ? m.vrr : (liveVrr ? 1 : 0));
+                const resolvedVrr = capVrr ? cfgVrr : 0;
                 cleaned.push({
                     id: m.id,
                     name: String(m.name),
@@ -191,19 +197,49 @@ Singleton {
                     disabled: !!m.disabled,
                     focused: !!m.focused,
                     mirrorOf: String(m.mirrorOf || "none"),
-                    vrr: typeof m.vrr === "number" ? m.vrr : (m.vrr ? 1 : 0),
+                    vrr: resolvedVrr,
+                    vrrLive: liveVrr,
                     bitdepth: parseBitdepth(m),
                     colorManagementPreset: cmRaw || "auto",
                     currentFormat: String(m.currentFormat || ""),
                     hdrCapable: !!hw.hdr,
-                    vrrCapable: hw.vrrCapable !== undefined ? !!hw.vrrCapable : true,
+                    vrrCapable: capVrr,
                     availableModes: uniqModes
                 });
             }
             root.monitors = cleaned;
             root.detectPreset(cleaned);
+            if (root._pendingVrrVerify) {
+                const pv = root._pendingVrrVerify;
+                root._pendingVrrVerify = null;
+                const targetMon = cleaned.find(x => x.name === pv.name);
+                const labels = ["Off", "On", "Fullscreen"];
+                const modeLabel = labels[pv.mode] || String(pv.mode);
+                if (!targetMon) {
+                    Notify.status("Adaptive Sync: monitor " + pv.name + " not found");
+                } else if (pv.mode > 0 && !targetMon.vrrCapable) {
+                    const nextCfg = Object.assign({}, root.configuredVrr);
+                    nextCfg[pv.name] = 0;
+                    root.configuredVrr = nextCfg;
+                    Notify.status("Adaptive Sync (VRR) not supported by " + pv.name);
+                } else if (pv.mode === 1 && !targetMon.vrrLive) {
+                    const nextCfg = Object.assign({}, root.configuredVrr);
+                    nextCfg[pv.name] = 0;
+                    root.configuredVrr = nextCfg;
+                    Notify.status("Adaptive Sync failed to activate on " + pv.name);
+                } else if (pv.mode === 2) {
+                    Notify.status("Adaptive Sync set to Fullscreen on " + pv.name + (targetMon.vrrLive ? " (active)" : " (armed)"));
+                } else if (pv.mode === 1) {
+                    Notify.status("Adaptive Sync active on " + pv.name);
+                } else {
+                    Notify.status("Adaptive Sync turned Off on " + pv.name);
+                }
+            }
         } catch (e) {}
     }
+
+    property var configuredVrr: ({})
+    property var _pendingVrrVerify: null
 
     function escapeLua(s) {
         return String(s || "")
@@ -398,11 +434,18 @@ Singleton {
         const n = String(name || "").trim();
         if (n.length > 0) {
             const mon = findMonitor(n);
-            if (mon) {
-                applyMonitor(mon, { vrr: m });
+            if (mon && !mon.vrrCapable && m > 0) {
+                Notify.status("Adaptive Sync (VRR) is not supported by " + n);
                 return;
             }
-            applyWithRevert("hl.monitor({ output = '" + escapeLua(n) + "', vrr = " + m + " })");
+            const nextCfg = Object.assign({}, root.configuredVrr);
+            nextCfg[n] = m;
+            root.configuredVrr = nextCfg;
+            root._pendingVrrVerify = { name: n, mode: m };
+            const luaExpr = mon
+                ? buildMonitorLua(mon, { vrr: m })
+                : ("hl.monitor({ output = '" + escapeLua(n) + "', vrr = " + m + " })");
+            if (luaExpr.length > 0) runHyprEval(luaExpr);
             return;
         }
         runHyprEval("hl.config({ misc = { vrr = " + m + " } })");
@@ -724,7 +767,12 @@ Singleton {
 
     Process {
         id: applyProc
-        onExited: {
+        onExited: (exitCode) => {
+            if (exitCode !== 0 && root._pendingVrrVerify) {
+                const pv = root._pendingVrrVerify;
+                root._pendingVrrVerify = null;
+                Notify.status("Adaptive Sync update failed on " + pv.name);
+            }
             if (root._evalQueue && root._evalQueue.length > 0) {
                 root._flushEvalQueue();
             } else {

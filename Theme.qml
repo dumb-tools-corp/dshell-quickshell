@@ -357,9 +357,95 @@ Singleton {
         }
     }
 
+    // Automatic sync of theme tokens, settings, wallpaper, and avatar to /var/lib/sddm-quickshell
+    // (group-writable by wheel; no sudo needed) so the SDDM login screen always matches LockScreen.qml.
+    Timer {
+        id: sddmSyncTimer
+        interval: 450
+        repeat: false
+        onTriggered: root.syncSddmAssets()
+    }
+
+    function scheduleSddmSync() {
+        sddmSyncTimer.restart();
+    }
+
+    function _hexColor(c, fallback) {
+        const s = String(c || "").trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(s)) return s;
+        if (/^#[0-9a-fA-F]{8}$/.test(s)) return "#" + s.slice(3);
+        return fallback || "#000000";
+    }
+
+    function syncSddmAssets() {
+        if (sddmSyncProc.running) return;
+        const confLines = [
+            "[General]",
+            "background=/var/lib/sddm-quickshell/wallpaper",
+            "avatar=/var/lib/sddm-quickshell/face",
+            "fontFamily=" + String(Config.fontFamily || "JetBrainsMono Nerd Font"),
+            "fontScale=" + String(Number(Config.fontScale || 1.0).toFixed(2)),
+            "cornerRadius=" + String(Math.round(Number(Config.cornerRadius || 0))),
+            "lockScreenAllowPowerActions=" + ((Config.lockScreenAllowPowerActions !== false) ? "true" : "false"),
+            "mode=" + String(root.mode || "dark"),
+            "inspiration=" + String(root.inspiration || "vercel-black"),
+            "colorBackground=" + _hexColor(root.background, "#050505"),
+            "colorForeground=" + _hexColor(root.foreground, "#ededed"),
+            "colorSurface=" + _hexColor(root.surface, "#0a0a0a"),
+            "colorOnSurface=" + _hexColor(root.on_surface, "#fafafa"),
+            "colorSurfaceVariant=" + _hexColor(root.surface_variant, "#141414"),
+            "colorOnSurfaceVariant=" + _hexColor(root.on_surface_variant, "#a1a1aa"),
+            "colorPrimary=" + _hexColor(root.primary, "#4688df"),
+            "colorOnPrimary=" + _hexColor(root.on_primary, "#fafafa"),
+            "colorSecondary=" + _hexColor(root.secondary, "#df8957"),
+            "colorOutline=" + _hexColor(root.outline, "#52525b"),
+            "colorOutlineVariant=" + _hexColor(root.outline_variant, "#262626"),
+            "colorError=" + _hexColor(root.error, "#eb413a"),
+            "colorOnError=" + _hexColor(root.on_error, "#fafafa"),
+            "colorWarning=" + _hexColor(root.warning, "#f2a420"),
+            "colorOnWarning=" + _hexColor(root.on_warning, "#050505"),
+            "colorSuccess=" + _hexColor(root.success, "#2ab94d")
+        ];
+        const confPayload = confLines.join("\n") + "\n";
+        const wpPath = String(root.activeWallpaperPath || "").trim();
+        const script =
+            "DIR=/var/lib/sddm-quickshell; " +
+            "if [ ! -d \"$DIR\" ] || [ ! -w \"$DIR\" ]; then exit 0; fi; " +
+            "printf '%s' \"$1\" > \"$DIR/theme.conf.tmp\" && chmod 664 \"$DIR/theme.conf.tmp\" && mv -f \"$DIR/theme.conf.tmp\" \"$DIR/theme.conf\"; " +
+            "if [ -n \"$2\" ] && [ -f \"$2\" ]; then " +
+            "  if [ ! -f \"$DIR/wallpaper\" ] || ! cmp -s \"$2\" \"$DIR/wallpaper\"; then " +
+            "    cp -f \"$2\" \"$DIR/wallpaper.tmp\" && chmod 664 \"$DIR/wallpaper.tmp\" && mv -f \"$DIR/wallpaper.tmp\" \"$DIR/wallpaper\"; " +
+            "  fi; " +
+            "fi; " +
+            "if [ -f \"$HOME/.face\" ]; then " +
+            "  if [ ! -f \"$DIR/face\" ] || ! cmp -s \"$HOME/.face\" \"$DIR/face\"; then " +
+            "    cp -f \"$HOME/.face\" \"$DIR/face.tmp\" && chmod 664 \"$DIR/face.tmp\" && mv -f \"$DIR/face.tmp\" \"$DIR/face\"; " +
+            "  fi; " +
+            "fi";
+        sddmSyncProc.command = ["sh", "-c", script, "_", confPayload, wpPath];
+        sddmSyncProc.running = true;
+    }
+
+    Process {
+        id: sddmSyncProc
+    }
+
+    Connections {
+        target: Config
+        function onFontFamilyChanged() { root.scheduleSddmSync(); }
+        function onFontScaleChanged() { root.scheduleSddmSync(); }
+        function onCornerRadiusChanged() { root.scheduleSddmSync(); }
+        function onLockScreenAllowPowerActionsChanged() { root.scheduleSddmSync(); }
+    }
+
+    onModeChanged: scheduleSddmSync()
+    onLastTextChanged: scheduleSddmSync()
+    onActiveWallpaperPathChanged: scheduleSddmSync()
+
     Component.onCompleted: {
         root.refreshWindowGaps();
         awwwCacheFinder.running = true;
+        root.scheduleSddmSync();
     }
 
     // dtheme requests an immediate refresh after writing palette.json.

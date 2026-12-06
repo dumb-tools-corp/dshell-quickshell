@@ -198,12 +198,26 @@ PopupBase {
         onActivated: root.openView("main")
     }
 
+    // Quick-jump numeric shortcuts on the main Control Center view (1-6)
+    Shortcut { sequence: "1"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("wifi") }
+    Shortcut { sequence: "2"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("bluetooth") }
+    Shortcut { sequence: "3"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("audio") }
+    Shortcut { sequence: "4"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("battery") }
+    Shortcut { sequence: "5"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("display") }
+    Shortcut { sequence: "6"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
+
     Component.onCompleted: Brightness.refresh()
 
     onOpenChanged: {
         if (open) {
             root.keyboardNavActive = false;
-            root.activeView = "main";
+            const targetView = String(ShellHealth.pendingSettingsView || "");
+            if (targetView.length > 0) {
+                ShellHealth.pendingSettingsView = "";
+                root.activeView = targetView;
+            } else {
+                root.activeView = "main";
+            }
             root.viewAnim = 1.0;
             root.confirmPowerAction = "";
             viewScroll.contentY = 0;
@@ -212,6 +226,7 @@ PopupBase {
             Brightness.refresh();
             Display.refresh();
             WifiState.refreshDetails();
+            ShellHealth.refreshMemory();
             if (!usbScanProc.running) usbScanProc.running = true;
             Qt.callLater(() => { if (root.open && root.activeView === "main") tileNetwork.forceActiveFocus(); });
         } else {
@@ -401,15 +416,24 @@ PopupBase {
                             glyph: WifiState.networkIcon
                             title: WifiState.wiredConnected && !WifiState.isConnected ? "Ethernet" : (WifiState.wiredConnected ? "Network" : "Wi-Fi")
                             subtitle: {
+                                const tags = [];
+                                if (WifiState.hotspotActive) tags.push("Hotspot");
+                                if (WifiState.anyVpnActive) tags.push("VPN");
+                                const suffix = tags.length > 0 ? (" · " + tags.join(" · ")) : "";
                                 if (WifiState.wiredConnected) {
                                     const w = WifiState.wiredIp || WifiState.wiredConnection || "Wired";
-                                    return WifiState.anyVpnActive ? (w + " · VPN") : w;
+                                    return w + suffix;
+                                }
+                                if (WifiState.hotspotActive && !WifiState.isConnected) {
+                                    const hs = WifiState.hotspotSsid || "Hotspot";
+                                    const c = WifiState.hotspotClientCount;
+                                    return hs + " · " + (c === 1 ? "1 client" : (c + " clients"));
                                 }
                                 if (!WifiState.wifiOn) return "Off";
                                 const s = WifiState.ssid || "On";
-                                return WifiState.anyVpnActive ? (s + " · VPN") : s;
+                                return s + suffix;
                             }
-                            active: WifiState.hasInternet || WifiState.wifiOn
+                            active: WifiState.hasInternet || WifiState.hotspotActive || WifiState.wifiOn
                             hasDetail: true
                             onClicked: root.openView("wifi")
                             onDetailClicked: root.openView("wifi")
@@ -544,10 +568,12 @@ PopupBase {
                         QuickTile {
                             id: tileGeneral
                             showFocusRing: root.keyboardNavActive
-                            glyph: "󰒓"
+                            glyph: ShellHealth.hasAlert ? "󰀦" : "󰒓"
                             title: "General"
-                            subtitle: "Bar & settings"
-                            active: false
+                            subtitle: ShellHealth.hasAlert
+                                ? (ShellHealth.alertCount + (ShellHealth.alertCount === 1 ? " health alert" : " health alerts"))
+                                : "Bar & settings"
+                            active: ShellHealth.hasAlert
                             hasDetail: true
                             onClicked: root.openView("general")
                             onDetailClicked: root.openView("general")
@@ -676,7 +702,7 @@ PopupBase {
 
                     Divider {}
 
-                    // Quick Sliders: Output Volume (+ Audio detail), Microphone, Brightness (+ Display detail)
+                    // Quick Sliders: Output Volume (+ Audio detail), Brightness (+ Display detail)
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 8
@@ -696,7 +722,7 @@ PopupBase {
                                 onGlyphClicked: Audio.toggleNodeMute(Audio.sink)
                                 onMoved: (v) => Audio.setNodeVolume(Audio.sink, v)
                                 KeyNavigation.up: root.hasMedia ? mediaPlayBtn : tileFocus
-                                KeyNavigation.down: micSlider.visible ? micSlider : (brightnessSlider.visible ? brightnessSlider : batPill)
+                                KeyNavigation.down: brightnessSlider.visible ? brightnessSlider : batPill
                             }
 
                             Rectangle {
@@ -716,7 +742,7 @@ PopupBase {
                                 Keys.onSpacePressed: root.openView("audio")
                                 KeyNavigation.left: outputSlider
                                 KeyNavigation.up: root.hasMedia ? mediaNextBtn : tileGeneral
-                                KeyNavigation.down: micSlider.visible ? micSlider : (brightnessSlider.visible ? dispDetailBtn : batPill)
+                                KeyNavigation.down: brightnessSlider.visible ? dispDetailBtn : batPill
 
                                 Text {
                                     anchors.centerIn: parent
@@ -735,20 +761,6 @@ PopupBase {
                             }
                         }
 
-                        QsSlider {
-                            id: micSlider
-                            showFocusRing: root.keyboardNavActive
-                            accessibleName: "Microphone volume"
-                            visible: !!Audio.source
-                            glyph: Audio.micIcon
-                            value: Audio.sourceVolume
-                            muted: Audio.sourceMuted
-                            onGlyphClicked: Audio.toggleNodeMute(Audio.source)
-                            onMoved: (v) => Audio.setNodeVolume(Audio.source, v)
-                            KeyNavigation.up: outputSlider
-                            KeyNavigation.down: brightnessSlider.visible ? brightnessSlider : batPill
-                        }
-
                         RowLayout {
                             visible: Brightness.available
                             Layout.fillWidth: true
@@ -762,7 +774,7 @@ PopupBase {
                                 value: Brightness.percent / 100.0
                                 onGlyphClicked: Brightness.set(Brightness.percent <= 25 ? 80 : 25)
                                 onMoved: (v) => Brightness.set(Math.max(1, Math.round(v * 100)))
-                                KeyNavigation.up: micSlider.visible ? micSlider : outputSlider
+                                KeyNavigation.up: outputSlider
                                 KeyNavigation.down: batPill
                             }
 
@@ -782,7 +794,7 @@ PopupBase {
                                 Keys.onReturnPressed: root.openView("display")
                                 Keys.onSpacePressed: root.openView("display")
                                 KeyNavigation.left: brightnessSlider
-                                KeyNavigation.up: micSlider.visible ? micSlider : audioDetailBtn
+                                KeyNavigation.up: audioDetailBtn
                                 KeyNavigation.down: batPill
 
                                 Text {

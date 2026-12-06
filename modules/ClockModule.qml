@@ -16,7 +16,8 @@ Rectangle {
     property color scrimBorder: "transparent"
 
     readonly property bool isHovered: hoverHandler.hovered && (!parentBar || parentBar.pointerInsideBar)
-    readonly property bool isActive: !!parentBar && (parentBar.activePopup === popupName || parentBar.activePopup === "clockformat")
+    readonly property bool isActive: !!parentBar && parentBar.activePopup === popupName
+    readonly property var clockFormats: ["time", "weekday", "short", "long"]
     readonly property string tooltipText: {
         const now = sysClock.date;
         const fullDate = root.dayNames[now.getDay()] + ", " + root.ordinal(now.getDate()) + " "
@@ -24,7 +25,7 @@ Rectangle {
         if (CalendarService.nextEventSummary.length > 0) {
             return fullDate + "\n" + CalendarService.nextEventSummary;
         }
-        return fullDate + "\nClick for calendar · Right-click for format";
+        return fullDate + "\nClick for calendar · Right-click to cycle format";
     }
 
     onIsHoveredChanged: {
@@ -119,7 +120,9 @@ Rectangle {
         onClicked: (mouse) => {
             if (!parentBar) return;
             if (mouse.button === Qt.RightButton) {
-                parentBar.activePopup = (parentBar.activePopup === "clockformat" ? "" : "clockformat");
+                const idx = root.clockFormats.indexOf(Config.clockFormat);
+                const nextFmt = root.clockFormats[(idx >= 0 ? idx + 1 : 0) % root.clockFormats.length];
+                Config.set("clockFormat", nextFmt);
             } else {
                 parentBar.activePopup = (parentBar.activePopup === root.popupName ? "" : root.popupName);
             }

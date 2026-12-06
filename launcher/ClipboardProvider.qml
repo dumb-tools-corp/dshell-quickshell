@@ -128,7 +128,7 @@ Item {
         if (pin.isImage && pin.imagePath) {
             _sh("[ -f \"$1\" ] && wl-copy < \"$1\"", [String(pin.imagePath)]);
         } else {
-            _sh("printf '%s' \"$1\" | wl-copy --type text/plain;charset=utf-8", [String(pin.text || "")]);
+            _sh("printf '%s' \"$1\" | wl-copy --type 'text/plain;charset=utf-8'", [String(pin.text || "")]);
         }
         Notify.status("Copied pinned clip");
     }
@@ -161,7 +161,7 @@ Item {
             );
         } else {
             _sh(
-                "printf '%s' \"$1\" | wl-copy --type text/plain;charset=utf-8; " + _focusAndPasteScript(isTerm),
+                "printf '%s' \"$1\" | wl-copy --type 'text/plain;charset=utf-8'; " + _focusAndPasteScript(isTerm),
                 [String(pin.text || ""), addr]
             );
         }

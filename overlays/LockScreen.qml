@@ -27,7 +27,7 @@ Scope {
     readonly property string displayName: userName.length > 0 ? (userName.charAt(0).toUpperCase() + userName.slice(1)) : "User"
     readonly property string avatarPath: {
         const home = Quickshell.env("HOME") || "";
-        return home.length > 0 ? ("file://" + home + "/.face") : "";
+        return home.length > 0 ? ("file://" + home + "/.face?v=" + ShellState.avatarRevision) : "";
     }
 
     property string wallpaperUrl: ""
@@ -730,6 +730,7 @@ Scope {
                                 sourceSize: Qt.size(128, 128)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
+                                cache: false
                                 visible: status === Image.Ready
                             }
 

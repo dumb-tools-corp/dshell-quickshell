@@ -16,7 +16,7 @@ Row {
     property color haloColor: "transparent"
 
     spacing: 5
-    visible: Config.showActivityPill && (ShellState.hasActivity || !!ShellState.cameraInUse || !!ShellState.screenShareActive)
+    visible: Config.showActivityPill && (ShellState.hasActivity || !!ShellState.cameraInUse || !!ShellState.screenShareActive || ShellHealth.hasAlert)
     height: Theme.barHeight
 
     // 0. Pre-Record Countdown Bar Pill (replaces screen-center countdown overlay)
@@ -443,6 +443,91 @@ Row {
 
         HoverHandler {
             id: shareHover
+        }
+    }
+
+    // 9. Proactive Shell Health Alert Pill (appears only when a warning/error issue is active)
+    Rectangle {
+        id: healthPill
+        visible: ShellHealth.hasAlert
+        anchors.verticalCenter: parent.verticalCenter
+        width: healthRow.implicitWidth + 12
+        height: Math.max(18, Theme.barHeight - 4)
+        radius: Config.cornerRadius
+        readonly property color accentCol: ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning
+        color: Theme.alpha(accentCol, healthM.containsMouse ? 0.34 : 0.20)
+        border.width: 1
+        border.color: Theme.alpha(accentCol, 0.72)
+
+        readonly property bool isHovered: healthM.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
+        readonly property string tooltipText: {
+            const list = Array.isArray(ShellHealth.issues) ? ShellHealth.issues : [];
+            for (let i = 0; i < list.length; i++) {
+                const it = list[i];
+                if (it && (it.severity === "error" || it.severity === "warning")) {
+                    const extra = ShellHealth.alertCount > 1 ? (" (+" + (ShellHealth.alertCount - 1) + " more)") : "";
+                    return "Health: " + String(it.message || "Issue detected") + extra + " · Click to inspect";
+                }
+            }
+            return "Shell Health alert · Click to inspect";
+        }
+        onIsHoveredChanged: {
+            if (!root.parentBar || !root.parentBar.showTooltip) return;
+            if (isHovered && root.parentBar.activePopup === "") {
+                root.parentBar.showTooltip(healthPill, tooltipText);
+            } else {
+                root.parentBar.hideTooltip(healthPill);
+            }
+        }
+        onTooltipTextChanged: {
+            if (isHovered && root.parentBar && root.parentBar.updateTooltip) {
+                root.parentBar.updateTooltip(healthPill, tooltipText);
+            }
+        }
+        onVisibleChanged: {
+            if (!visible && root.parentBar && root.parentBar.hideTooltip) {
+                root.parentBar.hideTooltip(healthPill);
+            }
+        }
+
+        Row {
+            id: healthRow
+            anchors.centerIn: parent
+            spacing: 4
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "󰀦"
+                color: healthPill.accentCol
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: String(ShellHealth.alertCount)
+                color: healthPill.accentCol
+                font.family: Theme.fontFamily
+                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                font.bold: true
+            }
+        }
+
+        MouseArea {
+            id: healthM
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                if (root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(healthPill);
+                ShellHealth.pendingSettingsView = "general";
+                if (root.parentBar) {
+                    if (root.parentBar.activePopup === "settings") {
+                        root.parentBar.activePopup = "";
+                        Qt.callLater(() => { if (root.parentBar) root.parentBar.activePopup = "settings"; });
+                    } else {
+                        root.parentBar.activePopup = "settings";
+                    }
+                }
+            }
         }
     }
 

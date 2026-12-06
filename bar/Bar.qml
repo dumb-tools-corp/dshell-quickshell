@@ -110,80 +110,185 @@ PanelWindow {
     property bool barShown: !Config.autoHideBar
     readonly property int revealHeight: 2
 
-    // ---- Transparent Bar & Per-Module Wallpaper-Based Smart Contrast ----
-    readonly property real effectiveBgAlpha: Config.barTransparent
+    // ---- Transparent Bar: Dynamic Opacity & Light-Mode Ink Adaptation ----
+    // - Dark mode: preserves theme text colors; dynamically raises surface opacity only when
+    //   the wallpaper behind the bar reduces text visibility.
+    // - Light mode on a transparent bar: prefers staying transparent by switching bar text
+    //   between dark theme ink (over light wallpapers) and light ink (over dark wallpapers),
+    //   only adding dynamic surface opacity when a mid-tone/split wallpaper has low contrast
+    //   for BOTH inks (and only when Config.barDynamicOpacity is enabled).
+    readonly property real baseBgAlpha: Config.barTransparent
         ? Math.max(0.0, Math.min(0.65, Config.barOpacity))
         : (Config.autoHideBar ? Math.min(0.95, Math.max(0.0, Config.barOpacity)) : Math.max(0.0, Math.min(1.0, Config.barOpacity)))
 
-    readonly property bool smartContrastActive: Config.barSmartContrast && (Config.barTransparent || effectiveBgAlpha < 0.55)
+    readonly property bool dynamicOpacityActive: Config.barDynamicOpacity && (Config.barTransparent || baseBgAlpha < 0.75)
+    readonly property bool wallpaperSamplingActive: (Config.barTransparent || baseBgAlpha < 0.75) && (Config.barDynamicOpacity || !Theme.isDark)
 
-    // Per-module contrast map keyed by module id ("ws", "mpris", "clock", "caffeine", "net", "vol", "bat", etc.)
-    // Computed ONCE per wallpaper / layout change directly from the wallpaper image (zero polling, zero oscillation).
-    property var moduleContrast: ({})
+    property bool lightModeUseLightInk: false
+    property real dynamicBgAlpha: 0.0
+    Behavior on dynamicBgAlpha { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+
+    readonly property real effectiveBgAlpha: dynamicOpacityActive
+        ? Math.max(baseBgAlpha, dynamicBgAlpha)
+        : baseBgAlpha
+
+    property var _lastRegionMetrics: ({})
     property string _lastLayoutSig: ""
     property bool _pendingForceSample: false
 
-    function modEntry(key) {
-        const m = barWindow.moduleContrast;
-        return (m && m[key]) ? m[key] : null;
+    function _srgbToLinear(c) {
+        const v = Math.max(0.0, Math.min(1.0, Number(c) || 0.0));
+        return v <= 0.04045 ? (v / 12.92) : Math.pow((v + 0.055) / 1.055, 2.4);
     }
 
-    function modIsSplit(key) {
-        if (!barWindow.smartContrastActive || barWindow.effectiveBgAlpha >= 0.42) return false;
-        const e = barWindow.modEntry(key);
-        return !!(e && e.split);
+    function _colorRelLuma(col) {
+        if (!col) return 0.5;
+        return 0.2126 * _srgbToLinear(col.r) + 0.7152 * _srgbToLinear(col.g) + 0.0722 * _srgbToLinear(col.b);
     }
 
-    function modIsLight(key) {
-        if (!barWindow.smartContrastActive) return !Theme.isDark;
-        const e = barWindow.modEntry(key);
-        if (!e) return !Theme.isDark;
-        // When a module straddles a stark dark/light boundary (e.g. 50/50 split wallpaper),
-        // it uses a subtle scrim pill matching the shell theme so text stays crisp & stable.
-        if (e.split && barWindow.effectiveBgAlpha < 0.42) return !Theme.isDark;
-        return !!e.isLight;
+    function _contrastRatio(l1, l2) {
+        const hi = Math.max(l1, l2);
+        const lo = Math.min(l1, l2);
+        return (hi + 0.05) / (lo + 0.05);
     }
 
-    function modIsBusy(key) {
-        return false;
+    function _minContrastForInk(regs, keys, inkLuma, inkIsLight, baseA, surfLuma) {
+        let minCR = 21.0;
+        for (let i = 0; i < keys.length; i++) {
+            const r = regs[keys[i]];
+            if (!r) continue;
+            const rawScore = Math.max(0.0, Math.min(1.0, Number(r.score !== undefined ? r.score : (r.luma !== undefined ? r.luma : 0.1))));
+            const spread = Math.max(0.0, Math.min(1.0, Number(r.spread || 0.0)));
+            const isSplit = !!r.split;
+            const worstSrgb = inkIsLight
+                ? Math.min(1.0, rawScore + spread * 0.45 + (isSplit ? 0.25 : 0.0))
+                : Math.max(0.0, rawScore - spread * 0.45 - (isSplit ? 0.25 : 0.0));
+            const wpLin = _srgbToLinear(worstSrgb);
+            const blended = wpLin * (1.0 - baseA) + surfLuma * baseA;
+            const cr = _contrastRatio(inkLuma, blended);
+            if (cr < minCR) minCR = cr;
+        }
+        return minCR;
     }
 
-    function modFg(key) {
-        if (!barWindow.smartContrastActive) return Theme.foreground;
-        return barWindow.modIsLight(key) ? "#101016" : "#f8f8fc";
+    function _solveMinAlpha(regs, keys, inkLuma, inkIsLight, baseA, maxA, surfLuma, targetCR) {
+        let neededAlpha = baseA;
+        for (let i = 0; i < keys.length; i++) {
+            const r = regs[keys[i]];
+            if (!r) continue;
+            const rawScore = Math.max(0.0, Math.min(1.0, Number(r.score !== undefined ? r.score : (r.luma !== undefined ? r.luma : 0.1))));
+            const spread = Math.max(0.0, Math.min(1.0, Number(r.spread || 0.0)));
+            const isSplit = !!r.split;
+            const isBusy = !!r.busy;
+            const worstSrgb = inkIsLight
+                ? Math.min(1.0, rawScore + spread * 0.45 + (isSplit ? 0.25 : 0.0))
+                : Math.max(0.0, rawScore - spread * 0.45 - (isSplit ? 0.25 : 0.0));
+            const wpLin = _srgbToLinear(worstSrgb);
+            const baseBlend = wpLin * (1.0 - baseA) + surfLuma * baseA;
+            let regAlpha = baseA;
+            if (_contrastRatio(inkLuma, baseBlend) < targetCR) {
+                const maxBlend = wpLin * (1.0 - maxA) + surfLuma * maxA;
+                if (_contrastRatio(inkLuma, maxBlend) < targetCR) {
+                    regAlpha = maxA;
+                } else {
+                    let lo = baseA;
+                    let hi = maxA;
+                    for (let step = 0; step < 18; step++) {
+                        const mid = 0.5 * (lo + hi);
+                        const bl = wpLin * (1.0 - mid) + surfLuma * mid;
+                        if (_contrastRatio(inkLuma, bl) >= targetCR) hi = mid;
+                        else lo = mid;
+                    }
+                    regAlpha = hi;
+                }
+            }
+            if (isSplit) regAlpha = Math.max(regAlpha, Math.min(maxA, 0.34));
+            else if (isBusy) regAlpha = Math.max(regAlpha, Math.min(maxA, 0.22));
+            if (regAlpha > neededAlpha) neededAlpha = regAlpha;
+        }
+        return Math.min(maxA, Math.round(neededAlpha * 50) / 50);
     }
 
-    function modMuted(key) {
-        if (!barWindow.smartContrastActive) return Theme.color7;
-        return barWindow.modIsLight(key) ? "#343440" : "#c6c6d2";
+    function recomputeDynamicOpacity() {
+        if (!barWindow.wallpaperSamplingActive) {
+            barWindow.lightModeUseLightInk = false;
+            barWindow.dynamicBgAlpha = 0.0;
+            Theme.barSmartState = {
+                active: false,
+                leftLight: false, leftScore: 0,
+                centerLight: false, centerScore: 0,
+                rightLight: false, rightScore: 0
+            };
+            return;
+        }
+        const regs = barWindow._lastRegionMetrics || ({});
+        const keys = Object.keys(regs);
+        if (keys.length === 0) {
+            barWindow.lightModeUseLightInk = false;
+            barWindow.dynamicBgAlpha = barWindow.baseBgAlpha;
+            return;
+        }
+
+        const fgLuma = _colorRelLuma(Theme.foreground);
+        const surfLuma = _colorRelLuma(Theme.surface);
+        const baseA = barWindow.baseBgAlpha;
+        const maxA = 0.86;
+        const targetCR = 5.0;
+
+        if (!Theme.isDark) {
+            // Light mode: prefer keeping the bar transparent by adapting text color to wallpaper polarity.
+            // Only add dynamic white surface opacity if NEITHER dark nor light text can read clearly
+            // against a mid-tone / busy / split wallpaper.
+            const lightInkLuma = _colorRelLuma(Qt.color("#f8f8fc"));
+            const minCrDark = _minContrastForInk(regs, keys, fgLuma, false, baseA, surfLuma);
+            const minCrLight = _minContrastForInk(regs, keys, lightInkLuma, true, baseA, surfLuma);
+
+            if (minCrDark >= 4.5) {
+                barWindow.lightModeUseLightInk = false;
+                barWindow.dynamicBgAlpha = baseA;
+            } else if (minCrLight >= 4.5) {
+                barWindow.lightModeUseLightInk = true;
+                barWindow.dynamicBgAlpha = baseA;
+            } else if (!barWindow.dynamicOpacityActive) {
+                // Dynamic bar opacity disabled by user: stay transparent and use whichever ink is more legible.
+                barWindow.lightModeUseLightInk = (minCrLight > minCrDark);
+                barWindow.dynamicBgAlpha = baseA;
+            } else {
+                // Mid-tone / split wallpaper: keep native dark text and apply minimum needed light surface opacity.
+                barWindow.lightModeUseLightInk = false;
+                barWindow.dynamicBgAlpha = _solveMinAlpha(regs, keys, fgLuma, false, baseA, 0.80, surfLuma, targetCR);
+            }
+        } else {
+            // Dark mode: always keep native light theme text; dynamically adjust dark surface opacity if needed.
+            barWindow.lightModeUseLightInk = false;
+            barWindow.dynamicBgAlpha = barWindow.dynamicOpacityActive
+                ? _solveMinAlpha(regs, keys, fgLuma, fgLuma >= 0.35, baseA, maxA, surfLuma, targetCR)
+                : baseA;
+        }
+
+        const l = regs.ws || regs.mpris || { isLight: !Theme.isDark, score: 0 };
+        const c = regs.clock || { isLight: !Theme.isDark, score: 0 };
+        const rt = regs.bat || regs.vol || regs.net || { isLight: !Theme.isDark, score: 0 };
+        Theme.barSmartState = {
+            active: true,
+            dynamicOpacity: barWindow.dynamicBgAlpha,
+            lightInk: barWindow.lightModeUseLightInk,
+            leftLight: !!l.isLight, leftScore: Math.round((l.score || 0) * 100),
+            centerLight: !!c.isLight, centerScore: Math.round((c.score || 0) * 100),
+            rightLight: !!rt.isLight, rightScore: Math.round((rt.score || 0) * 100)
+        };
     }
 
-    function modWsMuted(key) {
-        if (!barWindow.smartContrastActive) return Theme.color15;
-        return barWindow.modIsLight(key) ? "#2c2c38" : "#e2e2ec";
-    }
-
-    function modHover(key) {
-        if (!barWindow.smartContrastActive) return Theme.alpha(Theme.foreground, 0.08);
-        return barWindow.modIsLight(key) ? Qt.rgba(0, 0, 0, 0.11) : Qt.rgba(1, 1, 1, 0.14);
-    }
-
-    function modHalo(key) {
-        return barWindow.modIsLight(key) ? Qt.rgba(1, 1, 1, 0.76) : Qt.rgba(0, 0, 0, 0.78);
-    }
-
-    function modScrimBg(key) {
-        return barWindow.modIsLight(key) ? Qt.rgba(0.97, 0.97, 0.99, 0.80) : Qt.rgba(0.05, 0.05, 0.08, 0.72);
-    }
-
-    function modScrimBorder(key) {
-        return barWindow.modIsLight(key) ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16);
-    }
-
-    function modDividerColor(key) {
-        if (!barWindow.smartContrastActive) return Theme.outline;
-        return barWindow.modIsLight(key) ? Qt.rgba(0, 0, 0, 0.30) : Qt.rgba(1, 1, 1, 0.32);
-    }
+    function modIsSplit(key) { return false; }
+    function modIsBusy(key) { return false; }
+    function modFg(key) { return barWindow.lightModeUseLightInk ? "#f8f8fc" : Theme.foreground; }
+    function modMuted(key) { return barWindow.lightModeUseLightInk ? "#d4d4de" : Theme.color7; }
+    function modWsMuted(key) { return barWindow.lightModeUseLightInk ? "#e4e4ee" : Theme.color15; }
+    function modHover(key) { return barWindow.lightModeUseLightInk ? Qt.rgba(1, 1, 1, 0.14) : Theme.alpha(Theme.foreground, 0.08); }
+    function modHalo(key) { return "transparent"; }
+    function modScrimBg(key) { return "transparent"; }
+    function modScrimBorder(key) { return "transparent"; }
+    function modDividerColor(key) { return barWindow.lightModeUseLightInk ? Qt.rgba(1, 1, 1, 0.32) : Theme.outline; }
 
     property var loadedModules: ({})
     property int loadedModulesRevision: 0
@@ -194,7 +299,7 @@ PanelWindow {
         next[id] = item;
         barWindow.loadedModules = next;
         barWindow.loadedModulesRevision++;
-        if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(false);
+        if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(false);
     }
 
     function unregisterModule(id, item) {
@@ -204,7 +309,7 @@ PanelWindow {
         delete next[id];
         barWindow.loadedModules = next;
         barWindow.loadedModulesRevision++;
-        if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(false);
+        if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(false);
     }
 
     function moduleItem(id) {
@@ -254,13 +359,8 @@ PanelWindow {
     }
 
     function requestLumaSample(force) {
-        if (!barWindow.smartContrastActive || !barWindow.visible) {
-            Theme.barSmartState = {
-                active: false,
-                leftLight: false, leftScore: 0,
-                centerLight: false, centerScore: 0,
-                rightLight: false, rightScore: 0
-            };
+        if (!barWindow.wallpaperSamplingActive || !barWindow.visible) {
+            barWindow.recomputeDynamicOpacity();
             return;
         }
         const sw = Math.max(120, Math.round(barWindow.screen ? barWindow.screen.width : (barWindow.width + Theme.barMargin * 2)));
@@ -299,33 +399,8 @@ PanelWindow {
                 try {
                     const res = JSON.parse(text);
                     if (res && res.ok && res.regions) {
-                        const a = barWindow.effectiveBgAlpha;
-                        const surfLuma = 0.2126 * Theme.surface.r + 0.7152 * Theme.surface.g + 0.0722 * Theme.surface.b;
-                        const nextMap = {};
-                        const keys = Object.keys(res.regions);
-                        for (let i = 0; i < keys.length; i++) {
-                            const k = keys[i];
-                            const r = res.regions[k];
-                            const raw = Number(r && r.score !== undefined ? r.score : 0.1);
-                            const blended = raw * (1.0 - a) + surfLuma * a;
-                            nextMap[k] = {
-                                isLight: blended >= 0.48,
-                                score: blended,
-                                busy: !!(r && r.busy),
-                                split: !!(r && r.split)
-                            };
-                        }
-                        barWindow.moduleContrast = nextMap;
-
-                        const l = nextMap.ws || nextMap.mpris || { isLight: !Theme.isDark, score: 0 };
-                        const c = nextMap.clock || { isLight: !Theme.isDark, score: 0 };
-                        const rt = nextMap.bat || nextMap.vol || nextMap.net || { isLight: !Theme.isDark, score: 0 };
-                        Theme.barSmartState = {
-                            active: true,
-                            leftLight: !!l.isLight, leftScore: Math.round((l.score || 0) * 100),
-                            centerLight: !!c.isLight, centerScore: Math.round((c.score || 0) * 100),
-                            rightLight: !!rt.isLight, rightScore: Math.round((rt.score || 0) * 100)
-                        };
+                        barWindow._lastRegionMetrics = res.regions;
+                        barWindow.recomputeDynamicOpacity();
                     }
                 } catch (e) {}
                 if (barWindow._pendingForceSample) {
@@ -372,27 +447,38 @@ PanelWindow {
         onFileChanged: {
             reload();
             barWindow.screenWallpaperRevision++;
-            if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(true);
+            if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(true);
         }
     }
 
     Connections {
         target: Theme
-        function onWallpaperRevisionChanged() { if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(true); }
-        function onLastTextChanged() { if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(true); }
-        function onModeChanged() { if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(true); }
+        function onWallpaperRevisionChanged() { if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(true); }
+        function onLastTextChanged() { if (barWindow.wallpaperSamplingActive) barWindow.recomputeDynamicOpacity(); }
+        function onModeChanged() {
+            if (barWindow.wallpaperSamplingActive) {
+                if (Object.keys(barWindow._lastRegionMetrics || {}).length > 0) barWindow.recomputeDynamicOpacity();
+                else barWindow.scheduleContrastSample(true);
+            } else {
+                barWindow.recomputeDynamicOpacity();
+            }
+        }
     }
 
-    onSmartContrastActiveChanged: scheduleContrastSample(true)
-    onEffectiveBgAlphaChanged: if (smartContrastActive) scheduleContrastSample(true)
-    onWidthChanged: if (smartContrastActive) scheduleContrastSample(true)
-    onIsBottomChanged: if (smartContrastActive) scheduleContrastSample(true)
+    onWallpaperSamplingActiveChanged: {
+        if (wallpaperSamplingActive) scheduleContrastSample(true);
+        else recomputeDynamicOpacity();
+    }
+    onDynamicOpacityActiveChanged: recomputeDynamicOpacity()
+    onBaseBgAlphaChanged: if (wallpaperSamplingActive) recomputeDynamicOpacity()
+    onWidthChanged: if (wallpaperSamplingActive) scheduleContrastSample(true)
+    onIsBottomChanged: if (wallpaperSamplingActive) scheduleContrastSample(true)
 
     Connections {
         target: Config
-        function onBarChanged() { if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(true); }
-        function onBarLeftOrderChanged() { if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(true); }
-        function onBarRightOrderChanged() { if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(true); }
+        function onBarChanged() { if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(true); }
+        function onBarLeftOrderChanged() { if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(true); }
+        function onBarRightOrderChanged() { if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(true); }
     }
 
     Item {
@@ -425,7 +511,7 @@ PanelWindow {
         if (barWindow.screen && String(barWindow.screen.name || "").length > 0) {
             barAwwwCacheFinder.running = true;
         }
-        if (smartContrastActive) {
+        if (wallpaperSamplingActive) {
             scheduleContrastSample(true);
         }
     }
@@ -655,7 +741,7 @@ PanelWindow {
                 useScrim: barWindow.modIsSplit("clock")
                 scrimColor: barWindow.modScrimBg("clock")
                 scrimBorder: barWindow.modScrimBorder("clock")
-                onWidthChanged: if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(false)
+                onWidthChanged: if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(false)
             }
         }
         Component {
@@ -834,7 +920,7 @@ PanelWindow {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 height: Theme.barHeight
-                onWidthChanged: if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(false)
+                onWidthChanged: if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(false)
 
                 Repeater {
                     model: (Config.bar && Array.isArray(Config.bar.left)) ? Config.bar.left : []
@@ -849,7 +935,7 @@ PanelWindow {
             objectName: "center"
             anchors.centerIn: parent
             height: Theme.barHeight
-            onWidthChanged: if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(false)
+            onWidthChanged: if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(false)
 
             Repeater {
                 model: (Config.bar && Array.isArray(Config.bar.center)) ? Config.bar.center : []
@@ -875,7 +961,7 @@ PanelWindow {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 height: Theme.barHeight
-                onWidthChanged: if (barWindow.smartContrastActive) barWindow.scheduleContrastSample(false)
+                onWidthChanged: if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(false)
 
                 Repeater {
                     model: (Config.bar && Array.isArray(Config.bar.right)) ? Config.bar.right : []
@@ -961,16 +1047,6 @@ PanelWindow {
             parentBar: barWindow
             anchorItem: barWindow.moduleItem("clock")
             open: barWindow.activePopup === "calendar"
-        }
-    }
-
-    LazyLoader {
-        activeAsync: barWindow.activePopup === "clockformat" || barWindow.isPopupClosing("clockformat")
-        onActiveChanged: if (!active) Qt.callLater(gc)
-        ClockFormatPopup {
-            parentBar: barWindow
-            anchorItem: barWindow.moduleItem("clock")
-            open: barWindow.activePopup === "clockformat"
         }
     }
 

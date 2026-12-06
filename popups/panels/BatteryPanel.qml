@@ -162,7 +162,18 @@ ColumnLayout {
             Layout.fillWidth: true
             Text { text: "Battery size"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
             Item { Layout.fillWidth: true }
-            Text { text: Battery.energyFullWh > 0 ? (Math.round(Battery.energyFullWh) + "Wh") : "—"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground }
+            Text {
+                text: {
+                    if (!Battery.detailsLoaded && Battery.energyFullWh <= 0) return "—";
+                    const fullR = Math.round(Battery.energyFullWh);
+                    const designR = Math.round(Battery.energyDesignWh);
+                    if (designR > 0 && fullR > 0 && Math.abs(designR - fullR) >= 1) {
+                        return fullR + "/" + designR + "Wh";
+                    }
+                    return fullR > 0 ? (fullR + "Wh") : (designR > 0 ? (designR + "Wh") : "—");
+                }
+                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground
+            }
         }
 
         RowLayout {
@@ -176,7 +187,19 @@ ColumnLayout {
             Layout.fillWidth: true
             Text { text: "Battery health"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
             Item { Layout.fillWidth: true }
-            Text { text: Battery.healthPercent + "%"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground }
+            Text {
+                text: {
+                    if (!Battery.detailsLoaded) return "—";
+                    return Battery.calibrationSuspected
+                        ? ("~" + Battery.healthPercent + "% (est.)")
+                        : (Battery.healthPercent + "%");
+                }
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.bold: true
+                color: (Battery.detailsLoaded && Battery.calibrationSuspected && !Battery.calibrationNoticeDismissed)
+                    ? Theme.warning : Theme.foreground
+            }
         }
 
         RowLayout {
@@ -184,6 +207,66 @@ ColumnLayout {
             Text { text: root.rightBotLabel; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
             Item { Layout.fillWidth: true }
             Text { text: root.rightBotValue; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: root.isCharging ? Theme.primary : Theme.foreground }
+        }
+    }
+
+    // Dismissible calibration drift note when EC may under-report energy_full under charge limiting
+    Rectangle {
+        visible: Battery.hasBattery && Battery.detailsLoaded && Battery.calibrationSuspected && !Battery.calibrationNoticeDismissed
+        Layout.fillWidth: true
+        implicitHeight: driftRow.implicitHeight + 12
+        radius: Theme.controlRadius
+        color: Theme.alpha(Theme.warning, 0.10)
+        border.width: 1
+        border.color: Theme.alpha(Theme.warning, 0.35)
+
+        RowLayout {
+            id: driftRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            spacing: 8
+
+            Text {
+                text: "󰋼"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize
+                color: Theme.warning
+                Layout.alignment: Qt.AlignTop
+            }
+
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: "EC estimate (" + Battery.cycleCount + " cycles) can drift under 80% limiting. A full drain (<15%) to 100% cycle recalibrates it."
+                font.family: Theme.fontFamily
+                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                color: Theme.on_surface_variant
+            }
+
+            Rectangle {
+                implicitWidth: 22
+                implicitHeight: 22
+                radius: Theme.controlRadius
+                color: calDismissM.containsMouse ? Theme.alpha(Theme.foreground, 0.12) : "transparent"
+                Layout.alignment: Qt.AlignTop
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰅖"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.on_surface_variant
+                }
+                MouseArea {
+                    id: calDismissM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Battery.dismissCalibrationNotice()
+                }
+            }
         }
     }
 
@@ -317,16 +400,17 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
+            readonly property bool alreadyFull: !Battery.topUpOnce && (Battery.full || Battery.percentage >= 99)
             Text {
-                text: "Top up to 100% once"
+                text: parent.alreadyFull ? "Top up to 100% once (already full)" : "Top up to 100% once"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                color: Theme.foreground
+                color: parent.alreadyFull ? Theme.on_surface_variant : Theme.foreground
             }
             Item { Layout.fillWidth: true }
             ToggleSwitch {
                 checked: Battery.topUpOnce
-                interactive: !Battery.limitBusy
+                interactive: !Battery.limitBusy && !parent.alreadyFull
                 onToggled: Battery.setTopUpOnce(!Battery.topUpOnce)
             }
         }
@@ -350,7 +434,7 @@ ColumnLayout {
             delegate: Rectangle {
                 id: periphRow
                 required property var modelData
-                readonly property int pct: Math.max(0, Math.min(100, Math.round(Number(modelData.percentage) || 0)))
+                readonly property int pct: Math.max(0, Math.min(100, Math.round(Number(modelData.percent !== undefined ? modelData.percent : modelData.percentage) || 0)))
                 readonly property bool isLow: pct <= 20 && !modelData.charging
                 Layout.fillWidth: true
                 implicitHeight: 34

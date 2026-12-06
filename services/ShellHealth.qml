@@ -11,10 +11,40 @@ Singleton {
     property bool checked: false
     property var missingTools: []
     property var issues: []           // [{ id, message, severity, ts }]
+    property string pendingSettingsView: ""
     readonly property bool hasIssues: issues.length > 0
     readonly property int issueCount: issues.length
+    readonly property int alertCount: {
+        let c = 0;
+        for (let i = 0; i < issues.length; i++) {
+            const it = issues[i];
+            if (it && (it.severity === "error" || it.severity === "warning")) c++;
+        }
+        return c;
+    }
+    readonly property bool hasAlert: alertCount > 0
+    readonly property string alertSeverity: {
+        let sev = "";
+        for (let i = 0; i < issues.length; i++) {
+            const it = issues[i];
+            if (!it) continue;
+            if (it.severity === "error") return "error";
+            if (it.severity === "warning") sev = "warning";
+        }
+        return sev;
+    }
 
-    // Live self-memory telemetry (updated every 15s from /proc/$PPID/status)
+    readonly property var watchedUnits: [
+        "dshell-screensaver.service",
+        "cliphist.service",
+        "dtheme-watch.service",
+        "hypridle.service",
+        "awww-daemon.service",
+        "udiskie.service"
+    ]
+    property var unitStates: ({})
+
+    // Live self-memory telemetry (zero-fork FileView on /proc/self/status, refreshed every 60s + on demand)
     property real rssMb: 0
     property real anonMb: 0
     readonly property string memorySummary: rssMb > 0
@@ -58,14 +88,56 @@ Singleton {
         if (!probeProc.running) probeProc.running = true;
     }
 
-    // Recover a known user-level dsearch unit if it has stopped. If the user
-    // runs dsearch without a systemd unit, the watchdog stays completely inert.
+    // Recover a known user-level dsearch unit and check core user services in a single probe.
     function runDaemonWatchdog() {
-        if (!daemonWatchdogProc.running) daemonWatchdogProc.running = true;
+        refreshServices();
     }
 
     function refreshMemory() {
-        if (!memProbeProc.running) memProbeProc.running = true;
+        procStatusFile.reload();
+    }
+
+    function refreshServices() {
+        if (!serviceWatchdogProc.running) serviceWatchdogProc.running = true;
+    }
+
+    function _parseProcStatus(raw) {
+        const lines = String(raw || "").split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+            const ln = lines[i];
+            if (ln.indexOf("VmRSS:") === 0) {
+                const kb = parseFloat(ln.slice(6).trim()) || 0;
+                root.rssMb = kb / 1024.0;
+            } else if (ln.indexOf("RssAnon:") === 0) {
+                const kb = parseFloat(ln.slice(8).trim()) || 0;
+                root.anonMb = kb / 1024.0;
+            }
+        }
+    }
+
+    function restartUnit(unitName) {
+        const u = String(unitName || "").trim();
+        if (watchedUnits.indexOf(u) < 0) return;
+        Quickshell.execDetached([
+            "sh", "-c",
+            "systemctl --user reset-failed \"$1\" >/dev/null 2>&1 || true; systemctl --user restart \"$1\" >/dev/null 2>&1 || true",
+            "_", u
+        ]);
+        restartRefreshTimer.restart();
+    }
+
+    FileView {
+        id: procStatusFile
+        path: "/proc/self/status"
+        watchChanges: false
+        onLoaded: root._parseProcStatus(text())
+    }
+
+    Timer {
+        id: restartRefreshTimer
+        interval: 1500
+        repeat: false
+        onTriggered: root.refreshServices()
     }
 
     Timer {
@@ -76,63 +148,82 @@ Singleton {
         onTriggered: {
             root.runProbe();
             root.refreshMemory();
+            root.refreshServices();
         }
     }
 
     Timer {
-        id: memoryProbeTimer
-        interval: 15000
+        id: periodicHealthTimer
+        interval: 60000
         repeat: true
         running: true
-        onTriggered: root.refreshMemory()
-    }
-
-    Process {
-        id: memProbeProc
-        command: ["sh", "-c", "awk '/^(VmRSS|RssAnon):/ {print $1,$2}' /proc/$PPID/status 2>/dev/null || true"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = String(text || "").trim().split(/\r?\n/);
-                for (let i = 0; i < lines.length; i++) {
-                    const p = lines[i].trim().split(/\s+/);
-                    if (p.length < 2) continue;
-                    const kb = parseFloat(p[1]) || 0;
-                    if (p[0] === "VmRSS:") root.rssMb = kb / 1024.0;
-                    else if (p[0] === "RssAnon:") root.anonMb = kb / 1024.0;
-                }
-            }
+        onTriggered: {
+            root.refreshMemory();
+            root.refreshServices();
         }
     }
 
-    Timer {
-        id: daemonWatchdogTimer
-        interval: 30000
-        repeat: true
-        running: true
-        onTriggered: root.runDaemonWatchdog()
-    }
-
     Process {
-        id: daemonWatchdogProc
+        id: serviceWatchdogProc
         command: [
             "sh", "-c",
             "command -v systemctl >/dev/null 2>&1 || exit 0; " +
-            "unit=''; for candidate in dsearch.service dsearch-daemon.service; do " +
-            "  if systemctl --user cat \"$candidate\" >/dev/null 2>&1; then unit=\"$candidate\"; break; fi; " +
-            "done; [ -n \"$unit\" ] || exit 0; " +
-            "state=$(systemctl --user is-active \"$unit\" 2>/dev/null || true); " +
-            "if [ \"$state\" = active ]; then echo active; " +
-            "elif systemctl --user start \"$unit\" >/dev/null 2>&1; then echo restarted; " +
-            "else echo failed; fi"
+            "dunit=''; for candidate in dsearch.service dsearch-daemon.service; do " +
+            "  if systemctl --user cat \"$candidate\" >/dev/null 2>&1; then dunit=\"$candidate\"; break; fi; " +
+            "done; " +
+            "if [ -n \"$dunit\" ]; then " +
+            "  dst=$(systemctl --user is-active \"$dunit\" 2>/dev/null || true); " +
+            "  if [ \"$dst\" = active ]; then echo 'DSEARCH|active'; " +
+            "  elif systemctl --user start \"$dunit\" >/dev/null 2>&1; then echo 'DSEARCH|restarted'; " +
+            "  else echo 'DSEARCH|failed'; fi; " +
+            "fi; " +
+            "for u in dshell-screensaver.service cliphist.service dtheme-watch.service hypridle.service awww-daemon.service udiskie.service; do " +
+            "  systemctl --user cat \"$u\" >/dev/null 2>&1 || continue; " +
+            "  st=$(systemctl --user is-active \"$u\" 2>/dev/null || true); " +
+            "  [ -n \"$st\" ] || st=unknown; " +
+            "  printf 'UNIT|%s|%s\\n' \"$u\" \"$st\"; " +
+            "done; " +
+            "if [ -f \"$HOME/.config/quickshell/sddm/quickshell-lock/Main.qml\" ] && [ -f /usr/share/sddm/themes/quickshell-lock/Main.qml ]; then " +
+            "  if cmp -s \"$HOME/.config/quickshell/sddm/quickshell-lock/Main.qml\" /usr/share/sddm/themes/quickshell-lock/Main.qml; then echo 'SDDM|synced'; else echo 'SDDM|drifted'; fi; " +
+            "fi"
         ]
         stdout: StdioCollector {
             onStreamFinished: {
-                const state = String(text || "").trim();
-                if (state === "failed") {
-                    root.reportIssue("dsearch-daemon", "The dsearch user service is not running and could not be restarted", "warning");
-                } else if (state === "active" || state === "restarted" || state.length === 0) {
-                    root.clearIssue("dsearch-daemon");
+                const lines = String(text || "").split(/\r?\n/);
+                const map = {};
+                let sawDsearch = false;
+                for (let i = 0; i < lines.length; i++) {
+                    const ln = lines[i].trim();
+                    if (!ln) continue;
+                    const parts = ln.split("|");
+                    if (parts[0] === "DSEARCH" && parts.length >= 2) {
+                        sawDsearch = true;
+                        const state = parts[1].trim();
+                        if (state === "failed") {
+                            root.reportIssue("dsearch-daemon", "The dsearch user service is not running and could not be restarted", "warning");
+                        } else {
+                            root.clearIssue("dsearch-daemon");
+                        }
+                    } else if (parts[0] === "SDDM" && parts.length >= 2) {
+                        if (parts[1].trim() === "drifted") {
+                            root.reportIssue("sddm-drift", "SDDM lockscreen theme differs from repo (run: sudo make install-sddm)", "info");
+                        } else {
+                            root.clearIssue("sddm-drift");
+                        }
+                    } else if (parts[0] === "UNIT" && parts.length >= 3) {
+                        const u = parts[1].trim();
+                        const st = parts[2].trim();
+                        map[u] = st;
+                        if (st === "active") {
+                            root.clearIssue("unit:" + u);
+                        } else {
+                            const sev = (st === "failed") ? "error" : "warning";
+                            root.reportIssue("unit:" + u, u.replace(/\.service$/, "") + " service is " + st, sev);
+                        }
+                    }
                 }
+                if (!sawDsearch) root.clearIssue("dsearch-daemon");
+                root.unitStates = map;
             }
         }
     }

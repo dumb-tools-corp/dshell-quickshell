@@ -49,6 +49,9 @@ Singleton {
     property real energyFullWh: dev && dev.energyCapacity > 0 ? dev.energyCapacity : 0.0
     property real energyDesignWh: 0.0
     property int healthPercent: 100
+    property bool calibrationSuspected: false
+    property bool calibrationSupported: false
+    property bool calibrationNoticeDismissed: false
     property int cycleCount: 0
     property real sysfsWatts: 0.0
     property var historyBars: []
@@ -159,7 +162,7 @@ Singleton {
         return up > 0.05 ? up : sysfsWatts;
     }
 
-    readonly property bool chargeLimitedActive: plugged && !charging && healthModeEnabled && !topUpOnce && percentage >= 78 && percentage <= 83
+    readonly property bool chargeLimitedActive: plugged && !charging && healthModeEnabled && !topUpOnce && percentage >= (chargeLimitPercent - 2) && percentage <= (chargeLimitPercent + 3)
 
     readonly property var chargingIcons: ["󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"]
     readonly property var dischargingIcons: ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
@@ -201,7 +204,7 @@ Singleton {
         if (!hasBattery) return "No battery";
         if (charging) return "Charging";
         if (full) return "Fully charged";
-        if (chargeLimitedActive) return "Charge limited (80%)";
+        if (chargeLimitedActive) return "Charge limited (" + chargeLimitPercent + "%)";
         if (plugged) return "Plugged in";
         return "On battery";
     }
@@ -260,6 +263,15 @@ Singleton {
         } else {
             root.topUpOnce = saved;
         }
+        const dismissedPct = RuntimeState.get("battery_cal_notice_dismissed_pct", null);
+        if (dismissedPct !== null && dismissedPct !== undefined) {
+            root.calibrationNoticeDismissed = (Math.abs(Number(dismissedPct) - root.healthPercent) <= 5);
+        }
+    }
+
+    function dismissCalibrationNotice() {
+        root.calibrationNoticeDismissed = true;
+        RuntimeState.set("battery_cal_notice_dismissed_pct", root.healthPercent, true);
     }
 
     function setHealthMode(enabled) {
@@ -278,6 +290,10 @@ Singleton {
     function setTopUpOnce(enabled) {
         if (!healthModeSupported || limitBusy) return;
         const target = !!enabled;
+        if (target && (root.full || root.percentage >= 99)) {
+            Notify.status("Battery is already at " + root.percentage + "%");
+            return;
+        }
         root._prevTopUpOnce = root.topUpOnce;
         root._pendingRestoreAfterUnlock = false;
         if (target) {
@@ -314,6 +330,7 @@ Singleton {
             limitProc.command = [Config.helperBin, "battery-limit", "on"];
             limitProc.running = true;
         }
+        refreshDetails();
     }
 
     Process {
@@ -329,6 +346,7 @@ Singleton {
                         if (data.sysfs.energyFullWh > 0) root.energyFullWh = data.sysfs.energyFullWh;
                         if (data.sysfs.energyDesignWh > 0) root.energyDesignWh = data.sysfs.energyDesignWh;
                         if (data.sysfs.healthPercent > 0) root.healthPercent = data.sysfs.healthPercent;
+                        root.calibrationSuspected = !!data.sysfs.calibrationSuspected;
                         root.cycleCount = data.sysfs.cycleCount || 0;
                         root.sysfsWatts = data.sysfs.powerWatts || 0.0;
                     }
@@ -336,6 +354,7 @@ Singleton {
                         root.healthModeSupported = !!data.limit.supported;
                         root.healthModeEnabled = !!data.limit.enabled;
                         root.healthModeWritable = !!data.limit.writable;
+                        root.calibrationSupported = !!data.limit.calibrationSupported;
                         if (data.limit.limit > 0) root.chargeLimitPercent = data.limit.limit;
                         if (root.healthModeEnabled && root.topUpOnce) {
                             root._persistTopUpOnce(false);
@@ -346,6 +365,12 @@ Singleton {
                     root.usedPercent = data.usedPercent || 0;
                     root.detailsLoaded = true;
                     root._lastHistoryFetchMs = Date.now();
+                    if (RuntimeState.isLoaded) {
+                        const dismissedPct = RuntimeState.get("battery_cal_notice_dismissed_pct", null);
+                        if (dismissedPct !== null && dismissedPct !== undefined) {
+                            root.calibrationNoticeDismissed = (Math.abs(Number(dismissedPct) - root.healthPercent) <= 5);
+                        }
+                    }
                 } catch (e) {
                     console.warn("Battery: failed to parse battery_history.py output:", e);
                 }

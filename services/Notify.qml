@@ -11,7 +11,10 @@ import ".."
 Singleton {
     function inferGlyphAndTone(msg) {
         const low = String(msg || "").toLowerCase();
-        if (low.indexOf("fail") >= 0 || low.indexOf("error") >= 0 || low.indexOf("cancel") >= 0) {
+        if (low.indexOf("fail") >= 0 || low.indexOf("error") >= 0 || low.indexOf("cancel") >= 0
+            || low.indexOf("did not") >= 0 || low.indexOf("could not") >= 0 || low.indexOf("couldn't") >= 0
+            || low.indexOf("unable") >= 0 || low.indexOf("not supported") >= 0 || low.indexOf("unsupported") >= 0
+            || low.indexOf("rejected") >= 0) {
             return { glyph: "󰅙", tone: "error" };
         }
         if (low.indexOf("power profile") >= 0 || low.indexOf("power saver") >= 0 || low.indexOf("performance") >= 0 || low.indexOf("balanced") >= 0) {

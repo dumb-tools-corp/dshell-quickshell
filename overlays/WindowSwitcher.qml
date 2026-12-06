@@ -238,10 +238,40 @@ Scope {
         function onRawEvent(event) {
             if (!root.open) return;
             const name = event ? String(event.name || "") : "";
-            if (name === "openwindow" || name === "closewindow" || name === "activewindow"
-                    || name === "activewindowv2" || name === "movewindow" || name === "movewindowv2"
-                    || name === "windowtitle" || name === "workspace" || name === "activespecial") {
+            // Only refresh on structural window changes while open; ignore focus events
+            // so focusHistoryID re-sorting never shifts selectedIndex under the user.
+            if (name === "openwindow" || name === "closewindow" || name === "windowtitle") {
                 eventDebounce.restart();
+            }
+        }
+    }
+
+    property bool _hoverArmed: false
+    property string _pendingFocusAddr: ""
+    property bool _pendingFocusMinimized: false
+
+    Timer {
+        id: focusCommitTimer
+        interval: 32
+        repeat: false
+        onTriggered: {
+            const addr = root._pendingFocusAddr;
+            const isMin = root._pendingFocusMinimized;
+            root._pendingFocusAddr = "";
+            root._pendingFocusMinimized = false;
+            if (!addr) return;
+            if (isMin) {
+                Quickshell.execDetached([
+                    "hyprctl", "eval",
+                    "if hypr_floating_layout and hypr_floating_layout.restore_minimized then hypr_floating_layout.restore_minimized('" + addr + "') end"
+                ]);
+            } else {
+                // Focus using Hyprland's native Lua dispatcher and raise stacked floating windows
+                // after the exclusive layer surface has released keyboard focus.
+                Quickshell.execDetached([
+                    "hyprctl", "eval",
+                    "hl.dispatch(hl.dsp.focus({ window = 'address:" + addr + "' })); hl.dispatch(hl.dsp.window.bring_to_top())"
+                ]);
             }
         }
     }
@@ -249,8 +279,10 @@ Scope {
     function openWithStep(step, isCycle) {
         root.cycleMode = !!isCycle;
         if (!root.open) {
+            root._hoverArmed = false;
             root.filterQuery = "";
             teardownTimer.stop();
+            focusCommitTimer.stop();
             root.windowLoaded = true;
             if (root.pendingOpen) {
                 root.pendingStep += step;
@@ -280,13 +312,10 @@ Scope {
         root.cycleMode = false;
         if (win && win.address) {
             const addr = String(win.address).replace(/[^0-9a-fxA-FX]/g, "");
-            if (win.minimized) {
-                Quickshell.execDetached([
-                    "hyprctl", "eval",
-                    "if hypr_floating_layout and hypr_floating_layout.restore_minimized then hypr_floating_layout.restore_minimized('" + addr + "') end"
-                ]);
-            } else {
-                Hyprland.dispatch("hl.dsp.focus({ window = 'address:" + addr + "' })");
+            if (addr) {
+                root._pendingFocusAddr = addr;
+                root._pendingFocusMinimized = !!win.minimized;
+                focusCommitTimer.restart();
             }
         }
     }
@@ -735,7 +764,11 @@ Scope {
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                                     cursorShape: Qt.PointingHandCursor
-                                    onEntered: root.selectedIndex = tile.index
+                                    onPositionChanged: {
+                                        root._hoverArmed = true;
+                                        root.selectedIndex = tile.index;
+                                    }
+                                    onEntered: if (root._hoverArmed) root.selectedIndex = tile.index
                                     onClicked: (mouse) => {
                                         if (mouse.button === Qt.MiddleButton) {
                                             root.closeByAddress(tile.modelData.address);

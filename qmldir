@@ -20,3 +20,4 @@ singleton ShellState 1.0 services/ShellState.qml
 singleton FocusModes 1.0 services/FocusModes.qml
 singleton Media 1.0 services/Media.qml
 singleton ShellHealth 1.0 services/ShellHealth.qml
+singleton WidgetRegistry 1.0 services/WidgetRegistry.qml

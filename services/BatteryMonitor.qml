@@ -234,8 +234,8 @@ Scope {
 
         root.evaluateAutoPowerProfile(false);
 
-        // Auto-restore 80% charge limit once a one-shot 100% top-up finishes.
-        if (Battery.topUpOnce && (Battery.full || Battery.percentage >= 99)) {
+        // Auto-restore 80% charge limit once a one-shot 100% top-up finishes (avoid cutting off active 99% CV top-off).
+        if (!Battery.limitBusy && Battery.topUpOnce && (Battery.full || (Battery.percentage >= 99 && !Battery.charging))) {
             Battery.completeTopUpOnce();
         }
 

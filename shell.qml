@@ -244,6 +244,9 @@ ShellRoot {
         function preset(name: string): void { Config.applyLayoutPreset(name, ""); }
         function savePreset(name: string): void { Config.saveLayoutPreset(name || "Custom", ""); }
         function reset(): void { Config.resetDesktopLayout(); }
+        function reloadRegistry(): void { WidgetRegistry.refresh(); }
+        function scan(): void { WidgetRegistry.scan(); }
+        function review(id: string): void { WidgetRegistry.requestReview(id || ""); }
     }
 
     IpcHandler {
@@ -281,12 +284,49 @@ ShellRoot {
         notifications: notificationDaemon
     }
 
+    // Automatically wipe clipboard history (preserving pinned clips) after 5 hours of inactivity.
+    Process {
+        id: clipboardInactivityGuard
+        command: [
+            "sh", "-c",
+            "DB=\"${XDG_CACHE_HOME:-$HOME/.cache}/cliphist/db\"; " +
+            "if [ ! -f \"$DB\" ]; then exit 0; fi; " +
+            "MTIME=$(stat -c %Y \"$DB\" 2>/dev/null || echo 0); " +
+            "NOW=$(date +%s); " +
+            "AGE=$((NOW - MTIME)); " +
+            "if [ \"$MTIME\" -gt 0 ] && [ \"$AGE\" -ge 18000 ]; then " +
+            "  if [ -n \"$(cliphist list 2>/dev/null | head -n 1)\" ]; then " +
+            "    cliphist wipe >/dev/null 2>&1 || true; " +
+            "    wl-copy --clear >/dev/null 2>&1 || true; " +
+            "    rm -rf \"${XDG_RUNTIME_DIR:-/tmp}/qs-launcher\" >/dev/null 2>&1 || true; " +
+            "  fi; " +
+            "fi"
+        ]
+    }
+
+    Timer {
+        id: clipboardInactivityBootTimer
+        interval: 8000
+        repeat: false
+        running: true
+        onTriggered: if (!clipboardInactivityGuard.running) clipboardInactivityGuard.running = true
+    }
+
+    Timer {
+        id: clipboardInactivityTimer
+        interval: 5 * 60 * 1000
+        repeat: true
+        running: true
+        onTriggered: if (!clipboardInactivityGuard.running) clipboardInactivityGuard.running = true
+    }
+
     LockScreen {
         id: lockScreen
     }
 
     PolkitDialog {}
     BluetoothPairingDialog {}
+    WidgetPermissionDialog {}
     WindowSwitcher {}
     KeybindsOverlay {}
     PowerMenu {}

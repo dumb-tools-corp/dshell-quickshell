@@ -51,7 +51,7 @@ Singleton {
     property bool autoHideBar: false
     property bool barTransparent: false
     property real barOpacity: 1.0
-    property bool barSmartContrast: false
+    property bool barDynamicOpacity: true
     property bool folderSmartContrast: true
     property bool showWorkspaces: true
     property bool showLayout: true
@@ -146,7 +146,7 @@ Singleton {
     // Keys persisted to settings.json (legacy bar keys, transient snoozes & widget content are excluded).
     readonly property var persistedKeys: [
         "fontFamily", "fontScale", "cornerRadius",
-        "barHeight", "barMargin", "barPosition", "bar", "autoHideBar", "barTransparent", "barOpacity", "barSmartContrast", "folderSmartContrast",
+        "barHeight", "barMargin", "barPosition", "bar", "autoHideBar", "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
         "trayCollapsible", "trayHiddenApps",
         "mutedNotificationApps", "notificationSounds", "clockFormat",
         "floatSnapEnabled", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
@@ -886,9 +886,8 @@ Singleton {
     }
 
     function set(key, value) {
-        if (key === "barSmartContrast" && value && !root.barTransparent) return;
+        if (key === "barDynamicOpacity" && value && !root.barTransparent) return;
         if (key === "trayCollapsible" && value && root.barZoneOf("tray") === "") return;
-        if (key === "barTransparent" && !value && root.barSmartContrast) root.barSmartContrast = false;
         if (root[key] === value) return;
         root[key] = value;
         save();
@@ -1154,7 +1153,6 @@ Singleton {
             console.warn("Config: failed to parse settings.json:", e);
         }
         normalizeBarState(hadBarKey);
-        if (!root.barTransparent) root.barSmartContrast = false;
         if (root.barZoneOf("tray") === "") root.trayCollapsible = false;
         ensureDesktopDefaults(hadFoldersKey);
         _maybeMigrateWidgetData();

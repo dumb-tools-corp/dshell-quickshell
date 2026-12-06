@@ -13,6 +13,11 @@ ColumnLayout {
 
     spacing: 12
 
+    Component.onCompleted: {
+        ShellHealth.refreshMemory();
+        ShellHealth.refreshServices();
+    }
+
     PanelHeader {
         showBack: root.showBack
         glyph: "󰒓"
@@ -37,7 +42,6 @@ ColumnLayout {
                 onToggled: {
                     const next = !Config.barTransparent;
                     HyprSettings.setConfig("barTransparent", next, "Transparent bar");
-                    if (!next && Config.barSmartContrast) HyprSettings.setConfig("barSmartContrast", false, "Bar auto text color");
                     if (next && Config.barOpacity >= 0.7) HyprSettings.setConfig("barOpacity", 0.0, "Bar opacity");
                     else if (!next && Config.barOpacity < 0.5) HyprSettings.setConfig("barOpacity", 1.0, "Bar opacity");
                 }
@@ -46,12 +50,12 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Auto-color bar text"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
+            Text { Layout.fillWidth: true; text: "Dynamic bar opacity"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
             ToggleSwitch {
-                checked: Config.barTransparent && Config.barSmartContrast
+                checked: Config.barTransparent && Config.barDynamicOpacity
                 interactive: Config.barTransparent
-                Accessible.name: "Auto-color bar text"
-                onToggled: if (Config.barTransparent) HyprSettings.setConfig("barSmartContrast", !Config.barSmartContrast, "Bar auto text color")
+                Accessible.name: "Dynamic bar opacity"
+                onToggled: if (Config.barTransparent) HyprSettings.setConfig("barDynamicOpacity", !Config.barDynamicOpacity, "Dynamic bar opacity")
             }
         }
 
@@ -95,6 +99,144 @@ ColumnLayout {
     BarLayoutEditor {
         Layout.fillWidth: true
         showHeader: true
+    }
+
+    Divider {}
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            SectionLabel { Layout.fillWidth: true; title: "SHELL HEALTH" }
+            Text {
+                text: ShellHealth.hasIssues
+                    ? (ShellHealth.issueCount + (ShellHealth.issueCount === 1 ? " issue" : " issues"))
+                    : "Healthy"
+                font.family: Theme.fontFamily
+                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                font.bold: true
+                color: ShellHealth.hasIssues ? Theme.warning : Theme.success
+            }
+            Rectangle {
+                width: 54
+                height: 20
+                radius: Config.cornerRadius
+                color: healthRefM.containsMouse ? Theme.primary : Theme.surface_variant
+                border.width: 1
+                border.color: Theme.outline_variant
+                Text {
+                    anchors.centerIn: parent
+                    text: "Check"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
+                    font.bold: true
+                    color: healthRefM.containsMouse ? Theme.on_primary : Theme.foreground
+                }
+                MouseArea {
+                    id: healthRefM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        ShellHealth.runProbe();
+                        ShellHealth.refreshMemory();
+                        ShellHealth.refreshServices();
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text {
+                Layout.fillWidth: true
+                text: "Memory footprint"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.on_surface_variant
+            }
+            Text {
+                text: ShellHealth.memorySummary
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.foreground
+            }
+        }
+
+        Repeater {
+            model: Array.isArray(ShellHealth.issues) ? ShellHealth.issues : []
+            delegate: Rectangle {
+                id: issueRow
+                required property var modelData
+                readonly property bool isUnit: String(modelData.id || "").indexOf("unit:") === 0
+                readonly property string unitName: isUnit ? String(modelData.id).slice(5) : ""
+                Layout.fillWidth: true
+                implicitHeight: issueInner.implicitHeight + 12
+                radius: Config.cornerRadius
+                color: Theme.alpha(
+                    modelData.severity === "error" ? Theme.error : (modelData.severity === "info" ? Theme.primary : Theme.warning),
+                    0.12
+                )
+                border.width: 1
+                border.color: Theme.alpha(
+                    modelData.severity === "error" ? Theme.error : (modelData.severity === "info" ? Theme.primary : Theme.warning),
+                    0.4
+                )
+
+                RowLayout {
+                    id: issueInner
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 8
+
+                    Rectangle {
+                        width: 7
+                        height: 7
+                        radius: 4
+                        color: issueRow.modelData.severity === "error"
+                            ? Theme.error
+                            : (issueRow.modelData.severity === "info" ? Theme.primary : Theme.warning)
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: String(issueRow.modelData.message || "")
+                        wrapMode: Text.WordWrap
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                        color: Theme.foreground
+                    }
+
+                    Rectangle {
+                        visible: issueRow.isUnit
+                        width: 54
+                        height: 22
+                        radius: Config.cornerRadius
+                        color: rstUnitM.containsMouse ? Theme.primary : Theme.surface_variant
+                        border.width: 1
+                        border.color: Theme.outline_variant
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Restart"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
+                            font.bold: true
+                            color: rstUnitM.containsMouse ? Theme.on_primary : Theme.foreground
+                        }
+                        MouseArea {
+                            id: rstUnitM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellHealth.restartUnit(issueRow.unitName)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     ColumnLayout {

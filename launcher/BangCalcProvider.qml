@@ -245,6 +245,13 @@ Item {
     }
 
     // ---- `>` Shell Command Helper ----
+    function spawnScoped(args) {
+        if (!Array.isArray(args) || args.length === 0) return;
+        const cmd = ["systemd-run", "--user", "--scope", "--slice=app.slice", "--collect", "--"];
+        for (let i = 0; i < args.length; i++) cmd.push(String(args[i]));
+        Quickshell.execDetached(cmd);
+    }
+
     function runItem(q, terminalExecArgsFn) {
         const cmd = String(q || "").slice(1).trim();
         if (cmd.length === 0) return [];
@@ -257,10 +264,10 @@ Item {
             badge: "Command",
             hits: [],
             actions: [
-                { label: "Run", run: () => Quickshell.execDetached(["sh", "-c", cmd]) },
+                { label: "Run", run: () => provider.spawnScoped(["sh", "-c", cmd]) },
                 {
                     label: "Run in Terminal",
-                    run: () => Quickshell.execDetached(terminalExecArgsFn(["sh", "-c", cmd + "; echo; printf 'Press Enter to close…'; read _"]))
+                    run: () => provider.spawnScoped(terminalExecArgsFn(["sh", "-c", cmd + "; echo; printf 'Press Enter to close…'; read _"]))
                 }
             ]
         }];
@@ -441,8 +448,8 @@ Item {
                 badge: "Command",
                 hits: [],
                 actions: [
-                    { label: "Run " + label, confirm: !!bang.confirm, run: () => Quickshell.execDetached(["sh", "-c", script, "_", body]) },
-                    { label: "Run in Terminal", confirm: !!bang.confirm, run: () => Quickshell.execDetached(ctx.terminalExecArgs(["sh", "-c", script + "; echo; printf 'Press Enter to close…'; read _", "_", body])) },
+                    { label: "Run " + label, confirm: !!bang.confirm, run: () => provider.spawnScoped(["sh", "-c", script, "_", body]) },
+                    { label: "Run in Terminal", confirm: !!bang.confirm, run: () => provider.spawnScoped(ctx.terminalExecArgs(["sh", "-c", script + "; echo; printf 'Press Enter to close…'; read _", "_", body])) },
                     { label: "Copy Command", run: () => { Quickshell.execDetached(["wl-copy", shownCmd]); Notify.status("Copied command"); } }
                 ]
             }];
@@ -470,8 +477,8 @@ Item {
                 badge: "Command",
                 hits: [],
                 actions: [
-                    { label: "Run", run: () => Quickshell.execDetached(["sh", "-c", body]) },
-                    { label: "Run in Terminal", run: () => Quickshell.execDetached(ctx.terminalExecArgs(["sh", "-c", body + "; echo; printf 'Press Enter to close…'; read _"])) },
+                    { label: "Run", run: () => provider.spawnScoped(["sh", "-c", body]) },
+                    { label: "Run in Terminal", run: () => provider.spawnScoped(ctx.terminalExecArgs(["sh", "-c", body + "; echo; printf 'Press Enter to close…'; read _"])) },
                     { label: "Copy Command", run: () => { Quickshell.execDetached(["wl-copy", body]); Notify.status("Copied command"); } }
                 ]
             }];

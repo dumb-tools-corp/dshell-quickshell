@@ -19,12 +19,12 @@ Screenshots are under `screenshots/` in the repository root but here is a few:
 ## Architecture
 
 - **Root (`shell.qml`, `Config.qml`, `Theme.qml`, `BarLayoutConfig.js`, `DesktopLayoutConfig.js`, `qmldir`):** Core entry point, persisted configuration, theme tokens, and bar/desktop layout helpers.
-- **Bar & Modules (`bar/Bar.qml`, `modules/`):** Top/bottom panel with configurable left/center/right module zones, hover auto-hide, smart contrast, and lazy-loaded popups.
-- **Popups & Panels (`popups/`, `popups/panels/`):** Reusable domain panels (`WifiPanel`, `BluetoothPanel`, `AudioPanel`, `DisplayPanel`, `BatteryPanel`, and `*SettingsPanel`) shared across bar popups, `SettingsPopup`, and `SettingsCenter`.
-- **Launcher (`launcher/`):** Fast search across apps, open windows, commands, files/content (`dsearch`), `cliphist` clipboard entries, emoji, wallpapers, widgets, calculator/base conversions, and configurable `!` bangs.
-- **Desktop Layer (`widgets/Desktop.qml`, `widgets/`):** Per-monitor widgets with drag/stack support, lock/occlusion pausing, and a right-click context menu.
-- **Overlays (`overlays/`):** `LockScreen`, `SettingsCenter`, `CaptureStudio`, `WindowSwitcher`, `SnapOverlay`, `KeybindsOverlay`, `PowerMenu`, `OsdOverlay`, `PolkitDialog`, and `BluetoothPairingDialog`.
-- **Services & Scripts (`services/`, `scripts/`):** Reactive state singletons (`Audio`, `Battery`, `BatteryMonitor`, `WifiState`, `BluetoothPower`, `Display`, `HyprSettings`, `ShellHealth`, `RuntimeState`, `NotificationDaemon`, etc.) and helper scripts (`hotspot_ctl.sh`, `wifi_qr.py`, `list_wallpapers.py`, `atomic_write.py`, `doc_preview.py`, etc.).
+- **Bar & Modules (`bar/Bar.qml`, `modules/`):** Top/bottom panel with configurable left/center/right module zones, hover auto-hide, dynamic background opacity for readability, right-click clock format cycling, layout switcher (`Dwindle` / `Floating` / `Scrolling`), proactive `ShellHealth` alerts, and lazy-loaded popups.
+- **Popups & Panels (`popups/`, `popups/panels/`):** Reusable domain panels (`WifiPanel` + `WifiWiredCard`/`WifiVpnSection`, `BluetoothPanel`, `AudioPanel`, `DisplayPanel`, `BatteryPanel`, and `GeneralSettingsPanel`) shared across direct bar popups and the keyboard-navigable Control Center (`SettingsPopup` with `1`–`6` quick jumps).
+- **Launcher (`launcher/`):** Fast search across apps (launched in independent `systemd-run` `app.slice` scopes so apps survive shell reloads), open windows, commands, files/content (`dsearch`), `cliphist` clipboard entries, emoji, wallpapers, widgets (`WidgetsView` + `WidgetEditorView` with one-click folder install), calculator/base conversions, and configurable `!` bangs.
+- **Desktop Layer (`widgets/Desktop.qml`, `widgets/builtin/`, `widgets/ExternalWidgetHost.qml`):** 43 SQLite-backed, capability-gated pure-QML built-in desktop widgets + external user widget packages with per-widget permissions, drag/stack support, lock/occlusion pausing, and a right-click context menu.
+- **Overlays (`overlays/`):** `LockScreen` (with `sddm/quickshell-lock` parity), `CaptureStudio`, `WindowSwitcher`, `SnapOverlay`, `KeybindsOverlay`, `PowerMenu`, `OsdOverlay`, `PolkitDialog`, `BluetoothPairingDialog`, and `WidgetPermissionDialog`.
+- **Services & Native Helper (`services/`, `tools/dshell-ctl/`):** Reactive state singletons (`Audio`, `Battery`, `BatteryMonitor`, `WifiState`, `BluetoothPower`, `Display`, `HyprSettings`, `ShellHealth`, `RuntimeState`, `NotificationDaemon`, `WidgetRegistry`, etc.) backed by the single zero-GC C++20 binary **`dshell-ctl`** (atomic writes, hotspot, Wi-Fi QR, wallpaper thumbnails & contrast, battery history, doc preview, portal pickers, BlueZ agent, screensaver/pre-sleep audio guard, and SQLite widget registry).
 
 ## Launcher Modes & IPC
 
@@ -57,34 +57,38 @@ quickshell ipc call popup close
 ## Search (`dsearch`), Wi-Fi Hotspot & Notifications
 
 - **`dsearch`:** Expects `dsearch` on `PATH` for file/content indexing, `dsearch ocr` (printed text and `--math` LaTeX), `dsearch query --image`, optional semantic/CLIP embeddings, and calendar integration.
-- **Concurrent Wi-Fi & Hotspot:** `WifiState` + `WifiPanel` + `scripts/hotspot_ctl.sh` manage Wi-Fi connections, Enterprise EAP, captive portals, QR sharing (`scripts/wifi_qr.py`), and simultaneous AP hotspot sharing via `iw` and `NetworkManager`.
-- **Notifications & Desktop:** `NotificationDaemon` owns `org.freedesktop.Notifications` with toast/sound lockscreen gating; `Desktop.qml` persists widget layout in `settings.json` and widget content in `widget-data.json`.
+- **Concurrent Wi-Fi & Hotspot:** `WifiState` + `WifiPanel` + `dshell-ctl hotspot-ctl` manage Wi-Fi connections, Enterprise EAP, captive portals, QR sharing (`dshell-ctl wifi-qr`), VPN/Tailscale tunnels, and simultaneous AP hotspot sharing via `iw` and `NetworkManager`.
+- **Notifications & Desktop:** `NotificationDaemon` owns `org.freedesktop.Notifications` with app grouping, reload persistence, and toast/sound lockscreen gating; `Desktop.qml` persists widget geometry in `settings.json` and per-widget settings/data in SQLite via `dshell-ctl widget`.
 
-## Installation & Performance Tuning
+## Installation, Verification & Performance Tuning
 
 1. **Install dependencies (Arch Linux):**
    ```fish
-   pacman -S quickshell hyprland networkmanager iw cliphist wl-copy wtype powerprofilesctl libnotify
+   pacman -S quickshell hyprland networkmanager iw cliphist wl-copy wtype powerprofilesctl libnotify sqlite
    ```
-2. **Build `dtheme` helper:**
+2. **Build & install `dshell-ctl` (and optional `dtheme`):**
    ```fish
    make install
-   # Or specify a custom path:
-   make DTHEME_DIR=/path/to/dtheme install
+   # Run full static QML lint, JSON validation & widget registry checks:
+   make check
+   # Sync SDDM lockscreen theme (requires sudo):
+   sudo make install-sddm
    ```
-3. **Recommended service environment (`systemctl --user edit quickshell.service`):**
+3. **Recommended service settings (`~/.config/systemd/user/quickshell.service`):**
    ```ini
    [Service]
+   KillMode=process
    Environment=QSG_RENDER_LOOP=basic
    Environment=MALLOC_ARENA_MAX=2
    Environment=MALLOC_TRIM_THRESHOLD_=65536
    Environment=QT_ACCESSIBILITY=0
    ```
-   Remember to rebuild `quickshell` if your system Qt version advances past the version Quickshell was built against.
+   `KillMode=process` combined with `systemd-run --user --scope` app launches ensures GUI apps opened from the launcher survive `systemctl --user restart quickshell.service`. Remember to rebuild `quickshell` if your system Qt version advances past the version Quickshell was built against.
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Widget Platform](docs/WIDGETS_PLATFORM.md)
 - [Theming](docs/THEMING.md)
 - [Launcher](docs/LAUNCHER.md)
 - [Bangs](docs/BANGS.md)

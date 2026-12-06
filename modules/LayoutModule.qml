@@ -21,11 +21,9 @@ Rectangle {
     property color scrimBorder: "transparent"
 
     readonly property var hyprLayouts: [
-        { id: "dwindle",      label: "Dwindle",   glyph: "󰕰", desc: "Binary split tree" },
-        { id: "master",       label: "Master",    glyph: "󰕴", desc: "Primary pane + stack" },
-        { id: "scrolling",    label: "Scrolling", glyph: "󰌨", desc: "Horizontal columns" },
-        { id: "monocle",      label: "Monocle",   glyph: "󰊓", desc: "Full-area single pane" },
-        { id: "lua:floating", label: "Floating",  glyph: "󰖲", desc: "Free-floating windows" }
+        { id: "dwindle",      label: "Dwindle",   glyph: "󰕰", desc: "Binary split tiling" },
+        { id: "lua:floating", label: "Floating",  glyph: "󰖲", desc: "Free-floating windows" },
+        { id: "scrolling",    label: "Scrolling", glyph: "󰌨", desc: "Horizontal columns" }
     ]
 
     function normalizeLayout(layoutId) {

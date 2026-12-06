@@ -15,7 +15,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
            Core & Domain Singletons (qmldir: root + services/*.qml)
   Config · Theme · Battery · Audio · WifiState · BluetoothPower · Caffeine · Brightness
   NightLight · Display · HyprSettings · Keybinds · CalendarService · Media · ShellHealth
-                   RuntimeState · FocusModes · Notify · ShellState
+             RuntimeState · FocusModes · Notify · ShellState · WidgetRegistry
                                    │
           ┌────────────────────────┼────────────────────────┐
           ▼                        ▼                        ▼
@@ -23,9 +23,9 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
   (modules/*.qml)          (popups/panels/*.qml)     LockScreen · Launcher
   BarIconModule base        BatteryPanel · WifiPanel  NotificationDaemon
   Battery/Network/BT/       BluetoothPanel · AudioPanel  Desktop · CaptureStudio
-  Volume/Caffeine/Clock     DisplayPanel · Settings*  WindowSwitcher · SnapOverlay
+  Volume/Caffeine/Clock     DisplayPanel · General*   WindowSwitcher · SnapOverlay
   Workspaces/Layout/Tray                              PolkitDialog · BluetoothPairingDialog
-                                                      OsdOverlay · PowerMenu · SettingsCenter
+                                                      OsdOverlay · PowerMenu · WidgetPermissionDialog
                                    │
                         ┌──────────┴──────────┐
                         ▼                     ▼
@@ -39,7 +39,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 2. **One Panel, Two Hosts**: Every system submenu (`Battery`, `Wi-Fi`, `Bluetooth`, `Audio`) is authored **once** in `popups/panels/`. Direct bar popups (`BatteryPopup`, `WifiPopup`, `BluetoothPopup`, `VolumePopup`) are thin ~25-line window wrappers (`PopupBase` + `PopupSurface`), and `SettingsPopup` embeds the exact same panel components inline with `showBack: true`.
 3. **Shared UI primitives**: Popups and panels compose `PopupSurface`, `PanelHeader`, `SectionLabel`, `EmptyState`, `Divider`, `ToggleSwitch`, `IconButton`, `QuickTile`, `QsSlider`, `FooterButton`, and `Setting*` rows instead of repeating layout/animation styles.
 4. **Theme-token only**: Components bind exclusively to `Theme.*` and `Config.cornerRadius` — never hardcode palette hex colors.
-5. **Atomic split persistence**: Core shell settings (`settings.json`) and desktop widget user content (`widget-data.json`) are stored separately and written atomically via temp-file + `os.replace` (`scripts/atomic_write.py`), while transient runtime state lives in `RuntimeState`.
+5. **Atomic split persistence**: Core shell settings (`settings.json`) are written atomically via temp-file + `rename` (`dshell-ctl atomic-write`), desktop widget packages/permissions/KV live in SQLite (`~/.local/share/quickshell/widgets.db` via `dshell-ctl widget`), and transient runtime state lives in `RuntimeState`.
 
 ---
 
@@ -53,26 +53,26 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 ├── BarLayoutConfig.js          # Bar zone module catalog, defaults & reorder helpers
 ├── DesktopLayoutConfig.js      # Per-monitor desktop widget layout maps, presets & geometry helpers
 ├── Theme.qml                   # Core live theme palette (palette.json + ~/.config/theme/state/mode)
-├── Makefile                    # Delegates dtheme build/install to DTHEME_DIR (default: ~/Projects/dtheme)
+├── Makefile                    # Builds/installs native dshell-ctl, runs `make check`, syncs SDDM theme, delegates optional dtheme
 ├── settings.json               # Persisted user preferences, bar layout & widget geometry (git-ignored, atomic)
-├── widget-data.json            # Separated desktop widget user content (desktopWidgetData, git-ignored, atomic)
 ├── palette.json                # Generated live theme palette (written by dtheme, git-ignored)
 │
 ├── services/                   # Domain state singletons & background daemons
-│   ├── Battery.qml             # UPower laptop & peripheral batteries, on-demand 24h history, 80% charge limit, powerprofilesctl
+│   ├── Battery.qml             # UPower laptop & peripheral batteries, on-demand 24h history, 80% charge limit, drift detection, powerprofilesctl
 │   ├── BatteryMonitor.qml      # Low/critical battery alerts, auto-sleep, 100% top-up auto-restore
 │   ├── Audio.qml               # PipeWire default sink/source, devices, output/input streams, per-app sink routing & card profiles
-│   ├── WifiState.qml           # NetworkManager Wi-Fi device, sorted networks, Enterprise EAP, captive-portal check, concurrent Wi-Fi + Hotspot
-│   ├── BluetoothPower.qml      # BlueZ adapter, sorted devices, rfkill-safe power toggle, discovery & pairing queue (bluez_agent.py)
+│   ├── WifiState.qml           # NetworkManager Wi-Fi device, sorted networks, Enterprise EAP, captive-portal check, concurrent Wi-Fi + Hotspot, VPN/Tailscale
+│   ├── BluetoothPower.qml      # BlueZ adapter, sorted devices, rfkill-safe power toggle, discovery & pairing queue (`dshell-ctl bluez-agent`)
 │   ├── Caffeine.qml            # $XDG_RUNTIME_DIR/dshell_caffeine_on FileView watcher + caffeine.sh (systemd-inhibit) toggle
 │   ├── Brightness.qml          # Backlight brightnessctl state
 │   ├── NightLight.qml          # hyprsunset colour temperature control
-│   ├── Display.qml             # Hyprland monitor topology, layout presets, 15s auto-revert confirmation, display.cycle IPC, DDC brightness
+│   ├── Display.qml             # Hyprland monitor topology, layout presets, 15s auto-revert confirmation, VRR verification, display.cycle IPC, DDC brightness
 │   ├── HyprSettings.qml        # Live Hyprland config engine (hyprctl --batch), safe overrides & session undo stack
 │   ├── Keybinds.qml            # Categorized Hyprland-Lua keymap parser, conflict detection & custom binds
 │   ├── CalendarService.qml     # Proactive upcoming event reminders & Clock tooltip preview
 │   ├── Media.qml               # Centralized MPRIS active-player discovery, selection & playback state
-│   ├── ShellHealth.qml         # Startup dependency probe & background daemon watchdog
+│   ├── ShellHealth.qml         # Startup dependency probe, zero-fork `/proc/self/status` memory tracker, user systemd service monitor & SDDM drift check
+│   ├── WidgetRegistry.qml      # SQLite-backed registry for 43 built-in + external widget packages, permissions & KV state
 │   ├── RuntimeState.qml        # Persisted runtime state (timers, FocusModes, notifications, snooze state, SWR widget caches)
 │   ├── FocusModes.qml          # Focus mode orchestration, optional Focus widget preset & day/night scheduler
 │   ├── NotificationDaemon.qml  # org.freedesktop.Notifications server (persistenceSupported, resident/transient hints), grouping & history
@@ -123,56 +123,45 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 │   ├── NotificationCard.qml    # Shared notification toast/history card
 │   ├── NotificationToasts.qml  # Floating toast layer (gated on !ShellState.screenLocked)
 │   ├── NotificationCenter.qml  # Slide-over notification history drawer with grouping & keyboard navigation
-│   └── panels/                 # Single-source reusable domain panels (also lazy-loaded by SettingsCenter)
-│       ├── BatteryPanel.qml    # 24h chart (on-demand), hardware & peripheral stats, 80% saver, top-up once, power profiles
-│       ├── WifiPanel.qml       # Connected card, inline QR share, concurrent Hotspot, Enterprise EAP, hidden networks & list
+│   └── panels/                 # Single-source reusable domain panels
+│       ├── BatteryPanel.qml    # 24h chart (on-demand), hardware & peripheral stats, calibration drift indicator, 80% saver, top-up once, power profiles
+│       ├── WifiPanel.qml       # Connected card, inline QR share, concurrent Hotspot, Enterprise EAP, hidden networks & list (+ WifiWiredCard, WifiVpnSection)
 │       ├── BluetoothPanel.qml  # Device list, battery %, connect/disconnect, scan
 │       ├── AudioPanel.qml      # Output/input sliders, over-amplification, sink routing, recording streams & card profiles
-│       ├── DisplayPanel.qml    # Multi-monitor drag canvas, presets, 15s revert banner, scale/mode/rotation & DDC brightness
-│       ├── GeneralSettingsPanel.qml     # Bar behaviour, position, module toggles & hidden tray restore
-│       ├── AppearanceSettingsPanel.qml  # Theme mode, wallpaper presets, slideshow, corners & Night Light
-│       ├── BarDesktopSettingsPanel.qml  # Bar top/bottom position, BarLayoutEditor, desktop widgets, tray & OSD
-│       ├── BarLayoutEditor.qml          # Interactive 3-zone bar module layout editor
-│       ├── HyprlandSettingsPanel.qml    # Live Hyprland gaps, borders, blur, layout & animation tuning
-│       ├── WindowRulesPanel.qml         # Visual per-app Hyprland window rules editor (dshell-windowrules.lua)
-│       ├── InputSettingsPanel.qml       # Keyboard repeat, touchpad gestures & pointer sensitivity
-│       ├── LauncherSearchPanel.qml      # dsearch semantic/index settings with native folder pickers
-│       └── KeybindsPanel.qml            # Interactive Hyprland keybind editor & conflict inspector
+│       ├── DisplayPanel.qml    # Multi-monitor drag canvas, presets, 15s revert banner, VRR verification, scale/mode/rotation & DDC brightness
+│       ├── GeneralSettingsPanel.qml # Bar behaviour, BarLayoutEditor, live ShellHealth diagnostics & hidden tray restore
+│       └── BarLayoutEditor.qml # Interactive 3-zone bar module layout editor
 │
 ├── overlays/                   # Fullscreen & modal overlays
-│   ├── LockScreen.qml          # Two-stage ext-session-lock-v1 + PAM lockscreen with media controls, XKB layout & Caps/Num Lock
-│   ├── OsdOverlay.qml          # Native click-through OSD pill (volume, mic, brightness, power, Night Light, Caps/Num Lock)
+│   ├── LockScreen.qml          # Two-stage ext-session-lock-v1 + PAM lockscreen with custom avatar picker, media controls, XKB layout & Caps/Num Lock
+│   ├── OsdOverlay.qml          # Native click-through OSD pill (volume, mic, brightness, power, Night Light, Caps/Num Lock, layout)
 │   ├── PowerMenu.qml           # Centered keyboard-driven session power menu (Lock, Sleep, Logout, Reboot, Shutdown)
-│   ├── CaptureStudio.qml       # Screenshot (region/window/fullscreen/scroll), MP4 recording & Color Picker (+ Capture* helper windows)
+│   ├── CaptureStudio.qml       # Screenshot (region/window/fullscreen/scroll, Tab mode switch), MP4 recording & Color Picker (+ Capture* helper windows)
 │   ├── WindowSwitcher.qml      # Super+Tab live-thumbnail switcher with type-to-filter, close & Roman WS badges
 │   ├── SnapOverlay.qml         # Windows 11-style floating window snap preview, top snap bar & Snap Assist
 │   ├── KeybindsOverlay.qml     # Searchable Hyprland keybind cheatsheet
-│   ├── SettingsCenter.qml      # Modular lazy-loaded All Settings modal (Hyprland + Shell + 1-click dshell sync)
 │   ├── PolkitDialog.qml        # Native Polkit authentication prompt (multi-identity, lock-gated)
-│   └── BluetoothPairingDialog.qml # Native BlueZ PIN/passkey/confirmation pairing dialog
+│   ├── BluetoothPairingDialog.qml # Native BlueZ PIN/passkey/confirmation pairing dialog
+│   └── WidgetPermissionDialog.qml # Capability approval & audit review modal for external widget packages
 │
-├── launcher/                   # Launcher.qml + BangCalcProvider, ClipboardProvider, DsearchProvider, EmojiSnippetProvider, WallpaperPickerView, WidgetsView, WidgetDataView, PreviewPane, ResultDelegate
-├── widgets/                    # Desktop.qml (per-monitor, lock/occlusion gated) + WidgetFrame, DesktopContextMenu, FolderWidget, WidgetCatalog.js, StocksWidget...
-├── scripts/                    # Shell helpers:
-│   ├── atomic_write.py         # Atomic temp-file + os.replace persistence helper for JSON/Lua configs
-│   ├── hotspot_ctl.sh          # Concurrent Wi-Fi + virtual AP hotspot controller (iw + NetworkManager shared mode)
-│   ├── bluez_agent.py          # D-Bus BlueZ pairing agent backing BluetoothPairingDialog
-│   ├── screensaver_bridge.py   # org.freedesktop.ScreenSaver bridge & pre-sleep audio guard
-│   ├── graceful_sleep.sh       # Clean pre-suspend hook
-│   ├── wifi_qr.py              # Wi-Fi QR code SVG/PNG generator
-│   ├── wallpaper_contrast.py   # Per-monitor bar/folder luminance sampler
-│   ├── battery_history.py      # UPower 24h charge/discharge history builder
-│   ├── battery_limit.sh        # Sysfs charge threshold helper with readback verification
-│   ├── list_wallpapers.py      # Wallpaper scanner & thumbnail precacher
-│   ├── doc_preview.py          # PDF/Office/code preview renderer
-│   ├── dsearch_settings.py     # dsearch TOML settings bridge
-│   ├── annotate_image.py       # CaptureStudio annotation exporter
-│   ├── scroll_capture.py       # Scrolling screenshot stitcher
-│   ├── pick_folder.py          # Native folder picker bridge
-│   ├── clipboard_folders.py    # Desktop folder clipboard helper
-│   └── fetch_stocks.py         # StocksWidget quote fetcher
+├── launcher/                   # Launcher.qml + BangCalcProvider, ClipboardProvider, DsearchProvider, EmojiSnippetProvider, WallpaperPickerView, WidgetsView, WidgetEditorView, WidgetDataView, PreviewPane, ResultDelegate
+├── widgets/                    # Desktop.qml (per-monitor, lock/occlusion gated), ExternalWidgetHost.qml, WidgetFrame.qml, DesktopContextMenu.qml, DesktopMarquee.qml, FolderWidget.qml, WidgetCatalog.js, builtin/<id>/ (43 pure-QML packages)
+├── sddm/quickshell-lock/       # SDDM login theme synced with overlays/LockScreen.qml (`sudo make install-sddm`)
+├── tools/dshell-ctl/           # Unified native C++20 helper binary (replaces all legacy Python/shell scripts):
+│   ├── cmd_core.cpp            # atomic-write, clipboard-folders, battery-limit, graceful-sleep, nightlight, annotate-ops
+│   ├── cmd_system.cpp          # dsearch-settings, fetch-stocks
+│   ├── cmd_battery_history.cpp # UPower 24h charge/discharge history & drift metrics
+│   ├── cmd_hotspot.cpp         # Concurrent Wi-Fi + virtual AP hotspot controller
+│   ├── cmd_wifi_qr.cpp         # Wi-Fi QR SVG/PNG generator
+│   ├── cmd_media.cpp           # list-wallpapers (with thumbnail precaching)
+│   ├── cmd_wallpaper_contrast.cpp # Per-monitor bar/folder luminance & dynamic opacity sampler
+│   ├── cmd_capture.cpp         # annotate-image, scroll-capture stitcher
+│   ├── cmd_doc_preview.cpp     # PDF/Office/code preview renderer
+│   ├── cmd_portal.cpp          # pick-folder, pick-image, set-avatar
+│   ├── cmd_daemons.cpp         # bluez-agent, screensaver-bridge (idle inhibit + pre-sleep audio guard)
+│   └── cmd_widgets.cpp         # SQLite widget package registry, permission enforcement, KV store, sandboxed exec/net
 ├── data/                       # Static bundled data (bangs.json, emoji.json)
-└── docs/                       # Guides (ARCHITECTURE.md, THEMING.md, LAUNCHER.md, BANGS.md, NOTIFICATIONS.md, PERFORMANCE.md)
+└── docs/                       # Guides (ARCHITECTURE.md, WIDGETS_PLATFORM.md, THEMING.md, LAUNCHER.md, BANGS.md, NOTIFICATIONS.md, PERFORMANCE.md)
 ```
 
 ---
@@ -234,8 +223,8 @@ Invoke any handler via `quickshell ipc call <target> <method> [args...]`:
 ### Linting & Verifying Changes
 
 ```sh
-# Static QML check
-/usr/lib/qt6/bin/qmllint ~/.config/quickshell/popups/panels/*.qml ~/.config/quickshell/popups/*Popup.qml
+# Full build, static QML lint, JSON validation, worker checks, SQLite widget audit & SDDM drift check
+make check
 
 # Live IPC smoke tests
 quickshell ipc call popup toggle battery

@@ -65,6 +65,7 @@ Scope {
     property int scrollHeight: 0
     property string scrollWarnMsg: ""
     property bool scrollHudRight: true
+    property bool scrollHudVisible: true
 
     // ---- Screen recording state ----
     property bool recordModalOpen: false
@@ -266,13 +267,10 @@ Scope {
             return;
         }
         if (root.scrollActive) {
-            Notify.status("Finish or cancel scrolling capture first");
+            finishScrollCapture();
             return;
         }
-        if (root.recordActive) {
-            stopRecording();
-            return;
-        }
+        // Pressing Print Screen while recording should allow taking screenshots without stopping recording.
 
         const normalized = (m === "colorpicker" || m === "eyedropper" || m === "picker") ? "color" : m;
         root.captureMode = (normalized === "smart" || normalized === "region" || normalized === "window" || normalized === "scroll" || normalized === "recordRegion" || normalized === "color")
@@ -416,18 +414,34 @@ Scope {
 
         if (monName) root.targetScreen = root.screenByName(monName);
 
-        const x = Math.max(0, Math.round(rx));
-        const y = Math.max(0, Math.round(ry));
-        const w = Math.max(8, Math.round(rw));
-        const h = Math.max(8, Math.round(rh));
+        const rawX = Math.round(rx);
+        const rawY = Math.round(ry);
+        const rawW = Math.round(rw);
+        const rawH = Math.round(rh);
+        const x = Math.max(0, Math.min(Math.round(monW) - 8, rawX));
+        const y = Math.max(0, Math.min(Math.round(monH) - 8, rawY));
+        const w = Math.max(8, Math.min(Math.round(monW) - x, (rawX + rawW) - x));
+        const h = Math.max(8, Math.min(Math.round(monH) - y, (rawY + rawH) - y));
 
         if (root.captureMode === "scroll") {
             root._freezeInUse = false;
             root.overlayOpen = false;
             const gx = Math.round(monX + x);
             const gy = Math.round(monY + y);
-            // Dock scroll HUD on opposite side of selected region so grim never captures the HUD
-            root.scrollHudRight = (x + w * 0.5) < (monW * 0.5);
+            // Only show the floating scroll HUD when it can sit completely outside the captured region;
+            // otherwise rely on the top-bar Scroll pill so grim never captures the HUD inside the frames.
+            const hudFootprint = 260;
+            if (x >= hudFootprint) {
+                root.scrollHudRight = false;
+                root.scrollHudVisible = true;
+            } else if ((x + w) <= (monW - hudFootprint)) {
+                root.scrollHudRight = true;
+                root.scrollHudVisible = true;
+            } else {
+                root.scrollHudRight = true;
+                root.scrollHudVisible = false;
+                Notify.status("Scrolling capture started · Scroll down, then click bar pill or press Print to finish");
+            }
             startScrollCapture(gx + "," + gy + " " + w + "x" + h);
             return;
         }
@@ -708,12 +722,13 @@ Scope {
         interval: 140
         repeat: false
         onTriggered: {
+            if (!root.scrollActive) return;
             scrollProc.command = [
                 root.helperBin, "scroll-capture",
                 "--geometry", geometry,
                 "--out", outPath,
                 "--preview", root.scrollPreviewPath,
-                "--interval", "0.16"
+                "--interval", "0.09"
             ];
             scrollProc.running = true;
         }
@@ -727,11 +742,24 @@ Scope {
 
     function finishScrollCapture() {
         if (!root.scrollActive) return;
+        if (scrollStartTimer.running || !scrollProc.running) {
+            scrollStartTimer.stop();
+            root.scrollActive = false;
+            ShellState.scrollCapturing = false;
+            return;
+        }
         sendScrollCmd("DONE");
     }
 
     function cancelScrollCapture() {
         if (!root.scrollActive) return;
+        if (scrollStartTimer.running || !scrollProc.running) {
+            scrollStartTimer.stop();
+            root.scrollActive = false;
+            ShellState.scrollCapturing = false;
+            Notify.status("Scrolling capture cancelled");
+            return;
+        }
         sendScrollCmd("CANCEL");
     }
 
@@ -853,10 +881,7 @@ Scope {
                     root.convertVideoToGif(recordVerifyProc.savedPath, true);
                     return;
                 }
-                const fpsTxt = recordVerifyProc.fps > 0 ? (" · " + recordVerifyProc.fps + "fps") : "";
-                const fmtTxt = recordVerifyProc.fmt === "mkv" ? "MKV" : "MP4";
-                root.showToast(recordVerifyProc.savedPath, "video",
-                    fmtTxt + fpsTxt + " · " + ShellState.formatMMSS(recordVerifyProc.elapsed) + " · Saved");
+                root.showToast(recordVerifyProc.savedPath, "video", "");
             }
         }
     }
@@ -1031,7 +1056,7 @@ Scope {
     function showToast(path, kind, subtitle) {
         root.toastPath = String(path || "");
         root.toastKind = String(kind || "image");
-        root.toastSubtitle = String(subtitle || "Saved");
+        root.toastSubtitle = (subtitle === undefined || subtitle === null) ? "Saved" : String(subtitle);
         root.toastSeq++;
         root.toastVisible = true;
         toastAutoHide.restart();
@@ -1235,6 +1260,14 @@ Scope {
                     Keys.onPressed: (ev) => {
                         if (ev.key === Qt.Key_Escape) {
                             root.overlayOpen = false;
+                            ev.accepted = true;
+                        } else if (ev.key === Qt.Key_Tab || ev.key === Qt.Key_Backtab) {
+                            const modes = ["smart", "scroll", "color"];
+                            const curMode = (root.captureMode === "region" || root.captureMode === "window")
+                                ? "smart" : root.captureMode;
+                            const idx = modes.indexOf(curMode);
+                            const step = (ev.key === Qt.Key_Backtab || (ev.modifiers & Qt.ShiftModifier)) ? -1 : 1;
+                            root.captureMode = modes[(idx >= 0 ? idx + step + modes.length : 0) % modes.length];
                             ev.accepted = true;
                         } else if ((ev.modifiers & Qt.ControlModifier) && ev.key === Qt.Key_A) {
                             root.commitSelection(0, 0, capWin.width, capWin.height, capWin.monInfo);
@@ -1566,12 +1599,12 @@ Scope {
                             id: hintTxt
                             anchors.centerIn: parent
                             text: root.captureMode === "color"
-                                ? "Color Picker · Click any pixel to sample #HEX / rgb() / oklch() · Esc cancel"
+                                ? "Color Picker · Click any pixel to sample #HEX / rgb() / oklch() · Tab Mode · Esc cancel"
                                 : (root.captureMode === "scroll"
-                                    ? "Scroll mode · Drag or click a scrollable area, scroll slowly downwards, then click Finish"
+                                    ? "Scroll mode · Drag or click a scrollable area, scroll slowly downwards, then Finish · Tab Mode"
                                     : (root.captureMode === "recordRegion"
                                         ? "Drag region or click a window to set recording area · Esc cancel"
-                                        : "Drag for region · Click window · Ctrl+A Fullscreen · S Scroll · R Record · C Color · Esc cancel"))
+                                        : "Drag for region · Click window · Tab Mode · Ctrl+A Fullscreen · R Record · Esc cancel"))
                             color: Theme.on_surface_variant
                             font.family: Theme.fontFamily
                             font.pixelSize: 10
@@ -1627,7 +1660,7 @@ Scope {
     // =========================================================================
     LazyLoader {
         id: scrollHudLoader
-        active: root.scrollActive
+        active: root.scrollActive && root.scrollHudVisible
 
         PanelWindow {
             id: scrollHud
@@ -1839,7 +1872,7 @@ Scope {
                         Layout.fillWidth: true
                         spacing: 6
                         Text {
-                            text: (root.toastKind === "video") ? "󰑋 Recording Saved"
+                            text: (root.toastKind === "video") ? "󰑋 Recording"
                                 : (root.toastKind === "gif" ? "󰵸 GIF Exported"
                                 : (root.toastKind === "scroll" ? "󰹑 Scrolling Capture" : "󰄀 Screenshot Saved"))
                             color: Theme.foreground
@@ -1847,6 +1880,7 @@ Scope {
                             Layout.fillWidth: true
                         }
                         Text {
+                            visible: root.toastSubtitle.length > 0
                             text: root.toastSubtitle
                             color: Theme.on_surface_variant
                             font.family: Theme.fontFamily; font.pixelSize: 10
