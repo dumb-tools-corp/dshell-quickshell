@@ -332,95 +332,60 @@ ColumnLayout {
             }
         }
 
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 4
 
-            RowLayout {
+            Text {
                 Layout.fillWidth: true
-                Text {
-                    Layout.fillWidth: true
-                    text: "Bar opacity"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.foreground
-                }
-                Text {
-                    text: {
-                        const pct = Math.round(Config.barOpacity * 100);
-                        if (pct <= 0) return "Transparent";
-                        if (pct >= 100) return "Solid";
-                        return pct + "%";
-                    }
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                    font.bold: true
-                    color: Theme.primary
-                }
+                text: "Bar opacity"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.foreground
             }
 
-            // Sleek full-width inline opacity slider (updates live at 60fps; persists on release)
-            Item {
-                id: opTrack
-                Layout.fillWidth: true
-                implicitHeight: 22
-                Accessible.role: Accessible.Slider
-                Accessible.name: "Bar background opacity, " + Math.round(Config.barOpacity * 100) + "%"
-
-                readonly property real norm: Math.max(0, Math.min(1, Config.barOpacity))
-
-                function applyRatio(r, commit) {
-                    const snapped = Math.round(Math.max(0.0, Math.min(1.0, r)) * 100) / 100;
-                    const wantTrans = snapped < 0.99;
-                    if (commit) {
-                        Config.set("barOpacity", snapped);
-                        if (Config.barTransparent !== wantTrans) Config.set("barTransparent", wantTrans);
-                    } else {
-                        Config.barOpacity = snapped;
-                        if (Config.barTransparent !== wantTrans) Config.barTransparent = wantTrans;
-                    }
-                }
-
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width
-                    height: 6
+            Repeater {
+                model: [
+                    { val: 0.0,  min: -1.0,  max: 0.175, label: "0%" },
+                    { val: 0.35, min: 0.175, max: 0.525, label: "35%" },
+                    { val: 0.7,  min: 0.525, max: 0.85,  label: "70%" },
+                    { val: 1.0,  min: 0.85,  max: 2.0,   label: "100%" }
+                ]
+                delegate: Rectangle {
+                    id: opPill
+                    required property var modelData
+                    readonly property bool sel: Config.barOpacity >= modelData.min && Config.barOpacity < modelData.max
+                    implicitWidth: Math.max(38, opLbl.implicitWidth + 10)
+                    implicitHeight: 24
                     radius: Config.cornerRadius
-                    color: Theme.surface_variant
+                    color: sel ? Theme.primary : (opM.containsMouse ? Theme.surface_variant : Theme.surface)
                     border.width: 1
-                    border.color: Theme.outline_variant
+                    border.color: sel ? Theme.primary : Theme.outline_variant
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Bar opacity " + opPill.modelData.label
 
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: Math.round(parent.width * opTrack.norm)
-                        radius: Config.cornerRadius
-                        color: Theme.primary
+                    Text {
+                        id: opLbl
+                        anchors.centerIn: parent
+                        text: opPill.modelData.label
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                        font.bold: opPill.sel
+                        color: opPill.sel ? Theme.on_primary : Theme.foreground
                     }
-                }
 
-                Rectangle {
-                    width: 12
-                    height: 16
-                    radius: Config.cornerRadius
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: Math.round((opTrack.width - width) * opTrack.norm)
-                    color: opMouse.pressed ? Theme.primary : Theme.foreground
-                    border.width: 1
-                    border.color: Theme.primary
-                }
-
-                MouseArea {
-                    id: opMouse
-                    anchors.fill: parent
-                    preventStealing: true
-                    cursorShape: Qt.PointingHandCursor
-                    onPressed: (m) => opTrack.applyRatio(opTrack.width > 0 ? (m.x / opTrack.width) : 0, false)
-                    onPositionChanged: (m) => {
-                        if (pressed) opTrack.applyRatio(opTrack.width > 0 ? (m.x / opTrack.width) : 0, false);
+                    MouseArea {
+                        id: opM
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const v = opPill.modelData.val;
+                            const wantTrans = v < 0.99;
+                            Config.set("barOpacity", v);
+                            if (Config.barTransparent !== wantTrans) Config.set("barTransparent", wantTrans);
+                        }
                     }
-                    onReleased: (m) => opTrack.applyRatio(opTrack.width > 0 ? (m.x / opTrack.width) : 0, true)
                 }
             }
         }
