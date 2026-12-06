@@ -21,18 +21,18 @@ Rectangle {
     property color scrimBorder: "transparent"
 
     readonly property var hyprLayouts: [
-        { id: "lua:floating", label: "Floating",  glyph: "󰖲", desc: "Free-floating windows" },
+        { id: "dwindle",      label: "Dwindle",   glyph: "󰕰", desc: "Binary split tiling" },
         { id: "scrolling",    label: "Scrolling", glyph: "󰌨", desc: "Horizontal columns" },
-        { id: "dwindle",      label: "Dwindle",   glyph: "󰕰", desc: "Binary split tiling" }
+        { id: "lua:floating", label: "Floating",  glyph: "󰖲", desc: "Free-floating windows" }
     ]
 
     function normalizeLayout(layoutId) {
-        const clean = String(layoutId || "lua:floating").trim().toLowerCase().replace(/[^a-z0-9_:-]/g, "");
+        const clean = String(layoutId || "dwindle").trim().toLowerCase().replace(/[^a-z0-9_:-]/g, "");
         if (clean === "floating" || clean === "lua:floating") return "lua:floating";
-        return clean || "lua:floating";
+        return clean || "dwindle";
     }
 
-    property string currentLayout: normalizeLayout(ShellState.activeLayout || "lua:floating")
+    property string currentLayout: normalizeLayout(ShellState.activeLayout || "dwindle")
     property bool menuOpen: false
     property bool _menuClosing: false
     property bool _menuShown: false
@@ -79,7 +79,7 @@ Rectangle {
     }
 
     readonly property var currentLayoutMeta: {
-        const k = root.normalizeLayout(root.currentLayout || "lua:floating");
+        const k = root.normalizeLayout(root.currentLayout || "dwindle");
         for (let i = 0; i < hyprLayouts.length; i++) {
             if (hyprLayouts[i].id === k) return hyprLayouts[i];
         }
@@ -107,7 +107,7 @@ Rectangle {
 
     function cycleLayout(step) {
         const list = root.hyprLayouts;
-        const cur = root.normalizeLayout(root.currentLayout || "lua:floating");
+        const cur = root.normalizeLayout(root.currentLayout || "dwindle");
         let idx = 0;
         for (let i = 0; i < list.length; i++) {
             if (list[i].id === cur) { idx = i; break; }
@@ -187,8 +187,8 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: root.currentLayoutMeta.glyph
-            color: root.currentLayout === "lua:floating" ? root.mutedColor : Theme.primary
-            opacity: root.currentLayout === "lua:floating" ? 0.85 : 1.0
+            color: root.currentLayout === "dwindle" ? root.mutedColor : Theme.primary
+            opacity: root.currentLayout === "dwindle" ? 0.85 : 1.0
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall + 1
             style: Text.Normal

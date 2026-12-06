@@ -36,7 +36,7 @@ Singleton {
     property int gapsIn: 5
     property int gapsOut: 11
     property int borderSize: 1
-    property string layout: "lua:floating"
+    property string layout: "dwindle"
     property int rounding: 0
     property real activeOpacity: 0.98
     property real inactiveOpacity: 0.93
