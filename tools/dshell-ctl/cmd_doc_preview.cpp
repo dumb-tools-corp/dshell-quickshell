@@ -71,12 +71,24 @@ bool is_known_text_ext(std::string_view ext) {
 }
 
 fs::path thumb_cache_dir() {
-    std::string base = get_env_str("XDG_RUNTIME_DIR");
-    fs::path d = base.empty()
-        ? fs::path("/tmp/qs-thumbs-" + std::to_string(::getuid()))
-        : (fs::path(base) / "qs-thumbs");
+    fs::path d = fs::path(user_runtime_dir()) / "qs-thumbs";
     std::error_code ec;
     fs::create_directories(d, ec);
+    (void)::chmod(d.c_str(), 0700);
+    // Bounded LRU eviction so RAM-backed XDG_RUNTIME_DIR cannot grow unbounded
+    std::vector<std::pair<fs::file_time_type, fs::path>> files;
+    for (const auto& ent : fs::directory_iterator(d, ec)) {
+        if (ent.is_regular_file(ec)) {
+            files.emplace_back(ent.last_write_time(ec), ent.path());
+        }
+    }
+    if (files.size() > 64) {
+        std::sort(files.begin(), files.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        size_t to_remove = files.size() - 48;
+        for (size_t i = 0; i < to_remove; ++i) {
+            fs::remove(files[i].second, ec);
+        }
+    }
     return d;
 }
 
@@ -400,8 +412,8 @@ std::string read_zip_member(const std::string& zip_path, const std::string& memb
     if (!command_exists("unzip")) return "";
     std::string out;
     int rc = 0;
-    if (!run_capture_timeout({"unzip", "-p", "--", zip_path, member}, 3000, out, rc) || rc != 0) return "";
-    if (out.size() > 16u * 1024u * 1024u) return "";
+    if (!run_capture_timeout({"unzip", "-p", "--", zip_path, member}, 3000, out, rc, false, 4u * 1024u * 1024u) || rc != 0) return "";
+    if (out.size() >= 4u * 1024u * 1024u) return "";
     return out;
 }
 
@@ -515,9 +527,8 @@ void extract_office_preview(const std::string& path, std::string_view ext, const
             if (n.rfind("ppt/slides/slide", 0) == 0 && n.size() > 20 &&
                 n.compare(n.size() - 4, 4, ".xml") == 0) {
                 std::string num_s = n.substr(16, n.size() - 20);
-                bool all_d = !num_s.empty();
-                for (char c : num_s) if (!std::isdigit(static_cast<unsigned char>(c))) all_d = false;
-                if (all_d) slides.emplace_back(std::stoi(num_s), n);
+                int slide_num = 0;
+                if (parse_int_safe(num_s, slide_num)) slides.emplace_back(slide_num, n);
             }
         }
         std::sort(slides.begin(), slides.end());

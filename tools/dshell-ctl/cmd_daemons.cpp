@@ -5,13 +5,18 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <chrono>
+#include <climits>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <dirent.h>
 #include <fcntl.h>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <poll.h>
@@ -40,6 +45,47 @@ constexpr const char* kBluezService = "org.bluez";
 constexpr const char* kBluezAgentPath = "/org/dshell/BluetoothAgent";
 constexpr const char* kBluezCapability = "KeyboardDisplay";
 constexpr int kBluezRequestTimeoutSec = 60;
+constexpr uint64_t kBluezCallTimeoutUsec = 3000000ULL;
+
+int call_dbus_timeout(
+    const SdBusApi& api,
+    sd_bus* bus,
+    const char* dest,
+    const char* path,
+    const char* iface,
+    const char* member,
+    uint64_t timeout_usec,
+    sd_bus_error* err,
+    sd_bus_message** reply,
+    const std::function<bool(sd_bus_message*)>& append_args = {}
+) {
+    if (!bus) return -1;
+    sd_bus_message* msg = nullptr;
+    int r = api.message_new_method_call(bus, &msg, dest, path, iface, member);
+    if (r < 0 || !msg) return r < 0 ? r : -1;
+    if (append_args && !append_args(msg)) {
+        api.message_unref(msg);
+        return -1;
+    }
+    r = api.call(bus, msg, timeout_usec, err, reply);
+    api.message_unref(msg);
+    return r;
+}
+
+int merge_sdbus_timeout_ms(const SdBusApi& api, sd_bus* bus, int cur_ms) {
+    if (!bus) return cur_ms;
+    uint64_t timeout_us = UINT64_MAX;
+    if (api.get_timeout(bus, &timeout_us) < 0 || timeout_us == UINT64_MAX) return cur_ms;
+    struct timespec ts {};
+    if (::clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return cur_ms;
+    uint64_t now_us = static_cast<uint64_t>(ts.tv_sec) * 1000000ULL + static_cast<uint64_t>(ts.tv_nsec) / 1000ULL;
+    int rem_ms = 0;
+    if (timeout_us > now_us) {
+        uint64_t diff_ms = (timeout_us - now_us + 999ULL) / 1000ULL;
+        rem_ms = (diff_ms > static_cast<uint64_t>(INT_MAX)) ? INT_MAX : static_cast<int>(diff_ms);
+    }
+    return (cur_ms < 0) ? rem_ms : std::min(cur_ms, rem_ms);
+}
 
 void emit_agent_json(const std::string& json) {
     std::cout << json << "\n" << std::flush;
@@ -73,9 +119,10 @@ std::pair<std::string, std::string> resolve_device_info(const SdBusApi& api, sd_
 
     sd_bus_error err{};
     sd_bus_message* reply = nullptr;
-    int r = api.call_method(
-        bus, kBluezService, device_path.c_str(), kDbusPropsInterface, "GetAll",
-        &err, &reply, "s", kBluezDeviceInterface
+    int r = call_dbus_timeout(
+        api, bus, kBluezService, device_path.c_str(), kDbusPropsInterface, "GetAll",
+        kBluezCallTimeoutUsec, &err, &reply,
+        [&](sd_bus_message* m) { return api.message_append_basic(m, 's', kBluezDeviceInterface) >= 0; }
     );
     if (r >= 0 && reply) {
         if (api.message_enter_container(reply, 'a', "{sv}") > 0) {
@@ -203,7 +250,10 @@ struct BluezAgentCtx {
             if (!accept && !dev_path.empty()) {
                 sd_bus_error err{};
                 sd_bus_message* reply = nullptr;
-                api->call_method(bus, kBluezService, dev_path.c_str(), kBluezDeviceInterface, "CancelPairing", &err, &reply, "");
+                call_dbus_timeout(
+                    *api, bus, kBluezService, dev_path.c_str(), kBluezDeviceInterface, "CancelPairing",
+                    kBluezCallTimeoutUsec, &err, &reply
+                );
                 if (reply) api->message_unref(reply);
                 api->error_free(&err);
             }
@@ -436,7 +486,11 @@ int on_bluez_agent_method(sd_bus_message* m, void* userdata, sd_bus_error* /*ret
 
 constexpr const char* kSsBusName = "org.freedesktop.ScreenSaver";
 constexpr const char* kSsIfaceName = "org.freedesktop.ScreenSaver";
-constexpr const char* kCaffeineFlag = "/tmp/caffeine_on";
+constexpr uint64_t kSdBusNameAllowReplacement = 1ULL << 1;
+constexpr uint64_t kPreSleepDbusTimeoutUsec = 500000ULL;
+constexpr uint64_t kLogindCallTimeoutUsec = 1000000ULL;
+constexpr int kPreSleepCmdTimeoutMs = 800;
+constexpr int kPreSleepBudgetMs = 2500;
 
 struct InhibitEntry {
     std::string sender;
@@ -444,51 +498,180 @@ struct InhibitEntry {
     std::string reason;
 };
 
+bool dbus_name_has_owner(const SdBusApi& api, sd_bus* session_bus, const char* bus_name) {
+    sd_bus_error err{};
+    sd_bus_message* reply = nullptr;
+    int r = call_dbus_timeout(
+        api, session_bus,
+        "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+        kPreSleepDbusTimeoutUsec, &err, &reply,
+        [&](sd_bus_message* m) {
+            return api.message_append_basic(m, 's', bus_name) >= 0;
+        }
+    );
+    bool owned = false;
+    if (r >= 0 && reply) {
+        int val = 0;
+        if (api.message_read_basic(reply, 'b', &val) >= 0) {
+            owned = (val != 0);
+        }
+    }
+    if (reply) api.message_unref(reply);
+    api.error_free(&err);
+    return owned;
+}
+
+bool is_process_running(std::string_view comm_name) {
+    DIR* dir = ::opendir("/proc");
+    if (!dir) return false;
+    bool found = false;
+    struct dirent* ent = nullptr;
+    while ((ent = ::readdir(dir)) != nullptr) {
+        if (!ent->d_name[0] || !std::isdigit(static_cast<unsigned char>(ent->d_name[0]))) continue;
+        std::string comm_path = std::string("/proc/") + ent->d_name + "/comm";
+        bool ok = false;
+        std::string comm = read_file_trimmed(comm_path, &ok);
+        if (ok && comm == comm_name) {
+            found = true;
+            break;
+        }
+    }
+    ::closedir(dir);
+    return found;
+}
+
+int acquire_logind_inhibit(
+    const SdBusApi& api,
+    sd_bus* system_bus,
+    const char* what,
+    const char* who,
+    const char* why,
+    const char* mode
+) {
+    if (!system_bus) return -1;
+    sd_bus_error err{};
+    sd_bus_message* reply = nullptr;
+    int r = call_dbus_timeout(
+        api, system_bus,
+        "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "Inhibit",
+        kLogindCallTimeoutUsec, &err, &reply,
+        [&](sd_bus_message* m) {
+            return api.message_append_basic(m, 's', what) >= 0 &&
+                   api.message_append_basic(m, 's', who) >= 0 &&
+                   api.message_append_basic(m, 's', why) >= 0 &&
+                   api.message_append_basic(m, 's', mode) >= 0;
+        }
+    );
+    int out_fd = -1;
+    if (r >= 0 && reply) {
+        int fd = -1;
+        if (api.message_read_basic(reply, 'h', &fd) >= 0 && fd >= 0) {
+            out_fd = ::fcntl(fd, F_DUPFD_CLOEXEC, 0);
+        }
+    }
+    if (reply) api.message_unref(reply);
+    api.error_free(&err);
+    return out_fd;
+}
+
+std::string resolve_logind_session_path(const SdBusApi& api, sd_bus* system_bus) {
+    if (!system_bus) return "";
+    std::string session_id = trim(get_env_str("XDG_SESSION_ID"));
+    if (!session_id.empty()) {
+        sd_bus_error err{};
+        sd_bus_message* reply = nullptr;
+        int r = call_dbus_timeout(
+            api, system_bus,
+            "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "GetSession",
+            kLogindCallTimeoutUsec, &err, &reply,
+            [&](sd_bus_message* m) {
+                return api.message_append_basic(m, 's', session_id.c_str()) >= 0;
+            }
+        );
+        std::string path;
+        if (r >= 0 && reply) {
+            const char* p = nullptr;
+            if (api.message_read_basic(reply, 'o', &p) >= 0 && p) path = p;
+        }
+        if (reply) api.message_unref(reply);
+        api.error_free(&err);
+        if (!path.empty()) return path;
+    }
+
+    sd_bus_error err{};
+    sd_bus_message* reply = nullptr;
+    uint32_t pid = static_cast<uint32_t>(::getpid());
+    int r = call_dbus_timeout(
+        api, system_bus,
+        "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "GetSessionByPID",
+        kLogindCallTimeoutUsec, &err, &reply,
+        [&](sd_bus_message* m) {
+            return api.message_append_basic(m, 'u', &pid) >= 0;
+        }
+    );
+    std::string path;
+    if (r >= 0 && reply) {
+        const char* p = nullptr;
+        if (api.message_read_basic(reply, 'o', &p) >= 0 && p) path = p;
+    }
+    if (reply) api.message_unref(reply);
+    api.error_free(&err);
+    return path;
+}
+
 struct ScreenSaverCtx {
     const SdBusApi* api = nullptr;
     sd_bus* session_bus = nullptr;
+    sd_bus* system_bus = nullptr;
     fs::path inhibit_state_file;
     uint32_t next_cookie = 1;
     std::map<uint32_t, InhibitEntry> inhibits;
-    bool inhibited = false;
+    int idle_lock_fd = -1;
     bool active = false;
     std::chrono::steady_clock::time_point active_since;
 
-    void stop_hypridle() {
-        run_sync({"systemctl", "--user", "stop", "hypridle.service"}, true);
+    void acquire_idle_lock(const std::string& reason) {
+        if (!api || !system_bus || idle_lock_fd >= 0) return;
+        const char* why = reason.empty() ? "Application idle inhibit active" : reason.c_str();
+        idle_lock_fd = acquire_logind_inhibit(*api, system_bus, "idle", "dshell-screensaver", why, "block");
     }
 
-    void start_hypridle() {
-        std::error_code ec;
-        if (fs::exists(kCaffeineFlag, ec)) return;
-        run_sync({"systemctl", "--user", "start", "hypridle.service"}, true);
+    void release_idle_lock() {
+        if (idle_lock_fd >= 0) {
+            ::close(idle_lock_fd);
+            idle_lock_fd = -1;
+        }
     }
 
     void sync_inhibit_state() {
         std::error_code ec;
         if (!inhibits.empty()) {
             std::string lines;
+            std::string summary;
+            int count = 0;
             for (const auto& kv : inhibits) {
-                lines += kv.second.app + ": " + kv.second.reason + "\n";
+                std::string entry = kv.second.app + ": " + kv.second.reason;
+                lines += entry + "\n";
+                if (count < 3) {
+                    if (!summary.empty()) summary += "; ";
+                    summary += entry;
+                }
+                ++count;
             }
             atomic_write_bytes(inhibit_state_file, lines, false, 0644);
-            if (!inhibited) {
-                inhibited = true;
-                stop_hypridle();
-            }
+            acquire_idle_lock(summary);
         } else {
             fs::remove(inhibit_state_file, ec);
-            if (inhibited) {
-                inhibited = false;
-                start_hypridle();
-            }
+            release_idle_lock();
         }
     }
 
     void do_lock() {
         active = true;
         active_since = std::chrono::steady_clock::now();
-        run_sync({"loginctl", "lock-session"}, true);
+        std::string out;
+        int rc = 0;
+        run_capture_timeout({"loginctl", "lock-session"}, 1000, out, rc);
     }
 
     void cleanup() {
@@ -496,6 +679,23 @@ struct ScreenSaverCtx {
         sync_inhibit_state();
     }
 };
+
+int on_session_lock_signal(sd_bus_message* /*m*/, void* userdata, sd_bus_error* /*ret_error*/) {
+    auto* ctx = static_cast<ScreenSaverCtx*>(userdata);
+    if (ctx && !ctx->active) {
+        ctx->active = true;
+        ctx->active_since = std::chrono::steady_clock::now();
+    }
+    return 0;
+}
+
+int on_session_unlock_signal(sd_bus_message* /*m*/, void* userdata, sd_bus_error* /*ret_error*/) {
+    auto* ctx = static_cast<ScreenSaverCtx*>(userdata);
+    if (ctx) {
+        ctx->active = false;
+    }
+    return 0;
+}
 
 int on_screensaver_method(sd_bus_message* m, void* userdata, sd_bus_error* /*ret_error*/) {
     auto* ctx = static_cast<ScreenSaverCtx*>(userdata);
@@ -532,8 +732,14 @@ int on_screensaver_method(sd_bus_message* m, void* userdata, sd_bus_error* /*ret
     if (meth == "UnInhibit") {
         uint32_t cookie = 0;
         if (api.message_read_basic(m, 'u', &cookie) < 0) return 0;
-        if (ctx->inhibits.erase(cookie) > 0) {
-            ctx->sync_inhibit_state();
+        const char* sender_raw = api.message_get_sender(m);
+        std::string_view sender = sender_raw ? std::string_view(sender_raw) : std::string_view();
+        auto it = ctx->inhibits.find(cookie);
+        if (it != ctx->inhibits.end()) {
+            if (it->second.sender.empty() || sender.empty() || it->second.sender == sender) {
+                ctx->inhibits.erase(it);
+                ctx->sync_inhibit_state();
+            }
         }
         api.reply_method_return(m, "");
         return 1;
@@ -630,12 +836,27 @@ int on_name_owner_changed(sd_bus_message* m, void* userdata, sd_bus_error* /*ret
     return 0;
 }
 
-void pause_all_mpris(const SdBusApi& api, sd_bus* session_bus) {
+void pause_all_mpris(
+    const SdBusApi& api,
+    sd_bus* session_bus,
+    std::chrono::steady_clock::time_point deadline
+) {
+    auto rem_usec = [&]() -> uint64_t {
+        auto now = std::chrono::steady_clock::now();
+        if (now >= deadline) return 0;
+        auto us = std::chrono::duration_cast<std::chrono::microseconds>(deadline - now).count();
+        return us > 0 ? std::min<uint64_t>(kPreSleepDbusTimeoutUsec, static_cast<uint64_t>(us)) : 0;
+    };
+
+    uint64_t list_timeout = rem_usec();
+    if (list_timeout == 0) return;
+
     sd_bus_error err{};
     sd_bus_message* reply = nullptr;
-    if (api.call_method(
-            session_bus, "org.freedesktop.DBus", "/org/freedesktop/DBus",
-            "org.freedesktop.DBus", "ListNames", &err, &reply, "") < 0 || !reply) {
+    if (call_dbus_timeout(
+            api, session_bus,
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames",
+            list_timeout, &err, &reply) < 0 || !reply) {
         api.error_free(&err);
         return;
     }
@@ -654,27 +875,49 @@ void pause_all_mpris(const SdBusApi& api, sd_bus* session_bus) {
     api.error_free(&err);
 
     for (const auto& dest : players) {
+        uint64_t call_timeout = rem_usec();
+        if (call_timeout < 50000ULL) break;
         sd_bus_error perr{};
         sd_bus_message* preply = nullptr;
-        api.call_method(
-            session_bus, dest.c_str(), "/org/mpris/MediaPlayer2",
-            "org.mpris.MediaPlayer2.Player", "Pause", &perr, &preply, ""
+        call_dbus_timeout(
+            api, session_bus,
+            dest.c_str(), "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "Pause",
+            call_timeout, &perr, &preply
         );
         if (preply) api.message_unref(preply);
         api.error_free(&perr);
     }
 }
 
-std::vector<std::string> suspend_all_sinks(bool suspend) {
+std::vector<std::string> suspend_all_sinks(
+    bool suspend,
+    bool has_deadline = false,
+    std::chrono::steady_clock::time_point deadline = {}
+) {
     std::vector<std::string> touched;
+    auto next_timeout_ms = [&]() -> int {
+        if (!has_deadline) return kPreSleepCmdTimeoutMs;
+        auto now = std::chrono::steady_clock::now();
+        if (now >= deadline) return 0;
+        auto rem = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
+        if (rem <= 100) return 0;
+        return static_cast<int>(std::min<long long>(kPreSleepCmdTimeoutMs, rem));
+    };
+
+    int list_timeout = next_timeout_ms();
+    if (list_timeout <= 0) return touched;
+
     std::string out;
     int rc = 0;
-    if (!run_capture_timeout({"pactl", "list", "short", "sinks"}, 3000, out, rc) || rc != 0) {
+    if (!run_capture_timeout({"pactl", "list", "short", "sinks"}, list_timeout, out, rc) || rc != 0) {
         return touched;
     }
     const char* flag = suspend ? "1" : "0";
     size_t pos = 0;
     while (pos < out.size()) {
+        int cmd_timeout = next_timeout_ms();
+        if (cmd_timeout <= 0) break;
+
         size_t nl = out.find('\n', pos);
         std::string_view ln = (nl == std::string_view::npos)
             ? std::string_view(out).substr(pos)
@@ -686,7 +929,9 @@ std::vector<std::string> suspend_all_sinks(bool suspend) {
         size_t ws = t.find_first_of(" \t");
         std::string sink_id = (ws == std::string::npos) ? t : t.substr(0, ws);
         if (!sink_id.empty()) {
-            run_sync({"pactl", "suspend-sink", sink_id, flag}, true);
+            std::string sink_out;
+            int sink_rc = 0;
+            run_capture_timeout({"pactl", "suspend-sink", sink_id, flag}, cmd_timeout, sink_out, sink_rc);
             touched.push_back(std::move(sink_id));
         }
     }
@@ -703,23 +948,11 @@ struct SleepAudioGuardCtx {
     std::chrono::steady_clock::time_point resume_at;
 
     void acquire_delay_lock() {
-        if (!system_bus || lock_fd >= 0) return;
-        sd_bus_error err{};
-        sd_bus_message* reply = nullptr;
-        int r = api->call_method(
-            system_bus, "org.freedesktop.login1", "/org/freedesktop/login1",
-            "org.freedesktop.login1.Manager", "Inhibit",
-            &err, &reply, "ssss",
+        if (!api || !system_bus || lock_fd >= 0) return;
+        lock_fd = acquire_logind_inhibit(
+            *api, system_bus,
             "sleep", "dshell-screensaver", "Pause media and drain audio sinks before suspend", "delay"
         );
-        if (r >= 0 && reply) {
-            int fd = -1;
-            if (api->message_read_basic(reply, 'h', &fd) >= 0 && fd >= 0) {
-                lock_fd = ::dup(fd);
-            }
-        }
-        if (reply) api->message_unref(reply);
-        api->error_free(&err);
     }
 
     void release_delay_lock() {
@@ -735,7 +968,9 @@ struct SleepAudioGuardCtx {
         pending_resume = false;
         if (!suspended_sinks.empty()) {
             for (const auto& id : suspended_sinks) {
-                run_sync({"pactl", "suspend-sink", id, "0"}, true);
+                std::string sink_out;
+                int sink_rc = 0;
+                run_capture_timeout({"pactl", "suspend-sink", id, "0"}, kPreSleepCmdTimeoutMs, sink_out, sink_rc);
             }
             suspended_sinks.clear();
         } else {
@@ -753,9 +988,16 @@ int on_prepare_for_sleep(sd_bus_message* m, void* userdata, sd_bus_error* /*ret_
 
     if (going) {
         guard->pending_resume = false;
-        pause_all_mpris(*guard->api, guard->session_bus);
-        guard->suspended_sinks = suspend_all_sinks(true);
-        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kPreSleepBudgetMs);
+        pause_all_mpris(*guard->api, guard->session_bus, deadline);
+        guard->suspended_sinks = suspend_all_sinks(true, true, deadline);
+        auto now = std::chrono::steady_clock::now();
+        if (!guard->suspended_sinks.empty() && now < deadline) {
+            auto rem = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
+            if (rem > 50) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(std::min<long long>(150, rem)));
+            }
+        }
         guard->release_delay_lock();
     } else {
         guard->pending_resume = true;
@@ -793,9 +1035,13 @@ int cmd_bluez_agent(int /*argc*/, char** /*argv*/) {
     {
         sd_bus_error err{};
         sd_bus_message* reply = nullptr;
-        int r = api.call_method(
-            bus, kBluezService, "/org/bluez", kBluezAgentManagerInterface, "RegisterAgent",
-            &err, &reply, "os", kBluezAgentPath, kBluezCapability
+        int r = call_dbus_timeout(
+            api, bus, kBluezService, "/org/bluez", kBluezAgentManagerInterface, "RegisterAgent",
+            kBluezCallTimeoutUsec, &err, &reply,
+            [&](sd_bus_message* m) {
+                return api.message_append_basic(m, 'o', kBluezAgentPath) >= 0 &&
+                       api.message_append_basic(m, 's', kBluezCapability) >= 0;
+            }
         );
         if (reply) api.message_unref(reply);
         if (r < 0) {
@@ -812,9 +1058,10 @@ int cmd_bluez_agent(int /*argc*/, char** /*argv*/) {
     {
         sd_bus_error err{};
         sd_bus_message* reply = nullptr;
-        int r = api.call_method(
-            bus, kBluezService, "/org/bluez", kBluezAgentManagerInterface, "RequestDefaultAgent",
-            &err, &reply, "o", kBluezAgentPath
+        int r = call_dbus_timeout(
+            api, bus, kBluezService, "/org/bluez", kBluezAgentManagerInterface, "RequestDefaultAgent",
+            kBluezCallTimeoutUsec, &err, &reply,
+            [&](sd_bus_message* m) { return api.message_append_basic(m, 'o', kBluezAgentPath) >= 0; }
         );
         if (reply) api.message_unref(reply);
         if (r < 0) {
@@ -841,17 +1088,35 @@ int cmd_bluez_agent(int /*argc*/, char** /*argv*/) {
         int bus_events = api.get_events(bus);
         if (bus_fd < 0) break;
 
+        int poll_ms = merge_sdbus_timeout_ms(api, bus, -1);
+        if (!ctx.pending.empty()) {
+            auto now = std::chrono::steady_clock::now();
+            for (const auto& kv : ctx.pending) {
+                int rem = 0;
+                if (kv.second.deadline > now) {
+                    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(kv.second.deadline - now).count();
+                    rem = static_cast<int>(std::min<long long>(ms + 1, INT_MAX));
+                }
+                poll_ms = (poll_ms < 0) ? rem : std::min(poll_ms, rem);
+            }
+        }
+
         struct pollfd pfds[2]{};
         pfds[0].fd = bus_fd;
         pfds[0].events = static_cast<short>(bus_events);
         pfds[1].fd = STDIN_FILENO;
         pfds[1].events = POLLIN;
 
-        int pr = ::poll(pfds, 2, 250);
+        int pr = ::poll(pfds, 2, poll_ms);
         if (pr > 0 && (pfds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
             char tmp[4096];
             ssize_t n = ::read(STDIN_FILENO, tmp, sizeof(tmp));
-            if (n <= 0) {
+            if (n < 0) {
+                if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) continue;
+                g_daemon_stop = 1;
+                break;
+            }
+            if (n == 0) {
                 g_daemon_stop = 1;
                 break;
             }
@@ -875,9 +1140,10 @@ int cmd_bluez_agent(int /*argc*/, char** /*argv*/) {
     {
         sd_bus_error err{};
         sd_bus_message* reply = nullptr;
-        api.call_method(
-            bus, kBluezService, "/org/bluez", kBluezAgentManagerInterface, "UnregisterAgent",
-            &err, &reply, "o", kBluezAgentPath
+        call_dbus_timeout(
+            api, bus, kBluezService, "/org/bluez", kBluezAgentManagerInterface, "UnregisterAgent",
+            kBluezCallTimeoutUsec, &err, &reply,
+            [&](sd_bus_message* m) { return api.message_append_basic(m, 'o', kBluezAgentPath) >= 0; }
         );
         if (reply) api.message_unref(reply);
         api.error_free(&err);
@@ -900,32 +1166,9 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
         return 1;
     }
 
-    bool owns_screensaver = (api.request_name(session_bus, kSsBusName, 0) >= 0);
-    if (!owns_screensaver) {
-        std::cerr << "screensaver_bridge: org.freedesktop.ScreenSaver already owned; running pre-sleep audio guard only\n";
-    }
-
-    std::string runtime = get_env_str("XDG_RUNTIME_DIR");
-    if (runtime.empty()) runtime = "/run/user/" + std::to_string(::getuid());
-
-    ScreenSaverCtx ss_ctx;
-    ss_ctx.api = &api;
-    ss_ctx.session_bus = session_bus;
-    ss_ctx.inhibit_state_file = fs::path(runtime) / "dshell_screensaver_inhibit";
-
-    sd_bus_slot* slot1 = nullptr;
-    sd_bus_slot* slot2 = nullptr;
-    sd_bus_slot* noc_slot = nullptr;
-
-    if (owns_screensaver) {
-        api.add_object(session_bus, &slot1, "/org/freedesktop/ScreenSaver", on_screensaver_method, &ss_ctx);
-        api.add_object(session_bus, &slot2, "/ScreenSaver", on_screensaver_method, &ss_ctx);
-        api.match_signal(
-            session_bus, &noc_slot,
-            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged",
-            on_name_owner_changed, &ss_ctx
-        );
-    }
+    g_daemon_stop = 0;
+    std::signal(SIGTERM, on_daemon_signal);
+    std::signal(SIGINT, on_daemon_signal);
 
     sd_bus* system_bus = nullptr;
     sd_bus_slot* sleep_slot = nullptr;
@@ -943,9 +1186,82 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
         guard.acquire_delay_lock();
     }
 
-    g_daemon_stop = 0;
-    std::signal(SIGTERM, on_daemon_signal);
-    std::signal(SIGINT, on_daemon_signal);
+    // If hypridle is starting in parallel, give it a brief window to claim
+    // org.freedesktop.ScreenSaver natively so it doesn't log a D-Bus conflict.
+    if (!dbus_name_has_owner(api, session_bus, kSsBusName) && is_process_running("hypridle")) {
+        for (int i = 0; i < 10 && !g_daemon_stop; ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            if (dbus_name_has_owner(api, session_bus, kSsBusName)) break;
+        }
+    }
+
+    std::string runtime = user_runtime_dir();
+
+    ScreenSaverCtx ss_ctx;
+    ss_ctx.api = &api;
+    ss_ctx.session_bus = session_bus;
+    ss_ctx.system_bus = system_bus;
+    ss_ctx.inhibit_state_file = fs::path(runtime) / "dshell_screensaver_inhibit";
+
+    bool owns_screensaver = (api.request_name(session_bus, kSsBusName, kSdBusNameAllowReplacement) >= 0);
+    if (!owns_screensaver) {
+        std::error_code ec;
+        fs::remove(ss_ctx.inhibit_state_file, ec);
+        std::cerr << "screensaver_bridge: org.freedesktop.ScreenSaver already owned; running pre-sleep audio guard only\n";
+    }
+
+    sd_bus_slot* slot1 = nullptr;
+    sd_bus_slot* slot2 = nullptr;
+    sd_bus_slot* noc_slot = nullptr;
+    sd_bus_slot* lost_slot = nullptr;
+    sd_bus_slot* lock_slot = nullptr;
+    sd_bus_slot* unlock_slot = nullptr;
+
+    struct NameLostCtx {
+        ScreenSaverCtx* ss = nullptr;
+        bool* owns = nullptr;
+    } lost_ctx{&ss_ctx, &owns_screensaver};
+
+    auto on_name_lost = +[](sd_bus_message* m, void* userdata, sd_bus_error* /*ret_error*/) -> int {
+        auto* lc = static_cast<NameLostCtx*>(userdata);
+        if (!lc || !lc->ss || !lc->ss->api) return 0;
+        const char* lost_name = nullptr;
+        if (lc->ss->api->message_read_basic(m, 's', &lost_name) >= 0 && lost_name &&
+            std::string_view(lost_name) == kSsBusName) {
+            if (lc->owns) *lc->owns = false;
+            lc->ss->cleanup();
+        }
+        return 0;
+    };
+
+    if (owns_screensaver) {
+        api.add_object(session_bus, &slot1, "/org/freedesktop/ScreenSaver", on_screensaver_method, &ss_ctx);
+        api.add_object(session_bus, &slot2, "/ScreenSaver", on_screensaver_method, &ss_ctx);
+        api.match_signal(
+            session_bus, &noc_slot,
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+            on_name_owner_changed, &ss_ctx
+        );
+        api.match_signal(
+            session_bus, &lost_slot,
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameLost",
+            on_name_lost, &lost_ctx
+        );
+        if (system_bus) {
+            std::string sess_path = resolve_logind_session_path(api, system_bus);
+            const char* sp = sess_path.empty() ? nullptr : sess_path.c_str();
+            api.match_signal(
+                system_bus, &lock_slot,
+                "org.freedesktop.login1", sp, "org.freedesktop.login1.Session", "Lock",
+                on_session_lock_signal, &ss_ctx
+            );
+            api.match_signal(
+                system_bus, &unlock_slot,
+                "org.freedesktop.login1", sp, "org.freedesktop.login1.Session", "Unlock",
+                on_session_unlock_signal, &ss_ctx
+            );
+        }
+    }
 
     while (!g_daemon_stop) {
         while (api.process(session_bus, nullptr) > 0) {}
@@ -954,6 +1270,18 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
         }
         guard.check_resume_timer();
         if (g_daemon_stop) break;
+
+        int poll_ms = merge_sdbus_timeout_ms(api, session_bus, -1);
+        poll_ms = merge_sdbus_timeout_ms(api, system_bus, poll_ms);
+        if (guard.pending_resume) {
+            auto now = std::chrono::steady_clock::now();
+            int rem = 0;
+            if (guard.resume_at > now) {
+                auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(guard.resume_at - now).count();
+                rem = static_cast<int>(std::min<long long>(ms + 1, INT_MAX));
+            }
+            poll_ms = (poll_ms < 0) ? rem : std::min(poll_ms, rem);
+        }
 
         struct pollfd pfds[2]{};
         nfds_t nfds = 0;
@@ -972,14 +1300,17 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
             }
         }
         if (nfds == 0) break;
-        ::poll(pfds, nfds, 100);
+        ::poll(pfds, nfds, poll_ms);
     }
 
     ss_ctx.cleanup();
     guard.release_delay_lock();
 
+    if (unlock_slot) api.slot_unref(unlock_slot);
+    if (lock_slot) api.slot_unref(lock_slot);
     if (sleep_slot) api.slot_unref(sleep_slot);
     if (system_bus) api.flush_close_unref(system_bus);
+    if (lost_slot) api.slot_unref(lost_slot);
     if (noc_slot) api.slot_unref(noc_slot);
     if (slot2) api.slot_unref(slot2);
     if (slot1) api.slot_unref(slot1);
@@ -994,6 +1325,286 @@ int cmd_nm_monitor(int /*argc*/, char** /*argv*/) {
     if (::getppid() != orig_ppid) return 0;
     ::execlp("nmcli", "nmcli", "monitor", static_cast<char*>(nullptr));
     return 127;
+}
+
+namespace {
+std::string generate_uuid_v4() {
+    uint8_t b[16]{};
+    int fd = ::open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    if (fd >= 0) {
+        ssize_t got = 0;
+        while (got < 16) {
+            ssize_t n = ::read(fd, b + got, static_cast<size_t>(16 - got));
+            if (n <= 0) break;
+            got += n;
+        }
+        ::close(fd);
+    }
+    b[6] = static_cast<uint8_t>((b[6] & 0x0F) | 0x40);
+    b[8] = static_cast<uint8_t>((b[8] & 0x3F) | 0x80);
+    char buf[40];
+    std::snprintf(buf, sizeof(buf),
+        "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+        b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+        b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
+    return std::string(buf);
+}
+
+bool append_sv_str(const SdBusApi& api, sd_bus_message* m, const char* key, const std::string& val) {
+    const char* v = val.c_str();
+    return api.message_open_container(m, 'e', "sv") >= 0 &&
+           api.message_append_basic(m, 's', key) >= 0 &&
+           api.message_open_container(m, 'v', "s") >= 0 &&
+           api.message_append_basic(m, 's', v) >= 0 &&
+           api.message_close_container(m) >= 0 &&
+           api.message_close_container(m) >= 0;
+}
+
+bool append_sv_bool(const SdBusApi& api, sd_bus_message* m, const char* key, bool val) {
+    int b = val ? 1 : 0;
+    return api.message_open_container(m, 'e', "sv") >= 0 &&
+           api.message_append_basic(m, 's', key) >= 0 &&
+           api.message_open_container(m, 'v', "b") >= 0 &&
+           api.message_append_basic(m, 'b', &b) >= 0 &&
+           api.message_close_container(m) >= 0 &&
+           api.message_close_container(m) >= 0;
+}
+
+bool append_sv_bytes(const SdBusApi& api, sd_bus_message* m, const char* key, const std::string& bytes) {
+    if (api.message_open_container(m, 'e', "sv") < 0 ||
+        api.message_append_basic(m, 's', key) < 0 ||
+        api.message_open_container(m, 'v', "ay") < 0 ||
+        api.message_open_container(m, 'a', "y") < 0) return false;
+    for (unsigned char c : bytes) {
+        if (api.message_append_basic(m, 'y', &c) < 0) return false;
+    }
+    return api.message_close_container(m) >= 0 &&
+           api.message_close_container(m) >= 0 &&
+           api.message_close_container(m) >= 0;
+}
+
+bool append_sv_str_array(const SdBusApi& api, sd_bus_message* m, const char* key, const std::vector<std::string>& vals) {
+    if (api.message_open_container(m, 'e', "sv") < 0 ||
+        api.message_append_basic(m, 's', key) < 0 ||
+        api.message_open_container(m, 'v', "as") < 0 ||
+        api.message_open_container(m, 'a', "s") < 0) return false;
+    for (const auto& s : vals) {
+        const char* cs = s.c_str();
+        if (api.message_append_basic(m, 's', cs) < 0) return false;
+    }
+    return api.message_close_container(m) >= 0 &&
+           api.message_close_container(m) >= 0 &&
+           api.message_close_container(m) >= 0;
+}
+} // namespace
+
+// nm-connect: reads Wi-Fi credentials strictly from environment (never argv/disk),
+// creates a NetworkManager connection over system D-Bus, activates by UUID, and cleans up on failure.
+int cmd_nm_connect(int /*argc*/, char** /*argv*/) {
+    std::string ssid = trim(get_env_str("NM_SSID"));
+    std::string pw = get_env_str("NM_PASS");
+    std::string sec = to_lower(trim(get_env_str("NM_SEC", "wpa-psk")));
+    std::string ident = trim(get_env_str("NM_IDENT"));
+    std::string anon = trim(get_env_str("NM_ANON_IDENT"));
+    std::string eap = to_lower(trim(get_env_str("NM_EAP", "peap")));
+    if (eap != "peap" && eap != "ttls" && eap != "pwd") eap = "peap";
+    bool hidden = (get_env_str("NM_HIDDEN", "0") == "1");
+    std::string ifname = trim(get_env_str("NM_IFNAME"));
+
+    if (ssid.empty()) {
+        std::cerr << "Missing SSID\n";
+        return 1;
+    }
+    if (ifname.empty()) {
+        std::string dev_out;
+        int drc = 0;
+        if (run_capture_timeout({"nmcli", "-t", "-f", "DEVICE,TYPE", "dev"}, 5000, dev_out, drc) && drc == 0) {
+            size_t pos = 0;
+            while (pos < dev_out.size()) {
+                size_t nl = dev_out.find('\n', pos);
+                std::string_view ln = (nl == std::string::npos)
+                    ? std::string_view(dev_out).substr(pos)
+                    : std::string_view(dev_out).substr(pos, nl - pos);
+                size_t colon = ln.find(':');
+                if (colon != std::string_view::npos) {
+                    std::string dev = trim(ln.substr(0, colon));
+                    std::string typ = trim(ln.substr(colon + 1));
+                    if (typ == "wifi" && !dev.empty() && dev != "ap0") {
+                        ifname = dev;
+                        break;
+                    }
+                }
+                if (nl == std::string::npos) break;
+                pos = nl + 1;
+            }
+        }
+    }
+    if (ifname.empty()) {
+        std::cerr << "No Wi-Fi interface found\n";
+        return 1;
+    }
+
+    const auto& api = SdBusApi::instance();
+    if (!api.ok) {
+        std::cerr << "libsystemd D-Bus library not available\n";
+        return 1;
+    }
+    sd_bus* bus = nullptr;
+    if (api.open_system(&bus) < 0 || !bus) {
+        std::cerr << "Failed to connect to system D-Bus\n";
+        return 1;
+    }
+
+    std::string con_uuid = generate_uuid_v4();
+    sd_bus_message* msg = nullptr;
+    if (api.message_new_method_call(
+            bus, &msg,
+            "org.freedesktop.NetworkManager",
+            "/org/freedesktop/NetworkManager/Settings",
+            "org.freedesktop.NetworkManager.Settings",
+            "AddConnection") < 0 || !msg) {
+        api.flush_close_unref(bus);
+        std::cerr << "Failed to build AddConnection message\n";
+        return 1;
+    }
+
+    bool built = (api.message_open_container(msg, 'a', "{sa{sv}}") >= 0);
+
+    // connection section
+    built = built &&
+        api.message_open_container(msg, 'e', "sa{sv}") >= 0 &&
+        api.message_append_basic(msg, 's', "connection") >= 0 &&
+        api.message_open_container(msg, 'a', "{sv}") >= 0 &&
+        append_sv_str(api, msg, "id", ssid) &&
+        append_sv_str(api, msg, "uuid", con_uuid) &&
+        append_sv_str(api, msg, "type", "802-11-wireless") &&
+        append_sv_str(api, msg, "interface-name", ifname) &&
+        api.message_close_container(msg) >= 0 &&
+        api.message_close_container(msg) >= 0;
+
+    // 802-11-wireless section
+    built = built &&
+        api.message_open_container(msg, 'e', "sa{sv}") >= 0 &&
+        api.message_append_basic(msg, 's', "802-11-wireless") >= 0 &&
+        api.message_open_container(msg, 'a', "{sv}") >= 0 &&
+        append_sv_bytes(api, msg, "ssid", ssid) &&
+        append_sv_str(api, msg, "mode", "infrastructure") &&
+        (!hidden || append_sv_bool(api, msg, "hidden", true)) &&
+        api.message_close_container(msg) >= 0 &&
+        api.message_close_container(msg) >= 0;
+
+    // ipv4 & ipv6 sections
+    built = built &&
+        api.message_open_container(msg, 'e', "sa{sv}") >= 0 &&
+        api.message_append_basic(msg, 's', "ipv4") >= 0 &&
+        api.message_open_container(msg, 'a', "{sv}") >= 0 &&
+        append_sv_str(api, msg, "method", "auto") &&
+        api.message_close_container(msg) >= 0 &&
+        api.message_close_container(msg) >= 0 &&
+        api.message_open_container(msg, 'e', "sa{sv}") >= 0 &&
+        api.message_append_basic(msg, 's', "ipv6") >= 0 &&
+        api.message_open_container(msg, 'a', "{sv}") >= 0 &&
+        append_sv_str(api, msg, "method", "auto") &&
+        api.message_close_container(msg) >= 0 &&
+        api.message_close_container(msg) >= 0;
+
+    if (sec == "wpa-psk") {
+        built = built &&
+            api.message_open_container(msg, 'e', "sa{sv}") >= 0 &&
+            api.message_append_basic(msg, 's', "802-11-wireless-security") >= 0 &&
+            api.message_open_container(msg, 'a', "{sv}") >= 0 &&
+            append_sv_str(api, msg, "key-mgmt", "wpa-psk") &&
+            append_sv_str(api, msg, "psk", pw) &&
+            api.message_close_container(msg) >= 0 &&
+            api.message_close_container(msg) >= 0;
+    } else if (sec == "wpa-eap") {
+        built = built &&
+            api.message_open_container(msg, 'e', "sa{sv}") >= 0 &&
+            api.message_append_basic(msg, 's', "802-11-wireless-security") >= 0 &&
+            api.message_open_container(msg, 'a', "{sv}") >= 0 &&
+            append_sv_str(api, msg, "key-mgmt", "wpa-eap") &&
+            api.message_close_container(msg) >= 0 &&
+            api.message_close_container(msg) >= 0 &&
+            api.message_open_container(msg, 'e', "sa{sv}") >= 0 &&
+            api.message_append_basic(msg, 's', "802-1x") >= 0 &&
+            api.message_open_container(msg, 'a', "{sv}") >= 0 &&
+            append_sv_str_array(api, msg, "eap", {eap}) &&
+            append_sv_str(api, msg, "identity", ident) &&
+            append_sv_str(api, msg, "password", pw) &&
+            (eap != "peap" || append_sv_str(api, msg, "phase2-auth", "mschapv2")) &&
+            (eap != "ttls" || append_sv_str(api, msg, "phase2-auth", "pap")) &&
+            (anon.empty() || eap == "pwd" || append_sv_str(api, msg, "anonymous-identity", anon)) &&
+            api.message_close_container(msg) >= 0 &&
+            api.message_close_container(msg) >= 0;
+    }
+
+    built = built && (api.message_close_container(msg) >= 0);
+
+    std::string conn_path;
+    if (built) {
+        sd_bus_error err{};
+        sd_bus_message* reply = nullptr;
+        int r = api.call(bus, msg, 10000000ULL, &err, &reply);
+        if (r < 0 || !reply) {
+            std::cerr << "Failed to create profile: " << (err.message ? err.message : "D-Bus error") << "\n";
+            if (reply) api.message_unref(reply);
+            api.error_free(&err);
+            api.message_unref(msg);
+            api.flush_close_unref(bus);
+            return 1;
+        }
+        const char* cp = nullptr;
+        if (api.message_read_basic(reply, 'o', &cp) >= 0 && cp) conn_path = cp;
+        api.message_unref(reply);
+        api.error_free(&err);
+    }
+    api.message_unref(msg);
+    if (!built || conn_path.empty()) {
+        api.flush_close_unref(bus);
+        std::cerr << "Failed to create NetworkManager profile\n";
+        return 1;
+    }
+
+    auto cleanup_profile = [&]() {
+        bool deleted = false;
+        sd_bus_error derr{};
+        sd_bus_message* dreply = nullptr;
+        if (call_dbus_timeout(
+                api, bus,
+                "org.freedesktop.NetworkManager", conn_path.c_str(),
+                "org.freedesktop.NetworkManager.Settings.Connection", "Delete",
+                5000000ULL, &derr, &dreply) >= 0) {
+            deleted = true;
+        }
+        if (dreply) api.message_unref(dreply);
+        api.error_free(&derr);
+        if (!deleted) {
+            std::string tmp;
+            int trc = 0;
+            run_capture_timeout({"nmcli", "connection", "delete", "uuid", con_uuid}, 5000, tmp, trc, true);
+        }
+    };
+
+    std::string up_out;
+    int up_rc = 0;
+    if (!run_capture_timeout({"nmcli", "connection", "up", "uuid", con_uuid}, 35000, up_out, up_rc, true)) {
+        cleanup_profile();
+        api.flush_close_unref(bus);
+        std::cerr << "Connection timed out\n";
+        return 1;
+    }
+    if (up_rc != 0) {
+        cleanup_profile();
+        api.flush_close_unref(bus);
+        std::string first = trim(up_out);
+        size_t nl = first.find('\n');
+        if (nl != std::string::npos) first = trim(first.substr(0, nl));
+        std::cerr << (first.empty() ? "Connection failed" : first) << "\n";
+        return 1;
+    }
+
+    api.flush_close_unref(bus);
+    return 0;
 }
 
 } // namespace dshell

@@ -10,9 +10,11 @@ namespace dshell {
 namespace fs = std::filesystem;
 
 std::string get_env_str(const char* name, const std::string& fallback = "");
+std::string user_runtime_dir();
 std::string expand_home(const std::string& path);
 std::string trim(std::string_view sv);
 std::string to_lower(std::string s);
+bool parse_int_safe(std::string_view sv, int& out);
 std::string json_escape(std::string_view s);
 std::string url_encode(std::string_view s);
 std::string url_decode(std::string_view s);
@@ -21,8 +23,6 @@ bool write_all(int fd, const char* data, size_t len);
 bool atomic_write_bytes(const fs::path& target, const std::string& payload, bool has_explicit_mode = false, unsigned int mode = 0644);
 bool command_exists(const std::string& bin);
 int run_sync(const std::vector<std::string>& argv, bool silence_output = false);
-bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, std::string& out_stdout, int& exit_code, bool merge_stderr = false);
-std::string resolve_scripts_dir();
-int exec_bridge(const std::string& interp, const std::string& script_name, int argc, char** argv);
+bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, std::string& out_stdout, int& exit_code, bool merge_stderr = false, size_t max_bytes = 16u * 1024u * 1024u);
 
 } // namespace dshell

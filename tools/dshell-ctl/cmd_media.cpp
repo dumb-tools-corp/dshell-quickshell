@@ -11,6 +11,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unistd.h>
 #include <sys/stat.h>
 #include <thread>
 #include <vector>
@@ -52,10 +53,11 @@ struct WallItem {
 };
 
 bool generate_thumb(const std::string& src, const std::string& dst, const std::string& tool) {
-    std::string tmp = dst + ".tmp.jpg";
+    std::string tmp = dst + ".tmp." + std::to_string(::getpid()) + ".jpg";
+    std::string out;
     int rc = 1;
     if (tool == "magick" || tool == "convert") {
-        rc = run_sync({
+        if (!run_capture_timeout({
             tool, src + "[0]",
             "-auto-orient",
             "-thumbnail", "320x180^",
@@ -64,16 +66,16 @@ bool generate_thumb(const std::string& src, const std::string& dst, const std::s
             "-strip",
             "-quality", "82",
             "JPG:" + tmp
-        }, true);
+        }, 15000, out, rc, true)) rc = 1;
     } else if (tool == "ffmpeg") {
-        rc = run_sync({
+        if (!run_capture_timeout({
             "ffmpeg", "-y", "-v", "error",
             "-i", src,
             "-frames:v", "1",
             "-vf", "scale=320:180:force_original_aspect_ratio=increase,crop=320:180",
             "-q:v", "4",
             tmp
-        }, true);
+        }, 15000, out, rc, true)) rc = 1;
     }
     std::error_code ec;
     if (rc == 0 && fs::is_regular_file(tmp, ec) && fs::file_size(tmp, ec) > 0) {

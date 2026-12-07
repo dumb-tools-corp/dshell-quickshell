@@ -748,23 +748,44 @@ bool register_package(SqliteDb& db, const fs::path& dir_in, WidgetRecord& out_re
         return false;
     }
 
-    // Read QML files for SHA-256 hashing & static audit
+    // Read all package QML/JS/script files for deterministic SHA-256 hashing & QML static audit
     std::string entry_src;
     if (!read_file_raw(entry_abs, entry_src)) {
         err = "Failed to read entry QML: " + entry_abs.string();
         return false;
     }
-    std::vector<std::string> qml_sources = {entry_src};
+    std::vector<fs::path> pkg_files;
+    {
+        std::error_code ec;
+        for (const auto& ent : fs::recursive_directory_iterator(pkg_dir, ec)) {
+            if (ec) break;
+            if (!ent.is_regular_file(ec)) continue;
+            std::string ext = to_lower(ent.path().extension().string());
+            if (ext == ".qml" || ext == ".js" || ext == ".mjs" || ext == ".sh") {
+                pkg_files.push_back(ent.path());
+            }
+        }
+        if (!setup_abs.empty() && std::find(pkg_files.begin(), pkg_files.end(), setup_abs) == pkg_files.end()) {
+            pkg_files.push_back(setup_abs);
+        }
+        std::sort(pkg_files.begin(), pkg_files.end());
+    }
+    std::vector<std::string> qml_sources;
     Sha256 qml_hasher;
-    qml_hasher.update(entry_src);
-    if (!settings_abs.empty()) {
-        std::string set_src;
-        if (read_file_raw(settings_abs, set_src)) {
-            qml_sources.push_back(set_src);
-            qml_hasher.update("\n--SETTINGS--\n");
-            qml_hasher.update(set_src);
+    for (const auto& fpath : pkg_files) {
+        std::string content;
+        if (!read_file_raw(fpath, content)) continue;
+        std::error_code rec;
+        fs::path rel = fs::relative(fpath, pkg_dir, rec);
+        std::string rel_str = rec ? fpath.filename().string() : rel.generic_string();
+        qml_hasher.update("\n--FILE:" + rel_str + "--\n");
+        qml_hasher.update(content);
+        std::string ext = to_lower(fpath.extension().string());
+        if (ext == ".qml" || ext == ".js" || ext == ".mjs") {
+            qml_sources.push_back(std::move(content));
         }
     }
+    if (qml_sources.empty()) qml_sources.push_back(entry_src);
     std::string manifest_hash = sha256_str(manifest_raw);
     std::string qml_hash = qml_hasher.hex_digest();
     std::vector<std::string> audit_flags = audit_qml_sources(qml_sources);
@@ -2045,7 +2066,7 @@ bool extract_http_host(const std::string& url, std::string& out_host) {
 }
 
 bool host_matches_scope(const std::string& host, const std::vector<std::string>& scopes) {
-    if (scopes.empty()) return true;
+    if (scopes.empty()) return false;
     for (const auto& raw_s : scopes) {
         std::string s = to_lower(trim(raw_s));
         if (s.empty()) continue;
@@ -2148,7 +2169,8 @@ int sub_net(int argc, char** argv) {
     static constexpr const char* kMarker = "\n__DSHELL_HTTP_STATUS__:";
     int sec = std::max(1, (timeout_ms + 999) / 1000);
     std::vector<std::string> cmd = {
-        "curl", "-sS", "-L",
+        "curl", "-sS",
+        "--max-redirs", "0",
         "--proto", "=http,https",
         "--max-time", std::to_string(sec),
         "--max-filesize", "2097152",
@@ -2168,7 +2190,7 @@ int sub_net(int argc, char** argv) {
 
     std::string out;
     int rc = 0;
-    if (!run_capture_timeout(cmd, timeout_ms + 2000, out, rc, false)) {
+    if (!run_capture_timeout(cmd, timeout_ms + 2000, out, rc, false, 2u * 1024u * 1024u)) {
         std::cout << "{\"ok\":false,\"error\":\"Network request timed out\"}\n";
         return 1;
     }
@@ -2277,7 +2299,8 @@ int sub_exec(int argc, char** argv) {
         cmd.push_back("/usr/bin/sh");
         cmd.push_back(script_abs.string());
     } else {
-        cmd = {"/usr/bin/sh", script_abs.string()};
+        std::cout << "{\"ok\":false,\"denied\":true,\"sandboxed\":false,\"error\":\"bubblewrap (bwrap) is required for sandboxed widget exec\"}\n";
+        return 1;
     }
     for (int i = 2; i < argc; ++i) {
         cmd.push_back(argv[i]);
@@ -2285,7 +2308,7 @@ int sub_exec(int argc, char** argv) {
 
     std::string out;
     int rc = 0;
-    if (!run_capture_timeout(cmd, 15000, out, rc, true)) {
+    if (!run_capture_timeout(cmd, 15000, out, rc, true, 512u * 1024u)) {
         std::cout << "{\"ok\":false,\"sandboxed\":" << (sandboxed ? "true" : "false")
                   << ",\"error\":\"Helper script timed out\"}\n";
         return 1;

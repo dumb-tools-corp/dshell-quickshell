@@ -1,5 +1,6 @@
 #include "commands.hpp"
 #include "common.hpp"
+#include "json_mini.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -150,33 +151,50 @@ void print_dsearch_effective() {
         std::cout << "{\"error\":\"dsearch config show failed\"}\n";
         return;
     }
-    auto extract_bool = [&](const std::string& k, bool def) -> bool {
-        std::regex re("\"" + k + "\"\\s*:\\s*(true|false)");
-        std::smatch m;
-        return std::regex_search(out, m, re) ? (m[1] == "true") : def;
+    JsonVal root;
+    if (!parse_json(out, root) || !root.is_object()) {
+        std::cout << "{\"error\":\"dsearch config show returned invalid JSON\"}\n";
+        return;
+    }
+    const JsonVal* settings = root.get("settings");
+    const JsonVal* search = (settings && settings->is_object()) ? settings->get("search") : nullptr;
+    const JsonVal* indexing = (settings && settings->is_object()) ? settings->get("indexing") : nullptr;
+    const JsonVal* images = (indexing && indexing->is_object()) ? indexing->get("images") : nullptr;
+    const JsonVal* pdf = (indexing && indexing->is_object()) ? indexing->get("pdf") : nullptr;
+    const JsonVal* resources = (settings && settings->is_object()) ? settings->get("resources") : nullptr;
+
+    auto obj_bool = [](const JsonVal* o, const char* k, bool def) -> bool {
+        return (o && o->is_object()) ? o->get_bool(k, def) : def;
     };
-    auto extract_int = [&](const std::string& k, int def) -> int {
-        std::regex re("\"" + k + "\"\\s*:\\s*(-?\\d+)");
-        std::smatch m;
-        return std::regex_search(out, m, re) ? std::atoi(m[1].str().c_str()) : def;
+    auto obj_int = [](const JsonVal* o, const char* k, int def) -> int {
+        return (o && o->is_object()) ? static_cast<int>(o->get_number(k, def)) : def;
     };
+
     std::string excl_arr = "[]";
-    {
-        std::regex re("\"excluded_extensions\"\\s*:\\s*(\\[[^\\]]*\\])");
-        std::smatch m;
-        if (std::regex_search(out, m, re)) excl_arr = m[1].str();
+    if (search && search->is_object()) {
+        if (const JsonVal* ex = search->get("excluded_extensions"); ex && ex->is_array()) {
+            excl_arr = "[";
+            bool first = true;
+            for (const auto& item : ex->arr) {
+                if (!item.is_string()) continue;
+                if (!first) excl_arr += ",";
+                first = false;
+                excl_arr += "\"" + json_escape(item.str) + "\"";
+            }
+            excl_arr += "]";
+        }
     }
 
     std::cout << "{"
-              << "\"include_hidden\":" << (extract_bool("include_hidden", false) ? "true" : "false") << ","
-              << "\"default_limit\":" << extract_int("default_limit", 20) << ","
-              << "\"scan_max_depth\":" << extract_int("scan_max_depth", 6) << ","
+              << "\"include_hidden\":" << (obj_bool(search, "include_hidden", false) ? "true" : "false") << ","
+              << "\"default_limit\":" << obj_int(search, "default_limit", 20) << ","
+              << "\"scan_max_depth\":" << obj_int(search, "scan_max_depth", 6) << ","
               << "\"excluded_extensions\":" << excl_arr << ","
-              << "\"embeddings_enabled\":" << (extract_bool("embeddings_enabled", false) ? "true" : "false") << ","
-              << "\"images_ocr\":" << (extract_bool("ocr", true) ? "true" : "false") << ","
-              << "\"images_captions\":" << (extract_bool("captions", false) ? "true" : "false") << ","
-              << "\"pdf_enabled\":" << (extract_bool("enabled", true) ? "true" : "false") << ","
-              << "\"pause_on_battery\":" << (extract_bool("pause_on_battery", true) ? "true" : "false")
+              << "\"embeddings_enabled\":" << (obj_bool(indexing, "embeddings_enabled", false) ? "true" : "false") << ","
+              << "\"images_ocr\":" << (obj_bool(images, "ocr", true) ? "true" : "false") << ","
+              << "\"images_captions\":" << (obj_bool(images, "captions", false) ? "true" : "false") << ","
+              << "\"pdf_enabled\":" << (obj_bool(pdf, "enabled", true) ? "true" : "false") << ","
+              << "\"pause_on_battery\":" << (obj_bool(resources, "pause_on_battery", true) ? "true" : "false")
               << "}\n";
 }
 
@@ -222,7 +240,9 @@ int cmd_dsearch_settings(int argc, char** argv) {
             return 0;
         }
 
-        int rc = run_sync({"dsearch", "config", "set", dotted, val}, true);
+        std::string set_out;
+        int rc = -1;
+        if (!run_capture_timeout({"dsearch", "config", "set", dotted, val}, 10000, set_out, rc, true)) rc = 1;
         if (rc != 0) {
             size_t dot = dotted.rfind('.');
             if (dot != std::string::npos) {

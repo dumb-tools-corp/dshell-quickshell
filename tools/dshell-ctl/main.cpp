@@ -22,6 +22,8 @@ int main(int argc, char** argv) {
     if (sub == "graceful-sleep")     return cmd_graceful_sleep(sub_argc, sub_argv);
     if (sub == "nightlight")         return cmd_nightlight(sub_argc, sub_argv);
     if (sub == "annotate-ops")       return cmd_annotate_ops(sub_argc, sub_argv);
+    if (sub == "tail-jsonl")         return cmd_tail_jsonl(sub_argc, sub_argv);
+    if (sub == "folder-peek")        return cmd_folder_peek(sub_argc, sub_argv);
 
     // System, network & hardware commands
     if (sub == "dsearch-settings")   return cmd_dsearch_settings(sub_argc, sub_argv);
@@ -35,15 +37,19 @@ int main(int argc, char** argv) {
     if (sub == "wallpaper-contrast") return cmd_wallpaper_contrast(sub_argc, sub_argv);
     if (sub == "annotate-image")     return cmd_annotate_image(sub_argc, sub_argv);
     if (sub == "scroll-capture")     return cmd_scroll_capture(sub_argc, sub_argv);
+    if (sub == "capture-prep")       return cmd_capture_prep(sub_argc, sub_argv);
+    if (sub == "sample-color")       return cmd_sample_color(sub_argc, sub_argv);
     if (sub == "doc-preview")        return cmd_doc_preview(sub_argc, sub_argv);
 
     // Desktop portal & D-Bus daemons
     if (sub == "pick-folder")        return cmd_pick_folder(sub_argc, sub_argv);
     if (sub == "pick-image")         return cmd_pick_image(sub_argc, sub_argv);
     if (sub == "set-avatar")         return cmd_set_avatar(sub_argc, sub_argv);
+    if (sub == "show-in-folder")     return cmd_show_in_folder(sub_argc, sub_argv);
     if (sub == "bluez-agent")        return cmd_bluez_agent(sub_argc, sub_argv);
     if (sub == "screensaver-bridge") return cmd_screensaver_bridge(sub_argc, sub_argv);
     if (sub == "nm-monitor")         return cmd_nm_monitor(sub_argc, sub_argv);
+    if (sub == "nm-connect")         return cmd_nm_connect(sub_argc, sub_argv);
 
     // Widget platform registry & SQLite persistence
     if (sub == "widget")             return cmd_widget(sub_argc, sub_argv);

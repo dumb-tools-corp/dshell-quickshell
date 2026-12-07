@@ -395,21 +395,23 @@ int cmd_set_avatar(int argc, char** argv) {
     }
 
     // Square center-crop & scale to 512x512 PNG so both LockScreen and SDDM render cleanly.
-    std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+    std::string runtime = user_runtime_dir();
     fs::path tmp_png = fs::path(runtime) / ("qs_avatar_" + std::to_string(::getpid()) + ".png");
     std::string magick = command_exists("magick") ? "magick" : (command_exists("convert") ? "convert" : "");
 
     bool converted = false;
     if (!magick.empty()) {
-        int rc = run_sync({
+        std::string conv_out;
+        int rc = 1;
+        bool ok = run_capture_timeout({
             magick, src.string(),
             "-auto-orient",
             "-resize", "512x512^",
             "-gravity", "center",
             "-extent", "512x512",
             "PNG:" + tmp_png.string()
-        }, true);
-        converted = (rc == 0 && fs::exists(tmp_png, ec) && fs::file_size(tmp_png, ec) > 0);
+        }, 15000, conv_out, rc, true);
+        converted = (ok && rc == 0 && fs::exists(tmp_png, ec) && fs::file_size(tmp_png, ec) > 0);
     }
 
     fs::path read_from = converted ? tmp_png : src;
@@ -435,6 +437,73 @@ int cmd_set_avatar(int argc, char** argv) {
 
     std::cout << "{\"ok\":true,\"path\":\"" << json_escape(face_path.string())
               << "\",\"sddmSynced\":" << (sddm_synced ? "true" : "false") << "}\n";
+    return 0;
+}
+
+int cmd_show_in_folder(int argc, char** argv) {
+    if (argc < 1 || !argv[0]) return 2;
+    std::error_code ec;
+    fs::path p = fs::absolute(fs::path(expand_home(argv[0])), ec);
+    std::string abs_path = p.lexically_normal().string();
+
+    // Build file:// URI preserving '/'
+    std::string uri = "file://";
+    size_t pos = 0;
+    while (pos < abs_path.size()) {
+        size_t slash = abs_path.find('/', pos);
+        if (slash == pos) {
+            uri.push_back('/');
+            ++pos;
+            continue;
+        }
+        std::string_view seg = (slash == std::string::npos)
+            ? std::string_view(abs_path).substr(pos)
+            : std::string_view(abs_path).substr(pos, slash - pos);
+        uri += url_encode(seg);
+        if (slash == std::string::npos) break;
+        uri.push_back('/');
+        pos = slash + 1;
+    }
+
+    bool shown = false;
+    const auto& api = SdBusApi::instance();
+    if (api.ok) {
+        sd_bus* bus = nullptr;
+        if (api.open_user(&bus) >= 0 && bus) {
+            sd_bus_message* msg = nullptr;
+            if (api.message_new_method_call(
+                    bus, &msg,
+                    "org.freedesktop.FileManager1",
+                    "/org/freedesktop/FileManager1",
+                    "org.freedesktop.FileManager1",
+                    "ShowItems") >= 0 && msg) {
+                const char* empty_startup = "";
+                const char* uri_cstr = uri.c_str();
+                if (api.message_open_container(msg, 'a', "s") >= 0 &&
+                    api.message_append_basic(msg, 's', uri_cstr) >= 0 &&
+                    api.message_close_container(msg) >= 0 &&
+                    api.message_append_basic(msg, 's', empty_startup) >= 0) {
+                    sd_bus_error err{};
+                    sd_bus_message* reply = nullptr;
+                    if (api.call(bus, msg, 2000000ULL, &err, &reply) >= 0) {
+                        shown = true;
+                    }
+                    if (reply) api.message_unref(reply);
+                    api.error_free(&err);
+                }
+                api.message_unref(msg);
+            }
+            api.flush_close_unref(bus);
+        }
+    }
+
+    if (!shown) {
+        std::string parent_dir = p.parent_path().string();
+        if (parent_dir.empty()) parent_dir = "/";
+        std::string out;
+        int rc = 0;
+        run_capture_timeout({"xdg-open", parent_dir}, 3000, out, rc, true);
+    }
     return 0;
 }
 

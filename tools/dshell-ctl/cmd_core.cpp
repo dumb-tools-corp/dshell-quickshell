@@ -1,5 +1,6 @@
 #include "commands.hpp"
 #include "common.hpp"
+#include "json_mini.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -7,6 +8,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <ctime>
+#include <sys/stat.h>
 #include <fstream>
 #include <iostream>
 #include <set>
@@ -269,9 +272,10 @@ int cmd_graceful_sleep(int argc, char** argv) {
         if (a == "--dry-run") dry_run = true;
         else if (a == "--force") force = true;
     }
-    std::string lock_path = get_env_str("XDG_RUNTIME_DIR", "/tmp") + "/quickshell-battery-sleep.lock";
-    int lock_fd = ::open(lock_path.c_str(), O_CREAT | O_WRONLY, 0600);
-    if (lock_fd >= 0 && ::flock(lock_fd, LOCK_EX | LOCK_NB) != 0) {
+    std::string lock_path = user_runtime_dir() + "/quickshell-battery-sleep.lock";
+    int lock_fd = ::open(lock_path.c_str(), O_CREAT | O_WRONLY | O_CLOEXEC, 0600);
+    if (lock_fd < 0) return 1;
+    if (::flock(lock_fd, LOCK_EX | LOCK_NB) != 0) {
         ::close(lock_fd);
         return 0;
     }
@@ -313,11 +317,10 @@ std::string materialize_nightlight_shader(int k) {
     const char* src = kShader3400;
     if (k >= 3800) { tag = "4200k"; src = kShader4200; }
     else if (k <= 3000) { tag = "2700k"; src = kShader2700; }
-    std::string out_path = get_env_str("XDG_RUNTIME_DIR", "/tmp") + "/dshell-nightlight-" + tag + ".glsl";
+    std::string out_path = user_runtime_dir() + "/dshell-nightlight-" + tag + ".glsl";
     std::error_code ec;
     if (!fs::exists(out_path, ec)) {
-        std::ofstream out(out_path, std::ios::binary | std::ios::trunc);
-        if (out) out << src;
+        atomic_write_bytes(out_path, src, true, 0644);
     }
     return out_path;
 }
@@ -366,7 +369,7 @@ int cmd_nightlight(int argc, char** argv) {
             if (devnull >= 0) {
                 ::dup2(devnull, STDOUT_FILENO);
                 ::dup2(devnull, STDERR_FILENO);
-                ::close(devnull);
+                if (devnull > 2) ::close(devnull);
             }
             ::execlp("hyprsunset", "hyprsunset", "-t", kstr.c_str(), nullptr);
             return 127;
@@ -388,7 +391,7 @@ int cmd_annotate_ops(int argc, char** argv) {
     }
     std::string ops_json = argv[0];
     std::string editor_path = argv[1];
-    std::string tmpl = get_env_str("XDG_RUNTIME_DIR", "/tmp") + "/qs_annotate_ops_XXXXXX";
+    std::string tmpl = user_runtime_dir() + "/qs_annotate_ops_XXXXXX";
     std::vector<char> tmpl_buf(tmpl.begin(), tmpl.end());
     tmpl_buf.push_back('\0');
     int fd = ::mkstemp(tmpl_buf.data());
@@ -398,11 +401,190 @@ int cmd_annotate_ops(int argc, char** argv) {
     ::close(fd);
     if (!ok) { ::unlink(ops_file.c_str()); return 1; }
 
-    std::string script = resolve_scripts_dir() + "/annotate_image.py";
-    int rc = run_sync({"python3", script, "annotate", "--src", editor_path, "--out", editor_path, "--ops-json", ops_file, "--copy"});
+    std::vector<std::string> args = {
+        "annotate", "--src", editor_path, "--out", editor_path, "--ops-json", ops_file, "--copy"
+    };
+    std::vector<char*> cargv;
+    cargv.reserve(args.size());
+    for (auto& s : args) cargv.push_back(s.data());
+    int rc = cmd_annotate_image(static_cast<int>(cargv.size()), cargv.data());
     ::unlink(ops_file.c_str());
-    if (rc == 0) std::cout << "OK\n";
     return rc;
+}
+
+// 7. tail-jsonl <path> <offset> [max_chunk_bytes]
+int cmd_tail_jsonl(int argc, char** argv) {
+    if (argc < 2) {
+        std::cerr << "usage: dshell-ctl tail-jsonl <path> <offset> [max_chunk_bytes]\n";
+        return 2;
+    }
+    fs::path path = expand_home(argv[0]);
+    long long off = std::strtoll(argv[1], nullptr, 10);
+    size_t max_chunk = 65536;
+    if (argc >= 3) {
+        int mc = 0;
+        if (parse_int_safe(argv[2], mc) && mc > 0) {
+            max_chunk = static_cast<size_t>(std::clamp(mc, 1024, 1048576));
+        }
+    }
+
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec)) {
+        std::cout << "META 0 0\n";
+        return 0;
+    }
+    long long size = static_cast<long long>(fs::file_size(path, ec));
+    if (ec) {
+        std::cout << "META 0 0\n";
+        return 0;
+    }
+
+    std::ifstream ifs(path, std::ios::binary);
+    if (!ifs) {
+        std::cout << "META 0 0\n";
+        return 0;
+    }
+
+    if (off < 0) {
+        long long start = std::max(0LL, size - 16384LL);
+        ifs.seekg(start, std::ios::beg);
+        std::string chunk(static_cast<size_t>(size - start), '\0');
+        ifs.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+        chunk.resize(static_cast<size_t>(ifs.gcount()));
+        long long last_id = 0;
+        size_t end = chunk.size();
+        while (end > 0) {
+            size_t nl = chunk.rfind('\n', end - 1);
+            size_t start_pos = (nl == std::string::npos) ? 0 : nl + 1;
+            std::string line = trim(std::string_view(chunk.data() + start_pos, end - start_pos));
+            if (!line.empty()) {
+                JsonVal v;
+                if (parse_json(line, v) && v.is_object()) {
+                    last_id = static_cast<long long>(v.get_number("id", 0));
+                    break;
+                }
+            }
+            if (nl == std::string::npos) break;
+            end = nl;
+        }
+        std::cout << "INIT " << size << " " << last_id << "\n";
+        return 0;
+    }
+
+    if (size < off) {
+        off = std::max(0LL, size - static_cast<long long>(max_chunk));
+    } else if (size - off > static_cast<long long>(max_chunk)) {
+        off = size - static_cast<long long>(max_chunk);
+    }
+    if (size == off) {
+        std::cout << "META " << size << " 0\n";
+        return 0;
+    }
+
+    ifs.seekg(off, std::ios::beg);
+    std::string raw(max_chunk, '\0');
+    ifs.read(raw.data(), static_cast<std::streamsize>(raw.size()));
+    std::streamsize got = ifs.gcount();
+    raw.resize(static_cast<size_t>(std::max<std::streamsize>(0, got)));
+    long long new_off = off + static_cast<long long>(raw.size());
+
+    std::cout << "META " << new_off << " 1\n";
+    size_t pos = 0;
+    while (pos < raw.size()) {
+        size_t nl = raw.find('\n', pos);
+        std::string_view sv = (nl == std::string::npos)
+            ? std::string_view(raw.data() + pos, raw.size() - pos)
+            : std::string_view(raw.data() + pos, nl - pos);
+        std::string s = trim(sv);
+        if (!s.empty()) std::cout << s << "\n";
+        if (nl == std::string::npos) break;
+        pos = nl + 1;
+    }
+    return 0;
+}
+
+// 8. folder-peek <dir> [limit]
+int cmd_folder_peek(int argc, char** argv) {
+    if (argc < 1 || !argv[0]) {
+        std::cout << "{\"ok\":false,\"total\":0,\"items\":[]}\n";
+        return 0;
+    }
+    fs::path dir = expand_home(argv[0]);
+    int limit = 8;
+    if (argc >= 2 && argv[1]) {
+        int parsed = 8;
+        if (parse_int_safe(argv[1], parsed)) limit = std::clamp(parsed, 1, 64);
+    }
+
+    std::error_code ec;
+    if (!fs::is_directory(dir, ec)) {
+        std::cout << "{\"ok\":false,\"total\":0,\"items\":[]}\n";
+        return 0;
+    }
+
+    struct Entry {
+        long long mtime = 0;
+        std::string name;
+        std::string path;
+        bool is_dir = false;
+        long long size = 0;
+    };
+    std::vector<Entry> rows;
+    for (const auto& ent : fs::directory_iterator(dir, ec)) {
+        if (ec) break;
+        std::string name = ent.path().filename().string();
+        if (name.empty() || name[0] == '.') continue;
+        std::string full = ent.path().string();
+        struct stat st {};
+        if (::lstat(full.c_str(), &st) != 0) continue;
+        bool is_dir = S_ISDIR(st.st_mode);
+        if (S_ISLNK(st.st_mode)) {
+            struct stat tgt {};
+            if (::stat(full.c_str(), &tgt) == 0 && S_ISDIR(tgt.st_mode)) is_dir = true;
+        }
+        rows.push_back(Entry{static_cast<long long>(st.st_mtime), std::move(name), std::move(full), is_dir, static_cast<long long>(st.st_size)});
+    }
+
+    size_t total = rows.size();
+    std::sort(rows.begin(), rows.end(), [](const Entry& a, const Entry& b) { return a.mtime > b.mtime; });
+    if (rows.size() > static_cast<size_t>(limit)) rows.resize(static_cast<size_t>(limit));
+
+    auto fmt_sz = [](long long n) -> std::string {
+        static constexpr const char* kU[] = {"B", "KB", "MB", "GB", "TB"};
+        double v = static_cast<double>(std::max(0LL, n));
+        for (int i = 0; i < 5; ++i) {
+            if (v < 1024.0 || i == 4) {
+                char buf[32];
+                if (i == 0) std::snprintf(buf, sizeof(buf), "%.0f%s", v, kU[i]);
+                else std::snprintf(buf, sizeof(buf), "%.1f%s", v, kU[i]);
+                return buf;
+            }
+            v /= 1024.0;
+        }
+        return "0B";
+    };
+    long long now_s = static_cast<long long>(std::time(nullptr));
+    auto fmt_age = [now_s](long long mt) -> std::string {
+        long long d = std::max(0LL, now_s - mt);
+        if (d < 60) return "now";
+        if (d < 3600) return std::to_string(d / 60) + "m";
+        if (d < 86400) return std::to_string(d / 3600) + "h";
+        if (d < 86400 * 30) return std::to_string(d / 86400) + "d";
+        return std::to_string(d / (86400 * 30)) + "mo";
+    };
+
+    std::cout << "{\"ok\":true,\"total\":" << total << ",\"items\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+        if (i > 0) std::cout << ",";
+        const auto& r = rows[i];
+        std::string meta = (r.is_dir ? "Folder" : fmt_sz(r.size)) + " · " + fmt_age(r.mtime);
+        std::cout << "{\"name\":\"" << json_escape(r.name)
+                  << "\",\"path\":\"" << json_escape(r.path)
+                  << "\",\"isDir\":" << (r.is_dir ? "true" : "false")
+                  << ",\"meta\":\"" << json_escape(meta) << "\"}";
+    }
+    std::cout << "]}\n";
+    return 0;
 }
 
 } // namespace dshell

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cerrno>
+#include <charconv>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -23,6 +24,31 @@ namespace dshell {
 std::string get_env_str(const char* name, const std::string& fallback) {
     const char* v = std::getenv(name);
     return (v && *v) ? std::string(v) : fallback;
+}
+
+std::string user_runtime_dir() {
+    std::string dir = get_env_str("XDG_RUNTIME_DIR");
+    if (!dir.empty()) return dir;
+    std::string run_user = "/run/user/" + std::to_string(::getuid());
+    struct stat st {};
+    if (::stat(run_user.c_str(), &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == ::getuid()) {
+        return run_user;
+    }
+    std::string fallback = "/tmp/dshell-runtime-" + std::to_string(::getuid());
+    ::mkdir(fallback.c_str(), 0700);
+    (void)::chmod(fallback.c_str(), 0700);
+    return fallback;
+}
+
+bool parse_int_safe(std::string_view sv, int& out) {
+    while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front()))) sv.remove_prefix(1);
+    while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.back()))) sv.remove_suffix(1);
+    if (sv.empty()) return false;
+    int val = 0;
+    auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), val);
+    if (ec != std::errc{} || ptr != sv.data() + sv.size()) return false;
+    out = val;
+    return true;
 }
 
 std::string expand_home(const std::string& path) {
@@ -198,6 +224,7 @@ bool command_exists(const std::string& bin) {
 }
 
 int run_sync(const std::vector<std::string>& argv, bool silence_output) {
+    if (argv.empty()) return -1;
     pid_t pid = ::fork();
     if (pid < 0) return -1;
     if (pid == 0) {
@@ -206,7 +233,7 @@ int run_sync(const std::vector<std::string>& argv, bool silence_output) {
             if (devnull >= 0) {
                 ::dup2(devnull, STDOUT_FILENO);
                 ::dup2(devnull, STDERR_FILENO);
-                ::close(devnull);
+                if (devnull > 2) ::close(devnull);
             }
         }
         std::vector<char*> cargs;
@@ -223,9 +250,10 @@ int run_sync(const std::vector<std::string>& argv, bool silence_output) {
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 }
 
-bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, std::string& out_stdout, int& exit_code, bool merge_stderr) {
+bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, std::string& out_stdout, int& exit_code, bool merge_stderr, size_t max_bytes) {
+    if (argv.empty()) { exit_code = -1; return false; }
     int pipefd[2];
-    if (::pipe(pipefd) != 0) return false;
+    if (::pipe2(pipefd, O_CLOEXEC) != 0) return false;
 
     pid_t pid = ::fork();
     if (pid < 0) {
@@ -234,6 +262,7 @@ bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, s
         return false;
     }
     if (pid == 0) {
+        (void)::setpgid(0, 0);
         ::close(pipefd[0]);
         ::dup2(pipefd[1], STDOUT_FILENO);
         if (merge_stderr) {
@@ -242,10 +271,10 @@ bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, s
             int devnull = ::open("/dev/null", O_WRONLY);
             if (devnull >= 0) {
                 ::dup2(devnull, STDERR_FILENO);
-                ::close(devnull);
+                if (devnull > 2) ::close(devnull);
             }
         }
-        ::close(pipefd[1]);
+        if (pipefd[1] > 2) ::close(pipefd[1]);
         std::vector<char*> cargs;
         cargs.reserve(argv.size() + 1);
         for (const auto& a : argv) cargs.push_back(const_cast<char*>(a.c_str()));
@@ -254,11 +283,12 @@ bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, s
         _exit(127);
     }
 
+    (void)::setpgid(pid, pid);
     ::close(pipefd[1]);
     int flags = ::fcntl(pipefd[0], F_GETFL, 0);
     if (flags >= 0) ::fcntl(pipefd[0], F_SETFL, flags | O_NONBLOCK);
 
-    auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(std::max(1, timeout_ms));
     out_stdout.clear();
     char buf[4096];
     bool timed_out = false;
@@ -276,43 +306,53 @@ bool run_capture_timeout(const std::vector<std::string>& argv, int timeout_ms, s
         if (pr == 0) { timed_out = true; break; }
         if (pfd.revents & (POLLIN | POLLHUP)) {
             ssize_t n = ::read(pipefd[0], buf, sizeof(buf));
-            if (n > 0) out_stdout.append(buf, static_cast<size_t>(n));
-            else if (n == 0) break;
-            else if (errno != EAGAIN && errno != EINTR) break;
+            if (n > 0) {
+                if (out_stdout.size() < max_bytes) {
+                    size_t take = std::min(static_cast<size_t>(n), max_bytes - out_stdout.size());
+                    out_stdout.append(buf, take);
+                }
+            } else if (n == 0) {
+                break;
+            } else if (errno != EAGAIN && errno != EINTR) {
+                break;
+            }
+        } else if (pfd.revents & (POLLERR | POLLNVAL)) {
+            break;
         }
     }
     ::close(pipefd[0]);
 
-    if (timed_out) ::kill(pid, SIGKILL);
     int status = 0;
-    while (::waitpid(pid, &status, 0) < 0) {
-        if (errno != EINTR) break;
+    bool reaped = false;
+    if (!timed_out) {
+        while (true) {
+            pid_t r = ::waitpid(pid, &status, WNOHANG);
+            if (r == pid) { reaped = true; break; }
+            if (r < 0) {
+                if (errno == EINTR) continue;
+                reaped = true;
+                break;
+            }
+            if (std::chrono::steady_clock::now() >= deadline) {
+                timed_out = true;
+                break;
+            }
+            ::usleep(10000);
+        }
+    }
+
+    if (timed_out) {
+        ::kill(-pid, SIGKILL);
+        ::kill(pid, SIGKILL);
+    }
+    if (!reaped) {
+        while (::waitpid(pid, &status, 0) < 0) {
+            if (errno != EINTR) break;
+        }
     }
     if (timed_out) { exit_code = -1; return false; }
     exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
     return true;
-}
-
-std::string resolve_scripts_dir() {
-    std::string env_dir = get_env_str("DSHELL_SCRIPTS_DIR");
-    if (!env_dir.empty()) return env_dir;
-    return get_env_str("HOME", "/tmp") + "/.config/quickshell/scripts";
-}
-
-int exec_bridge(const std::string& interp, const std::string& script_name, int argc, char** argv) {
-    std::string script_path = resolve_scripts_dir() + "/" + script_name;
-    std::vector<std::string> cmd;
-    if (!interp.empty()) cmd.push_back(interp);
-    cmd.push_back(script_path);
-    for (int i = 0; i < argc; ++i) cmd.emplace_back(argv[i]);
-
-    std::vector<char*> cargs;
-    cargs.reserve(cmd.size() + 1);
-    for (auto& s : cmd) cargs.push_back(s.data());
-    cargs.push_back(nullptr);
-    ::execvp(cargs[0], cargs.data());
-    std::cerr << "dshell-ctl: exec failed for " << script_path << ": " << std::strerror(errno) << "\n";
-    return 127;
 }
 
 } // namespace dshell

@@ -175,9 +175,7 @@ bool parse_ppm(const std::string& data, int& out_w, int& out_h, std::vector<uint
         unsigned char c = static_cast<unsigned char>(data[idx]);
         if (c == 9 || c == 10 || c == 13 || c == 32) ++idx;
     }
-    out_w = std::stoi(std::string(tokens[1]));
-    out_h = std::stoi(std::string(tokens[2]));
-    if (out_w <= 0 || out_h <= 0) return false;
+    if (!parse_int_safe(tokens[1], out_w) || !parse_int_safe(tokens[2], out_h) || out_w <= 0 || out_h <= 0) return false;
     size_t expected = static_cast<size_t>(out_w) * static_cast<size_t>(out_h) * 3;
     if (idx + expected > data.size()) return false;
     out_rgb.assign(

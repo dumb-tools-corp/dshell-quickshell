@@ -128,7 +128,8 @@ void eval_combo(const std::string& text, bool& ap_sta_supported, bool& nm_concur
         while (num_start < text.size() && std::isspace(static_cast<unsigned char>(text[num_start]))) ++num_start;
         size_t num_end = num_start;
         while (num_end < text.size() && std::isdigit(static_cast<unsigned char>(text[num_end]))) ++num_end;
-        int limit = (num_end > num_start) ? std::stoi(text.substr(num_start, num_end - num_start)) : 0;
+        int limit = 0;
+        if (num_end > num_start) (void)parse_int_safe(std::string_view(text).substr(num_start, num_end - num_start), limit);
 
         bool has_managed = false;
         bool has_ap = false;
@@ -170,7 +171,8 @@ void eval_combo(const std::string& text, bool& ap_sta_supported, bool& nm_concur
             while (ns < text.size() && std::isspace(static_cast<unsigned char>(text[ns]))) ++ns;
             size_t ne = ns;
             while (ne < text.size() && std::isdigit(static_cast<unsigned char>(text[ne]))) ++ne;
-            if (ne > ns && std::stoi(text.substr(ns, ne - ns)) < 2) {
+            int tot_lim = 0;
+            if (ne > ns && parse_int_safe(std::string_view(text).substr(ns, ne - ns), tot_lim) && tot_lim < 2) {
                 can_both = false;
             }
         }
@@ -190,7 +192,8 @@ void eval_combo(const std::string& text, bool& ap_sta_supported, bool& nm_concur
                 while (ns < text.size() && std::isspace(static_cast<unsigned char>(text[ns]))) ++ns;
                 size_t ne = ns;
                 while (ne < text.size() && std::isdigit(static_cast<unsigned char>(text[ne]))) ++ne;
-                if (ne > ns) ch_lim = std::stoi(text.substr(ns, ne - ns));
+                int parsed_ch = 1;
+                if (ne > ns && parse_int_safe(std::string_view(text).substr(ns, ne - ns), parsed_ch)) ch_lim = parsed_ch;
             }
         }
         if (ch_lim > max_channels_for_ap_sta) max_channels_for_ap_sta = ch_lim;
@@ -343,8 +346,18 @@ std::string get_active_wifi_conn(const std::string& wifi_if) {
     return "";
 }
 
+std::string sanitize_single_line(std::string_view raw) {
+    std::string out;
+    out.reserve(raw.size());
+    for (unsigned char c : raw) {
+        if (c < 0x20 || c == 0x7f) continue;
+        out.push_back(static_cast<char>(c));
+    }
+    return trim(out);
+}
+
 void restore_saved_sta_band() {
-    std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+    std::string runtime = user_runtime_dir();
     fs::path p = fs::path(runtime) / "dshell-hotspot-prev-band";
     std::error_code ec;
     if (!fs::exists(p, ec)) return;
@@ -354,14 +367,19 @@ void restore_saved_sta_band() {
     if (lines.empty() || trim(lines[0]).empty()) return;
     std::string conn = trim(lines[0]);
     std::string prev_band = (lines.size() > 1) ? trim(lines[1]) : "";
-    run_sync({"nmcli", "connection", "modify", conn, "802-11-wireless.band", prev_band}, true);
+    run_sync({"nmcli", "connection", "modify", "id", conn, "802-11-wireless.band", prev_band}, true);
 }
 
 bool start_hostapd_concurrent(const std::string& ssid_in, const std::string& pass_in,
                               const std::string& wifi_if, HotspotCaps caps) {
-    std::string ssid = trim(ssid_in);
+    std::string ssid = sanitize_single_line(ssid_in);
     if (ssid.empty()) ssid = "Quickshell-AP";
-    std::string pw = pass_in.empty() ? generate_random_pass(12) : pass_in;
+    if (ssid.size() > 32) ssid.resize(32);
+    std::string pw = pass_in.empty() ? generate_random_pass(12) : sanitize_single_line(pass_in);
+    if (pw.size() < 8 || pw.size() > 63) {
+        std::cerr << "WPA2 passphrase must be 8 to 63 printable ASCII characters\n";
+        return false;
+    }
 
     // Retry channel detection briefly in case upstream Wi-Fi is mid-roam (e.g. weak signal)
     for (int attempt = 0; attempt < 8 && (caps.staChannel <= 0 || caps.staBand.empty()); ++attempt) {
@@ -381,17 +399,17 @@ bool start_hostapd_concurrent(const std::string& ssid_in, const std::string& pas
         if (!active_conn.empty()) {
             std::string prev_band;
             int brc = 0;
-            run_capture_timeout({"nmcli", "-g", "802-11-wireless.band", "connection", "show", active_conn}, 3000, prev_band, brc);
+            run_capture_timeout({"nmcli", "-g", "802-11-wireless.band", "connection", "show", "id", active_conn}, 3000, prev_band, brc);
             prev_band = trim(prev_band);
 
-            std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+            std::string runtime = user_runtime_dir();
             fs::path prev_band_path = fs::path(runtime) / "dshell-hotspot-prev-band";
             atomic_write_bytes(prev_band_path, active_conn + "\n" + prev_band + "\n", true, 0600);
 
-            run_sync({"nmcli", "connection", "modify", active_conn, "802-11-wireless.band", "bg"}, true);
+            run_sync({"nmcli", "connection", "modify", "id", active_conn, "802-11-wireless.band", "bg"}, true);
             std::string up_out;
             int up_rc = 0;
-            run_capture_timeout({"nmcli", "connection", "up", active_conn}, 15000, up_out, up_rc, true);
+            run_capture_timeout({"nmcli", "connection", "up", "id", active_conn}, 15000, up_out, up_rc, true);
 
             if (up_rc == 0) {
                 for (int i = 0; i < 10; ++i) {
@@ -404,7 +422,7 @@ bool start_hostapd_concurrent(const std::string& ssid_in, const std::string& pas
             if (caps.staBand != "bg" || caps.staChannel <= 0) {
                 // Upstream network has no 2.4 GHz radio; restore original band and reconnect
                 restore_saved_sta_band();
-                run_sync({"nmcli", "connection", "up", active_conn}, true);
+                run_sync({"nmcli", "connection", "up", "id", active_conn}, true);
                 std::cerr << "Wi-Fi '" << active_conn << "' is 5 GHz-only (Intel no-IR channel " << caps.staChannel
                           << "); concurrent hotspot requires a 2.4 GHz upstream Wi-Fi.\n";
                 return false;
@@ -418,7 +436,7 @@ bool start_hostapd_concurrent(const std::string& ssid_in, const std::string& pas
 
     std::string hw_mode = (caps.staBand == "a") ? "a" : "g";
     std::string ap_mac = derive_ap_mac(wifi_if);
-    std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+    std::string runtime = user_runtime_dir();
     fs::path staging_conf = fs::path(runtime) / ("dshell-hostapd-" + std::to_string(::getpid()) + ".conf");
     fs::path creds_file = fs::path(runtime) / "dshell-hotspot-creds";
 
@@ -457,9 +475,8 @@ RUN_DIR="/run/dshell-hotspot"
 cleanup_rules() {
     for tbl in filter nat; do
         for chain in INPUT FORWARD POSTROUTING; do
-            iptables -t "$tbl" -S "$chain" 2>/dev/null | grep 'dshell-hotspot' | while IFS= read -r rule; do
-                del=$(printf '%s' "$rule" | sed 's/^-A /-D /')
-                iptables -t "$tbl" $del >/dev/null 2>&1 || true
+            iptables -t "$tbl" -L "$chain" --line-numbers -n 2>/dev/null | awk '/dshell-hotspot/{print $1}' | sort -rn | while IFS= read -r num; do
+                [ -n "$num" ] && iptables -t "$tbl" -D "$chain" "$num" >/dev/null 2>&1 || true
             done
         done
     done
@@ -574,7 +591,7 @@ bool stop_hostapd_concurrent() {
     std::error_code ec;
     bool has_run = fs::exists(kHostapdRunDir, ec);
     bool has_ap0 = ip_link_exists(kApVirtualIf);
-    std::string runtime = get_env_str("XDG_RUNTIME_DIR", "/tmp");
+    std::string runtime = user_runtime_dir();
     fs::remove(fs::path(runtime) / "dshell-hotspot-creds", ec);
     if (!has_run && !has_ap0) return true;
 
@@ -585,9 +602,8 @@ RUN_DIR="/run/dshell-hotspot"
 [ -f "$RUN_DIR/hostapd.pid" ] && kill "$(cat "$RUN_DIR/hostapd.pid" 2>/dev/null)" >/dev/null 2>&1 || true
 for tbl in filter nat; do
     for chain in INPUT FORWARD POSTROUTING; do
-        iptables -t "$tbl" -S "$chain" 2>/dev/null | grep 'dshell-hotspot' | while IFS= read -r rule; do
-            del=$(printf '%s' "$rule" | sed 's/^-A /-D /')
-            iptables -t "$tbl" $del >/dev/null 2>&1 || true
+        iptables -t "$tbl" -L "$chain" --line-numbers -n 2>/dev/null | awk '/dshell-hotspot/{print $1}' | sort -rn | while IFS= read -r num; do
+            [ -n "$num" ] && iptables -t "$tbl" -D "$chain" "$num" >/dev/null 2>&1 || true
         done
     done
 done
@@ -1015,7 +1031,7 @@ int do_stop() {
         if (target == kHostapdConName) return 0;
     }
     if (!target.empty()) {
-        run_sync({"nmcli", "connection", "down", target}, true);
+        run_sync({"nmcli", "connection", "down", "id", target}, true);
     }
 
     std::string active_out;
@@ -1037,9 +1053,9 @@ int do_stop() {
                 }
                 std::string mode_out;
                 int m_rc = 0;
-                if (run_capture_timeout({"nmcli", "-g", "802-11-wireless.mode", "connection", "show", unescaped}, 3000, mode_out, m_rc) &&
+                if (run_capture_timeout({"nmcli", "-g", "802-11-wireless.mode", "connection", "show", "id", unescaped}, 3000, mode_out, m_rc) &&
                     m_rc == 0 && trim(mode_out) == "ap") {
-                    run_sync({"nmcli", "connection", "down", unescaped}, true);
+                    run_sync({"nmcli", "connection", "down", "id", unescaped}, true);
                 }
             }
         }
@@ -1069,7 +1085,7 @@ int cmd_hotspot_ctl(int argc, char** argv) {
     if (action == "capabilities") return do_capabilities();
     if (action == "start") return do_start();
     if (action == "stop") return do_stop();
-    std::cerr << "Usage: hotspot_ctl.sh {capabilities|start|stop}\n";
+    std::cerr << "Usage: dshell-ctl hotspot-ctl {capabilities|start|stop}\n";
     return 2;
 }
 

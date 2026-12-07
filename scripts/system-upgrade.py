@@ -14,10 +14,13 @@ Security properties:
 """
 
 import argparse
+import ctypes
 import fcntl
+import hmac
 import os
 import pty
 import re
+import secrets
 import select
 import shutil
 import signal
@@ -58,13 +61,41 @@ def drain_pty(master_fd: int) -> None:
             break
 
 
+def _is_descendant_pid(pid: int, ancestor_pid: int) -> bool:
+    cur = pid
+    for _ in range(32):
+        if cur == ancestor_pid:
+            return True
+        if cur <= 1:
+            return False
+        try:
+            with open(f"/proc/{cur}/stat", "r", encoding="utf-8", errors="ignore") as f:
+                stat_txt = f.read()
+            rparen = stat_txt.rfind(")")
+            if rparen < 0:
+                return False
+            fields = stat_txt[rparen + 2 :].split()
+            if len(fields) < 2:
+                return False
+            ppid = int(fields[1])
+            if ppid == cur:
+                return False
+            cur = ppid
+        except OSError:
+            return False
+    return False
+
+
 def start_askpass_server(pw_holder: list[str]) -> tuple[str, str, socket.socket, threading.Event]:
-    """Start a UID-checked Unix-socket SUDO_ASKPASS fallback (password stays in RAM)."""
-    runtime_base = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    """Start a PID-ancestry + nonce-authenticated Unix-socket SUDO_ASKPASS fallback."""
+    runtime_base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    if not os.path.isdir(runtime_base):
+        runtime_base = "/tmp"
     tmp_dir = tempfile.mkdtemp(prefix="dshell-askpass-", dir=runtime_base)
     os.chmod(tmp_dir, 0o700)
     sock_path = os.path.join(tmp_dir, "sock")
     script_path = os.path.join(tmp_dir, "askpass.py")
+    token = secrets.token_hex(16)
 
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     srv.bind(sock_path)
@@ -73,6 +104,7 @@ def start_askpass_server(pw_holder: list[str]) -> tuple[str, str, socket.socket,
     srv.settimeout(0.25)
 
     my_uid = os.getuid()
+    worker_pid = os.getpid()
     stop_ev = threading.Event()
 
     def serve() -> None:
@@ -84,10 +116,13 @@ def start_askpass_server(pw_holder: list[str]) -> tuple[str, str, socket.socket,
             except OSError:
                 break
             try:
+                conn.settimeout(1.0)
                 cred = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
-                _pid, uid, _gid = struct.unpack("3i", cred)
-                if uid == my_uid and pw_holder[0]:
-                    conn.sendall((pw_holder[0] + "\n").encode("utf-8"))
+                peer_pid, uid, _gid = struct.unpack("3i", cred)
+                if uid == my_uid and _is_descendant_pid(peer_pid, worker_pid) and pw_holder[0]:
+                    presented = conn.recv(128).decode("utf-8", errors="ignore").strip()
+                    if hmac.compare_digest(presented, token):
+                        conn.sendall((pw_holder[0] + "\n").encode("utf-8"))
             except OSError:
                 pass
             finally:
@@ -105,6 +140,7 @@ def start_askpass_server(pw_holder: list[str]) -> tuple[str, str, socket.socket,
             "import socket, sys\n"
             f"s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\n"
             f"s.connect({sock_path!r})\n"
+            f"s.sendall({(token + '\\n').encode('utf-8')!r})\n"
             "data = b''\n"
             "while True:\n"
             "    c = s.recv(4096)\n"
@@ -129,13 +165,24 @@ def run_in_pty(cmd: list[str], slave_fd: int, master_fd: int, env: dict, stop_fl
     last_meaningful = ""
     last_emit = 0.0
     buf = ""
+    term_sent_at = 0.0
+    kill_sent = False
 
     while True:
         if stop_flag[0]:
-            try:
-                proc.terminate()
-            except OSError:
-                pass
+            now = time.monotonic()
+            if term_sent_at == 0.0:
+                term_sent_at = now
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+            elif not kill_sent and (now - term_sent_at) >= 5.0:
+                kill_sent = True
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
         r, _, _ = select.select([master_fd], [], [], 0.15)
         if r:
             try:
@@ -185,8 +232,15 @@ def run_in_pty(cmd: list[str], slave_fd: int, master_fd: int, env: dict, stop_fl
     return proc.returncode or 0, last_meaningful
 
 
-def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, master_fd: int, slave_fd: int) -> int:
+def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, master_fd: int, slave_fd: int, orig_ppid: int) -> int:
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    try:
+        ctypes.CDLL("libc.so.6").prctl(1, signal.SIGTERM, 0, 0, 0)
+    except Exception:
+        pass
+    if os.getppid() != orig_ppid:
+        os.close(pw_r)
+        return 130
     os.setsid()
     fcntl.ioctl(slave_fd, termios.TIOCSCTTY, 0)
 
@@ -206,6 +260,7 @@ def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, mas
 
     stop_flag = [False]
     keepalive_stop = threading.Event()
+    keepalive_thread = None
     askpass_dir = ""
     askpass_sock = None
     askpass_stop = None
@@ -287,7 +342,8 @@ def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, mas
                         except Exception:
                             pass
 
-                threading.Thread(target=keepalive_loop, daemon=True).start()
+                keepalive_thread = threading.Thread(target=keepalive_loop, daemon=True)
+                keepalive_thread.start()
             else:
                 # Fallback for sudoers with `timestamp_timeout=0` or `timestamp_type=ppid`:
                 # serve password strictly over an in-memory UID-checked Unix socket.
@@ -354,6 +410,8 @@ def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, mas
     finally:
         pw_holder[0] = ""
         keepalive_stop.set()
+        if keepalive_thread is not None:
+            keepalive_thread.join(timeout=1.5)
         if askpass_stop is not None:
             askpass_stop.set()
         if askpass_sock is not None:
@@ -406,11 +464,12 @@ def main() -> int:
     master_fd, slave_fd = pty.openpty()
     pw_r, pw_w = os.pipe()
 
+    orig_ppid = os.getpid()
     pid = os.fork()
     if pid == 0:
         os.close(pw_w)
         try:
-            rc = run_session_worker(args, need_sudo, pw_r, master_fd, slave_fd)
+            rc = run_session_worker(args, need_sudo, pw_r, master_fd, slave_fd, orig_ppid)
         except Exception as exc:
             emit(f"DONE|1|{exc}")
             rc = 1

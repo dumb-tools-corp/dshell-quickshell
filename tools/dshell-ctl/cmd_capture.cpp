@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -32,7 +33,7 @@ namespace {
 bool pipe_bytes_to_cmd(const std::vector<std::string>& argv, const void* data, size_t len) {
     if (argv.empty()) return false;
     int pipefd[2];
-    if (::pipe(pipefd) != 0) return false;
+    if (::pipe2(pipefd, O_CLOEXEC) != 0) return false;
 
     pid_t pid = ::fork();
     if (pid < 0) {
@@ -67,7 +68,9 @@ bool pipe_bytes_to_cmd(const std::vector<std::string>& argv, const void* data, s
     ::close(pipefd[1]);
 
     int status = 0;
-    ::waitpid(pid, &status, 0);
+    while (::waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR) return false;
+    }
     return ok && WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
@@ -75,7 +78,7 @@ bool pipe_chunks_to_cmd(const std::vector<std::string>& argv, const std::string&
                         const std::vector<std::vector<uint8_t>>& chunks) {
     if (argv.empty()) return false;
     int pipefd[2];
-    if (::pipe(pipefd) != 0) return false;
+    if (::pipe2(pipefd, O_CLOEXEC) != 0) return false;
 
     pid_t pid = ::fork();
     if (pid < 0) {
@@ -116,7 +119,9 @@ bool pipe_chunks_to_cmd(const std::vector<std::string>& argv, const std::string&
     ::close(pipefd[1]);
 
     int status = 0;
-    ::waitpid(pid, &status, 0);
+    while (::waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR) return false;
+    }
     return ok && WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
@@ -504,9 +509,8 @@ bool grab_frame(const std::string& geometry, RgbFrame& out) {
         if (c == 9 || c == 10 || c == 13 || c == 32) ++idx;
     }
 
-    int w = std::stoi(std::string(tokens[1]));
-    int h = std::stoi(std::string(tokens[2]));
-    if (w <= 0 || h <= 0) return false;
+    int w = 0, h = 0;
+    if (!parse_int_safe(tokens[1], w) || !parse_int_safe(tokens[2], h) || w <= 0 || h <= 0) return false;
     size_t expected = static_cast<size_t>(w) * static_cast<size_t>(h) * 3;
     if (idx + expected > data.size()) return false;
 
@@ -1112,7 +1116,12 @@ int cmd_scroll_capture(int argc, char** argv) {
         if (pr > 0 && (pfd.revents & (POLLIN | POLLHUP | POLLERR))) {
             char tmp[256];
             ssize_t n = ::read(STDIN_FILENO, tmp, sizeof(tmp));
-            if (n <= 0) {
+            if (n < 0) {
+                if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) continue;
+                g_scroll_stop = 1;
+                break;
+            }
+            if (n == 0) {
                 g_scroll_stop = 1;
                 break;
             }
@@ -1263,6 +1272,180 @@ int cmd_scroll_capture(int argc, char** argv) {
         ",\"height\":" + std::to_string(total_height) +
         ",\"frames\":" + std::to_string(frames) + "}"
     );
+    return 0;
+}
+
+// capture-prep [runtime_dir]: query Hyprland monitors & clients + grab per-monitor freeze PNGs in parallel
+int cmd_capture_prep(int argc, char** argv) {
+    std::string runtime = (argc >= 1 && argv[0] && *argv[0]) ? std::string(argv[0]) : user_runtime_dir();
+
+    std::string mons_raw, clients_raw;
+    int rc_m = 0, rc_c = 0;
+    if (!run_capture_timeout({"hyprctl", "monitors", "-j"}, 5000, mons_raw, rc_m) || rc_m != 0) return 1;
+    if (!run_capture_timeout({"hyprctl", "clients", "-j"}, 5000, clients_raw, rc_c) || rc_c != 0) clients_raw = "[]";
+
+    JsonVal mons_v, clients_v;
+    if (!parse_json(mons_raw, mons_v) || !mons_v.is_array() || mons_v.arr.empty()) return 1;
+    if (!parse_json(clients_raw, clients_v) || !clients_v.is_array()) clients_v = JsonVal{};
+
+    struct WinInfo {
+        double x = 0, y = 0, w = 0, h = 0;
+        std::string title, cls;
+        bool floating = false;
+    };
+    struct MonOut {
+        std::string name;
+        double x = 0, y = 0, w = 0, h = 0, scale = 1.0;
+        std::string freeze_path;
+        std::vector<WinInfo> wins;
+    };
+
+    std::string focused_name;
+    std::vector<MonOut> monitors;
+    monitors.reserve(mons_v.arr.size());
+
+    for (const auto& m : mons_v.arr) {
+        if (!m.is_object()) continue;
+        std::string mon_name = m.get_string("name", "");
+        if (mon_name.empty()) continue;
+        if (focused_name.empty() || m.get_bool("focused", false)) {
+            if (m.get_bool("focused", false)) focused_name = mon_name;
+            else if (focused_name.empty()) focused_name = mon_name;
+        }
+        std::string safe_name;
+        safe_name.reserve(mon_name.size());
+        for (unsigned char ch : mon_name) {
+            if (std::isalnum(ch) || ch == '.' || ch == '_' || ch == '-') safe_name.push_back(static_cast<char>(ch));
+            else safe_name.push_back('_');
+        }
+        std::string freeze_path = (fs::path(runtime) / ("qs_capture_freeze_" + safe_name + ".png")).string();
+        double scale = m.get_number("scale", 1.0);
+        if (scale <= 0.0) scale = 1.0;
+        int transform = static_cast<int>(m.get_number("transform", 0));
+        double pw = m.get_number("width", 1920.0);
+        double ph = m.get_number("height", 1080.0);
+        if (transform == 1 || transform == 3 || transform == 5 || transform == 7) std::swap(pw, ph);
+        double lw = pw / scale;
+        double lh = ph / scale;
+        double mx = m.get_number("x", 0.0);
+        double my = m.get_number("y", 0.0);
+        int ws_id = -999999;
+        if (const JsonVal* aw = m.get("activeWorkspace"); aw && aw->is_object()) {
+            ws_id = static_cast<int>(aw->get_number("id", -999999));
+        }
+
+        MonOut mo{mon_name, mx, my, lw, lh, scale, freeze_path, {}};
+        if (clients_v.is_array()) {
+            for (const auto& c : clients_v.arr) {
+                if (!c.is_object()) continue;
+                if (!c.get_bool("mapped", false) || c.get_bool("hidden", false)) continue;
+                int cws = -999998;
+                if (const JsonVal* wv = c.get("workspace"); wv && wv->is_object()) {
+                    cws = static_cast<int>(wv->get_number("id", -999998));
+                }
+                if (cws != ws_id) continue;
+                const JsonVal* at = c.get("at");
+                const JsonVal* sz = c.get("size");
+                if (!at || !at->is_array() || at->arr.size() < 2) continue;
+                if (!sz || !sz->is_array() || sz->arr.size() < 2) continue;
+                double sw = sz->arr[0].is_number() ? sz->arr[0].num : 0.0;
+                double sh = sz->arr[1].is_number() ? sz->arr[1].num : 0.0;
+                if (sw < 10.0 || sh < 10.0) continue;
+                double ax = at->arr[0].is_number() ? at->arr[0].num : 0.0;
+                double ay = at->arr[1].is_number() ? at->arr[1].num : 0.0;
+                std::string title = c.get_string("title", "");
+                std::string cls = c.get_string("class", "");
+                if (title.empty()) title = cls.empty() ? "Window" : cls;
+                mo.wins.push_back(WinInfo{ax - mx, ay - my, sw, sh, title, cls, c.get_bool("floating", false)});
+            }
+        }
+        std::stable_sort(mo.wins.begin(), mo.wins.end(), [](const WinInfo& a, const WinInfo& b) {
+            return (a.floating ? 0 : 1) < (b.floating ? 0 : 1);
+        });
+        monitors.push_back(std::move(mo));
+    }
+
+    if (monitors.empty()) return 1;
+
+    // Grab freeze frames (in parallel when multi-monitor)
+    std::vector<bool> ok_flags(monitors.size(), false);
+    if (monitors.size() == 1) {
+        std::string g_out;
+        int g_rc = 0;
+        ok_flags[0] = run_capture_timeout({"grim", "-o", monitors[0].name, monitors[0].freeze_path}, 5000, g_out, g_rc, true) && g_rc == 0;
+    } else {
+        std::vector<std::thread> threads;
+        threads.reserve(monitors.size());
+        for (size_t i = 0; i < monitors.size(); ++i) {
+            threads.emplace_back([&, i]() {
+                std::string g_out;
+                int g_rc = 0;
+                ok_flags[i] = run_capture_timeout({"grim", "-o", monitors[i].name, monitors[i].freeze_path}, 5000, g_out, g_rc, true) && g_rc == 0;
+            });
+        }
+        for (auto& t : threads) t.join();
+    }
+    for (bool ok : ok_flags) {
+        if (!ok) return 1;
+    }
+
+    std::cout << "{\"focused\":\"" << json_escape(focused_name) << "\",\"monitors\":{";
+    for (size_t i = 0; i < monitors.size(); ++i) {
+        if (i > 0) std::cout << ",";
+        const auto& m = monitors[i];
+        std::cout << "\"" << json_escape(m.name) << "\":{"
+                  << "\"name\":\"" << json_escape(m.name) << "\","
+                  << "\"x\":" << m.x << ",\"y\":" << m.y
+                  << ",\"w\":" << m.w << ",\"h\":" << m.h
+                  << ",\"scale\":" << m.scale
+                  << ",\"freezePath\":\"" << json_escape(m.freeze_path) << "\","
+                  << "\"windows\":[";
+        for (size_t j = 0; j < m.wins.size(); ++j) {
+            if (j > 0) std::cout << ",";
+            const auto& w = m.wins[j];
+            std::cout << "{\"x\":" << w.x << ",\"y\":" << w.y
+                      << ",\"w\":" << w.w << ",\"h\":" << w.h
+                      << ",\"title\":\"" << json_escape(w.title) << "\","
+                      << "\"class\":\"" << json_escape(w.cls) << "\","
+                      << "\"floating\":" << (w.floating ? "true" : "false") << "}";
+        }
+        std::cout << "]}";
+    }
+    std::cout << "},\"freezePaths\":[";
+    for (size_t i = 0; i < monitors.size(); ++i) {
+        if (i > 0) std::cout << ",";
+        std::cout << "\"" << json_escape(monitors[i].freeze_path) << "\"";
+    }
+    std::cout << "]}\n";
+    return 0;
+}
+
+// sample-color <image_path> <nx> <ny>: sample exact RGB pixel from freeze PNG without Python/Pillow
+int cmd_sample_color(int argc, char** argv) {
+    if (argc < 3 || !argv[0] || !argv[1] || !argv[2]) return 2;
+    std::string path = argv[0];
+    double nx = std::clamp(std::atof(argv[1]), 0.0, 0.999999);
+    double ny = std::clamp(std::atof(argv[2]), 0.0, 0.999999);
+
+    int w = 0, h = 0;
+    if (!get_image_dimensions(path, w, h) || w <= 0 || h <= 0) return 1;
+    int px = std::clamp(static_cast<int>(nx * w), 0, w - 1);
+    int py = std::clamp(static_cast<int>(ny * h), 0, h - 1);
+    std::string crop = "1x1+" + std::to_string(px) + "+" + std::to_string(py);
+
+    std::string tool = command_exists("magick") ? "magick" : (command_exists("convert") ? "convert" : "");
+    if (tool.empty()) return 1;
+
+    std::string rgb;
+    int rc = 0;
+    if (!run_capture_timeout({tool, path, "-crop", crop, "+repage", "-depth", "8", "RGB:-"}, 5000, rgb, rc, false, 64) ||
+        rc != 0 || rgb.size() < 3) {
+        return 1;
+    }
+    int r = static_cast<unsigned char>(rgb[0]);
+    int g = static_cast<unsigned char>(rgb[1]);
+    int b = static_cast<unsigned char>(rgb[2]);
+    std::cout << "{\"r\":" << r << ",\"g\":" << g << ",\"b\":" << b << "}\n";
     return 0;
 }
 
