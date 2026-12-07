@@ -2,48 +2,31 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// HTTP client for `dsearch serve` using XMLHttpRequest (zero per-keystroke subprocesses).
-// Handles 120ms debounced `/api/launcher` queries with xhr.abort() and `/api/preview` lookups.
+// CLI client for `dsearch` (`dsearch query` & `dsearch config show`) with
+// 120ms debounce and immediate cancellation of stale searches on new keystrokes.
 Item {
     id: provider
 
-    readonly property string apiBase: "http://127.0.0.1:17891"
     readonly property string dsearchBin: "dsearch"
-    readonly property string homeDir: Quickshell.env("HOME")
-    readonly property string dsearchStateDir: homeDir + "/.local/state/dsearch"
-    readonly property string tokenPath: dsearchStateDir + "/dsearch-api-token"
 
-    property string apiToken: ""
     property bool semanticSearchEnabled: false
 
-    // Compact launcher search results from GET /api/launcher
+    // Compact launcher search results mapped from `dsearch query` JSON
     property var results: []
     property string activeQuery: ""
     property string activeFilter: ""
     property bool searching: false
     property string lastError: ""
 
-    // Internal XHR handles & pending debounced parameters
-    property var _searchXhr: null
-    property var _previewXhr: null
     property string _pendingQuery: ""
     property string _pendingFilter: ""
     property int _pendingLimit: 14
+    property int _searchSeq: 0
+    property int _inflightSeq: 0
+    property string _inflightQuery: ""
+    property string _inflightFilter: ""
 
     signal searchUpdated()
-
-    FileView {
-        id: tokenFile
-        path: provider.tokenPath
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            provider.apiToken = String(text() || "").trim();
-            provider.loadConfig();
-        }
-        onLoadFailed: provider.apiToken = ""
-    }
 
     Timer {
         id: searchDebounce
@@ -52,57 +35,98 @@ Item {
         onTriggered: provider._executeSearch()
     }
 
-    function _makeXhr(method, path, timeoutMs) {
-        const xhr = new XMLHttpRequest();
-        xhr.open(method, apiBase + path);
-        if (timeoutMs !== 0) xhr.timeout = timeoutMs > 0 ? timeoutMs : 5000;
-        if (apiToken.length > 0) {
-            xhr.setRequestHeader("Authorization", "Bearer " + apiToken);
-        }
-        return xhr;
-    }
-
-    function loadConfig() {
-        if (apiToken.length === 0) return;
-        const xhr = _makeXhr("GET", "/api/settings");
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState !== XMLHttpRequest.DONE) return;
-            if (xhr.status >= 200 && xhr.status < 300) {
-                provider.lastError = "";
+    Process {
+        id: configProc
+        command: [provider.dsearchBin, "config", "show"]
+        stdout: StdioCollector {
+            onStreamFinished: {
                 try {
-                    const parsed = JSON.parse(xhr.responseText);
+                    const parsed = JSON.parse(String(text || "{}"));
                     provider.semanticSearchEnabled = !!(parsed.settings &&
                         parsed.settings.indexing &&
                         parsed.settings.indexing.embeddings_enabled);
                 } catch (e) {
-                    console.warn("dsearch provider: failed parsing /api/settings:", e);
+                    console.warn("dsearch provider: failed parsing config show:", e);
                 }
             }
-        };
-        xhr.send();
+        }
+    }
+
+    Process {
+        id: searchProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (provider._inflightSeq !== provider._searchSeq) return;
+                provider.searching = false;
+                provider.activeQuery = provider._inflightQuery;
+                provider.activeFilter = provider._inflightFilter;
+                const raw = String(text || "").trim();
+                if (!raw) {
+                    provider.results = [];
+                    provider.lastError = "";
+                    provider.searchUpdated();
+                    return;
+                }
+                try {
+                    const parsed = JSON.parse(raw);
+                    const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.results) ? parsed.results : []);
+                    provider.results = arr.map(function (h) {
+                        const isDir = !!h.isDir;
+                        const src = String(h.source || "file");
+                        const kind = isDir ? "dir" : (src === "image" ? "image" : "file");
+                        return {
+                            kind: kind,
+                            id: String(h.path || h.id || ""),
+                            title: String(h.name || h.title || h.path || ""),
+                            path: String(h.path || ""),
+                            snippet: String(h.snippet || ""),
+                            score: Number(h.score) || 0,
+                            page: h.page !== undefined ? h.page : null,
+                            line: h.line !== undefined ? h.line : null,
+                            preview: String(h.preview || ""),
+                            mtime: h.mtime !== undefined ? h.mtime : null,
+                            size: h.size !== undefined ? h.size : null,
+                            isDir: isDir
+                        };
+                    });
+                    provider.lastError = "";
+                } catch (e) {
+                    provider.results = [];
+                    provider.lastError = "dsearch returned invalid JSON";
+                }
+                provider.searchUpdated();
+            }
+        }
+        onExited: function (exitCode) {
+            if (provider._inflightSeq !== provider._searchSeq) return;
+            if (exitCode !== 0 && provider.searching) {
+                provider.searching = false;
+                provider.results = [];
+                provider.lastError = "dsearch query failed (exit " + exitCode + ")";
+                provider.searchUpdated();
+            }
+        }
+    }
+
+    function loadConfig() {
+        if (!configProc.running) {
+            configProc.running = true;
+        }
     }
 
     function abortSearch() {
         searchDebounce.stop();
-        if (_searchXhr) {
-            const old = _searchXhr;
-            _searchXhr = null;
-            try { old.abort(); } catch (e) {}
+        _searchSeq++;
+        if (searchProc.running) {
+            searchProc.running = false;
         }
         searching = false;
     }
 
-    function abortPreview() {
-        if (_previewXhr) {
-            const old = _previewXhr;
-            _previewXhr = null;
-            try { old.abort(); } catch (e) {}
-        }
-    }
+    function abortPreview() {}
 
     function abortAll() {
         abortSearch();
-        abortPreview();
     }
 
     function clearSearch() {
@@ -119,11 +143,9 @@ Item {
         const f = String(filterPrefix || "").trim();
         const lim = limit || 14;
 
-        // Abort stale in-flight request immediately on every new keystroke.
-        if (_searchXhr) {
-            const old = _searchXhr;
-            _searchXhr = null;
-            try { old.abort(); } catch (e) {}
+        _searchSeq++;
+        if (searchProc.running) {
+            searchProc.running = false;
         }
 
         if (q.length < 2 && f.length === 0) {
@@ -156,69 +178,42 @@ Item {
             return;
         }
 
-        // Default launcher typing stays on fast lexical/BM25 (`semantic=false`).
-        const url = "/api/launcher?q=" + encodeURIComponent(combined)
-                  + "&limit=" + encodeURIComponent(String(lim))
-                  + "&semantic=false";
-
-        const xhr = _makeXhr("GET", url);
-        _searchXhr = xhr;
-        xhr.onreadystatechange = function () {
-            if (xhr !== provider._searchXhr) return;
-            if (xhr.readyState !== XMLHttpRequest.DONE) return;
-            provider._searchXhr = null;
-            provider.searching = false;
-            provider.activeQuery = q;
-            provider.activeFilter = f;
-            if (xhr.status >= 200 && xhr.status < 300) {
-                try {
-                    const parsed = JSON.parse(xhr.responseText);
-                    provider.results = Array.isArray(parsed.results) ? parsed.results : [];
-                    provider.lastError = "";
-                } catch (e) {
-                    provider.results = [];
-                    provider.lastError = "dsearch returned invalid JSON";
-                }
-            } else if (xhr.status === 0) {
-                provider.results = [];
-                provider.lastError = "dsearch daemon offline (start dsearch-serve.service)";
-            } else {
-                provider.results = [];
-                provider.lastError = "dsearch daemon error (HTTP " + xhr.status + ")";
-            }
-            provider.searchUpdated();
-        };
-        xhr.send();
+        _searchSeq++;
+        _inflightSeq = _searchSeq;
+        _inflightQuery = q;
+        _inflightFilter = f;
+        if (searchProc.running) {
+            searchProc.running = false;
+        }
+        // Default launcher typing stays on fast lexical/BM25/trigram (`--no-semantic`).
+        searchProc.command = [
+            provider.dsearchBin,
+            "query",
+            combined,
+            "--limit",
+            String(lim),
+            "--no-semantic"
+        ];
+        searchProc.running = true;
     }
 
     function fetchPreview(item, callback) {
-        abortPreview();
+        if (!callback) return;
         if (!item) {
-            if (callback) callback(null);
+            callback(null);
             return;
         }
-        const kind = encodeURIComponent(String(item.kind || "file"));
-        const id = encodeURIComponent(String(item.id || item.path || ""));
-        const path = encodeURIComponent(String(item.path || ""));
-        const xhr = _makeXhr("GET", "/api/preview?kind=" + kind + "&id=" + id + "&path=" + path);
-        _previewXhr = xhr;
-        xhr.onreadystatechange = function () {
-            if (xhr !== provider._previewXhr) return;
-            if (xhr.readyState !== XMLHttpRequest.DONE) return;
-            provider._previewXhr = null;
-            if (xhr.status >= 200 && xhr.status < 300) {
-                try {
-                    if (callback) callback(JSON.parse(xhr.responseText));
-                    return;
-                } catch (e) {}
-            }
-            if (callback) callback(null);
-        };
-        xhr.send();
+        callback({
+            kind: String(item.kind || "file"),
+            path: String(item.path || ""),
+            title: String(item.title || ""),
+            excerpt: String(item.snippet || ""),
+            size: item.size || 0,
+            mtime: item.mtime || 0,
+            isDir: !!item.isDir
+        });
     }
 
-    Component.onDestruction: {
-        abortSearch();
-        abortPreview();
-    }
+    Component.onCompleted: loadConfig()
+    Component.onDestruction: abortAll()
 }
