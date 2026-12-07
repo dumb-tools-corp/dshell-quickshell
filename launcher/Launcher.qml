@@ -1354,15 +1354,46 @@ PanelWindow {
         return Helpers.isFilePathAllowed(filePath, Config.launcherExcludedExtensions, Config.launcherAllowedExtensions);
     }
 
-    // ---- fast lexical dsearch (/api/launcher) + local filename cache
+    function _matchesTypeToken(path, tok) {
+        const dot = path.lastIndexOf(".");
+        const ext = dot >= 0 ? path.slice(dot + 1).toLowerCase() : "";
+        if (tok === "file") return true;
+        if (tok === "notes" || tok === "note" || tok === "handwriting") return ["scrvn", "xopp", "rnote", "svgz"].indexOf(ext) >= 0;
+        if (tok === "doc" || tok === "docs" || tok === "document") return ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "rnote", "svgz"].indexOf(ext) >= 0;
+        if (tok === "office") return ["docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf"].indexOf(ext) >= 0;
+        if (tok === "ebook" || tok === "book" || tok === "books") return ext === "epub";
+        if (tok === "slides" || tok === "slide" || tok === "presentation") return ["pptx", "odp"].indexOf(ext) >= 0;
+        if (tok === "image" || tok === "img" || tok === "images") return ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "tiff", "tif"].indexOf(ext) >= 0;
+        if (tok === "code") return ["rs", "py", "js", "mjs", "cjs", "ts", "tsx", "jsx", "c", "h", "cc", "cpp", "hpp", "go", "java", "kt", "rb", "php", "sh", "bash", "zsh", "fish", "toml", "yaml", "yml", "json", "html", "css", "scss", "sql", "nix", "lua", "zig", "swift"].indexOf(ext) >= 0;
+        return ext === tok;
+    }
+
+    // ---- fast lexical dsearch (`dsearch query`) + local filename cache
     function fileItemsFromCache(terms, limit) {
         const _excl = Config.launcherExcludedExtensions;
         const _allow = Config.launcherAllowedExtensions;
         const out = [];
         const seen = {};
-        const qTrim = query.trim();
 
-        // 1. dsearch `/api/launcher` lexical/BM25 results (fetched via XMLHttpRequest)
+        // Parse inline `type:<ext>`, `filetype:<ext>`, `ext:<ext>` filters so general
+        // search filters both dsearch results and the local filename cache seamlessly.
+        const typeFilters = [];
+        const textTerms = [];
+        for (let i = 0; i < terms.length; i++) {
+            const raw = String(terms[i] || "");
+            const m = /^(?:type|filetype|ext):(.+)$/i.exec(raw);
+            if (m) {
+                const parts = m[1].split(",");
+                for (let j = 0; j < parts.length; j++) {
+                    const clean = parts[j].trim().replace(/^\.+/, "").toLowerCase();
+                    if (clean.length > 0 && typeFilters.indexOf(clean) < 0) typeFilters.push(clean);
+                }
+            } else if (!/^(?:source|in|after):/i.test(raw)) {
+                textTerms.push(raw);
+            }
+        }
+
+        // 1. dsearch lexical/BM25/trigram results
         if (terms.length > 0 && dsearch.activeFilter === "" && dsearch.results.length > 0) {
             for (let i = 0; i < dsearch.results.length; i++) {
                 const cr = dsearch.results[i];
@@ -1370,12 +1401,12 @@ PanelWindow {
                 if (seen[idKey]) continue;
                 if (cr.path && !isFilePathAllowed(cr.path)) continue;
                 seen[idKey] = true;
-                const mapped = dsearchHitToItem(cr, terms, "");
+                const mapped = dsearchHitToItem(cr, textTerms.length > 0 ? textTerms : terms, "");
                 if (mapped) out.push(mapped);
             }
         }
 
-        // 2. Filename / path cache (deduplicated against /api/launcher hits; folders excluded)
+        // 2. Filename / path cache (deduplicated against dsearch hits; folders excluded)
         const src = cachedFiles;
         for (let i = 0; i < src.length; i++) {
             let p = src[i];
@@ -1383,6 +1414,13 @@ PanelWindow {
             if (!isFilePathAllowed(p)) continue;
             const isDir = false;
             if (seen[p]) continue;
+            if (typeFilters.length > 0) {
+                let matchedType = false;
+                for (let f = 0; f < typeFilters.length; f++) {
+                    if (_matchesTypeToken(p, typeFilters[f])) { matchedType = true; break; }
+                }
+                if (!matchedType) continue;
+            }
 
             const slash = p.lastIndexOf("/");
             const name = p.slice(slash + 1) || p;
@@ -1391,15 +1429,15 @@ PanelWindow {
             const freq = frecencyBoost("file:" + p);
             let s = (1000 - i) + freq;
             let hh = [];
-            if (terms.length > 0) {
-                const m = scoreText(name, terms, false);
+            if (textTerms.length > 0) {
+                const m = scoreText(name, textTerms, false);
                 if (m) {
                     s = m.s * 2.2 + freq;
                     hh = m.hits;
                 } else {
                     const lp = p.toLowerCase();
                     let ok = true;
-                    for (let t = 0; t < terms.length; t++) if (lp.indexOf(terms[t]) < 0) { ok = false; break; }
+                    for (let t = 0; t < textTerms.length; t++) if (lp.indexOf(textTerms[t]) < 0) { ok = false; break; }
                     if (!ok) continue;
                     s = 120 + freq;
                 }
@@ -1425,7 +1463,7 @@ PanelWindow {
                 preview: { type: "dsearch", kind: isDir ? "dir" : "file", id: p, path: p, title: name, snippet: "", isDir: isDir },
                 actions: buildFileActions(p, dir, isDir, name, null)
             });
-            if (terms.length === 0 && out.length >= limit) break;
+            if (textTerms.length === 0 && out.length >= limit) break;
         }
         if (terms.length > 0) out.sort((a, b) => b.score - a.score);
         return out.slice(0, limit);
@@ -1646,6 +1684,13 @@ PanelWindow {
         if (q.charAt(0) === "!") return bangItems(q);
         if (q.charAt(0) === ">") return runItem(q);
         if (q.charAt(0) === "=") { const c = calcItem(q); return c ? [c] : []; }
+
+        // Inline dsearch file filters (`type:docx`, `filetype:scrvn`, `ext:pdf`, `after:YYYY-MM`)
+        // route directly to file + dsearch results without URL/app/web-search clutter.
+        const hasFileFilter = terms.some(t => /^(?:type|filetype|ext|after):/i.test(t));
+        if (hasFileFilter) {
+            return fileItemsFromCache(terms, 40);
+        }
 
         const pinned = [];
         const calc = calcItem(q); if (calc) pinned.push(calc);

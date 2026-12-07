@@ -310,7 +310,7 @@ Item {
                 key: "bang-unknown:" + name,
                 section: "Bangs",
                 title: "Unknown bang: !" + name,
-                subtitle: "Edit ~/.config/quickshell/bangs.json or data/bangs.json to add it. Try !notes, !ocr, !web, !cal, !sh or !yt.",
+                subtitle: "Edit ~/.config/quickshell/bangs.json or data/bangs.json to add it. Try !docs, !notes, !ocr, !web, !sh or !yt.",
                 glyph: "󰋔",
                 badge: "Help",
                 hits: [],
