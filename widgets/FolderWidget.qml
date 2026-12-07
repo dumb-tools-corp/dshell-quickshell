@@ -118,7 +118,11 @@ Item {
     function openPeekEntry(item) {
         if (!item || !item.path) return;
         root.peekOpen = false;
-        Quickshell.execDetached(["xdg-open", String(item.path)]);
+        Quickshell.execDetached([
+            "sh", "-c",
+            'if command -v gio >/dev/null 2>&1; then exec gio open "$1"; else exec xdg-open "$1"; fi',
+            "_", String(item.path)
+        ]);
     }
 
     function copyPeekPath(item) {

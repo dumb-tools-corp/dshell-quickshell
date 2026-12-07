@@ -1,5 +1,6 @@
 #include "commands.hpp"
 #include "common.hpp"
+#include "json_mini.hpp"
 
 #include <algorithm>
 #include <array>
@@ -47,8 +48,11 @@ bool is_image_ext(std::string_view ext) {
 }
 bool is_pdf_ext(std::string_view ext) { return ext == ".pdf"; }
 bool is_ps_ext(std::string_view ext) { return ext == ".ps" || ext == ".eps"; }
+bool is_note_ext(std::string_view ext) {
+    return in_ext_set(ext, {".scrvn", ".xopp", ".rnote", ".svgz"});
+}
 bool is_office_ext(std::string_view ext) {
-    return in_ext_set(ext, {".docx", ".odt", ".pptx", ".odp", ".xlsx", ".ods", ".epub", ".rtf"});
+    return in_ext_set(ext, {".docx", ".odt", ".pptx", ".odp", ".xlsx", ".ods", ".odg", ".odf", ".epub", ".rtf"});
 }
 bool is_archive_ext(std::string_view ext) {
     return in_ext_set(ext, {".zip", ".tar", ".gz", ".tgz", ".xz", ".bz2", ".zst", ".7z", ".rar"});
@@ -371,18 +375,75 @@ std::string extract_xml_paragraphs(std::string_view xml, const std::vector<std::
     return out;
 }
 
+bool prefer_dark_theme() {
+    std::ifstream ifs(expand_home("~/.config/theme/state/mode"));
+    std::string mode;
+    if (ifs && std::getline(ifs, mode)) {
+        return to_lower(trim(mode)) != "light";
+    }
+    return true;
+}
+
+std::string resolve_scrvn2write_bin() {
+    if (command_exists("scrvn2write")) return "scrvn2write";
+    std::string local = expand_home("~/.local/bin/scrvn2write");
+    if (::access(local.c_str(), X_OK) == 0) return local;
+    return "";
+}
+
+std::string percent_decode_href(std::string_view s) {
+    std::string out;
+    out.reserve(s.size());
+    auto hex = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    };
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '%' && i + 2 < s.size()) {
+            int hi = hex(s[i + 1]);
+            int lo = hex(s[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out.push_back(static_cast<char>((hi << 4) | lo));
+                i += 2;
+                continue;
+            }
+        }
+        out.push_back(s[i]);
+    }
+    return out;
+}
+
 std::string strip_all_tags(std::string_view html_src) {
     std::string raw;
     raw.reserve(html_src.size());
     size_t i = 0;
+    int skip_depth = 0;
     while (i < html_src.size()) {
         if (html_src[i] == '<') {
             size_t gt = html_src.find('>', i + 1);
             if (gt == std::string_view::npos) break;
-            raw.push_back(' ');
+            std::string_view inner = trim(html_src.substr(i + 1, gt - (i + 1)));
+            bool is_close = !inner.empty() && inner[0] == '/';
+            if (is_close) inner.remove_prefix(1);
+            bool self_close = !inner.empty() && inner.back() == '/';
+            if (self_close) inner.remove_suffix(1);
+            size_t sp = inner.find_first_of(" \t\r\n");
+            std::string tag = to_lower(std::string(sp == std::string_view::npos ? inner : inner.substr(0, sp)));
+            if (tag == "head" || tag == "style" || tag == "script") {
+                if (is_close && skip_depth > 0) --skip_depth;
+                else if (!is_close && !self_close) ++skip_depth;
+            } else if (skip_depth == 0) {
+                if (tag == "p" || tag == "div" || tag == "br" || tag == "li" ||
+                    tag == "h1" || tag == "h2" || tag == "h3" || tag == "h4" || tag == "tr") {
+                    raw.push_back('\n');
+                }
+            }
             i = gt + 1;
         } else {
-            raw.push_back(html_src[i++]);
+            if (skip_depth == 0) raw.push_back(html_src[i]);
+            ++i;
         }
     }
     return decode_xml_entities(raw);
@@ -409,12 +470,208 @@ std::vector<std::string> list_zip_entries(const std::string& path) {
 }
 
 std::string read_zip_member(const std::string& zip_path, const std::string& member) {
-    if (!command_exists("unzip")) return "";
     std::string out;
     int rc = 0;
-    if (!run_capture_timeout({"unzip", "-p", "--", zip_path, member}, 3000, out, rc, false, 4u * 1024u * 1024u) || rc != 0) return "";
-    if (out.size() >= 4u * 1024u * 1024u) return "";
-    return out;
+    if (command_exists("unzip") &&
+        run_capture_timeout({"unzip", "-p", "--", zip_path, member}, 3000, out, rc, false, 4u * 1024u * 1024u) &&
+        rc == 0 && !out.empty() && out.size() < 4u * 1024u * 1024u) {
+        return out;
+    }
+    // Fallback for Zstd-compressed ZIP entries (method 93, used by Scrivano .scrvn files)
+    out.clear();
+    rc = 0;
+    if (command_exists("bsdtar") &&
+        run_capture_timeout({"bsdtar", "-xOf", zip_path, member}, 3000, out, rc, false, 4u * 1024u * 1024u) &&
+        rc == 0 && !out.empty() && out.size() < 4u * 1024u * 1024u) {
+        return out;
+    }
+    return "";
+}
+
+std::string render_note_thumb(const std::string& path, std::string_view ext, const struct stat& st, int page, int scale) {
+    int p = std::max(1, page);
+    std::error_code ec;
+
+    // Fast path: .scrvn files are ZIP archives with thumbnail.png / thumbnail_dark.png at the ZIP root.
+    if (ext == ".scrvn" && p == 1) {
+        bool dark = prefer_dark_theme();
+        std::string key = file_cache_key(path, st, 1, dark ? 1 : 0);
+        fs::path out_png = thumb_cache_dir() / (std::string(dark ? "scrvn-dark-" : "scrvn-light-") + key + ".png");
+        if (fs::is_regular_file(out_png, ec) && fs::file_size(out_png, ec) > 0) {
+            return out_png.string();
+        }
+        auto names = list_zip_entries(path);
+        std::set<std::string> name_set(names.begin(), names.end());
+        const char* first = dark ? "thumbnail_dark.png" : "thumbnail.png";
+        const char* second = dark ? "thumbnail.png" : "thumbnail_dark.png";
+        for (const char* cand : {first, second}) {
+            if (name_set.count(cand)) {
+                std::string data = read_zip_member(path, cand);
+                if (data.size() > 64) {
+                    atomic_write_bytes(out_png, data, false, 0644);
+                    if (fs::is_regular_file(out_png, ec) && fs::file_size(out_png, ec) > 0) {
+                        return out_png.string();
+                    }
+                }
+            }
+        }
+    }
+
+    std::string bin = resolve_scrvn2write_bin();
+    if (bin.empty()) return "";
+    std::string key = file_cache_key(path, st, p, scale);
+    fs::path out_png = thumb_cache_dir() / ("note-" + key + ".png");
+    if (fs::is_regular_file(out_png, ec) && fs::file_size(out_png, ec) > 0) {
+        return out_png.string();
+    }
+    std::string out;
+    int rc = 0;
+    run_capture_timeout(
+        {bin, "render", path, "-p", std::to_string(p), "-o", out_png.string(), "--scale-to", std::to_string(scale)},
+        8000, out, rc
+    );
+    if (fs::is_regular_file(out_png, ec) && fs::file_size(out_png, ec) > 0) {
+        return out_png.string();
+    }
+    return "";
+}
+
+void note_info_and_text(const std::string& path, int page, bool want_text, int& out_pages, std::string& out_excerpt) {
+    out_pages = 0;
+    out_excerpt.clear();
+    std::string bin = resolve_scrvn2write_bin();
+    if (bin.empty()) return;
+
+    std::string info_out;
+    int rc = 0;
+    if (run_capture_timeout({bin, "info", path}, 4000, info_out, rc) && rc == 0) {
+        JsonVal parsed;
+        if (parse_json(info_out, parsed) && parsed.is_object()) {
+            out_pages = static_cast<int>(parsed.get_number("pages", 0.0));
+        }
+    }
+
+    if (want_text) {
+        std::string txt_out;
+        int trc = 0;
+        if (run_capture_timeout({bin, "text", path}, 4000, txt_out, trc) && trc == 0) {
+            // Pick requested page (\f-delimited) if present, else full text
+            int p = std::max(1, page);
+            std::vector<std::string_view> pages;
+            size_t start = 0;
+            while (start <= txt_out.size()) {
+                size_t ff = txt_out.find('\f', start);
+                pages.push_back(ff == std::string::npos
+                    ? std::string_view(txt_out).substr(start)
+                    : std::string_view(txt_out).substr(start, ff - start));
+                if (ff == std::string::npos) break;
+                start = ff + 1;
+            }
+            if (static_cast<size_t>(p - 1) < pages.size()) {
+                std::string page_clean(pages[static_cast<size_t>(p - 1)]);
+                std::replace(page_clean.begin(), page_clean.end(), '\f', '\n');
+                std::string cleaned = clean_excerpt(page_clean, 2400);
+                if (!cleaned.empty()) {
+                    out_excerpt = std::move(cleaned);
+                    return;
+                }
+            }
+            std::replace(txt_out.begin(), txt_out.end(), '\f', '\n');
+            out_excerpt = clean_excerpt(txt_out, 2400);
+        }
+    }
+}
+
+std::string extract_epub_cover_thumbnail(const std::vector<std::string>& names, const std::string& path, const struct stat& st) {
+    std::set<std::string> name_set(names.begin(), names.end());
+    std::string opf_path;
+    for (const auto& n : names) {
+        std::string low = to_lower(n);
+        if (low.size() >= 4 && low.compare(low.size() - 4, 4, ".opf") == 0) {
+            opf_path = n;
+            break;
+        }
+    }
+    std::string cover_member;
+    if (!opf_path.empty()) {
+        std::string base_dir;
+        size_t sl = opf_path.rfind('/');
+        if (sl != std::string::npos) base_dir = opf_path.substr(0, sl + 1);
+        std::string opf = read_zip_member(path, opf_path);
+        // Look for EPUB3 properties="cover-image" or EPUB2 <meta name="cover" content="id">
+        std::string cover_id;
+        size_t mpos = opf.find("name=\"cover\"");
+        if (mpos == std::string::npos) mpos = opf.find("name='cover'");
+        if (mpos != std::string::npos) {
+            size_t line_start = opf.rfind('<', mpos);
+            size_t line_end = opf.find('>', mpos);
+            if (line_start != std::string::npos && line_end != std::string::npos) {
+                std::string_view tag(opf.data() + line_start, line_end - line_start);
+                size_t cpos = tag.find("content=\"");
+                if (cpos != std::string_view::npos) {
+                    size_t cend = tag.find('"', cpos + 9);
+                    if (cend != std::string_view::npos) cover_id = std::string(tag.substr(cpos + 9, cend - (cpos + 9)));
+                }
+            }
+        }
+        auto extract_href_from_tag = [](std::string_view tag) -> std::string {
+            size_t hp = tag.find("href=\"");
+            if (hp == std::string_view::npos) return "";
+            size_t he = tag.find('"', hp + 6);
+            if (he == std::string_view::npos) return "";
+            return percent_decode_href(tag.substr(hp + 6, he - (hp + 6)));
+        };
+        size_t ci = opf.find("cover-image");
+        if (ci != std::string::npos) {
+            size_t ts = opf.rfind('<', ci);
+            size_t te = opf.find('>', ci);
+            if (ts != std::string::npos && te != std::string::npos) {
+                std::string href = extract_href_from_tag(std::string_view(opf.data() + ts, te - ts));
+                if (!href.empty()) cover_member = base_dir + href;
+            }
+        }
+        if (cover_member.empty() && !cover_id.empty()) {
+            std::string pat = "id=\"" + cover_id + "\"";
+            size_t ip = opf.find(pat);
+            if (ip != std::string::npos) {
+                size_t ts = opf.rfind('<', ip);
+                size_t te = opf.find('>', ip);
+                if (ts != std::string::npos && te != std::string::npos) {
+                    std::string href = extract_href_from_tag(std::string_view(opf.data() + ts, te - ts));
+                    if (!href.empty()) cover_member = base_dir + href;
+                }
+            }
+        }
+    }
+    if (cover_member.empty() || !name_set.count(cover_member)) {
+        cover_member.clear();
+        for (const auto& n : names) {
+            std::string low = to_lower(n);
+            size_t sl = low.rfind('/');
+            std::string fn = (sl == std::string::npos) ? low : low.substr(sl + 1);
+            if (fn.find("cover") != std::string::npos &&
+                (low.ends_with(".jpg") || low.ends_with(".jpeg") || low.ends_with(".png") || low.ends_with(".webp"))) {
+                cover_member = n;
+                break;
+            }
+        }
+    }
+    if (cover_member.empty()) return "";
+    std::string ext = fs::path(cover_member).extension().string();
+    if (ext.empty()) ext = ".jpg";
+    std::string key = file_cache_key(path, st, 1, 0);
+    fs::path out_path = thumb_cache_dir() / ("epub-" + key + ext);
+    std::error_code ec;
+    if (!fs::is_regular_file(out_path, ec) || fs::file_size(out_path, ec) == 0) {
+        std::string data = read_zip_member(path, cover_member);
+        if (data.size() > 64) {
+            atomic_write_bytes(out_path, data, false, 0644);
+        }
+    }
+    if (fs::is_regular_file(out_path, ec) && fs::file_size(out_path, ec) > 0) {
+        return out_path.string();
+    }
+    return "";
 }
 
 std::string extract_zip_thumbnail(const std::vector<std::string>& names, const std::string& path, const struct stat& st) {
@@ -508,7 +765,7 @@ void extract_office_preview(const std::string& path, std::string_view ext, const
                 out_count = std::atoi(app.substr(p1 + 7, p2 - (p1 + 7)).c_str());
             }
         }
-    } else if (ext == ".odt" || ext == ".odp" || ext == ".ods") {
+    } else if (ext == ".odt" || ext == ".odp" || ext == ".ods" || ext == ".odg" || ext == ".odf") {
         if (name_set.count("content.xml")) {
             std::string xml = read_zip_member(path, "content.xml");
             out_excerpt = clean_excerpt(extract_xml_paragraphs(xml, {"p", "h", "table-row"}), max_chars);
@@ -572,6 +829,9 @@ void extract_office_preview(const std::string& path, std::string_view ext, const
             out_excerpt = clean_excerpt(joined, max_chars);
         }
     } else if (ext == ".epub") {
+        if (out_thumb.empty()) {
+            out_thumb = extract_epub_cover_thumbnail(names, path, st);
+        }
         std::vector<std::string> htmls;
         for (const auto& n : names) {
             std::string low = to_lower(n);
@@ -796,6 +1056,14 @@ EntryInfo inspect_entry(const std::string& path, bool want_thumb, bool want_text
         return item;
     }
 
+    if (is_note_ext(ext)) {
+        item.kind = "note";
+        if (want_thumb) item.thumbPath = render_note_thumb(p.string(), ext, st, page, scale);
+        note_info_and_text(p.string(), page, want_text, item.pageCount, item.excerpt);
+        item.lines = first_non_empty_lines(item.excerpt, 8);
+        return item;
+    }
+
     if (is_office_ext(ext)) {
         item.kind = "doc";
         extract_office_preview(p.string(), ext, st, max_chars, item.thumbPath, item.excerpt, item.pageCount);
@@ -918,10 +1186,10 @@ int run_doc_list(int argc, char** argv) {
     for (size_t i = 0; i < cap; ++i) {
         const auto& ep = raw_entries[i].path;
         std::string ext = to_lower(ep.extension().string());
-        bool allow_thumb = thumbs && (!is_pdf_ext(ext) || pdf_rendered < 16);
+        bool allow_thumb = thumbs && ((!is_pdf_ext(ext) && !is_note_ext(ext)) || pdf_rendered < 16);
         bool want_txt = is_office_ext(ext) || is_known_text_ext(ext) || ext == ".desktop";
         EntryInfo item = inspect_entry(ep.string(), allow_thumb, want_txt, 1, thumb_scale, 480);
-        if (is_pdf_ext(ext) && !item.thumbPath.empty()) ++pdf_rendered;
+        if ((is_pdf_ext(ext) || is_note_ext(ext)) && !item.thumbPath.empty()) ++pdf_rendered;
         entries.push_back(std::move(item));
     }
 

@@ -22,7 +22,7 @@ Item {
     function _isValidBang(b) {
         return !!b
             && /^[a-z0-9_-]+$/i.test(String(b.bang || ""))
-            && ["cmd", "command", "sh", "shell", "url", "dsearch-rag", "dsearch-filter"].indexOf(b.type) >= 0;
+            && ["cmd", "command", "sh", "shell", "url", "dsearch-filter"].indexOf(b.type) >= 0;
     }
 
     function _rebuildBangs() {
@@ -120,13 +120,8 @@ Item {
         if (!match) return null;
         const bang = findBang(match[1]);
         if (!bang) return null;
-        if (bang.type !== "dsearch-rag" && bang.type !== "dsearch-filter") return null;
+        if (bang.type !== "dsearch-filter") return null;
         return { bang: bang, body: String(match[2] || "").trim() };
-    }
-
-    function isRagBangActive(rawQuery) {
-        const b = parseDsearchBang(rawQuery);
-        return !!b && b.bang.type === "dsearch-rag";
     }
 
     // ---- Calculator & Unit Conversion ----
@@ -286,7 +281,6 @@ Item {
             const list = bangConfig.map(b => {
                 const isCmd = b.type === "cmd" || b.type === "command";
                 const isSh = b.type === "sh" || b.type === "shell";
-                const isRag = b.type === "dsearch-rag";
                 const isDsearch = b.type === "dsearch-filter";
                 const sub = b.description || (isCmd ? ("Run: " + (b.cmd || "")) : ("Search " + (b.label || b.bang)));
                 const boost = (ctx && typeof ctx.frecencyBoost === "function") ? ctx.frecencyBoost("bang:" + String(b.bang).toLowerCase()) : 0;
@@ -295,8 +289,8 @@ Item {
                     section: "Available !bangs",
                     title: "!" + b.bang + (b.label ? " · " + b.label : ""),
                     subtitle: sub,
-                    glyph: isRag ? "󰚩" : (isDsearch ? "󰍉" : ((isCmd || isSh) ? "󰆍" : "󰖟")),
-                    badge: isRag ? "RAG" : (isDsearch ? "dsearch" : ((isCmd || isSh) ? "Command" : "Bang")),
+                    glyph: isDsearch ? "󰍉" : ((isCmd || isSh) ? "󰆍" : "󰖟"),
+                    badge: isDsearch ? "dsearch" : ((isCmd || isSh) ? "Command" : "Bang"),
                     hits: [],
                     score: boost,
                     actions: [{
@@ -316,78 +310,12 @@ Item {
                 key: "bang-unknown:" + name,
                 section: "Bangs",
                 title: "Unknown bang: !" + name,
-                subtitle: "Edit ~/.config/quickshell/bangs.json or data/bangs.json to add it. Try !ask, !ocr, !web, !cal, !sh or !yt.",
+                subtitle: "Edit ~/.config/quickshell/bangs.json or data/bangs.json to add it. Try !notes, !ocr, !web, !cal, !sh or !yt.",
                 glyph: "󰋔",
                 badge: "Help",
                 hits: [],
                 actions: [{ label: "Open launcher documentation", run: () => ctx.openUrl("file://" + Quickshell.shellPath("docs/LAUNCHER.md")) }]
             }];
-        }
-
-        if (bang.type === "dsearch-rag") {
-            const items = [];
-            if (!body) {
-                items.push({
-                    key: "bang-rag-hint",
-                    section: "dsearch · Streamed RAG (!ask)",
-                    title: "!ask <question>",
-                    subtitle: "Stream a grounded local answer with clickable source citations in the preview pane",
-                    glyph: "󰚩",
-                    badge: "RAG",
-                    hits: [],
-                    preview: { kind: "rag", status: "idle", answer: "", sources: [], error: "" },
-                    actions: [{ label: "Type a question", keepOpen: true, run: () => {} }]
-                });
-                return items;
-            }
-            const sameQ = dsearch.ragQuery === body;
-            const status = sameQ ? dsearch.ragStatus : "idle";
-            const answer = sameQ ? dsearch.ragAnswer : "";
-            const sources = sameQ ? dsearch.ragSources : [];
-            items.push({
-                key: "bang-rag:" + body,
-                section: "dsearch · Streamed RAG (!ask)",
-                title: status === "streaming" || status === "retrieving" || status === "thinking"
-                    ? ("Streaming answer for “" + body + "”…")
-                    : (status === "ready" ? ("Answer ready: " + body) : ("Ask dsearch AI: " + body)),
-                subtitle: answer ? answer.replace(/\s+/g, " ").slice(0, 110) : ("Press Enter to stream via " + ctx.answerModel),
-                glyph: "󰚩",
-                badge: status === "ready" ? "Ready" : "RAG",
-                hits: [],
-                copySnippet: answer || body,
-                copyPath: body,
-                preview: { kind: "rag", status: status, answer: answer, sources: sources, error: sameQ ? dsearch.ragError : "" },
-                actions: [
-                    { label: status === "streaming" ? "Stop Stream" : "Stream Answer", keepOpen: true, run: () => { if (dsearch.ragStreaming) dsearch.abortRag(); else ctx.requestAiAnswer(body); } },
-                    { label: "Open in dsearch Web UI", run: () => Quickshell.execDetached([ctx.dsearchBin, "--frontend", "--ask", body]) },
-                    { label: "Copy Answer", run: () => { Quickshell.execDetached(["wl-copy", answer || body]); Notify.status("Copied answer"); } }
-                ]
-            });
-            for (let i = 0; i < sources.length; i++) {
-                const s = sources[i];
-                const sPath = String(s.path || s.url || "");
-                const loc = s.page ? ("p." + s.page + " · ") : (s.line ? ("L" + s.line + " · ") : "");
-                items.push({
-                    key: "rag-src:" + i + ":" + sPath,
-                    section: "Cited Sources",
-                    title: "[" + (s.id || (i + 1)) + "] " + String(s.name || sPath || "Source"),
-                    subtitle: loc + String(s.snippet || sPath),
-                    glyph: s.url ? "󰖟" : "󰈦",
-                    badge: s.page ? ("p." + s.page) : "Source",
-                    hits: [],
-                    filePath: s.path || "",
-                    fileLine: Number(s.line) || 0,
-                    copyPath: sPath,
-                    copySnippet: String(s.snippet || ""),
-                    preview: { kind: "rag", status: status, answer: answer, sources: sources, error: sameQ ? dsearch.ragError : "" },
-                    actions: [
-                        { label: "Open Source", run: () => ctx.openRagSource(s) },
-                        { label: "Open in Neovim", run: () => { if (s.path) ctx.openInNeovim(s.path, Number(s.line) || 0); } },
-                        { label: "Copy Source Path", run: () => { Quickshell.execDetached(["wl-copy", sPath]); Notify.status("Copied path"); } }
-                    ]
-                });
-            }
-            return items;
         }
 
         if (bang.type === "dsearch-filter") {

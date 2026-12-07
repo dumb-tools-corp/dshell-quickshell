@@ -2,9 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// HTTP/SSE client for `dsearch serve` using XMLHttpRequest (zero per-keystroke subprocesses).
-// Handles 120ms debounced `/api/launcher` queries with xhr.abort(), `/api/preview`
-// lookups, and progressive SSE `/api/answer/stream` for `!ask` RAG answers.
+// HTTP client for `dsearch serve` using XMLHttpRequest (zero per-keystroke subprocesses).
+// Handles 120ms debounced `/api/launcher` queries with xhr.abort() and `/api/preview` lookups.
 Item {
     id: provider
 
@@ -15,7 +14,6 @@ Item {
     readonly property string tokenPath: dsearchStateDir + "/dsearch-api-token"
 
     property string apiToken: ""
-    property string answerModel: "dsearch"
     property bool semanticSearchEnabled: false
 
     // Compact launcher search results from GET /api/launcher
@@ -25,26 +23,14 @@ Item {
     property bool searching: false
     property string lastError: ""
 
-    // Streamed RAG state from GET /api/answer/stream (SSE)
-    property string ragQuery: ""
-    property string ragStatus: "idle" // idle | retrieving | thinking | streaming | ready | no_context | error
-    property string ragAnswer: ""
-    property var ragSources: []
-    property string ragError: ""
-    property bool ragStreaming: false
-
     // Internal XHR handles & pending debounced parameters
     property var _searchXhr: null
     property var _previewXhr: null
-    property var _ragXhr: null
-    property int _ragCursor: 0
-    property string _ragBuffer: ""
     property string _pendingQuery: ""
     property string _pendingFilter: ""
     property int _pendingLimit: 14
 
     signal searchUpdated()
-    signal ragUpdated()
 
     FileView {
         id: tokenFile
@@ -88,8 +74,6 @@ Item {
                     provider.semanticSearchEnabled = !!(parsed.settings &&
                         parsed.settings.indexing &&
                         parsed.settings.indexing.embeddings_enabled);
-                    const model = parsed.settings && parsed.settings.answer && parsed.settings.answer.model;
-                    provider.answerModel = model ? String(model) : "dsearch";
                 } catch (e) {
                     console.warn("dsearch provider: failed parsing /api/settings:", e);
                 }
@@ -116,21 +100,9 @@ Item {
         }
     }
 
-    function abortRag() {
-        if (_ragXhr) {
-            const old = _ragXhr;
-            _ragXhr = null;
-            try { old.abort(); } catch (e) {}
-        }
-        _ragCursor = 0;
-        _ragBuffer = "";
-        ragStreaming = false;
-    }
-
     function abortAll() {
         abortSearch();
         abortPreview();
-        abortRag();
     }
 
     function clearSearch() {
@@ -245,142 +217,8 @@ Item {
         xhr.send();
     }
 
-    function _parseSseFrames(textChunk) {
-        _ragBuffer += textChunk.replace(/\r\n/g, "\n");
-        let idx;
-        while ((idx = _ragBuffer.indexOf("\n\n")) !== -1) {
-            const frame = _ragBuffer.slice(0, idx);
-            _ragBuffer = _ragBuffer.slice(idx + 2);
-            _handleSseFrame(frame);
-        }
-    }
-
-    function _handleSseFrame(frame) {
-        if (!frame || frame.trim().length === 0) return;
-        let eventName = "message";
-        const dataLines = [];
-        const lines = frame.split("\n");
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
-            if (line.indexOf("event:") === 0) eventName = line.slice(6).trim();
-            else if (line.indexOf("data:") === 0) dataLines.push(line.slice(5).trim());
-        }
-        if (dataLines.length === 0) return;
-        let payload = null;
-        try {
-            payload = JSON.parse(dataLines.join("\n"));
-        } catch (e) {
-            return;
-        }
-
-        if (eventName === "sources") {
-            provider.ragSources = Array.isArray(payload.sources) ? payload.sources : [];
-            if (provider.ragStatus === "retrieving") {
-                provider.ragStatus = provider.ragSources.length > 0 ? "streaming" : "retrieving";
-            }
-            provider.ragUpdated();
-        } else if (eventName === "thinking") {
-            provider.ragStatus = "thinking";
-            provider.ragUpdated();
-        } else if (eventName === "delta") {
-            provider.ragStatus = "streaming";
-            provider.ragAnswer = provider.ragAnswer + String(payload.text || "");
-            provider.ragUpdated();
-        } else if (eventName === "done") {
-            if (Array.isArray(payload.sources) && payload.sources.length > 0) {
-                provider.ragSources = payload.sources;
-            }
-            if (payload.status === "ready") {
-                provider.ragStatus = "ready";
-                if (payload.answer) provider.ragAnswer = String(payload.answer);
-            } else if (payload.status === "no_context") {
-                provider.ragStatus = "no_context";
-            } else {
-                provider.ragStatus = "error";
-                provider.ragError = String(payload.error || "Model unavailable");
-            }
-            provider.ragStreaming = false;
-            provider.ragUpdated();
-        } else if (eventName === "error") {
-            provider.ragStatus = "error";
-            provider.ragError = String(payload.error || "RAG generation failed");
-            provider.ragStreaming = false;
-            provider.ragUpdated();
-        }
-    }
-
-    function startRagStream(question) {
-        const q = String(question || "").trim();
-        abortRag();
-        if (q.length < 3) {
-            ragQuery = q;
-            ragStatus = "idle";
-            ragAnswer = "";
-            ragSources = [];
-            ragError = "";
-            ragUpdated();
-            return;
-        }
-
-        ragQuery = q;
-        ragStatus = "retrieving";
-        ragAnswer = "";
-        ragSources = [];
-        ragError = "";
-        lastError = "";
-        ragStreaming = true;
-        _ragCursor = 0;
-        _ragBuffer = "";
-        ragUpdated();
-
-        const url = "/api/answer/stream?q=" + encodeURIComponent(q) + "&grounding=true";
-        const xhr = _makeXhr("GET", url, 0);
-        xhr.setRequestHeader("Accept", "text/event-stream");
-        _ragXhr = xhr;
-
-        xhr.onreadystatechange = function () {
-            if (xhr !== provider._ragXhr) return;
-            if (xhr.readyState === XMLHttpRequest.LOADING || xhr.readyState === XMLHttpRequest.DONE) {
-                const full = xhr.responseText || "";
-                if (full.length > provider._ragCursor) {
-                    const delta = full.slice(provider._ragCursor);
-                    provider._ragCursor = full.length;
-                    provider._parseSseFrames(delta);
-                }
-            }
-            if (xhr.readyState === XMLHttpRequest.DONE) {
-                if (provider._ragBuffer.trim().length > 0) {
-                    provider._handleSseFrame(provider._ragBuffer);
-                    provider._ragBuffer = "";
-                }
-                provider._ragXhr = null;
-                if (xhr.status === 0) {
-                    provider.lastError = "dsearch daemon offline (start dsearch-serve.service)";
-                    provider.ragStatus = "error";
-                    provider.ragError = provider.lastError;
-                } else if (xhr.status < 200 || xhr.status >= 300) {
-                    provider.lastError = "dsearch serve returned HTTP " + xhr.status;
-                    if (provider.ragStatus !== "error") {
-                        provider.ragStatus = "error";
-                        provider.ragError = provider.lastError;
-                    }
-                } else {
-                    provider.lastError = "";
-                }
-                provider.ragStreaming = false;
-                provider.ragUpdated();
-            }
-        };
-        xhr.send();
-    }
-
     Component.onDestruction: {
         abortSearch();
         abortPreview();
-        if (_ragXhr) {
-            const old = _ragXhr;
-            _ragXhr = null;
-            try { old.abort(); } catch (e) {}
-        }
     }
 }

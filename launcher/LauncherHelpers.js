@@ -411,7 +411,7 @@ function isImageName(name) {
 }
 
 function isRichDocName(p) {
-    return /\.(pdf|ps|eps|docx|odt|pptx|odp|xlsx|ods|epub|rtf)$/i.test(String(p || ""));
+    return /\.(pdf|ps|eps|docx|odt|pptx|odp|xlsx|ods|odg|odf|epub|rtf|scrvn|xopp|rnote|svgz)$/i.test(String(p || ""));
 }
 
 const TERMINAL_CLASSES = ["ghostty", "kitty", "alacritty", "foot", "wezterm", "konsole", "tmux"];
@@ -461,6 +461,12 @@ const FILE_FORMAT_TABLE = {
     ppt:      { icon: "x-office-presentation",  fb: "",                      glyph: "󰈧" },
     pptx:     { icon: "x-office-presentation",  fb: "",                      glyph: "󰈧" },
     odp:      { icon: "x-office-presentation",  fb: "",                      glyph: "󰈧" },
+    odg:      { icon: "x-office-drawing",       fb: "x-office-document",     glyph: "󰇄" },
+    odf:      { icon: "x-office-document",      fb: "",                      glyph: "󰈬" },
+    scrvn:    { icon: "accessories-text-editor", fb: "x-office-document",    glyph: "󰏪" },
+    xopp:     { icon: "accessories-text-editor", fb: "x-office-document",    glyph: "󰏪" },
+    rnote:    { icon: "accessories-text-editor", fb: "x-office-document",    glyph: "󰏪" },
+    svgz:     { icon: "image-x-generic",        fb: "x-office-drawing",      glyph: "󰏪" },
     mp4:      { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
     mkv:      { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
     webm:     { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },

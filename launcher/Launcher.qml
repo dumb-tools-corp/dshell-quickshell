@@ -113,33 +113,19 @@ PanelWindow {
     readonly property var emojiData: emojiSnippet.emojiData
     readonly property var clipLines: clipboardProvider.lines
 
-    // Cached file index + dsearch HTTP/SSE provider state
+    // Cached file index + dsearch HTTP provider state
     property var cachedFiles: []
     property double fileCacheTime: 0
     property bool fileIndexing: false
     property bool imageIndexing: false
     property bool semanticSearchEnabled: dsearch.semanticSearchEnabled
-    property string answerModel: dsearch.answerModel
     property bool semanticSetupRunning: false
-    readonly property bool busy: fileIndexing || imageIndexing || semanticSetupRunning || wallpaperLoading || dsearch.ragStreaming || storeSaveProc.running || pasteTimer.running
+    readonly property bool busy: fileIndexing || imageIndexing || semanticSetupRunning || wallpaperLoading || storeWriter.busy || pasteTimer.running
     property int providerRevision: 0
 
     DsearchProvider {
         id: dsearch
         onSearchUpdated: root.providerRevision++
-        onRagUpdated: {
-            root.providerRevision++;
-            if (root.isRagBangActive()) {
-                root.previewData = ({
-                    kind: "rag",
-                    key: "rag:" + dsearch.ragQuery,
-                    status: dsearch.ragStatus,
-                    answer: dsearch.ragAnswer,
-                    sources: dsearch.ragSources,
-                    error: dsearch.ragError
-                });
-            }
-        }
     }
 
     ClipboardProvider {
@@ -580,28 +566,12 @@ PanelWindow {
         return bangCalc.parseDsearchBang(rawQuery);
     }
 
-    function isRagBangActive() {
-        return bangCalc.isRagBangActive(query);
-    }
-
     function dispatchDsearchForQuery(rawQuery) {
         const q = String(rawQuery || "").trim();
         const bangInfo = parseDsearchBang(q);
         if (bangInfo) {
             if (bangInfo.bang.type === "dsearch-filter") {
-                dsearch.abortRag();
                 dsearch.scheduleSearch(bangInfo.body, String(bangInfo.bang.filter || ""), 20);
-            } else if (bangInfo.bang.type === "dsearch-rag") {
-                dsearch.clearSearch();
-                // Show RAG preview pane immediately; Enter triggers streaming (or streams if already started for this query).
-                root.previewData = ({
-                    kind: "rag",
-                    key: "rag:" + bangInfo.body,
-                    status: dsearch.ragQuery === bangInfo.body ? dsearch.ragStatus : "idle",
-                    answer: dsearch.ragQuery === bangInfo.body ? dsearch.ragAnswer : "",
-                    sources: dsearch.ragQuery === bangInfo.body ? dsearch.ragSources : [],
-                    error: dsearch.ragQuery === bangInfo.body ? dsearch.ragError : ""
-                });
             }
             return;
         }
@@ -611,20 +581,6 @@ PanelWindow {
             return;
         }
         dsearch.scheduleSearch(q, "", mode === "files" ? 24 : 12);
-    }
-
-    function requestAiAnswer(question) {
-        const q = String(question || root.query || "").trim();
-        if (q.length < 3) return;
-        dsearch.startRagStream(q);
-        root.previewData = ({
-            kind: "rag",
-            key: "rag:" + q,
-            status: dsearch.ragStatus,
-            answer: dsearch.ragAnswer,
-            sources: dsearch.ragSources,
-            error: dsearch.ragError
-        });
     }
 
     function loadBangConfig() {
@@ -950,7 +906,16 @@ PanelWindow {
         Quickshell.execDetached(cmd);
     }
 
-    function openUrl(u) { root.spawnScoped(["xdg-open", u]); }
+    function openUrl(u) { root.openFile(u); }
+
+    function openFile(p) {
+        if (!p) return;
+        root.spawnScoped([
+            "sh", "-c",
+            'if command -v gio >/dev/null 2>&1; then exec gio open "$1"; else exec xdg-open "$1"; fi',
+            "_", String(p)
+        ]);
+    }
 
     function urlItem(q) {
         const t = q.trim();
@@ -973,7 +938,6 @@ PanelWindow {
     function bangItems(q) {
         return bangCalc.bangItems(q, {
             dsearch: dsearch,
-            answerModel: root.answerModel,
             dsearchBin: root.dsearchBin,
             frecencyBoost: root.frecencyBoost,
             setSearchText: (txt) => {
@@ -982,8 +946,6 @@ PanelWindow {
                 searchInput.forceActiveFocus();
             },
             openUrl: root.openUrl,
-            requestAiAnswer: root.requestAiAnswer,
-            openRagSource: root.openRagSource,
             openInNeovim: root.openInNeovim,
             dsearchHitToItem: root.dsearchHitToItem,
             terminalExecArgs: root.terminalExecArgs
@@ -1220,22 +1182,6 @@ PanelWindow {
         root.spawnScoped(editorInTerminal ? root.terminalExecArgs(cmd) : cmd);
     }
 
-    function openRagSource(source) {
-        if (!source) return;
-        const url = String(source.url || "");
-        const p = String(source.path || "");
-        if (url.length > 0) {
-            root.openUrl(url);
-            dismiss();
-        } else if (p.length > 0) {
-            const pg = Number(source.page) || 0;
-            const ln = Number(source.line) || 0;
-            if (pg > 0 || ln > 0) root.openAtMatch(p, { page: pg, line: ln, needle: dsearch.ragQuery });
-            else root.spawnScoped(["xdg-open", p]);
-            dismiss();
-        }
-    }
-
     function fillCmd(tpl, vars) {
         return tpl.map(a => String(a).replace(/\{(file|page|line|find)\}/g, (_m, k) => String(vars[k])));
     }
@@ -1249,8 +1195,10 @@ PanelWindow {
     }
 
     function openAtMatch(p, jump) {
-        if (jump.page) {
-            const vars = { file: p, page: jump.page, line: jump.line || 1, find: jump.needle };
+        const pathStr = String(p || "");
+        const low = pathStr.toLowerCase();
+        if (jump && jump.page && low.endsWith(".pdf")) {
+            const vars = { file: pathStr, page: jump.page, line: jump.line || 1, find: jump.needle };
             if (pdfViewerCmd.length > 0) { root.spawnScoped(fillCmd(pdfViewerCmd, vars)); return; }
             root.spawnScoped([
                 "sh", "-c",
@@ -1259,13 +1207,21 @@ PanelWindow {
                 'elif command -v okular >/dev/null 2>&1; then okular --page "$pg" --find "$n" "$f" 2>/dev/null || okular --page "$pg" "$f"; ' +
                 'elif command -v evince >/dev/null 2>&1; then evince --page-index="$pg" --find="$n" "$f" 2>/dev/null || evince --page-index="$pg" "$f"; ' +
                 'elif command -v mupdf >/dev/null 2>&1; then mupdf "$f" "$pg"; ' +
+                'elif command -v gio >/dev/null 2>&1; then gio open "$f"; ' +
                 'else xdg-open "$f"; fi',
-                "_", p, String(jump.page), jump.needle]);
-        } else if (jump.line) {
-            const cmd = fillCmd(editorCmd, { file: p, page: 1, line: jump.line, find: jump.needle });
+                "_", pathStr, String(jump.page), jump.needle]);
+        } else if (jump && jump.page && low.endsWith(".xopp")) {
+            root.spawnScoped([
+                "sh", "-c",
+                'if command -v xournalpp >/dev/null 2>&1; then exec xournalpp --page="$2" "$1"; ' +
+                'elif command -v gio >/dev/null 2>&1; then exec gio open "$1"; ' +
+                'else exec xdg-open "$1"; fi',
+                "_", pathStr, String(jump.page)]);
+        } else if (jump && jump.line) {
+            const cmd = fillCmd(editorCmd, { file: pathStr, page: 1, line: jump.line, find: jump.needle });
             root.spawnScoped(editorInTerminal ? root.terminalExecArgs(cmd) : cmd);
         } else {
-            root.spawnScoped(["xdg-open", p]);
+            root.openFile(pathStr);
         }
     }
 
@@ -1275,14 +1231,17 @@ PanelWindow {
     }
 
     function buildFileActions(p, dir, isDir, name, jump) {
+        const low = String(p || "").toLowerCase();
+        const canPageJump = !!(jump && jump.page && (low.endsWith(".pdf") || low.endsWith(".xopp")));
+        const canLineJump = !!(jump && jump.line);
         const acts = [
-            jump && (jump.page || jump.line)
-                ? { label: jump.page ? ("Open at page " + jump.page) : ("Open at line " + jump.line), run: () => root.openAtMatch(p, jump) }
-                : { label: "Open", run: () => root.spawnScoped(["xdg-open", p]) },
+            (canPageJump || canLineJump)
+                ? { label: canPageJump ? ("Open at page " + jump.page) : ("Open at line " + jump.line), run: () => root.openAtMatch(p, jump) }
+                : { label: (jump && jump.page) ? ("Open (page " + jump.page + ")") : "Open", run: () => root.openFile(p) },
             { label: "Show in Folder", run: () => root.showInFolder(p) }
         ];
-        if (jump && (jump.page || jump.line)) {
-            acts.push({ label: "Open (no jump)", run: () => root.spawnScoped(["xdg-open", p]) });
+        if (canPageJump || canLineJump) {
+            acts.push({ label: "Open (no jump)", run: () => root.openFile(p) });
         }
         if (!isDir && isImageName(name)) {
             acts.push(
@@ -1772,7 +1731,7 @@ PanelWindow {
     readonly property bool wallpaperGrid: mode === "wallpapers"
     readonly property bool widgetsMode: mode === "widgets"
     readonly property bool widgetDataMode: mode === "widgetdata"
-    readonly property bool showPreview: !wallpaperGrid && !widgetsMode && !widgetDataMode && (root.isRagBangActive() || ((mode === "clipboard" || mode === "files") || (mode === "all" && current !== null && current.preview !== undefined))) && results.length > 0
+    readonly property bool showPreview: !wallpaperGrid && !widgetsMode && !widgetDataMode && ((mode === "clipboard" || mode === "files") || (mode === "all" && current !== null && current.preview !== undefined)) && results.length > 0
 
     onResultsChanged: {
         if (selected >= results.length) selected = Math.max(0, results.length - 1);
@@ -1810,7 +1769,7 @@ PanelWindow {
         const k = String(item.key);
         if (k.indexOf("cmd:") === 0 || k.indexOf("file:") === 0) {
             if (!action.keepOpen) bumpUsage(k);
-        } else if (k.indexOf("bang-cmd:") === 0 || k.indexOf("bang-url:") === 0 || k.indexOf("bang-sh:") === 0 || k.indexOf("bang-rag:") === 0) {
+        } else if (k.indexOf("bang-cmd:") === 0 || k.indexOf("bang-url:") === 0 || k.indexOf("bang-sh:") === 0) {
             const parts = k.split(":");
             if (parts.length >= 2 && parts[1]) bumpUsage("bang:" + parts[1].toLowerCase());
         } else if (k.indexOf("bang-hint:") === 0) {
@@ -2159,7 +2118,7 @@ PanelWindow {
                 if (doc.thumbPath && doc.thumbPath.length > 0) {
                     setFn({
                         kind: "image",
-                        isPage: doc.kind === "pdf",
+                        isPage: doc.kind === "pdf" || doc.kind === "note",
                         key: itKey,
                         source: "file://" + doc.thumbPath,
                         ocrText: body,
@@ -2188,16 +2147,7 @@ PanelWindow {
         const my = ++previewSeq;
         const set = (d) => { if (my === root.previewSeq) root.previewData = d; };
 
-        if (pv.kind === "rag") {
-            set({
-                kind: "rag",
-                key: it.key,
-                status: pv.status || dsearch.ragStatus,
-                answer: pv.answer !== undefined ? pv.answer : dsearch.ragAnswer,
-                sources: Array.isArray(pv.sources) ? pv.sources : dsearch.ragSources,
-                error: pv.error || dsearch.ragError
-            });
-        } else if (pv.type === "dsearch") {
+        if (pv.type === "dsearch") {
             if (pv.kind === "calendar") {
                 set({
                     kind: "text",
@@ -2293,9 +2243,8 @@ PanelWindow {
                             : (root.mode === "emoji" ? "󰞅"
                             : (root.mode === "files" ? "󰈔"
                             : (root.query.charAt(0) === "!"
-                                ? (root.currentBangType() === "dsearch-rag" ? "󰚩"
-                                : (root.currentBangType() === "dsearch-filter" ? "󰍉"
-                                : ((["cmd", "command", "sh", "shell"].indexOf(root.currentBangType()) >= 0) ? "󰆍" : "󰖟")))
+                                ? (root.currentBangType() === "dsearch-filter" ? "󰍉"
+                                : ((["cmd", "command", "sh", "shell"].indexOf(root.currentBangType()) >= 0) ? "󰆍" : "󰖟"))
                                 : "󰍉")))))))
                         font.family: Theme.fontFamily
                         font.pixelSize: Math.max(15, Math.round(18 * Config.fontScale))
@@ -2414,7 +2363,7 @@ PanelWindow {
             LauncherStatusBanners {
                 showDsearchError: dsearch.lastError.length > 0 && (
                     root.mode === "files"
-                    || (root.mode === "all" && (root.query.trim().length >= 2 || root.isRagBangActive() || root.currentBangType() === "dsearch-filter"))
+                    || (root.mode === "all" && (root.query.trim().length >= 2 || root.currentBangType() === "dsearch-filter"))
                 )
                 dsearchErrorText: dsearch.lastError
                 showClipboardStrip: root.mode === "clipboard"
@@ -2557,7 +2506,7 @@ PanelWindow {
                     }
                 }
 
-                // ---- modular preview pane (lazy-loaded: file/image/OCR/web/streamed RAG SSE)
+                // ---- modular preview pane (lazy-loaded: file/image/note/OCR/web)
                 Loader {
                     id: previewPaneLoader
                     active: root.showPreview
@@ -2567,7 +2516,6 @@ PanelWindow {
                     sourceComponent: PreviewPane {
                         anchors.fill: parent
                         previewData: root.previewData
-                        onSourceClicked: (source) => root.openRagSource(source)
                     }
                 }
             }
