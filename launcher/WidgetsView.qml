@@ -628,7 +628,7 @@ Item {
                                 elide: Text.ElideRight
                                 color: Theme.on_surface_variant
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                             }
                         }
 
@@ -645,7 +645,7 @@ Item {
                                 text: "Review"
                                 color: Theme.on_warning
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                                 font.bold: true
                             }
                             MouseArea {
@@ -876,7 +876,7 @@ Item {
                                             text: wCard.isExp ? "󰊔" : "󰊓"
                                             color: expM.containsMouse ? Theme.foreground : Theme.on_surface_variant
                                             font.family: Theme.fontFamily
-                                            font.pixelSize: 12
+                                            font.pixelSize: Theme.sf(12)
                                         }
 
                                         MouseArea {
@@ -931,7 +931,7 @@ Item {
                             text: "󰕮"
                             color: Theme.outline
                             font.family: Theme.fontFamily
-                            font.pixelSize: 28
+                            font.pixelSize: Theme.sf(28)
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -990,7 +990,7 @@ Item {
                 text: view.ctxTitle.toUpperCase()
                 color: Theme.on_surface_variant
                 font.family: Theme.fontFamily
-                font.pixelSize: 9
+                font.pixelSize: Theme.sf(9)
                 font.bold: true
             }
 

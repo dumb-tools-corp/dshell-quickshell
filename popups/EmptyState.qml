@@ -21,7 +21,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.glyph
             font.family: Theme.fontFamily
-            font.pixelSize: 30
+            font.pixelSize: Theme.sf(30)
             color: Theme.color7
         }
 
@@ -39,7 +39,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.subtitle
             font.family: Theme.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: Theme.sf(10)
             color: Theme.outline
         }
     }

@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import ".."
+import "../services"
 
 Row {
     id: root
@@ -41,16 +42,9 @@ Row {
     readonly property int monitorActiveWsId: (hyprMonitor && hyprMonitor.activeWorkspace) ? hyprMonitor.activeWorkspace.id : -1
     readonly property bool isFocusedMonitor: !barScreen || !Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === barScreen.name
 
-    property int specialCount: 0
-    property string specialName: ""
+    readonly property int specialCount: ShellState.specialWindowCount
+    readonly property string specialName: ShellState.specialWorkspaceName
     property double _lastWheelMs: 0
-
-    function shouldQueryClients(forceSpecial) {
-        if (!root.visible) return false;
-        if (root.parentBar && !root.parentBar.visible) return false;
-        if (root.previewWsId > 0 || forceSpecial) return true;
-        return root.isFocusedMonitor;
-    }
 
     function handleWheel(wheel) {
         const now = Date.now();
@@ -63,40 +57,17 @@ Row {
         Hyprland.dispatch(dy > 0 ? "workspace -1" : "workspace +1");
     }
 
-    Timer {
-        id: metaRefreshDebounce
-        interval: 120
-        repeat: false
-        property bool forceSpecial: false
-        onTriggered: {
-            const sp = forceSpecial;
-            forceSpecial = false;
-            if (root.shouldQueryClients(sp) && !wsClientsProc.running) wsClientsProc.running = true;
-        }
-    }
-
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            const name = event ? String(event.name || "") : "";
-            if (name === "activespecial") {
-                metaRefreshDebounce.forceSpecial = true;
-                metaRefreshDebounce.restart();
-            } else if (name === "workspace" || name === "workspacev2"
-                    || name === "openwindow" || name === "closewindow" || name === "movewindow") {
-                if (root.shouldQueryClients(false)) metaRefreshDebounce.restart();
-            }
-        }
-    }
-
-    Component.onCompleted: if (root.shouldQueryClients(true) && !wsClientsProc.running) wsClientsProc.running = true
-
     // ---- Live workspace hover preview state ----
     property int previewWsId: -1
     property var previewAnchor: null
     property bool previewPopupHovered: false
     property var previewClients: []
-    property var allClients: []
+    readonly property var allClients: ShellState.hyprClients
+    onAllClientsChanged: {
+        if (root.previewWsId > 0) {
+            root.previewClients = root.filterPreviewClients(root.previewWsId);
+        }
+    }
     readonly property bool previewOpen: root.previewWsId > 0 && root.previewClients.length > 0 && root.parentBar !== null && root.parentBar.activePopup === ""
     property bool previewWindowLoaded: false
 
@@ -162,7 +133,7 @@ Row {
         root.previewAnchor = anchor;
         root.previewWsId = wsId;
         root.previewClients = filterPreviewClients(wsId);
-        if (!wsClientsProc.running) wsClientsProc.running = true;
+        ShellState.scheduleOcclusionRefresh();
     }
 
     function scheduleHidePreview() {
@@ -192,51 +163,6 @@ Row {
             if (!root.previewPopupHovered) {
                 root.previewWsId = -1;
                 root.previewClients = [];
-            }
-        }
-    }
-
-    Process {
-        id: wsClientsProc
-        command: ["sh", "-c", "hyprctl clients -j 2>/dev/null || echo '[]'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const arr = JSON.parse(text);
-                    const out = [];
-                    let spCount = 0;
-                    let spName = "";
-                    if (Array.isArray(arr)) {
-                        for (let i = 0; i < arr.length; i++) {
-                            const c = arr[i];
-                            if (!c || !c.mapped || c.hidden || !c.address || c.address === "0x0") continue;
-                            const wid = c.workspace ? Number(c.workspace.id) : 0;
-                            const wname = c.workspace ? String(c.workspace.name || "") : "";
-                            if (wid < 0 || wname.indexOf("special:") === 0) {
-                                spCount++;
-                                if (!spName && wname.indexOf("special:") === 0) {
-                                    spName = wname.slice("special:".length);
-                                }
-                                continue;
-                            }
-                            if (wid <= 0) continue;
-                            out.push({
-                                address: String(c.address),
-                                title: String(c.title || c.initialTitle || c.class || "Window"),
-                                className: String(c.class || ""),
-                                wsId: wid,
-                                focusHistoryID: (c.focusHistoryID !== undefined) ? Number(c.focusHistoryID) : 999
-                            });
-                        }
-                    }
-                    out.sort((a, b) => a.focusHistoryID - b.focusHistoryID);
-                    root.allClients = out;
-                    root.specialCount = spCount;
-                    root.specialName = spName;
-                    if (root.previewWsId > 0) {
-                        root.previewClients = root.filterPreviewClients(root.previewWsId);
-                    }
-                } catch (e) {}
             }
         }
     }
@@ -274,6 +200,8 @@ Row {
                    ? Theme.alpha(Theme.error, isHovered ? 0.34 : 0.22)
                    : (isHovered ? root.hoverColor : "transparent")
             radius: Theme.moduleRadius
+            Accessible.role: Accessible.Button
+            Accessible.name: "Workspace " + wsBtn.wsId + (wsBtn.isFocused ? " (active)" : "")
 
             Rectangle {
                 visible: root.useScrim && !wsBtn.isHovered && !wsBtn.isUrgent
@@ -481,7 +409,7 @@ Row {
                             text: "WORKSPACE " + (root.romanNumerals[root.previewWsId - 1] || root.previewWsId)
                             color: Theme.primary
                             font.family: Theme.fontFamily
-                            font.pixelSize: 10
+                            font.pixelSize: Theme.sf(10)
                             font.bold: true
                             font.letterSpacing: 0.7
                         }
@@ -494,7 +422,7 @@ Row {
                                   + (previewWin.countShown >= 2 ? " · Right-click to move" : "")
                             color: Theme.on_surface_variant
                             font.family: Theme.fontFamily
-                            font.pixelSize: 9
+                            font.pixelSize: Theme.sf(9)
                         }
                         Rectangle {
                             visible: root.previewClients.length > 4
@@ -510,7 +438,7 @@ Row {
                                 text: "+" + (root.previewClients.length - 4) + " more"
                                 color: Theme.primary
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 9
+                                font.pixelSize: Theme.sf(9)
                                 font.bold: true
                             }
                         }
@@ -549,7 +477,7 @@ Row {
                                     text: (pvCard.modelData.className || "W").charAt(0).toUpperCase()
                                     color: Theme.primary
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 18
+                                    font.pixelSize: Theme.sf(18)
                                     font.bold: true
                                 }
 
@@ -568,7 +496,7 @@ Row {
                                         text: pvCard.modelData.title
                                         color: Theme.foreground
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 9
+                                        font.pixelSize: Theme.sf(9)
                                     }
                                 }
 

@@ -292,7 +292,7 @@ FocusScope {
     }
 
     Timer {
-        interval: 1000
+        interval: Math.max(1000, (60 - root.now.getSeconds()) * 1000 - root.now.getMilliseconds() + 50)
         repeat: true
         running: true
         onTriggered: root.now = new Date()
@@ -360,7 +360,7 @@ FocusScope {
             scale: root.signInOpen ? 1.06 : 1.0
             source: wpImage
             visible: wpImage.status === Image.Ready
-            blurEnabled: true
+            blurEnabled: blur > 0.001
             blurMax: 52
             blur: root.signInOpen ? 0.72 : 0.0
             brightness: root.signInOpen ? -0.18 : -0.04

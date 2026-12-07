@@ -19,7 +19,32 @@ ShellRoot {
     property string pendingCaptureAction: ""
     property var pendingCaptureArgs: []
 
+    function dismissAllOverlaysForLock() {
+        for (let i = 0; i < bars.instances.length; i++) {
+            bars.instances[i].activePopup = "";
+        }
+        notificationDaemon.closeCenter();
+        root.closeLauncher();
+        if (captureLoader.active && captureLoader.item) {
+            captureLoader.item.handleCancel();
+        }
+        if (windowSwitcher) {
+            windowSwitcher.open = false;
+            windowSwitcher.cycleMode = false;
+        }
+        if (keybindsOverlay) keybindsOverlay.close();
+        if (snapOverlay) snapOverlay.hideAll();
+    }
+
+    Connections {
+        target: ShellState
+        function onScreenLockedChanged() {
+            if (ShellState.screenLocked) root.dismissAllOverlaysForLock();
+        }
+    }
+
     function callLauncher(action, args) {
+        if (ShellState.screenLocked) return;
         pendingLauncherAction = action;
         pendingLauncherArgs = args || [];
         if (launcherLoader.active) dispatchLauncherAction();
@@ -95,6 +120,9 @@ ShellRoot {
 
     function callCapture(action, args) {
         if ((action === "stop" || action === "cancel" || action === "finishScroll") && !captureLoader.active) {
+            return;
+        }
+        if (ShellState.screenLocked && action !== "stop" && action !== "cancel" && action !== "finishScroll") {
             return;
         }
         pendingCaptureAction = action;
@@ -195,8 +223,9 @@ ShellRoot {
     IpcHandler {
         target: "popup"
         function toggle(name: string): void {
-            const fm = Hyprland.focusedMonitor;
-            const focused = fm ? fm.name : "";
+            if (ShellState.screenLocked) return;
+            const focusedScreen = ShellState.focusedScreen;
+            const focused = focusedScreen ? focusedScreen.name : "";
             let target = null;
             for (let i = 0; i < bars.instances.length; i++) {
                 const b = bars.instances[i];
@@ -217,8 +246,8 @@ ShellRoot {
     IpcHandler {
         target: "powermenu"
         function _focusedBar() {
-            const fm = Hyprland.focusedMonitor;
-            const focused = fm ? fm.name : "";
+            const focusedScreen = ShellState.focusedScreen;
+            const focused = focusedScreen ? focusedScreen.name : "";
             for (let i = 0; i < bars.instances.length; i++) {
                 const b = bars.instances[i];
                 if (b.screen && b.screen.name === focused) return b;
@@ -226,6 +255,7 @@ ShellRoot {
             return bars.instances.length > 0 ? bars.instances[0] : null;
         }
         function toggle(): void {
+            if (ShellState.screenLocked) return;
             const target = _focusedBar();
             for (let i = 0; i < bars.instances.length; i++) {
                 const b = bars.instances[i];
@@ -234,6 +264,7 @@ ShellRoot {
             }
         }
         function open(): void {
+            if (ShellState.screenLocked) return;
             const target = _focusedBar();
             for (let i = 0; i < bars.instances.length; i++) {
                 const b = bars.instances[i];
@@ -310,6 +341,7 @@ ShellRoot {
 
     NotificationDaemon {
         id: notificationDaemon
+        barWindows: bars.instances
         Component.onCompleted: ShellState.notificationDaemon = notificationDaemon
     }
 
@@ -349,7 +381,7 @@ ShellRoot {
         id: clipboardInactivityTimer
         interval: 5 * 60 * 1000
         repeat: true
-        running: true
+        running: !ShellState.screenLocked
         onTriggered: if (!clipboardInactivityGuard.running) clipboardInactivityGuard.running = true
     }
 
@@ -360,10 +392,10 @@ ShellRoot {
     PolkitDialog {}
     BluetoothPairingDialog {}
     WidgetPermissionDialog {}
-    WindowSwitcher {}
-    KeybindsOverlay {}
+    WindowSwitcher { id: windowSwitcher }
+    KeybindsOverlay { id: keybindsOverlay }
     OsdOverlay {}
-    SnapOverlay {}
+    SnapOverlay { id: snapOverlay }
 
     // Desktop layer: widgets sit above the wallpaper and below normal windows.
     Variants {

@@ -107,7 +107,7 @@ ColumnLayout {
         Text {
             text: Battery.hasBattery ? (root.percentage + "%") : "AC"
             font.family: Theme.fontFamily
-            font.pixelSize: 26
+            font.pixelSize: Theme.sf(26)
             font.bold: true
             color: (Battery.percent <= 20 && !Battery.plugged) ? Theme.error : Theme.foreground
         }
@@ -536,7 +536,7 @@ ColumnLayout {
                             anchors.verticalCenter: parent.verticalCenter
                             text: profBtn.modelData.glyph
                             font.family: Theme.fontFamily
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.fontSize
                             color: profBtn.selected ? Theme.primary : Theme.on_surface_variant
                         }
 

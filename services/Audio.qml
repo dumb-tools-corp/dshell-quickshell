@@ -262,10 +262,16 @@ Singleton {
         cardsProc.running = true;
     }
 
+    property var _queuedProfile: null
+
     function setCardProfile(cardName, profileName) {
         const card = String(cardName || "").trim();
         const prof = String(profileName || "").trim();
         if (!card || !prof) return;
+        if (profileProc.running) {
+            root._queuedProfile = { card: card, prof: prof };
+            return;
+        }
         profileProc.command = ["pactl", "set-card-profile", card, prof];
         profileProc.running = true;
     }
@@ -331,6 +337,13 @@ Singleton {
         onExited: function (exitCode) {
             if (exitCode !== 0) {
                 Notify.status("Failed to switch audio profile");
+            }
+            if (root._queuedProfile) {
+                const next = root._queuedProfile;
+                root._queuedProfile = null;
+                profileProc.command = ["pactl", "set-card-profile", next.card, next.prof];
+                profileProc.running = true;
+                return;
             }
             cardsRefreshDelay.restart();
         }

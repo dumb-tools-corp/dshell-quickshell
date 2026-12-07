@@ -11,14 +11,7 @@ import ".."
 Scope {
     id: root
 
-    readonly property var targetScreen: {
-        const fm = Hyprland.focusedMonitor;
-        if (fm) {
-            for (let i = 0; i < Quickshell.screens.length; i++)
-                if (Quickshell.screens[i].name === fm.name) return Quickshell.screens[i];
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
-    }
+    readonly property var targetScreen: ShellState.focusedScreen
 
     readonly property var reviewWidget: {
         const _r = WidgetRegistry.revision;
@@ -177,7 +170,7 @@ Scope {
                                         anchors.centerIn: parent
                                         text: win.meta ? win.meta.icon : "󰕮"
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 20
+                                        font.pixelSize: Theme.sf(20)
                                         color: win.hasPrivileged ? Theme.warning : Theme.primary
                                     }
                                 }
@@ -213,7 +206,7 @@ Scope {
                                                 anchors.centerIn: parent
                                                 text: win.hasPrivileged ? "Privileged QML" : "External Widget"
                                                 font.family: Theme.fontFamily
-                                                font.pixelSize: 9
+                                                font.pixelSize: Theme.sf(9)
                                                 font.bold: true
                                                 color: win.hasPrivileged ? Theme.warning : Theme.primary
                                             }
@@ -256,7 +249,7 @@ Scope {
                                 elide: Text.ElideMiddle
                                 text: win.meta ? Config.tildePath(win.meta.path) : ""
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                                 color: Theme.outline
                             }
 
@@ -282,7 +275,7 @@ Scope {
                                     Text {
                                         text: "󰀪"
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 16
+                                        font.pixelSize: Theme.sf(16)
                                         color: Theme.warning
                                     }
 
@@ -293,7 +286,7 @@ Scope {
                                             + win.auditFlags.join(", ")
                                             + "). Only approve if you trust this widget's source code."
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 10
+                                        font.pixelSize: Theme.sf(10)
                                         color: Theme.foreground
                                     }
                                 }
@@ -312,14 +305,14 @@ Scope {
                                     Layout.fillWidth: true
                                     text: "REQUESTED PERMISSIONS"
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 10
+                                    font.pixelSize: Theme.sf(10)
                                     font.bold: true
                                     color: Theme.on_surface_variant
                                 }
                                 Text {
                                     text: win.perms.length === 0 ? "None" : (win.perms.length + " requested")
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 10
+                                    font.pixelSize: Theme.sf(10)
                                     color: Theme.outline
                                 }
                             }
@@ -390,7 +383,7 @@ Scope {
                                                 Text {
                                                     text: WidgetRegistry.permissionGlyph(pRow.modelData.id)
                                                     font.family: Theme.fontFamily
-                                                    font.pixelSize: 15
+                                                    font.pixelSize: Theme.fontSizeLarge
                                                     color: pRow.isRisky ? Theme.warning : (pRow.isGranted ? Theme.primary : Theme.on_surface_variant)
                                                 }
 
@@ -422,7 +415,7 @@ Scope {
                                                                 anchors.centerIn: parent
                                                                 text: "NEW"
                                                                 font.family: Theme.fontFamily
-                                                                font.pixelSize: 8
+                                                                font.pixelSize: Theme.sf(8)
                                                                 font.bold: true
                                                                 color: Theme.on_warning
                                                             }
@@ -435,7 +428,7 @@ Scope {
                                                         wrapMode: Text.WordWrap
                                                         text: pRow.modelData.reason || ""
                                                         font.family: Theme.fontFamily
-                                                        font.pixelSize: 10
+                                                        font.pixelSize: Theme.sf(10)
                                                         color: Theme.on_surface_variant
                                                     }
 
@@ -445,7 +438,7 @@ Scope {
                                                         elide: Text.ElideRight
                                                         text: "Scope: " + (Array.isArray(pRow.modelData.scope) ? pRow.modelData.scope.join(", ") : "")
                                                         font.family: Theme.fontFamily
-                                                        font.pixelSize: 9
+                                                        font.pixelSize: Theme.sf(9)
                                                         color: Theme.outline
                                                     }
                                                 }

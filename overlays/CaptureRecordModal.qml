@@ -221,7 +221,7 @@ Item {
                                             : ("Display · " + (root.previewScreen ? (root.previewScreen.name + " (" + root.previewScreen.width + "×" + root.previewScreen.height + ")") : "Screen"))
                                         color: Theme.primary
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 10
+                                        font.pixelSize: Theme.sf(10)
                                         font.bold: true
                                     }
                                 }
@@ -237,7 +237,7 @@ Item {
                                         text: "✕"
                                         color: closeM.containsMouse ? Theme.error : Theme.on_surface_variant
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 12
+                                        font.pixelSize: Theme.sf(12)
                                         font.bold: true
                                     }
                                     MouseArea {
@@ -267,7 +267,7 @@ Item {
                                     text: "CAPTURE SOURCE"
                                     color: Theme.on_surface_variant
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 10
+                                    font.pixelSize: Theme.sf(10)
                                     font.bold: true
                                     font.letterSpacing: 0.6
                                 }
@@ -343,7 +343,7 @@ Item {
                                             Text {
                                                 text: root.previewScreen ? root.previewScreen.name : "Live"
                                                 color: Theme.foreground
-                                                font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                                                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                                             }
                                         }
                                     }
@@ -421,14 +421,14 @@ Item {
                                     Text {
                                         text: "󰉋"
                                         color: Theme.primary
-                                        font.family: Theme.fontFamily; font.pixelSize: 12
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12)
                                     }
                                     Text {
                                         Layout.fillWidth: true
                                         text: "Saves to " + Config.tildePath(Config.recordingSaveDir)
                                         elide: Text.ElideMiddle
                                         color: Theme.on_surface_variant
-                                        font.family: Theme.fontFamily; font.pixelSize: 10
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                                     }
                                     Rectangle {
                                         width: openDirLbl.implicitWidth + 12
@@ -439,7 +439,7 @@ Item {
                                         Text {
                                             id: openDirLbl; anchors.centerIn: parent
                                             text: "Open"
-                                            color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 9
+                                            color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9)
                                         }
                                         MouseArea {
                                             id: openDirM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -479,7 +479,7 @@ Item {
                                         Text {
                                             text: root.recordFormat === "gif" ? "AUDIO (DISABLED FOR GIF)" : "AUDIO"
                                             color: Theme.on_surface_variant
-                                            font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.6
+                                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; font.letterSpacing: 0.6
                                         }
 
                                         RowLayout {
@@ -546,7 +546,7 @@ Item {
                                                         text: srcRow.modelData.label
                                                         elide: Text.ElideRight
                                                         color: srcRow.sel ? Theme.primary : Theme.foreground
-                                                        font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: srcRow.sel
+                                                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: srcRow.sel
                                                     }
                                                     MouseArea {
                                                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -566,7 +566,7 @@ Item {
                                         Text {
                                             text: "FORMAT"
                                             color: Theme.on_surface_variant
-                                            font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.6
+                                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; font.letterSpacing: 0.6
                                         }
                                         RowLayout {
                                             Layout.fillWidth: true
@@ -613,7 +613,7 @@ Item {
                                         Text {
                                             text: "FRAMERATE"
                                             color: Theme.on_surface_variant
-                                            font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.6
+                                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; font.letterSpacing: 0.6
                                         }
                                         RowLayout {
                                             Layout.fillWidth: true
@@ -661,7 +661,7 @@ Item {
                                         Text {
                                             text: "QUALITY"
                                             color: Theme.on_surface_variant
-                                            font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.6
+                                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; font.letterSpacing: 0.6
                                         }
                                         RowLayout {
                                             Layout.fillWidth: true
@@ -708,7 +708,7 @@ Item {
                                         Text {
                                             text: "COUNTDOWN (BAR PILL)"
                                             color: Theme.on_surface_variant
-                                            font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.6
+                                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; font.letterSpacing: 0.6
                                         }
                                         RowLayout {
                                             Layout.fillWidth: true
@@ -756,7 +756,7 @@ Item {
                                             Layout.fillWidth: true
                                             spacing: 1
                                             Text { text: "Constant frame rate"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                                            Text { text: "Record continuous frames even when static"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 9 }
+                                            Text { text: "Record continuous frames even when static"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9) }
                                         }
                                         ToggleSwitch {
                                             checked: root.constantFps

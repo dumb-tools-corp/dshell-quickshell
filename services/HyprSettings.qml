@@ -25,12 +25,6 @@ Singleton {
     property var overrides: ({})       // "section.key" -> value (written to dshell-overrides.lua)
     property var history: []           // [{ id, label, domain, path, oldVal, newVal }]
     property int _nextHistoryId: 1
-    property string _overridesWritePayload: ""
-    property string _overridesQueuedPayload: ""
-    property bool _hasQueuedOverridesWrite: false
-    property string _rulesWritePayload: ""
-    property string _rulesQueuedPayload: ""
-    property bool _hasQueuedRulesWrite: false
 
     // ---- Live Hyprland state (aligned with conf/decorations.lua defaults) ----
     property int gapsIn: 5
@@ -184,25 +178,11 @@ Singleton {
     }
 
     function _atomicWriteOverrides(txt) {
-        if (overridesWriteProc.running) {
-            root._overridesQueuedPayload = txt;
-            root._hasQueuedOverridesWrite = true;
-            return;
-        }
-        root._overridesWritePayload = txt;
-        overridesWriteProc.stdinEnabled = true;
-        overridesWriteProc.running = true;
+        overridesWriter.write(txt);
     }
 
     function _atomicWriteRules(txt) {
-        if (rulesWriteProc.running) {
-            root._rulesQueuedPayload = txt;
-            root._hasQueuedRulesWrite = true;
-            return;
-        }
-        root._rulesWritePayload = txt;
-        rulesWriteProc.stdinEnabled = true;
-        rulesWriteProc.running = true;
+        rulesWriter.write(txt);
     }
 
     function writeOverridesFile() {
@@ -509,48 +489,18 @@ Singleton {
         printErrors: false
     }
 
-    Process {
-        id: overridesWriteProc
-        command: [root.helperBin, "atomic-write", root.overridesPath]
-        stdinEnabled: true
-        onStarted: {
-            overridesWriteProc.write(root._overridesWritePayload);
-            overridesWriteProc.stdinEnabled = false;
-        }
-        onExited: function (exitCode) {
-            if (exitCode !== 0) {
-                console.warn("HyprSettings: atomic_write overrides failed with exit", exitCode);
-            }
-            if (root._hasQueuedOverridesWrite) {
-                root._hasQueuedOverridesWrite = false;
-                root._overridesWritePayload = root._overridesQueuedPayload;
-                root._overridesQueuedPayload = "";
-                overridesWriteProc.stdinEnabled = true;
-                overridesWriteProc.running = true;
-            }
-        }
+    AtomicFileWriter {
+        id: overridesWriter
+        helperBin: root.helperBin
+        targetPath: root.overridesPath
+        label: "HyprSettings (overrides)"
     }
 
-    Process {
-        id: rulesWriteProc
-        command: [root.helperBin, "atomic-write", root.windowRulesPath]
-        stdinEnabled: true
-        onStarted: {
-            rulesWriteProc.write(root._rulesWritePayload);
-            rulesWriteProc.stdinEnabled = false;
-        }
-        onExited: function (exitCode) {
-            if (exitCode !== 0) {
-                console.warn("HyprSettings: atomic_write windowrules failed with exit", exitCode);
-            }
-            if (root._hasQueuedRulesWrite) {
-                root._hasQueuedRulesWrite = false;
-                root._rulesWritePayload = root._rulesQueuedPayload;
-                root._rulesQueuedPayload = "";
-                rulesWriteProc.stdinEnabled = true;
-                rulesWriteProc.running = true;
-            }
-        }
+    AtomicFileWriter {
+        id: rulesWriter
+        helperBin: root.helperBin
+        targetPath: root.windowRulesPath
+        label: "HyprSettings (windowrules)"
     }
 
     function _parseBatchOptions(raw) {

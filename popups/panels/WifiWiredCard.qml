@@ -41,7 +41,7 @@ Rectangle {
             Text {
                 text: "󰈀"
                 font.family: Theme.fontFamily
-                font.pixelSize: 15
+                font.pixelSize: Theme.fontSizeLarge
                 color: Theme.success
             }
 
@@ -70,7 +70,7 @@ Rectangle {
                     }
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: Theme.sf(10)
                     color: Theme.on_surface_variant
                 }
             }

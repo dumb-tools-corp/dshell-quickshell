@@ -94,7 +94,7 @@ ColumnLayout {
                 Text {
                     text: "󰂯"
                     font.family: Theme.fontFamily
-                    font.pixelSize: 15
+                    font.pixelSize: Theme.fontSizeLarge
                     color: Theme.primary
                 }
                 Text {
@@ -176,7 +176,7 @@ ColumnLayout {
                                 id: profLbl
                                 anchors.centerIn: parent
                                 text: profChip.modelData.label
-                                font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: profChip.modelData.active
+                                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: profChip.modelData.active
                                 color: profChip.modelData.active ? Theme.on_primary : Theme.foreground
                             }
 
@@ -243,7 +243,7 @@ ColumnLayout {
                             horizontalAlignment: Text.AlignHCenter
                             text: (devRow.dev && devRow.dev.connected) ? "󰂱" : ""
                             font.family: Theme.fontFamily
-                            font.pixelSize: 15
+                            font.pixelSize: Theme.fontSizeLarge
                             color: (devRow.dev && devRow.dev.connected) ? Theme.primary : Theme.color7
                         }
 
@@ -276,7 +276,7 @@ ColumnLayout {
                                 }
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                                 color: devRow.armedForget ? Theme.error
                                      : ((devRow.dev && devRow.dev.connected) ? Theme.primary : Theme.outline)
                             }
@@ -414,7 +414,7 @@ ColumnLayout {
                             Layout.preferredWidth: 20
                             horizontalAlignment: Text.AlignHCenter
                             text: "󰂰"
-                            font.family: Theme.fontFamily; font.pixelSize: 14
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(14)
                             color: Theme.outline
                         }
 
@@ -432,7 +432,7 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 text: nearRow.isBusy ? "Pairing…" : (nearRow.dev ? nearRow.dev.address : "")
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily; font.pixelSize: 10
+                                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                                 color: Theme.outline
                             }
                         }

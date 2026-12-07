@@ -335,29 +335,13 @@ Singleton {
 
     Timer {
         id: periodicHealthTimer
-        interval: 60000
+        interval: 300000
         repeat: true
-        running: true
+        running: !ShellState.screenLocked
         onTriggered: {
             root.refreshMemory();
             root.refreshServices();
         }
-    }
-
-    Timer {
-        id: startupUpdatesTimer
-        interval: 12000
-        repeat: false
-        running: false
-        onTriggered: root.refreshUpdates(false)
-    }
-
-    Timer {
-        id: periodicUpdatesTimer
-        interval: 1800000
-        repeat: true
-        running: false
-        onTriggered: root.refreshUpdates(true)
     }
 
     Process {
@@ -431,20 +415,23 @@ Singleton {
         command: [
             "sh", "-c",
             "command -v systemctl >/dev/null 2>&1 || exit 0; " +
-            "dunit=''; for candidate in dsearch.service dsearch-daemon.service; do " +
-            "  if systemctl --user cat \"$candidate\" >/dev/null 2>&1; then dunit=\"$candidate\"; break; fi; " +
-            "done; " +
-            "if [ -n \"$dunit\" ]; then " +
-            "  dst=$(systemctl --user is-active \"$dunit\" 2>/dev/null || true); " +
-            "  if [ \"$dst\" = active ]; then echo 'DSEARCH|active'; " +
-            "  elif systemctl --user start \"$dunit\" >/dev/null 2>&1; then echo 'DSEARCH|restarted'; " +
-            "  else echo 'DSEARCH|failed'; fi; " +
-            "fi; " +
-            "for u in dshell-screensaver.service cliphist.service dtheme-watch.service hypridle.service awww-daemon.service udiskie.service; do " +
-            "  systemctl --user cat \"$u\" >/dev/null 2>&1 || continue; " +
-            "  st=$(systemctl --user is-active \"$u\" 2>/dev/null || true); " +
-            "  [ -n \"$st\" ] || st=unknown; " +
-            "  printf 'UNIT|%s|%s\\n' \"$u\" \"$st\"; " +
+            "raw=$(systemctl --user show --property=Id,LoadState,ActiveState --value " +
+            "dsearch.service dsearch-daemon.service dshell-screensaver.service cliphist.service dtheme-watch.service hypridle.service awww-daemon.service udiskie.service 2>/dev/null); " +
+            "dunit=''; dst=''; " +
+            "printf '%s\\n\\n' \"$raw\" | awk -v RS='' -v FS='\\n' '{" +
+            "  id=$1; load=$2; act=$3; " +
+            "  if (load != \"loaded\") next; " +
+            "  if (id == \"dsearch.service\" || id == \"dsearch-daemon.service\") { " +
+            "    if (!dseen) { dseen=1; print \"DSEARCH_CAND|\" id \"|\" act; } " +
+            "  } else { " +
+            "    print \"UNIT|\" id \"|\" (act != \"\" ? act : \"unknown\"); " +
+            "  }" +
+            "}' | while IFS='|' read -r kind a b; do " +
+            "  if [ \"$kind\" = DSEARCH_CAND ]; then " +
+            "    if [ \"$b\" = active ]; then echo 'DSEARCH|active'; " +
+            "    elif systemctl --user start \"$a\" >/dev/null 2>&1; then echo 'DSEARCH|restarted'; " +
+            "    else echo 'DSEARCH|failed'; fi; " +
+            "  else printf '%s|%s|%s\\n' \"$kind\" \"$a\" \"$b\"; fi; " +
             "done; " +
             "if [ -f \"$HOME/.config/quickshell/sddm/quickshell-lock/Main.qml\" ] && [ -f /usr/share/sddm/themes/quickshell-lock/Main.qml ]; then " +
             "  if cmp -s \"$HOME/.config/quickshell/sddm/quickshell-lock/Main.qml\" /usr/share/sddm/themes/quickshell-lock/Main.qml; then echo 'SDDM|synced'; else echo 'SDDM|drifted'; fi; " +

@@ -48,6 +48,8 @@ Rectangle {
     height: Theme.barHeight
     radius: Theme.moduleRadius
     color: (isOpen || isHovered) ? root.hoverColor : "transparent"
+    Accessible.role: Accessible.Button
+    Accessible.name: isDnd ? "Notifications (Do Not Disturb)" : (unread > 0 ? (unread + " unread notifications") : "Notifications")
 
     Behavior on color { ColorAnimation { duration: 120 } }
 

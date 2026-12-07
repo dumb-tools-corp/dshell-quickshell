@@ -62,7 +62,7 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             text: root.glyph
             font.family: Theme.fontFamily
-            font.pixelSize: 18
+            font.pixelSize: Theme.sf(18)
             color: root.active ? Theme.on_primary : Theme.foreground
         }
 
@@ -85,7 +85,7 @@ Rectangle {
                 text: root.subtitle
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: Theme.sf(10)
                 color: root.active ? Theme.alpha(Theme.on_primary, 0.8) : Theme.on_surface_variant
             }
         }
@@ -106,7 +106,7 @@ Rectangle {
                 anchors.centerIn: parent
                 text: "󰅂"
                 font.family: Theme.fontFamily
-                font.pixelSize: 14
+                font.pixelSize: Theme.sf(14)
                 color: root.active ? Theme.on_primary : Theme.on_surface_variant
             }
             MouseArea {

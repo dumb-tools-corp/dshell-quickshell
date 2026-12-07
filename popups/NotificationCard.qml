@@ -292,7 +292,7 @@ Rectangle {
             verticalAlignment: Text.AlignVCenter
             text: card.glyph
             font.family: card.fontFamily
-            font.pixelSize: 20
+            font.pixelSize: Theme.sf(20)
             color: card.isMutedOsd ? Theme.outline
                  : card.urgency === 2 ? Theme.error
                  : (card.hasValue && card.value > 100 ? Theme.warning : Theme.foreground)
@@ -325,7 +325,7 @@ Rectangle {
             horizontalAlignment: Text.AlignRight
             text: card.isMutedOsd ? "MUTE" : (Math.round(Math.max(0, card.value)) + "%")
             font.family: card.fontFamily
-            font.pixelSize: 12
+            font.pixelSize: Theme.sf(12)
             font.weight: Font.DemiBold
             color: card.isMutedOsd ? Theme.outline
                  : card.urgency === 2 ? Theme.error
@@ -360,7 +360,7 @@ Rectangle {
         verticalAlignment: Text.AlignVCenter
         text: card.glyph
         font.family: card.fontFamily
-        font.pixelSize: 42
+        font.pixelSize: Theme.sf(42)
         color: card.urgency === 2 ? Theme.error : Theme.foreground
     }
 
@@ -558,7 +558,7 @@ Rectangle {
                 anchors.centerIn: parent
                 text: "Send"
                 font.family: card.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: Theme.sf(10)
                 font.bold: true
                 color: replySendBtn.canSend ? Theme.on_primary : Theme.on_surface_variant
             }

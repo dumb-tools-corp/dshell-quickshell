@@ -38,7 +38,7 @@ Row {
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.error
                 SequentialAnimation on opacity {
-                    running: ShellState.recordCountdownActive && !ShellState.recording
+                    running: root.visible && !ShellState.screenLocked && ShellState.recordCountdownActive && !ShellState.recording
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.2; duration: 350 }
                     NumberAnimation { to: 1.0; duration: 350 }
@@ -85,7 +85,7 @@ Row {
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.error
                 SequentialAnimation on opacity {
-                    running: ShellState.recording
+                    running: root.visible && !ShellState.screenLocked && ShellState.recording
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.2; duration: 550 }
                     NumberAnimation { to: 1.0; duration: 550 }
@@ -430,7 +430,7 @@ Row {
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.warning
                 SequentialAnimation on opacity {
-                    running: !!ShellState.screenShareActive
+                    running: root.visible && !ShellState.screenLocked && !!ShellState.screenShareActive
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.25; duration: 600 }
                     NumberAnimation { to: 1.0; duration: 600 }
@@ -501,7 +501,7 @@ Row {
                 style: root.textHalo ? Text.Outline : Text.Normal
                 styleColor: root.haloColor
                 SequentialAnimation on opacity {
-                    running: ShellHealth.updatesInstalling
+                    running: root.visible && !ShellState.screenLocked && ShellHealth.updatesInstalling
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.35; duration: 600 }
                     NumberAnimation { to: 1.0; duration: 600 }

@@ -17,9 +17,6 @@ Singleton {
     property bool isLoaded: false
     property var data: ({})
     property bool _dirty: false
-    property string _writePayload: ""
-    property string _queuedPayload: ""
-    property bool _hasQueuedWrite: false
 
     function get(key, fallback) {
         if (root.data && typeof root.data === "object" && root.data.hasOwnProperty(key)) {
@@ -75,37 +72,14 @@ Singleton {
         if (!root.isLoaded) return;
         saveTimer.stop();
         root._dirty = false;
-        const payload = JSON.stringify(root.data || ({}), null, 2);
-        if (atomicWriteProc.running) {
-            root._queuedPayload = payload;
-            root._hasQueuedWrite = true;
-            return;
-        }
-        root._writePayload = payload;
-        atomicWriteProc.stdinEnabled = true;
-        atomicWriteProc.running = true;
+        atomicWriter.write(JSON.stringify(root.data || ({}), null, 2));
     }
 
-    Process {
-        id: atomicWriteProc
-        command: [root.helperBin, "atomic-write", root.statePath]
-        stdinEnabled: true
-        onStarted: {
-            atomicWriteProc.write(root._writePayload);
-            atomicWriteProc.stdinEnabled = false;
-        }
-        onExited: function (exitCode) {
-            if (exitCode !== 0) {
-                console.warn("RuntimeState: atomic_write failed with exit", exitCode);
-            }
-            if (root._hasQueuedWrite) {
-                root._hasQueuedWrite = false;
-                root._writePayload = root._queuedPayload;
-                root._queuedPayload = "";
-                atomicWriteProc.stdinEnabled = true;
-                atomicWriteProc.running = true;
-            }
-        }
+    AtomicFileWriter {
+        id: atomicWriter
+        helperBin: root.helperBin
+        targetPath: root.statePath
+        label: "RuntimeState"
     }
 
     Timer {
@@ -121,18 +95,26 @@ Singleton {
         watchChanges: false
         printErrors: false
         onLoaded: {
+            let parsed = ({});
             try {
                 const raw = String(text() || "").trim();
-                const parsed = raw.length > 0 ? JSON.parse(raw) : ({});
-                root.data = (parsed && typeof parsed === "object") ? parsed : ({});
+                const obj = raw.length > 0 ? JSON.parse(raw) : ({});
+                if (obj && typeof obj === "object") parsed = obj;
             } catch (e) {
-                root.data = ({});
+                parsed = ({});
+            }
+            if (root._dirty && root.data && typeof root.data === "object") {
+                root.data = Object.assign({}, parsed, root.data);
+            } else {
+                root.data = parsed;
             }
             root.isLoaded = true;
+            if (root._dirty) saveTimer.restart();
         }
         onLoadFailed: {
-            root.data = ({});
+            if (!root._dirty) root.data = ({});
             root.isLoaded = true;
+            if (root._dirty) saveTimer.restart();
         }
     }
 

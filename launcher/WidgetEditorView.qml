@@ -352,8 +352,8 @@ Rectangle {
                                     id: sfPickRow
                                     anchors.centerIn: parent
                                     spacing: 5
-                                    Text { text: "󰉋"; color: sfPickM.containsMouse ? Theme.on_primary : Theme.primary; font.family: Theme.fontFamily; font.pixelSize: 13 }
-                                    Text { text: "Browse"; color: sfPickM.containsMouse ? Theme.on_primary : Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true }
+                                    Text { text: "󰉋"; color: sfPickM.containsMouse ? Theme.on_primary : Theme.primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                                    Text { text: "Browse"; color: sfPickM.containsMouse ? Theme.on_primary : Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true }
                                 }
                                 MouseArea {
                                     id: sfPickM
@@ -391,7 +391,7 @@ Rectangle {
                                         text: chBtn.modelData
                                         color: chBtn.sel ? Theme.on_primary : Theme.foreground
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 10
+                                        font.pixelSize: Theme.sf(10)
                                         font.bold: chBtn.sel
                                     }
 
@@ -420,7 +420,7 @@ Rectangle {
                             text: "Save Settings"
                             color: Theme.on_primary
                             font.family: Theme.fontFamily
-                            font.pixelSize: 10
+                            font.pixelSize: Theme.sf(10)
                             font.bold: true
                         }
                         MouseArea {
@@ -444,7 +444,7 @@ Rectangle {
                             text: "Defaults"
                             color: Theme.on_surface_variant
                             font.family: Theme.fontFamily
-                            font.pixelSize: 10
+                            font.pixelSize: Theme.sf(10)
                         }
                         MouseArea {
                             id: defSchemaM
@@ -505,7 +505,7 @@ Rectangle {
                                 text: view.editingMeta ? view.editingMeta.icon : "󰕮"
                                 color: Theme.primary
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 18
+                                font.pixelSize: Theme.sf(18)
                             }
 
                             ColumnLayout {
@@ -527,7 +527,7 @@ Rectangle {
                                     }
                                     color: Theme.on_surface_variant
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 10
+                                    font.pixelSize: Theme.sf(10)
                                 }
                             }
 
@@ -547,7 +547,7 @@ Rectangle {
                                     text: parent.isBuiltin ? "Built-in" : (parent.isPriv ? "Privileged QML" : "External")
                                     color: parent.isPriv ? Theme.warning : (parent.isBuiltin ? Theme.success : Theme.primary)
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 9
+                                    font.pixelSize: Theme.sf(9)
                                     font.bold: true
                                 }
                             }
@@ -570,7 +570,7 @@ Rectangle {
                             text: "Path: " + (view.editingMeta ? Config.tildePath(view.editingMeta.path) : "")
                             color: Theme.outline
                             font.family: Theme.fontFamily
-                            font.pixelSize: 10
+                            font.pixelSize: Theme.sf(10)
                         }
 
                         Text {
@@ -580,7 +580,7 @@ Rectangle {
                             text: view.editingMeta ? ("SHA-256: " + view.editingMeta.qmlSha256.slice(0, 16) + "… (manifest " + view.editingMeta.manifestSha256.slice(0, 10) + "…)") : ""
                             color: Theme.outline
                             font.family: Theme.fontFamily
-                            font.pixelSize: 9
+                            font.pixelSize: Theme.sf(9)
                         }
                     }
                 }
@@ -614,7 +614,7 @@ Rectangle {
                         text: "PERMISSIONS"
                         color: Theme.on_surface_variant
                         font.family: Theme.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.sf(10)
                         font.bold: true
                     }
 
@@ -663,7 +663,7 @@ Rectangle {
                                     text: WidgetRegistry.permissionGlyph(edPermRow.modelData.id)
                                     color: edPermRow.isRisky ? Theme.warning : (edPermRow.isGranted ? Theme.primary : Theme.on_surface_variant)
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 15
+                                    font.pixelSize: Theme.fontSizeLarge
                                 }
 
                                 ColumnLayout {
@@ -683,7 +683,7 @@ Rectangle {
                                         text: edPermRow.modelData.reason || ""
                                         color: Theme.on_surface_variant
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 10
+                                        font.pixelSize: Theme.sf(10)
                                     }
                                     Text {
                                         visible: Array.isArray(edPermRow.modelData.scope) && edPermRow.modelData.scope.length > 0
@@ -692,7 +692,7 @@ Rectangle {
                                         text: "Scope: " + (Array.isArray(edPermRow.modelData.scope) ? edPermRow.modelData.scope.join(", ") : "")
                                         color: Theme.outline
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 9
+                                        font.pixelSize: Theme.sf(9)
                                     }
                                 }
 
@@ -725,7 +725,7 @@ Rectangle {
                                 text: "Review Prompt"
                                 color: Theme.foreground
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                             }
                             MouseArea {
                                 id: revDlgM
@@ -749,7 +749,7 @@ Rectangle {
                                 text: "Clear Data"
                                 color: Theme.foreground
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                             }
                             MouseArea {
                                 id: clrKvM
@@ -779,7 +779,7 @@ Rectangle {
                                 text: view.confirmUninstall ? "Confirm Uninstall" : "Uninstall"
                                 color: view.confirmUninstall ? Theme.on_error : Theme.error
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                                 font.bold: view.confirmUninstall
                             }
                             MouseArea {

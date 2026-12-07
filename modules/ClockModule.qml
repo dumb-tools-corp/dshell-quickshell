@@ -44,6 +44,8 @@ Rectangle {
     width: clockText.implicitWidth + 22
     color: (isHovered || isActive) ? root.hoverColor : "transparent"
     radius: Theme.moduleRadius
+    Accessible.role: Accessible.Button
+    Accessible.name: "Clock and calendar"
 
     SystemClock {
         id: sysClock

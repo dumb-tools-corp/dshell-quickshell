@@ -11,40 +11,35 @@ Singleton {
     readonly property int fontSize: Math.max(10, Math.round(13 * Config.fontScale))
     readonly property int fontSizeSmall: Math.max(9, Math.round(11 * Config.fontScale))
     readonly property int fontSizeLarge: Math.max(12, Math.round(15 * Config.fontScale))
+    function sf(px) { return Math.max(8, Math.round(Number(px) * Config.fontScale)); }
     readonly property int barHeight: Config.barHeight
     // Bar and popup geometry is driven by the user's persisted settings.
-    readonly property int barRadius: 0
+    readonly property int barRadius: Config.cornerRadius
     readonly property int barMargin: Config.barMargin
     readonly property int barMarginLeft: Config.barMarginLeft
     readonly property int barMarginRight: Config.barMarginRight
     // Fixed width of every icon module on the right (like Waybar)
     readonly property int moduleWidth: 31
-    readonly property bool isBrutalist: true
+    readonly property bool isBrutalist: Config.cornerRadius === 0
     readonly property int shapeNone: 0
-    readonly property int shapeExtraSmall: 0
-    readonly property int shapeSmall: 0
-    readonly property int shapeMedium: 0
-    readonly property int shapeLarge: 0
-    readonly property int shapeExtraLarge: 0
-    readonly property int shapeFull: 0
-    readonly property int popupRadius: 0
-    readonly property int radiusLg: 0
-    readonly property int cardRadius: 0
-    readonly property int radiusMd: 0
-    readonly property int controlRadius: 0
-    readonly property int radiusSm: 0
-    readonly property int navRadius: 0
+    readonly property int shapeExtraSmall: Math.min(4, Config.cornerRadius)
+    readonly property int shapeSmall: Math.min(8, Config.cornerRadius)
+    readonly property int shapeMedium: Config.cornerRadius
+    readonly property int shapeLarge: Config.cornerRadius
+    readonly property int shapeExtraLarge: Config.cornerRadius
+    readonly property int shapeFull: Config.cornerRadius > 0 ? 999 : 0
+    readonly property int popupRadius: Config.cornerRadius
+    readonly property int radiusLg: Config.cornerRadius
+    readonly property int cardRadius: Config.cornerRadius
+    readonly property int radiusMd: Config.cornerRadius
+    readonly property int controlRadius: Config.cornerRadius
+    readonly property int radiusSm: Math.min(6, Config.cornerRadius)
+    readonly property int navRadius: Config.cornerRadius
     readonly property bool navAccentBar: true
-    readonly property int trackRadius: 0
-    readonly property int toggleRadius: 0
-    readonly property int radiusPill: 0
-    readonly property int moduleRadius: 0
-
-    readonly property bool animationsEnabled: false
-    readonly property int animFast: 0
-    readonly property int animNormal: 0
-    readonly property int animSlow: 0
-    readonly property int animEasing: Easing.Linear
+    readonly property int trackRadius: Config.cornerRadius > 0 ? 999 : 0
+    readonly property int toggleRadius: Config.cornerRadius > 0 ? 999 : 0
+    readonly property int radiusPill: Config.cornerRadius > 0 ? 999 : 0
+    readonly property int moduleRadius: Config.cornerRadius
     readonly property color popupBorderColor: isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14)
     readonly property int popupBorderWidth: 1
     // Synced with Hyprland general:gaps_out & general:border_size so popups
@@ -74,14 +69,43 @@ Singleton {
         rightLight: false, rightScore: 0.0
     })
 
-    // Event-driven wallpaper change tracker (watched via awww cache + dtheme palette reload,
+    // Event-driven wallpaper change tracker (watched per-output via awww cache + dtheme palette reload,
     // zero polling so bar modules & desktop folder labels update ONCE per wallpaper change).
     property string awwwCachePath: ""
     property string activeWallpaperPath: ""
     property int wallpaperRevision: 0
+    property var outputWallpaperRevisions: ({})
+
+    signal outputWallpaperChanged(string outputName)
+    signal awwwReloadRequested()
 
     function notifyWallpaperChanged() {
         root.wallpaperRevision += 1;
+    }
+
+    function outputWallpaperRevision(name) {
+        const key = String(name || "");
+        if (!key) return 0;
+        const map = root.outputWallpaperRevisions;
+        return (map && map[key] !== undefined) ? Number(map[key]) : 0;
+    }
+
+    function _recordOutputWallpaper(outputName, path, fromChangeEvent) {
+        const key = String(outputName || "");
+        if (key.length > 0) {
+            const next = Object.assign({}, root.outputWallpaperRevisions || ({}));
+            next[key] = Number(next[key] || 0) + 1;
+            root.outputWallpaperRevisions = next;
+            root.outputWallpaperChanged(key);
+        }
+        const wp = String(path || "").trim();
+        const isPrimary = !key || key === root.primaryScreenName;
+        if (wp.length > 0 && isPrimary && wp !== root.activeWallpaperPath) {
+            root.activeWallpaperPath = wp;
+            root.notifyWallpaperChanged();
+        } else if (fromChangeEvent && isPrimary) {
+            root.notifyWallpaperChanged();
+        }
     }
 
     // Defaults mirror palette.json so there is no flash of another theme at startup.
@@ -326,14 +350,14 @@ Singleton {
             if (name === "configreloaded") {
                 root.refreshWindowGaps();
             } else if (name === "monitoradded" || name === "monitorremoved") {
-                if (!awwwCacheFinder.running) awwwCacheFinder.running = true;
+                root.awwwReloadRequested();
             }
         }
     }
 
     readonly property string primaryScreenName: Quickshell.screens.length > 0 ? String(Quickshell.screens[0].name || "") : ""
     onPrimaryScreenNameChanged: {
-        if (!awwwCacheFinder.running) awwwCacheFinder.running = true;
+        root.awwwReloadRequested();
     }
 
     Timer {
@@ -341,44 +365,71 @@ Singleton {
         interval: 450
         repeat: false
         onTriggered: {
-            if (awwwCacheFile.path.length > 0) awwwCacheFile.reload();
+            root.awwwReloadRequested();
             root.notifyWallpaperChanged();
         }
     }
 
-    Process {
-        id: awwwCacheFinder
-        command: [
-            Config.helperBin,
-            "wallpaper-contrast",
-            "--cache-file",
-            root.primaryScreenName
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = String(text || "").trim();
-                if (p.length > 0 && p !== root.awwwCachePath) {
-                    root.awwwCachePath = p;
+    // Single centralized per-output awww cache watcher shared by Theme, Bar, and DesktopFolderContrast.
+    Variants {
+        id: awwwScreenWatchers
+        model: Quickshell.screens
+
+        Scope {
+            id: screenWatch
+            required property var modelData
+            readonly property string screenName: modelData ? String(modelData.name || "") : ""
+            property string cachePath: ""
+
+            Process {
+                id: finder
+                command: [
+                    Config.helperBin,
+                    "wallpaper-contrast",
+                    "--cache-file",
+                    screenWatch.screenName
+                ]
+                stdout: StdioCollector {
+                    onStreamFinished: {
+                        const p = String(text || "").trim();
+                        if (p.length > 0 && p !== screenWatch.cachePath) {
+                            screenWatch.cachePath = p;
+                            if (screenWatch.screenName === root.primaryScreenName) {
+                                root.awwwCachePath = p;
+                            }
+                        }
+                    }
                 }
             }
-        }
-    }
 
-    FileView {
-        id: awwwCacheFile
-        path: root.awwwCachePath
-        watchChanges: root.awwwCachePath.length > 0
-        printErrors: false
-        onFileChanged: {
-            reload();
-            root.notifyWallpaperChanged();
-        }
-        onLoaded: {
-            const raw = String(text() || "");
-            const m = raw.match(/\/[^\x00-\x1f\x7f]+/);
-            if (m && m[0] && m[0] !== root.activeWallpaperPath) {
-                root.activeWallpaperPath = m[0].trim();
-                root.notifyWallpaperChanged();
+            FileView {
+                id: cacheFile
+                path: screenWatch.cachePath
+                watchChanges: screenWatch.cachePath.length > 0
+                printErrors: false
+                onFileChanged: {
+                    reload();
+                    root._recordOutputWallpaper(screenWatch.screenName, "", true);
+                }
+                onLoaded: {
+                    const raw = String(text() || "");
+                    const m = raw.match(/\/[^\x00-\x1f\x7f]+/);
+                    if (m && m[0]) {
+                        root._recordOutputWallpaper(screenWatch.screenName, m[0].trim(), false);
+                    }
+                }
+            }
+
+            Connections {
+                target: root
+                function onAwwwReloadRequested() {
+                    if (cacheFile.path.length > 0) cacheFile.reload();
+                    else if (screenWatch.screenName.length > 0 && !finder.running) finder.running = true;
+                }
+            }
+
+            Component.onCompleted: {
+                if (screenWatch.screenName.length > 0) finder.running = true;
             }
         }
     }
@@ -403,8 +454,13 @@ Singleton {
         return fallback || "#000000";
     }
 
+    property bool _pendingSddmSync: false
+
     function syncSddmAssets() {
-        if (sddmSyncProc.running) return;
+        if (sddmSyncProc.running) {
+            root._pendingSddmSync = true;
+            return;
+        }
         const confLines = [
             "[General]",
             "background=/var/lib/sddm-quickshell/wallpaper",
@@ -454,6 +510,12 @@ Singleton {
 
     Process {
         id: sddmSyncProc
+        onExited: {
+            if (root._pendingSddmSync) {
+                root._pendingSddmSync = false;
+                root.syncSddmAssets();
+            }
+        }
     }
 
     Connections {
@@ -470,7 +532,6 @@ Singleton {
 
     Component.onCompleted: {
         root.refreshWindowGaps();
-        awwwCacheFinder.running = true;
         root.scheduleSddmSync();
     }
 
@@ -481,8 +542,7 @@ Singleton {
         function reload(): void {
             paletteFile.reload();
             modeFile.reload();
-            if (awwwCacheFile.path.length > 0) awwwCacheFile.reload();
-            else if (!awwwCacheFinder.running) awwwCacheFinder.running = true;
+            root.awwwReloadRequested();
             root.refreshWindowGaps();
             root.notifyWallpaperChanged();
         }

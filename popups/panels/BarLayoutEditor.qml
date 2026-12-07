@@ -242,7 +242,7 @@ Item {
                     anchors.centerIn: parent
                     text: "Reset"
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: Theme.sf(10)
                     color: Theme.on_surface_variant
                 }
                 MouseArea {
@@ -303,7 +303,7 @@ Item {
                             Text {
                                 text: segTab.modelData.label
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                                 font.bold: segTab.sel || segTab.dragHover
                                 color: segTab.sel ? Theme.on_primary : Theme.foreground
                                 anchors.verticalCenter: parent.verticalCenter
@@ -311,7 +311,7 @@ Item {
                             Text {
                                 text: String(segTab.cnt)
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 9
+                                font.pixelSize: Theme.sf(9)
                                 font.bold: true
                                 color: segTab.sel ? Theme.alpha(Theme.on_primary, 0.85) : Theme.outline
                                 anchors.verticalCenter: parent.verticalCenter
@@ -358,7 +358,7 @@ Item {
                     ? ("Drop to place in " + root.zoneName(root.activeZone))
                     : ("No elements in " + root.zoneName(root.activeZone) + " — drag or click from ELEMENTS below")
                 font.family: Theme.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: Theme.sf(10)
                 color: (root.dragging && root.overDropzone) ? Theme.primary : Theme.outline
             }
 
@@ -405,7 +405,7 @@ Item {
                             Text {
                                 text: root.chipDisplayText(activeChip.modelData)
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                                 font.bold: true
                                 color: activeChip.isSep ? Theme.secondary : Theme.foreground
                                 anchors.verticalCenter: parent.verticalCenter
@@ -424,7 +424,7 @@ Item {
                                     anchors.centerIn: parent
                                     text: "×"
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.fontSizeSmall
                                     font.bold: true
                                     color: closeChipM.containsMouse ? Theme.on_error : Theme.on_surface_variant
                                 }
@@ -518,7 +518,7 @@ Item {
                 Text {
                     text: "ELEMENTS"
                     font.family: Theme.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: Theme.sf(9)
                     font.bold: true
                     font.letterSpacing: 0.7
                     color: Theme.outline
@@ -528,7 +528,7 @@ Item {
                     horizontalAlignment: Text.AlignRight
                     text: "Drag to " + root.zoneName(root.activeZone) + " or click"
                     font.family: Theme.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: Theme.sf(9)
                     color: Theme.outline
                 }
             }
@@ -569,21 +569,21 @@ Item {
                             Text {
                                 text: "+"
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                                 font.bold: true
                                 color: Theme.secondary
                             }
                             Text {
                                 text: "Separator"
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                                 font.bold: true
                                 color: Theme.foreground
                             }
                             Text {
                                 text: "|"
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.fontSizeSmall
                                 font.bold: true
                                 color: Theme.secondary
                             }
@@ -656,14 +656,14 @@ Item {
                                 Text {
                                     text: "+"
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 10
+                                    font.pixelSize: Theme.sf(10)
                                     font.bold: true
                                     color: poolM.containsMouse ? Theme.primary : Theme.outline
                                 }
                                 Text {
                                     text: poolChip.modelData.label
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 10
+                                    font.pixelSize: Theme.sf(10)
                                     color: Theme.foreground
                                 }
                             }
@@ -738,7 +738,7 @@ Item {
             anchors.centerIn: parent
             text: root.dragId === "sep" ? "Separator |" : Config.barMeta(root.dragId).shortLabel
             font.family: Theme.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: Theme.sf(10)
             font.bold: true
             color: Theme.on_primary
         }

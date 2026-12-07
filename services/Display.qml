@@ -25,9 +25,6 @@ Singleton {
     property var _revertSnapshot: null
 
     property var _evalQueue: []
-    property string _layoutWritePayload: ""
-    property string _layoutQueuedPayload: ""
-    property bool _hasQueuedLayoutWrite: false
     property bool _reloadAfterLayoutWrite: false
 
     readonly property int count: monitors.length
@@ -620,14 +617,7 @@ Singleton {
 
     function _atomicWriteLayout(txt, reloadAfter) {
         root._reloadAfterLayoutWrite = !!reloadAfter;
-        if (layoutWriteProc.running) {
-            root._layoutQueuedPayload = txt;
-            root._hasQueuedLayoutWrite = true;
-            return;
-        }
-        root._layoutWritePayload = txt;
-        layoutWriteProc.stdinEnabled = true;
-        layoutWriteProc.running = true;
+        layoutWriter.write(txt);
     }
 
     function saveLayout() {
@@ -666,28 +656,16 @@ Singleton {
         Notify.status("Saved monitor layout cleared");
     }
 
-    Process {
-        id: layoutWriteProc
-        command: [root.helperBin, "atomic-write", root.savedLayoutPath]
-        stdinEnabled: true
-        onStarted: {
-            layoutWriteProc.write(root._layoutWritePayload);
-            layoutWriteProc.stdinEnabled = false;
-        }
-        onExited: function (exitCode) {
-            if (exitCode !== 0) {
-                console.warn("Display: atomic_write dshell-monitors.lua failed with exit", exitCode);
-            } else if (root._reloadAfterLayoutWrite) {
+    AtomicFileWriter {
+        id: layoutWriter
+        helperBin: root.helperBin
+        targetPath: root.savedLayoutPath
+        label: "Display (dshell-monitors.lua)"
+        onFinished: function (ok) {
+            if (ok && root._reloadAfterLayoutWrite) {
                 root._reloadAfterLayoutWrite = false;
                 Quickshell.execDetached(["hyprctl", "reload"]);
                 refreshTimer.restart();
-            }
-            if (root._hasQueuedLayoutWrite) {
-                root._hasQueuedLayoutWrite = false;
-                root._layoutWritePayload = root._layoutQueuedPayload;
-                root._layoutQueuedPayload = "";
-                layoutWriteProc.stdinEnabled = true;
-                layoutWriteProc.running = true;
             }
         }
     }

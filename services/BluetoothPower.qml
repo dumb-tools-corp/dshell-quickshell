@@ -157,18 +157,61 @@ Singleton {
         return d.length > 0 ? d : name;
     }
 
+    function _syncAudioProfilesFromAudio() {
+        if (!hasConnectedDevice) {
+            root.audioCardName = "";
+            root.audioProfiles = [];
+            return;
+        }
+        const cards = Audio.audioCards || [];
+        let matched = null;
+        const devAddr = root.connectedDevice && root.connectedDevice.address
+                        ? String(root.connectedDevice.address).replace(/:/g, "_").toUpperCase()
+                        : "";
+        for (let i = 0; i < cards.length; i++) {
+            const c = cards[i];
+            const cname = String(c.name || "");
+            if (cname.indexOf("bluez_card.") !== 0) continue;
+            if (!devAddr || cname.toUpperCase().indexOf(devAddr) >= 0) {
+                matched = c;
+                break;
+            }
+            if (!matched) matched = c;
+        }
+        if (!matched) {
+            root.audioCardName = "";
+            root.audioProfiles = [];
+            return;
+        }
+        const activeProf = String(matched.activeProfile || "");
+        const profList = matched.profiles || [];
+        const out = [];
+        const seenLabels = ({});
+        for (let j = 0; j < profList.length; j++) {
+            const p = profList[j];
+            if (!p || p.name === "off" || p.available === false) continue;
+            const lbl = root.friendlyProfileLabel(p.name, p.description);
+            if (seenLabels[lbl] && p.name !== activeProf) continue;
+            seenLabels[lbl] = true;
+            out.push({ name: p.name, label: lbl, active: p.name === activeProf });
+        }
+        root.audioCardName = String(matched.name || "");
+        root.audioProfiles = out.slice(0, 4);
+    }
+
     function refreshAudioProfiles() {
         if (!hasConnectedDevice) {
             root.audioCardName = "";
             root.audioProfiles = [];
             return;
         }
-        if (!cardProc.running) cardProc.running = true;
+        Audio.refreshCards();
+        root._syncAudioProfilesFromAudio();
     }
 
     function setAudioProfile(profileName) {
         if (!root.audioCardName || !profileName) return;
-        Quickshell.execDetached(["pactl", "set-card-profile", root.audioCardName, String(profileName)]);
+        Audio.setCardProfile(root.audioCardName, String(profileName));
         profileRefreshDelay.restart();
     }
 
@@ -327,53 +370,10 @@ Singleton {
         }
     }
 
-    Process {
-        id: cardProc
-        command: ["sh", "-c", "pactl -f json list cards 2>/dev/null || echo '[]'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const cards = JSON.parse(String(text || "[]"));
-                    if (!Array.isArray(cards)) return;
-                    let matched = null;
-                    const devAddr = root.connectedDevice && root.connectedDevice.address
-                                    ? String(root.connectedDevice.address).replace(/:/g, "_").toUpperCase()
-                                    : "";
-                    for (let i = 0; i < cards.length; i++) {
-                        const c = cards[i];
-                        const cname = String(c.name || "");
-                        if (cname.indexOf("bluez_card.") !== 0) continue;
-                        if (!devAddr || cname.toUpperCase().indexOf(devAddr) >= 0) {
-                            matched = c;
-                            break;
-                        }
-                        if (!matched) matched = c;
-                    }
-                    if (!matched) {
-                        root.audioCardName = "";
-                        root.audioProfiles = [];
-                        return;
-                    }
-                    const activeProf = String(matched.active_profile || "");
-                    const profObj = matched.profiles || ({});
-                    const out = [];
-                    const seenLabels = ({});
-                    for (const k in profObj) {
-                        if (k === "off") continue;
-                        const p = profObj[k];
-                        if (!p || p.available === false) continue;
-                        const lbl = root.friendlyProfileLabel(k, p.description);
-                        if (seenLabels[lbl] && k !== activeProf) continue;
-                        seenLabels[lbl] = true;
-                        out.push({ name: k, label: lbl, active: k === activeProf });
-                    }
-                    root.audioCardName = String(matched.name || "");
-                    root.audioProfiles = out.slice(0, 4);
-                } catch (e) {
-                    root.audioCardName = "";
-                    root.audioProfiles = [];
-                }
-            }
+    Connections {
+        target: Audio
+        function onAudioCardsChanged() {
+            root._syncAudioProfilesFromAudio();
         }
     }
 

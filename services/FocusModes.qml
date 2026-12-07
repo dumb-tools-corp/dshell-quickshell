@@ -218,7 +218,7 @@ Singleton {
         }
         NightLight.setEnabled(!isDay);
 
-        const wp = String(isDay ? Config.dayWallpaper : Config.nightWallpaper || "").trim();
+        const wp = String((isDay ? Config.dayWallpaper : Config.nightWallpaper) || "").trim();
         if (wp.length > 0) {
             Theme.applyWallpaper(Config.expandHome(wp));
         }

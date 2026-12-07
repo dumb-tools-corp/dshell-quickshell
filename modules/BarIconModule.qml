@@ -53,6 +53,11 @@ Rectangle {
     width: Theme.moduleWidth
     color: (isHovered || isActive) ? root.hoverColor : "transparent"
     radius: Theme.moduleRadius
+    Accessible.role: Accessible.Button
+    Accessible.name: {
+        const tt = String(root.tooltipText || "").split("\n")[0].trim();
+        return tt.length > 0 ? tt : (root.popupName || "Status button");
+    }
 
     Rectangle {
         visible: root.useScrim && !root.isHovered && !root.isActive

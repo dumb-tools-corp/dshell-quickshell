@@ -12,6 +12,7 @@ Singleton {
     readonly property string dsearchApiBase: "http://127.0.0.1:17891"
     readonly property string tokenPath: Quickshell.env("HOME") + "/.local/state/dsearch/dsearch-api-token"
     property string apiToken: ""
+    property bool tokenReady: false
 
     property var events: []          // [{ id, title, startMs, endMs, allDay }]
     property var nextEvent: null
@@ -106,6 +107,41 @@ Singleton {
         }
     }
 
+    // Shared authenticated dsearch calendar HTTP helper (returns active XHR or null when no token).
+    function requestCalendarJson(fromIso, days, onSuccess, onFailure) {
+        if (root.apiToken.length === 0) {
+            if (typeof onFailure === "function") onFailure();
+            return null;
+        }
+        const xhr = new XMLHttpRequest();
+        let settled = false;
+        xhr.open("GET", root.dsearchApiBase + "/api/calendar?from=" + encodeURIComponent(String(fromIso || ""))
+                 + "&days=" + encodeURIComponent(String(days || 3)));
+        xhr.timeout = 5000;
+        xhr.setRequestHeader("Authorization", "Bearer " + root.apiToken);
+        xhr.ontimeout = function () {
+            if (settled) return;
+            settled = true;
+            if (typeof onFailure === "function") onFailure();
+        };
+        xhr.onerror = function () {
+            if (settled) return;
+            settled = true;
+            if (typeof onFailure === "function") onFailure();
+        };
+        xhr.onreadystatechange = function () {
+            if (settled || xhr.readyState !== XMLHttpRequest.DONE) return;
+            settled = true;
+            if (xhr.status >= 200 && xhr.status < 300) {
+                if (typeof onSuccess === "function") onSuccess(xhr.responseText);
+            } else if (xhr.status !== 0) {
+                if (typeof onFailure === "function") onFailure();
+            }
+        };
+        xhr.send();
+        return xhr;
+    }
+
     function refresh() {
         const now = new Date();
         const fromIso = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
@@ -114,25 +150,12 @@ Singleton {
             root._xhr = null;
         }
         if (root.apiToken.length > 0) {
-            const xhr = new XMLHttpRequest();
-            xhr.open("GET", root.dsearchApiBase + "/api/calendar?from=" + encodeURIComponent(fromIso) + "&days=3");
-            xhr.timeout = 5000;
-            xhr.setRequestHeader("Authorization", "Bearer " + root.apiToken);
-            root._xhr = xhr;
-            xhr.ontimeout = function () {
-                if (xhr !== root._xhr) return;
+            root._xhr = root.requestCalendarJson(fromIso, 3, function (body) {
                 root._xhr = null;
-            };
-            xhr.onerror = function () {
-                if (xhr !== root._xhr) return;
+                root.parsePayload(body);
+            }, function () {
                 root._xhr = null;
-            };
-            xhr.onreadystatechange = function () {
-                if (xhr !== root._xhr || xhr.readyState !== XMLHttpRequest.DONE) return;
-                root._xhr = null;
-                if (xhr.status >= 200 && xhr.status < 300) root.parsePayload(xhr.responseText);
-            };
-            xhr.send();
+            });
         } else if (!cliProc.running) {
             cliProc.command = ["sh", "-c", "dsearch calendar list --from \"$1\" --days 3 --json 2>/dev/null || echo '[]'", "sh", fromIso];
             cliProc.running = true;
@@ -148,12 +171,14 @@ Singleton {
         onLoaded: {
             startupFallbackTimer.stop();
             root.apiToken = String(text() || "").trim();
+            root.tokenReady = true;
             root._initialFetched = true;
             root.refresh();
         }
         onLoadFailed: {
             startupFallbackTimer.stop();
             root.apiToken = "";
+            root.tokenReady = true;
             if (!root._initialFetched) {
                 root._initialFetched = true;
                 root.refresh();
@@ -168,6 +193,7 @@ Singleton {
         running: true
         repeat: false
         onTriggered: {
+            root.tokenReady = true;
             if (!root._initialFetched) {
                 root._initialFetched = true;
                 root.refresh();

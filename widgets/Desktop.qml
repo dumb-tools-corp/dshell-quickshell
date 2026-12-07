@@ -99,145 +99,26 @@ PanelWindow {
     property real lastPointerX: 260
     property real lastPointerY: 180
 
-    // ---- Per-Folder Wallpaper Readability Contrast (computed ONCE per wallpaper / move) ----
-    property var folderContrast: ({})
-    property string _lastFolderContrastSig: ""
-    property bool _pendingFolderContrast: false
+    // ---- Per-Folder Wallpaper Readability Contrast (delegated to DesktopFolderContrast.qml) ----
+    readonly property var folderContrast: folderContrastSampler.folderContrast
 
     function folderContrastEntry(fid) {
-        const m = root.folderContrast;
-        return (m && m[fid]) ? m[fid] : null;
+        return folderContrastSampler.entryFor(fid);
     }
 
     function scheduleFolderContrast(force) {
-        if (force) root._pendingFolderContrast = true;
-        folderContrastDebounce.restart();
+        folderContrastSampler.schedule(force);
     }
 
-    function sampleFolderContrast(force) {
-        if (!Config.desktopWidgetsEnabled || !Config.folderSmartContrast || root.width < 120 || root.height < 120) return;
-        const regs = [];
-        for (let j = 0; j < folderRepeater.count; j++) {
-            const fc = folderRepeater.itemAt(j);
-            if (!fc || !fc.visible) continue;
-            // Sample the exact label band at the bottom of the 96x102 folder tile
-            regs.push({
-                id: String(fc.folderId),
-                x: Math.max(0, Math.round(fc.x + 5)),
-                y: Math.max(0, Math.round(fc.y + 66)),
-                w: Math.max(20, Math.round(fc.width - 10)),
-                h: 24
-            });
-        }
-        if (regs.length === 0) return;
-
-        const sigParts = [];
-        for (let i = 0; i < regs.length; i++) {
-            const r = regs[i];
-            sigParts.push(r.id + ":" + Math.round(r.x / 8) + "," + Math.round(r.y / 8));
-        }
-        const sig = root.screenName + "|" + Theme.wallpaperRevision + "|" + root.screenWallpaperRevision + "|" + sigParts.join(";");
-        if (!force && sig === root._lastFolderContrastSig) return;
-
-        if (folderContrastProc.running) {
-            root._pendingFolderContrast = true;
-            return;
-        }
-        root._lastFolderContrastSig = sig;
-        root._pendingFolderContrast = false;
-
-        const payload = {
-            monitor: root.screenName,
-            screenW: Math.round(root.width),
-            screenH: Math.round(root.height),
-            regions: regs
-        };
-        folderContrastProc.command = [
-            Config.helperBin,
-            "wallpaper-contrast",
-            "--spec", JSON.stringify(payload)
-        ];
-        folderContrastProc.running = true;
-    }
-
-    Process {
-        id: folderContrastProc
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const res = JSON.parse(text);
-                    if (res && res.ok && res.regions) {
-                        root.folderContrast = res.regions;
-                    }
-                } catch (e) {}
-                if (root._pendingFolderContrast) {
-                    folderContrastDebounce.restart();
-                }
-            }
-        }
-    }
-
-    Timer {
-        id: folderContrastDebounce
-        interval: 150
-        repeat: false
-        onTriggered: root.sampleFolderContrast(root._pendingFolderContrast)
-    }
-
-    // Per-monitor independent awww wallpaper cache watcher (for multi-monitor setups)
-    property string screenAwwwCachePath: ""
-    property int screenWallpaperRevision: 0
-
-    Process {
-        id: desktopAwwwCacheFinder
-        command: [
-            Config.helperBin,
-            "wallpaper-contrast",
-            "--cache-file",
-            root.screenName
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = String(text || "").trim();
-                if (p.length > 0 && p !== root.screenAwwwCachePath) {
-                    root.screenAwwwCachePath = p;
-                }
-            }
-        }
-    }
-
-    FileView {
-        id: desktopAwwwCacheFile
-        path: root.screenAwwwCachePath
-        watchChanges: root.screenAwwwCachePath.length > 0
-        printErrors: false
-        onFileChanged: {
-            reload();
-            root.screenWallpaperRevision++;
-            root.scheduleFolderContrast(true);
-        }
-    }
-
-    Connections {
-        target: Theme
-        function onWallpaperRevisionChanged() { root.scheduleFolderContrast(true); }
-        function onLastTextChanged() { root.scheduleFolderContrast(true); }
-        function onModeChanged() { root.scheduleFolderContrast(true); }
-    }
-
-    Connections {
-        target: Config
-        function onFolderSmartContrastChanged() {
-            if (Config.folderSmartContrast) root.scheduleFolderContrast(true);
-        }
+    DesktopFolderContrast {
+        id: folderContrastSampler
+        desktop: root
+        folderRepeater: folderRepeater
+        screenName: root.screenName
     }
 
     onWidthChanged: scheduleFolderContrast(true)
     onHeightChanged: scheduleFolderContrast(true)
-    Component.onCompleted: {
-        scheduleFolderContrast(true);
-        if (root.screenName && root.screenName.length > 0) desktopAwwwCacheFinder.running = true;
-    }
 
     // ---- Multi-Selection, Rubber-Band Marquee, Group Drag & Live Equal-Spacing ----
     property var selectedKeys: []          // ["w:<widgetId>", "f:<folderId>", ...]
@@ -1258,7 +1139,7 @@ PanelWindow {
             id: dropHintRow
             anchors.centerIn: parent
             spacing: 8
-            Text { text: "󰉋"; color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: 14 }
+            Text { text: "󰉋"; color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(14) }
             Text { text: "Drop to pin to desktop"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true }
         }
     }
@@ -1627,51 +1508,10 @@ PanelWindow {
         onClearSelectionRequested: root.clearSelection()
     }
 
-    // Subtle floating "Widgets" customize pill in bottom-right corner of desktop (hideable in Config)
-    Rectangle {
+    // Subtle floating "Widgets" customize pill (extracted to DesktopCustomizePill.qml)
+    DesktopCustomizePill {
         id: customizePill
-        visible: Config.showDesktopWidgetsButton && !ShellState.screenLocked
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: 16
-        z: 100000
-        width: pillRow.implicitWidth + 18
-        height: 28
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.surface, pillMouse.containsMouse ? 0.94 : 0.62)
-        border.width: 1
-        border.color: pillMouse.containsMouse ? Theme.primary : Theme.alpha(Theme.outline_variant, 0.7)
-        Accessible.role: Accessible.Button
-        Accessible.name: "Customize desktop widgets"
-
-        Behavior on color { ColorAnimation { duration: 120 } }
-        Behavior on border.color { ColorAnimation { duration: 120 } }
-
-        Row {
-            id: pillRow
-            anchors.centerIn: parent
-            spacing: 6
-            Text {
-                text: "󰕮"
-                color: Theme.primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
-            }
-            Text {
-                text: "Widgets"
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-            }
-        }
-
-        MouseArea {
-            id: pillMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.pickerRequested()
-        }
+        onPickerRequested: root.pickerRequested()
     }
 
     // Modular Right-Click Desktop Context Menu

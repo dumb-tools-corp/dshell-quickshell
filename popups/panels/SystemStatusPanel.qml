@@ -163,7 +163,7 @@ ColumnLayout {
     }
 
     Component.onCompleted: {
-        root.refreshAll();
+        if (root.active) root.refreshAll();
     }
 
     spacing: 12
@@ -316,7 +316,7 @@ ColumnLayout {
                     text: "󰻠"
                     color: root.usageColor(root.cpuPercent)
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.fontSize
                 }
                 Text {
                     text: "CPU"
@@ -420,7 +420,7 @@ ColumnLayout {
                     text: "󰍛"
                     color: Theme.secondary
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.fontSize
                 }
                 Text {
                     text: "RAM"
@@ -466,7 +466,7 @@ ColumnLayout {
                     text: "󰋊"
                     color: Theme.color6
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.fontSize
                 }
                 Text {
                     text: "Disk /"

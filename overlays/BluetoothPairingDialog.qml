@@ -11,17 +11,10 @@ import "../services"
 Scope {
     id: root
 
-    readonly property var targetScreen: {
-        const fm = Hyprland.focusedMonitor;
-        if (fm) {
-            for (let i = 0; i < Quickshell.screens.length; i++)
-                if (Quickshell.screens[i].name === fm.name) return Quickshell.screens[i];
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
-    }
+    readonly property var targetScreen: ShellState.focusedScreen
 
     LazyLoader {
-        active: BluetoothPower.pairingRequest !== null
+        active: !ShellState.screenLocked && BluetoothPower.pairingRequest !== null
 
         PanelWindow {
             id: win

@@ -59,14 +59,7 @@ Scope {
         return false;
     }
 
-    readonly property var targetScreen: {
-        const fm = Hyprland.focusedMonitor;
-        if (fm) {
-            for (let i = 0; i < Quickshell.screens.length; i++)
-                if (Quickshell.screens[i].name === fm.name) return Quickshell.screens[i];
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
-    }
+    readonly property var targetScreen: ShellState.focusedScreen
 
     // ---------------------------------------------------------------- persistence
 
@@ -810,47 +803,8 @@ Scope {
             return;
         }
         dsearchTailProc.command = [
-            "python3", "-c",
-            "import json, os, sys\n" +
-            "path = sys.argv[1]\n" +
-            "off = int(float(sys.argv[2]))\n" +
-            "MAX_CHUNK = 65536\n" +
-            "if not os.path.isfile(path):\n" +
-            "    print('META 0 0')\n" +
-            "    sys.exit(0)\n" +
-            "size = os.path.getsize(path)\n" +
-            "if off < 0:\n" +
-            "    start = max(0, size - 16384)\n" +
-            "    with open(path, 'rb') as f:\n" +
-            "        f.seek(start)\n" +
-            "        chunk = f.read().decode('utf-8', 'ignore')\n" +
-            "    last_id = 0\n" +
-            "    for line in reversed(chunk.splitlines()):\n" +
-            "        line = line.strip()\n" +
-            "        if not line: continue\n" +
-            "        try:\n" +
-            "            last_id = int(json.loads(line).get('id', 0) or 0)\n" +
-            "            break\n" +
-            "        except Exception:\n" +
-            "            continue\n" +
-            "    print(f'INIT {size} {last_id}')\n" +
-            "    sys.exit(0)\n" +
-            "if size < off:\n" +
-            "    off = max(0, size - MAX_CHUNK)\n" +
-            "elif size - off > MAX_CHUNK:\n" +
-            "    off = size - MAX_CHUNK\n" +
-            "if size == off:\n" +
-            "    print(f'META {size} 0')\n" +
-            "    sys.exit(0)\n" +
-            "with open(path, 'rb') as f:\n" +
-            "    f.seek(off)\n" +
-            "    raw = f.read(MAX_CHUNK)\n" +
-            "    new_off = f.tell()\n" +
-            "print(f'META {new_off} 1')\n" +
-            "text = raw.decode('utf-8', 'ignore')\n" +
-            "for line in text.splitlines():\n" +
-            "    s = line.strip()\n" +
-            "    if s: print(s)\n",
+            Config.helperBin,
+            "tail-jsonl",
             root.dsearchEventsPath,
             String(root._dsearchByteOffset)
         ];
@@ -938,6 +892,8 @@ Scope {
         onNotification: (n) => root.add(n)
     }
 
+    property var barWindows: []
+
     IpcHandler {
         target: "notifications"
         function toggleDnd(): void {
@@ -951,8 +907,8 @@ Scope {
         function isDnd(): bool { return root.dnd; }
         function clear(): void { root.clearAll(); }
         function clearHistory(): void { root.clearHistory(); }
-        function toggleCenter(): void { root.toggleCenter(); }
-        function openCenter(): void { root.openCenter(); }
+        function toggleCenter(): void { if (!ShellState.screenLocked) root.toggleCenter(); }
+        function openCenter(): void { if (!ShellState.screenLocked) root.openCenter(); }
         function closeCenter(): void { root.closeCenter(); }
         function unread(): int { return root.unreadCount; }
     }

@@ -10,9 +10,6 @@ Singleton {
 
     readonly property string customPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-keybinds.lua"
     readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dshell-ctl"
-    property string _writePayload: ""
-    property string _queuedPayload: ""
-    property bool _hasQueuedWrite: false
 
     readonly property var categories: [
         "All",
@@ -611,15 +608,7 @@ Singleton {
             if (b.desc) lines.push("-- " + String(b.desc).replace(/[\r\n]+/g, " "));
             lines.push('hl.bind("' + escapeLua(b.combo) + '", hl.dsp.exec_cmd("' + escapeLua(b.cmd) + '"))');
         }
-        const payload = lines.join("\n") + "\n";
-        if (customWriteProc.running) {
-            root._queuedPayload = payload;
-            root._hasQueuedWrite = true;
-            return;
-        }
-        root._writePayload = payload;
-        customWriteProc.stdinEnabled = true;
-        customWriteProc.running = true;
+        customWriter.write(lines.join("\n") + "\n");
     }
 
     function addCustomBind(combo, cmd, desc) {
@@ -643,27 +632,15 @@ Singleton {
         Notify.status("Removed keybind: " + (removed ? removed.combo : ""));
     }
 
-    Process {
-        id: customWriteProc
-        command: [root.helperBin, "atomic-write", root.customPath]
-        stdinEnabled: true
-        onStarted: {
-            customWriteProc.write(root._writePayload);
-            customWriteProc.stdinEnabled = false;
-        }
-        onExited: function (exitCode) {
-            if (exitCode === 0) {
+    AtomicFileWriter {
+        id: customWriter
+        helperBin: root.helperBin
+        targetPath: root.customPath
+        label: "Keybinds"
+        onFinished: function (ok) {
+            if (ok) {
                 Quickshell.execDetached(["hyprctl", "reload"]);
                 refreshDelay.restart();
-            } else {
-                console.warn("Keybinds: atomic_write failed with exit", exitCode);
-            }
-            if (root._hasQueuedWrite) {
-                root._hasQueuedWrite = false;
-                root._writePayload = root._queuedPayload;
-                root._queuedPayload = "";
-                customWriteProc.stdinEnabled = true;
-                customWriteProc.running = true;
             }
         }
     }

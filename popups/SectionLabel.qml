@@ -17,7 +17,7 @@ RowLayout {
     Text {
         text: root.title
         font.family: Theme.fontFamily
-        font.pixelSize: 10
+        font.pixelSize: Theme.sf(10)
         font.bold: true
         font.letterSpacing: 1.2
         color: Theme.on_surface_variant
@@ -31,7 +31,7 @@ RowLayout {
         elide: Text.ElideRight
         Layout.maximumWidth: root.maxDetailWidth
         font.family: Theme.fontFamily
-        font.pixelSize: 10
+        font.pixelSize: Theme.sf(10)
         color: root.detailColor
     }
 }

@@ -19,14 +19,7 @@ Scope {
     readonly property bool isCustomMode: !hasPolkitFlow && ShellHealth.passwordPromptActive
     readonly property bool isBusy: isCustomMode ? ShellHealth.passwordPromptBusy : root.busy
 
-    readonly property var targetScreen: {
-        const fm = Hyprland.focusedMonitor;
-        if (fm) {
-            for (let i = 0; i < Quickshell.screens.length; i++)
-                if (Quickshell.screens[i].name === fm.name) return Quickshell.screens[i];
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
-    }
+    readonly property var targetScreen: ShellState.focusedScreen
 
     function identityName(item) {
         if (!item) return "";
@@ -59,17 +52,7 @@ Scope {
     }
 
     function refreshCapsLock() {
-        if (!capsProc.running) capsProc.running = true;
-    }
-
-    Process {
-        id: capsProc
-        command: ["sh", "-c", "cat /sys/class/leds/*::capslock/brightness 2>/dev/null | grep -q '^1$' && echo 1 || echo 0"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                ShellState.capsLockOn = (String(text || "").trim() === "1");
-            }
-        }
+        ShellState.refreshKeyboardLeds();
     }
 
     Timer {

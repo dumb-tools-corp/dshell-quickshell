@@ -46,14 +46,7 @@ Scope {
         }
     }
 
-    readonly property var targetScreen: {
-        const fm = Hyprland.focusedMonitor;
-        if (fm) {
-            for (let i = 0; i < Quickshell.screens.length; i++)
-                if (Quickshell.screens[i].name === fm.name) return Quickshell.screens[i];
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
-    }
+    readonly property var targetScreen: ShellState.focusedScreen
 
     readonly property var filtered: {
         const q = query.trim().toLowerCase();
@@ -72,6 +65,7 @@ Scope {
     IpcHandler {
         target: "keybinds"
         function toggle(): void {
+            if (ShellState.screenLocked) return;
             if (root.open) {
                 root.close();
             } else {
@@ -79,7 +73,10 @@ Scope {
                 root.open = true;
             }
         }
-        function open(): void { root.query = ""; root.activeCategory = "All"; Keybinds.refresh(); root.open = true; }
+        function open(): void {
+            if (ShellState.screenLocked) return;
+            root.query = ""; root.activeCategory = "All"; Keybinds.refresh(); root.open = true;
+        }
         function close(): void { root.close(); }
     }
 

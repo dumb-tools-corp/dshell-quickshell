@@ -53,18 +53,8 @@ PopupBase {
     readonly property var notifDaemon: parentBar ? parentBar.notifications : null
     readonly property bool dndOn: notifDaemon ? notifDaemon.dnd : false
 
-    // Active MPRIS player for the compact Now-Playing card
-    readonly property var activePlayer: {
-        const list = (Mpris.players && Mpris.players.values) ? Mpris.players.values : [];
-        if (list.length === 0) return null;
-        for (let i = 0; i < list.length; i++) {
-            if (list[i] && list[i].isPlaying && list[i].trackTitle) return list[i];
-        }
-        for (let i = 0; i < list.length; i++) {
-            if (list[i] && list[i].trackTitle) return list[i];
-        }
-        return null;
-    }
+    // Active MPRIS player for the compact Now-Playing card (delegated to Media singleton)
+    readonly property var activePlayer: Media.activePlayer
     readonly property bool hasMedia: !!activePlayer && String(activePlayer.trackTitle || "").length > 0
 
     escapeCloses: root.activeView === "main"
@@ -205,10 +195,7 @@ PopupBase {
             Caffeine.refresh();
             Battery.refreshPowerProfile();
             Brightness.refresh();
-            Display.refresh();
-            WifiState.refreshDetails();
             ShellHealth.refreshMemory();
-            ShellHealth.refreshUpdates(false);
             if (!usbScanProc.running) usbScanProc.running = true;
             Qt.callLater(() => { if (root.open && root.activeView === "main") tileNetwork.forceActiveFocus(); });
         } else {
@@ -319,7 +306,7 @@ PopupBase {
                                         visible: hdrAvatar.status !== Image.Ready
                                         text: "󰀄"
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 12
+                                        font.pixelSize: Theme.sf(12)
                                         color: Theme.primary
                                     }
                                 }
@@ -599,7 +586,7 @@ PopupBase {
                                     visible: artImg.status !== Image.Ready
                                     text: "󰎈"
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 16
+                                    font.pixelSize: Theme.sf(16)
                                     color: Theme.primary
                                 }
                             }
@@ -628,7 +615,7 @@ PopupBase {
                                     }
                                     elide: Text.ElideRight
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 10
+                                    font.pixelSize: Theme.sf(10)
                                     color: Theme.on_surface_variant
                                 }
                             }

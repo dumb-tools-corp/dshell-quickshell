@@ -487,7 +487,7 @@ PanelWindow {
                     anchors.margins: 6
                     color: Theme.foreground
                     font.family: Theme.fontFamily
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.sf(12)
                     onAccepted: {
                         const t = text.trim();
                         if (t.length > 0) {

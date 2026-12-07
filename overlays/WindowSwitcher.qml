@@ -93,14 +93,7 @@ Scope {
         }
     }
 
-    readonly property var targetScreen: {
-        const fm = Hyprland.focusedMonitor;
-        if (fm) {
-            for (let i = 0; i < Quickshell.screens.length; i++)
-                if (Quickshell.screens[i].name === fm.name) return Quickshell.screens[i];
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
-    }
+    readonly property var targetScreen: ShellState.focusedScreen
 
     function iconFor(appClass, initialClass) {
         const candidates = [];
@@ -359,13 +352,14 @@ Scope {
     IpcHandler {
         target: "switcher"
         function toggle(): void {
+            if (ShellState.screenLocked) return;
             if (root.open) { root.open = false; root.cycleMode = false; }
             else root.openWithStep(0, false);
         }
-        function open(): void { root.openWithStep(0, false); }
+        function open(): void { if (!ShellState.screenLocked) root.openWithStep(0, false); }
         function close(): void { root.open = false; root.cycleMode = false; }
-        function next(): void { root.openWithStep(1, true); }
-        function prev(): void { root.openWithStep(-1, true); }
+        function next(): void { if (!ShellState.screenLocked) root.openWithStep(1, true); }
+        function prev(): void { if (!ShellState.screenLocked) root.openWithStep(-1, true); }
     }
 
     LazyLoader {
@@ -675,7 +669,7 @@ Scope {
                                         text: root.shortAppName(tile.modelData).charAt(0).toUpperCase()
                                         color: tile.sel ? Theme.primary : Theme.foreground
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 20
+                                        font.pixelSize: Theme.sf(20)
                                         font.bold: true
                                     }
                                 }
@@ -710,7 +704,7 @@ Scope {
                                             text: root.shortAppName(tile.modelData)
                                             color: tile.sel ? Theme.foreground : Theme.on_surface_variant
                                             font.family: Theme.fontFamily
-                                            font.pixelSize: 10
+                                            font.pixelSize: Theme.sf(10)
                                             font.bold: tile.sel
                                         }
 
@@ -729,7 +723,7 @@ Scope {
                                                 text: parent.monBadge
                                                 color: Theme.on_surface_variant
                                                 font.family: Theme.fontFamily
-                                                font.pixelSize: 8
+                                                font.pixelSize: Theme.sf(8)
                                                 font.bold: true
                                             }
                                         }

@@ -29,7 +29,8 @@ Rectangle {
     property real boundsWidth: parent ? parent.width : 1920
     property real boundsHeight: parent ? parent.height : 1080
     property int edgeMargin: 12
-    property int topSafeMargin: Config.barHeight + Config.barMargin + Theme.popupGapTop
+    property int topSafeMargin: Config.barPosition === "bottom" ? edgeMargin : (Config.barHeight + Config.barMargin + Theme.popupGapTop)
+    property int bottomSafeMargin: Config.barPosition === "bottom" ? (Config.barHeight + Config.barMargin + Theme.popupGapBottom) : edgeMargin
 
     property bool dragging: false
     property bool resizing: false
@@ -108,7 +109,7 @@ Rectangle {
         const bw = Math.max(400, frame.boundsWidth || 1920);
         const bh = Math.max(300, frame.boundsHeight || 1080);
         const cx = Math.max(frame.edgeMargin, Math.min(nx, bw - nw - frame.edgeMargin));
-        const cy = Math.max(frame.topSafeMargin, Math.min(ny, bh - nh - frame.edgeMargin));
+        const cy = Math.max(frame.topSafeMargin, Math.min(ny, bh - nh - frame.bottomSafeMargin));
         return { x: Math.round(cx), y: Math.round(cy) };
     }
 
@@ -552,7 +553,7 @@ Rectangle {
             }
             color: Theme.foreground
             font.family: Theme.fontFamily
-            font.pixelSize: 9
+            font.pixelSize: Theme.sf(9)
         }
     }
 
@@ -577,8 +578,8 @@ Rectangle {
                 id: dropStackRow
                 anchors.centerIn: parent
                 spacing: 6
-                Text { text: "󰓩"; color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: 13 }
-                Text { text: "Drop to stack"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true }
+                Text { text: "󰓩"; color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { text: "Drop to stack"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true }
             }
         }
     }

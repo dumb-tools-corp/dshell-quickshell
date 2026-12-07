@@ -36,7 +36,7 @@ Scope {
     }
 
     LazyLoader {
-        activeAsync: !!root.daemon && (root.daemon.centerOpen || root._centerClosing)
+        activeAsync: !ShellState.screenLocked && !!root.daemon && (root.daemon.centerOpen || root._centerClosing)
 
         PanelWindow {
             id: centerWin
@@ -307,7 +307,7 @@ Scope {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.daemon.dnd ? "󰂛" : "󰂚"
-                                font.family: Theme.fontFamily; font.pixelSize: 16
+                                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(16)
                                 color: root.daemon.dnd ? Theme.warning : Theme.primary
                             }
                             Text {
@@ -339,7 +339,7 @@ Scope {
                                 Text {
                                     id: grpLbl; anchors.centerIn: parent
                                     text: root.daemon.groupByApp ? "Grouped" : "Flat"
-                                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: root.daemon.groupByApp
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: root.daemon.groupByApp
                                     color: root.daemon.groupByApp ? Theme.primary : Theme.on_surface_variant
                                 }
                                 MouseArea {
@@ -356,7 +356,7 @@ Scope {
                                 Text {
                                     id: dndLbl; anchors.centerIn: parent
                                     text: root.daemon.dnd ? "DND On" : "DND Off"
-                                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: root.daemon.dnd
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: root.daemon.dnd
                                     color: root.daemon.dnd ? Theme.warning : Theme.on_surface_variant
                                 }
                                 MouseArea {
@@ -374,7 +374,7 @@ Scope {
                                 Text {
                                     id: clrLbl; anchors.centerIn: parent
                                     text: "Clear"
-                                    font.family: Theme.fontFamily; font.pixelSize: 10
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                                     color: clrM.containsMouse ? Theme.error : Theme.on_surface_variant
                                 }
                                 MouseArea {
@@ -397,7 +397,7 @@ Scope {
                             height: 22
                             verticalAlignment: Text.AlignVCenter
                             text: "Muted:"
-                            font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                             color: Theme.warning
                         }
 
@@ -412,7 +412,7 @@ Scope {
                                 Text {
                                     id: mLbl; anchors.centerIn: parent
                                     text: "󰂛 " + mChip.modelData + " ×"
-                                    font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                                     color: Theme.warning
                                 }
                                 MouseArea {
@@ -433,7 +433,7 @@ Scope {
                             height: 22
                             verticalAlignment: Text.AlignVCenter
                             text: "Snoozed:"
-                            font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                             color: Theme.primary
                         }
 
@@ -448,7 +448,7 @@ Scope {
                                 Text {
                                     id: sLbl; anchors.centerIn: parent
                                     text: "󰒲 " + sChip.modelData.appName + " (" + sChip.modelData.label + ") ×"
-                                    font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                                     color: Theme.primary
                                 }
                                 MouseArea {
@@ -471,7 +471,7 @@ Scope {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.daemon.dnd ? "󰂛" : "󰂜"
-                                font.family: Theme.fontFamily; font.pixelSize: 30
+                                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(30)
                                 color: Theme.outline
                             }
                             Text {
@@ -530,7 +530,7 @@ Scope {
                                             spacing: 6
                                             Text {
                                                 text: grpSec.collapsed ? "▸" : "▾"
-                                                color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: 11; font.bold: true
+                                                color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
                                             }
                                             Image {
                                                 id: grpHdrIcon
@@ -546,24 +546,24 @@ Scope {
                                                 visible: grpSec.modelData.glyph.length > 0 && !grpHdrIcon.visible
                                                 text: grpSec.modelData.glyph
                                                 color: grpSec.modelData.maxUrgency === 2 ? Theme.error : Theme.primary
-                                                font.family: Theme.fontFamily; font.pixelSize: 11
+                                                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
                                             }
                                             Text {
                                                 text: grpSec.modelData.appName
-                                                color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                                                color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                                             }
                                             Rectangle {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 width: cntG.implicitWidth + 8; height: 16; radius: Config.cornerRadius
                                                 color: Theme.alpha(Theme.primary, 0.18)
-                                                Text { id: cntG; anchors.centerIn: parent; text: String(grpSec.modelData.items.length); color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true }
+                                                Text { id: cntG; anchors.centerIn: parent; text: String(grpSec.modelData.items.length); color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true }
                                             }
                                             Text {
                                                 visible: grpSec.collapsed && grpSec.modelData.items.length > 0
                                                 width: Math.max(40, grpSec.width - 210)
                                                 elide: Text.ElideRight
                                                 text: "· " + grpSec.modelData.items[0].summary
-                                                color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 10
+                                                color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                                             }
                                         }
 
@@ -576,7 +576,7 @@ Scope {
                                                 visible: grpSec.modelData.appName !== "System" && grpSec.modelData.appName !== "Quickshell"
                                                 readonly property bool appSnoozed: (root.daemon.snoozeRev >= 0) && root.daemon.isAppSnoozed(grpSec.modelData.appName)
                                                 text: "󰒲"
-                                                font.family: Theme.fontFamily; font.pixelSize: 11
+                                                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
                                                 color: appSnoozed ? Theme.primary : (gSnzM.containsMouse ? Theme.primary : Theme.outline)
                                                 MouseArea {
                                                     id: gSnzM; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -588,7 +588,7 @@ Scope {
                                                 visible: grpSec.modelData.appName !== "System" && grpSec.modelData.appName !== "Quickshell"
                                                 readonly property bool appMuted: Config.isNotificationAppMuted(grpSec.modelData.appName)
                                                 text: appMuted ? "󰂛" : "󰂚"
-                                                font.family: Theme.fontFamily; font.pixelSize: 11
+                                                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
                                                 color: appMuted ? Theme.warning : (gMuteM.containsMouse ? Theme.primary : Theme.outline)
                                                 MouseArea {
                                                     id: gMuteM; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -598,7 +598,7 @@ Scope {
 
                                             Text {
                                                 text: "×"
-                                                font.family: Theme.fontFamily; font.pixelSize: 14
+                                                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(14)
                                                 color: gClrM.containsMouse ? Theme.error : Theme.outline
                                                 MouseArea {
                                                     id: gClrM; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -661,18 +661,18 @@ Scope {
                                                     Text {
                                                         visible: !grpSec.multi && gCard.modelData.glyph.length > 0 && !gCardIcon.visible
                                                         text: gCard.modelData.glyph
-                                                        font.family: Theme.fontFamily; font.pixelSize: 11
+                                                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
                                                         color: gCard.modelData.urgency === 2 ? Theme.error : Theme.primary
                                                     }
                                                     Text {
                                                         visible: !grpSec.multi
                                                         text: gCard.modelData.appName
-                                                        font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                                                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                                                         color: Theme.on_surface_variant
                                                     }
                                                     Text {
                                                         text: (grpSec.multi ? "" : "· ") + (centerWin.ageTick >= 0 ? root.daemon.formatAge(gCard.modelData.ts) : "")
-                                                        font.family: Theme.fontFamily; font.pixelSize: 9
+                                                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9)
                                                         color: Theme.outline
                                                     }
                                                 }
@@ -695,7 +695,7 @@ Scope {
                                                     wrapMode: Text.Wrap
                                                     maximumLineCount: 3
                                                     elide: Text.ElideRight
-                                                    font.family: Theme.fontFamily; font.pixelSize: 10
+                                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                                                     color: Theme.alpha(Theme.foreground, 0.8)
                                                 }
                                             }
@@ -710,7 +710,7 @@ Scope {
                                                              && gCard.modelData.appName !== "System" && gCard.modelData.appName !== "Quickshell"
                                                     readonly property bool appSnoozed: (root.daemon.snoozeRev >= 0) && root.daemon.isAppSnoozed(gCard.modelData.appName)
                                                     text: "󰒲"
-                                                    font.family: Theme.fontFamily; font.pixelSize: 11
+                                                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
                                                     color: appSnoozed ? Theme.primary : (gSingleSnzM.containsMouse ? Theme.primary : Theme.outline)
                                                     MouseArea {
                                                         id: gSingleSnzM; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -723,7 +723,7 @@ Scope {
                                                              && gCard.modelData.appName !== "System" && gCard.modelData.appName !== "Quickshell"
                                                     readonly property bool appMuted: Config.isNotificationAppMuted(gCard.modelData.appName)
                                                     text: appMuted ? "󰂛" : "󰂚"
-                                                    font.family: Theme.fontFamily; font.pixelSize: 11
+                                                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
                                                     color: appMuted ? Theme.warning : (gSingleMuteM.containsMouse ? Theme.primary : Theme.outline)
                                                     MouseArea {
                                                         id: gSingleMuteM; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -733,7 +733,7 @@ Scope {
 
                                                 Text {
                                                     text: "×"
-                                                    font.family: Theme.fontFamily; font.pixelSize: 14
+                                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(14)
                                                     color: gRmM.containsMouse ? Theme.error : Theme.outline
                                                     MouseArea {
                                                         id: gRmM; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -819,17 +819,17 @@ Scope {
                                     Text {
                                         visible: hCard.glyph.length > 0 && !hCardIcon.visible
                                         text: hCard.glyph
-                                        font.family: Theme.fontFamily; font.pixelSize: 11
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
                                         color: hCard.urgency === 2 ? Theme.error : Theme.primary
                                     }
                                     Text {
                                         text: hCard.appName
-                                        font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                                         color: Theme.on_surface_variant
                                     }
                                     Text {
                                         text: "· " + (centerWin.ageTick >= 0 ? root.daemon.formatAge(hCard.ts) : "")
-                                        font.family: Theme.fontFamily; font.pixelSize: 9
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9)
                                         color: Theme.outline
                                     }
                                 }
@@ -852,7 +852,7 @@ Scope {
                                     wrapMode: Text.Wrap
                                     maximumLineCount: 3
                                     elide: Text.ElideRight
-                                    font.family: Theme.fontFamily; font.pixelSize: 10
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                                     color: Theme.alpha(Theme.foreground, 0.8)
                                 }
                             }
@@ -866,7 +866,7 @@ Scope {
                                     visible: hCard.appName.length > 0 && hCard.appName !== "System" && hCard.appName !== "Quickshell"
                                     readonly property bool appSnoozed: (root.daemon.snoozeRev >= 0) && root.daemon.isAppSnoozed(hCard.appName)
                                     text: "󰒲"
-                                    font.family: Theme.fontFamily; font.pixelSize: 11
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
                                     color: appSnoozed ? Theme.primary : (snzAppM.containsMouse ? Theme.primary : Theme.outline)
                                     MouseArea {
                                         id: snzAppM; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -878,7 +878,7 @@ Scope {
                                     visible: hCard.appName.length > 0 && hCard.appName !== "System" && hCard.appName !== "Quickshell"
                                     readonly property bool appMuted: Config.isNotificationAppMuted(hCard.appName)
                                     text: appMuted ? "󰂛" : "󰂚"
-                                    font.family: Theme.fontFamily; font.pixelSize: 11
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
                                     color: appMuted ? Theme.warning : (muteAppM.containsMouse ? Theme.primary : Theme.outline)
                                     MouseArea {
                                         id: muteAppM; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -888,7 +888,7 @@ Scope {
 
                                 Text {
                                     text: "×"
-                                    font.family: Theme.fontFamily; font.pixelSize: 14
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(14)
                                     color: rmHM.containsMouse ? Theme.error : Theme.outline
                                     MouseArea {
                                         id: rmHM; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

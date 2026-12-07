@@ -225,15 +225,18 @@ PanelWindow {
     }
 
     function recomputeDynamicOpacity() {
+        const isPrimaryTelemetryBar = !ShellState.focusedScreen || barWindow.screen === ShellState.focusedScreen;
         if (!barWindow.wallpaperSamplingActive) {
             barWindow.lightModeUseLightInk = false;
             barWindow.dynamicBgAlpha = 0.0;
-            Theme.barSmartState = {
-                active: false,
-                leftLight: false, leftScore: 0,
-                centerLight: false, centerScore: 0,
-                rightLight: false, rightScore: 0
-            };
+            if (isPrimaryTelemetryBar) {
+                Theme.barSmartState = {
+                    active: false,
+                    leftLight: false, leftScore: 0,
+                    centerLight: false, centerScore: 0,
+                    rightLight: false, rightScore: 0
+                };
+            }
             return;
         }
         const regs = barWindow._lastRegionMetrics || ({});
@@ -241,14 +244,16 @@ PanelWindow {
         if (keys.length === 0) {
             barWindow.lightModeUseLightInk = false;
             barWindow.dynamicBgAlpha = barWindow.dynamicOpacityActive ? barWindow.snapToOpacityStop(0.0) : barWindow.baseBgAlpha;
-            Theme.barSmartState = {
-                active: true,
-                dynamicOpacity: barWindow.dynamicBgAlpha,
-                lightInk: false,
-                leftLight: false, leftScore: 0,
-                centerLight: false, centerScore: 0,
-                rightLight: false, rightScore: 0
-            };
+            if (isPrimaryTelemetryBar) {
+                Theme.barSmartState = {
+                    active: true,
+                    dynamicOpacity: barWindow.dynamicBgAlpha,
+                    lightInk: false,
+                    leftLight: false, leftScore: 0,
+                    centerLight: false, centerScore: 0,
+                    rightLight: false, rightScore: 0
+                };
+            }
             return;
         }
 
@@ -293,25 +298,22 @@ PanelWindow {
         const l = regs.ws || regs.mpris || { isLight: !Theme.isDark, score: 0 };
         const c = regs.clock || { isLight: !Theme.isDark, score: 0 };
         const rt = regs.bat || regs.vol || regs.net || { isLight: !Theme.isDark, score: 0 };
-        Theme.barSmartState = {
-            active: true,
-            dynamicOpacity: barWindow.dynamicBgAlpha,
-            lightInk: barWindow.lightModeUseLightInk,
-            leftLight: !!l.isLight, leftScore: Math.round((l.score || 0) * 100),
-            centerLight: !!c.isLight, centerScore: Math.round((c.score || 0) * 100),
-            rightLight: !!rt.isLight, rightScore: Math.round((rt.score || 0) * 100)
-        };
+        if (isPrimaryTelemetryBar) {
+            Theme.barSmartState = {
+                active: true,
+                dynamicOpacity: barWindow.dynamicBgAlpha,
+                lightInk: barWindow.lightModeUseLightInk,
+                leftLight: !!l.isLight, leftScore: Math.round((l.score || 0) * 100),
+                centerLight: !!c.isLight, centerScore: Math.round((c.score || 0) * 100),
+                rightLight: !!rt.isLight, rightScore: Math.round((rt.score || 0) * 100)
+            };
+        }
     }
 
-    function modIsSplit(key) { return false; }
-    function modIsBusy(key) { return false; }
     function modFg(key) { return barWindow.lightModeUseLightInk ? "#f8f8fc" : Theme.foreground; }
     function modMuted(key) { return barWindow.lightModeUseLightInk ? "#d4d4de" : Theme.color7; }
     function modWsMuted(key) { return barWindow.lightModeUseLightInk ? "#e4e4ee" : Theme.color15; }
     function modHover(key) { return barWindow.lightModeUseLightInk ? Qt.rgba(1, 1, 1, 0.14) : Theme.alpha(Theme.foreground, 0.08); }
-    function modHalo(key) { return "transparent"; }
-    function modScrimBg(key) { return "transparent"; }
-    function modScrimBorder(key) { return "transparent"; }
     function modDividerColor(key) { return barWindow.lightModeUseLightInk ? Qt.rgba(1, 1, 1, 0.32) : Theme.outline; }
 
     property var loadedModules: ({})
@@ -357,7 +359,7 @@ PanelWindow {
                 : Math.max(0, Math.round(Theme.barMargin + p.y));
             regs.push({
                 id: k,
-                x: Math.max(0, Math.round(Theme.barMargin + p.x)),
+                x: Math.max(0, Math.round(Theme.barMarginLeft + p.x)),
                 y: ry,
                 w: Math.max(4, Math.round(it.width)),
                 h: Math.max(8, Math.round(it.height))
@@ -374,7 +376,8 @@ PanelWindow {
             const r = regs[i];
             parts.push(r.id + ":" + Math.round(r.x / 16) + ":" + Math.round(r.w / 16));
         }
-        return (barWindow.screen ? barWindow.screen.name : "") + "|" + Config.barPosition + "|" + Theme.wallpaperRevision + "|" + barWindow.screenWallpaperRevision + "|" + parts.join(",");
+        const outName = barWindow.screen ? String(barWindow.screen.name || "") : "";
+        return outName + "|" + Config.barPosition + "|" + Theme.wallpaperRevision + "|" + Theme.outputWallpaperRevision(outName) + "|" + parts.join(",");
     }
 
     function scheduleContrastSample(force) {
@@ -441,43 +444,14 @@ PanelWindow {
         onTriggered: barWindow.requestLumaSample(barWindow._pendingForceSample)
     }
 
-    // Per-monitor independent awww wallpaper cache watcher (for multi-monitor setups)
-    property string screenAwwwCachePath: ""
-    property int screenWallpaperRevision: 0
-
-    Process {
-        id: barAwwwCacheFinder
-        command: [
-            Config.helperBin,
-            "wallpaper-contrast",
-            "--cache-file",
-            barWindow.screen ? String(barWindow.screen.name || "") : ""
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = String(text || "").trim();
-                if (p.length > 0 && p !== barWindow.screenAwwwCachePath) {
-                    barWindow.screenAwwwCachePath = p;
-                }
-            }
-        }
-    }
-
-    FileView {
-        id: barAwwwCacheFile
-        path: barWindow.screenAwwwCachePath
-        watchChanges: barWindow.screenAwwwCachePath.length > 0
-        printErrors: false
-        onFileChanged: {
-            reload();
-            barWindow.screenWallpaperRevision++;
-            if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(true);
-        }
-    }
-
     Connections {
         target: Theme
         function onWallpaperRevisionChanged() { if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(true); }
+        function onOutputWallpaperChanged(outputName) {
+            if (barWindow.wallpaperSamplingActive && barWindow.screen && String(barWindow.screen.name || "") === outputName) {
+                barWindow.scheduleContrastSample(true);
+            }
+        }
         function onLastTextChanged() { if (barWindow.wallpaperSamplingActive) barWindow.recomputeDynamicOpacity(); }
         function onModeChanged() {
             if (barWindow.wallpaperSamplingActive) {
@@ -531,9 +505,6 @@ PanelWindow {
         if (Config.autoHideBar) {
             barShown = false;
             hideTimer.start();
-        }
-        if (barWindow.screen && String(barWindow.screen.name || "").length > 0) {
-            barAwwwCacheFinder.running = true;
         }
         if (wallpaperSamplingActive) {
             scheduleContrastSample(true);
@@ -711,11 +682,6 @@ PanelWindow {
                 fgColor: barWindow.modFg("ws")
                 mutedColor: barWindow.modWsMuted("ws")
                 hoverColor: barWindow.modHover("ws")
-                textHalo: barWindow.modIsBusy("ws")
-                haloColor: barWindow.modHalo("ws")
-                useScrim: barWindow.modIsSplit("ws")
-                scrimColor: barWindow.modScrimBg("ws")
-                scrimBorder: barWindow.modScrimBorder("ws")
             }
         }
         Component {
@@ -725,9 +691,6 @@ PanelWindow {
                 fgColor: barWindow.modFg("layout")
                 mutedColor: barWindow.modWsMuted("layout")
                 hoverColor: barWindow.modHover("layout")
-                useScrim: barWindow.modIsSplit("layout")
-                scrimColor: barWindow.modScrimBg("layout")
-                scrimBorder: barWindow.modScrimBorder("layout")
             }
         }
         Component {
@@ -737,11 +700,6 @@ PanelWindow {
                 fgColor: barWindow.modFg("mpris")
                 mutedColor: barWindow.modMuted("mpris")
                 hoverColor: barWindow.modHover("mpris")
-                textHalo: barWindow.modIsBusy("mpris")
-                haloColor: barWindow.modHalo("mpris")
-                useScrim: barWindow.modIsSplit("mpris")
-                scrimColor: barWindow.modScrimBg("mpris")
-                scrimBorder: barWindow.modScrimBorder("mpris")
             }
         }
         Component {
@@ -750,8 +708,6 @@ PanelWindow {
                 parentBar: barWindow
                 fgColor: barWindow.modFg("activity")
                 hoverColor: barWindow.modHover("activity")
-                textHalo: barWindow.modIsBusy("activity")
-                haloColor: barWindow.modHalo("activity")
             }
         }
         Component {
@@ -761,11 +717,6 @@ PanelWindow {
                 visible: true
                 fgColor: barWindow.modFg("clock")
                 hoverColor: barWindow.modHover("clock")
-                textHalo: barWindow.modIsBusy("clock")
-                haloColor: barWindow.modHalo("clock")
-                useScrim: barWindow.modIsSplit("clock")
-                scrimColor: barWindow.modScrimBg("clock")
-                scrimBorder: barWindow.modScrimBorder("clock")
                 onWidthChanged: if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(false)
             }
         }
@@ -785,11 +736,6 @@ PanelWindow {
                 fgColor: barWindow.modFg("bt")
                 mutedColor: barWindow.modMuted("bt")
                 hoverColor: barWindow.modHover("bt")
-                textHalo: barWindow.modIsBusy("bt")
-                haloColor: barWindow.modHalo("bt")
-                useScrim: barWindow.modIsSplit("bt")
-                scrimColor: barWindow.modScrimBg("bt")
-                scrimBorder: barWindow.modScrimBorder("bt")
             }
         }
         Component {
@@ -800,11 +746,6 @@ PanelWindow {
                 fgColor: barWindow.modFg("caffeine")
                 mutedColor: barWindow.modMuted("caffeine")
                 hoverColor: barWindow.modHover("caffeine")
-                textHalo: barWindow.modIsBusy("caffeine")
-                haloColor: barWindow.modHalo("caffeine")
-                useScrim: barWindow.modIsSplit("caffeine")
-                scrimColor: barWindow.modScrimBg("caffeine")
-                scrimBorder: barWindow.modScrimBorder("caffeine")
             }
         }
         Component {
@@ -815,11 +756,6 @@ PanelWindow {
                 fgColor: barWindow.modFg("net")
                 mutedColor: barWindow.modMuted("net")
                 hoverColor: barWindow.modHover("net")
-                textHalo: barWindow.modIsBusy("net")
-                haloColor: barWindow.modHalo("net")
-                useScrim: barWindow.modIsSplit("net")
-                scrimColor: barWindow.modScrimBg("net")
-                scrimBorder: barWindow.modScrimBorder("net")
             }
         }
         Component {
@@ -829,11 +765,6 @@ PanelWindow {
                 fgColor: barWindow.modFg("vol")
                 mutedColor: barWindow.modMuted("vol")
                 hoverColor: barWindow.modHover("vol")
-                textHalo: barWindow.modIsBusy("vol")
-                haloColor: barWindow.modHalo("vol")
-                useScrim: barWindow.modIsSplit("vol")
-                scrimColor: barWindow.modScrimBg("vol")
-                scrimBorder: barWindow.modScrimBorder("vol")
             }
         }
         Component {
@@ -845,11 +776,6 @@ PanelWindow {
                 fgColor: barWindow.modFg("bell")
                 mutedColor: barWindow.modMuted("bell")
                 hoverColor: barWindow.modHover("bell")
-                textHalo: barWindow.modIsBusy("bell")
-                haloColor: barWindow.modHalo("bell")
-                useScrim: barWindow.modIsSplit("bell")
-                scrimColor: barWindow.modScrimBg("bell")
-                scrimBorder: barWindow.modScrimBorder("bell")
             }
         }
         Component {
@@ -859,11 +785,6 @@ PanelWindow {
                 visible: true
                 fgColor: barWindow.modFg("bat")
                 hoverColor: barWindow.modHover("bat")
-                textHalo: barWindow.modIsBusy("bat")
-                haloColor: barWindow.modHalo("bat")
-                useScrim: barWindow.modIsSplit("bat")
-                scrimColor: barWindow.modScrimBg("bat")
-                scrimBorder: barWindow.modScrimBorder("bat")
             }
         }
         Component {
@@ -873,11 +794,6 @@ PanelWindow {
                 visible: true
                 fgColor: barWindow.modFg("appearance")
                 hoverColor: barWindow.modHover("appearance")
-                textHalo: barWindow.modIsBusy("appearance")
-                haloColor: barWindow.modHalo("appearance")
-                useScrim: barWindow.modIsSplit("appearance")
-                scrimColor: barWindow.modScrimBg("appearance")
-                scrimBorder: barWindow.modScrimBorder("appearance")
             }
         }
         Component {

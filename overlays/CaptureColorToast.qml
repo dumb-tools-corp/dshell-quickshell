@@ -175,7 +175,7 @@ PanelWindow {
                 Text {
                     text: "RECENT SWATCHES"
                     color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                 }
 
                 Row {

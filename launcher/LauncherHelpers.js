@@ -437,3 +437,125 @@ function isBrokenIcon(url) {
 function markBrokenIcon(url) {
     if (url) _brokenIcons[String(url)] = true;
 }
+
+const FILE_FORMAT_TABLE = {
+    pdf:      { icon: "application-pdf",        fb: "x-office-document",     glyph: "󰈦" },
+    md:       { icon: "text-x-markdown",        fb: "text-x-generic",        glyph: "󰍔" },
+    markdown: { icon: "text-x-markdown",        fb: "text-x-generic",        glyph: "󰍔" },
+    rst:      { icon: "text-x-generic",         fb: "",                      glyph: "󰍔" },
+    org:      { icon: "text-x-generic",         fb: "",                      glyph: "󰍔" },
+    tex:      { icon: "text-x-tex",             fb: "text-x-generic",        glyph: "󰙩" },
+    typ:      { icon: "text-x-generic",         fb: "",                      glyph: "󰙩" },
+    txt:      { icon: "text-x-generic",         fb: "",                      glyph: "󰈙" },
+    log:      { icon: "text-x-log",             fb: "text-x-generic",        glyph: "󰈙" },
+    doc:      { icon: "x-office-document",      fb: "",                      glyph: "󰈬" },
+    docx:     { icon: "x-office-document",      fb: "",                      glyph: "󰈬" },
+    odt:      { icon: "x-office-document",      fb: "",                      glyph: "󰈬" },
+    rtf:      { icon: "x-office-document",      fb: "",                      glyph: "󰈬" },
+    epub:     { icon: "application-epub+zip",   fb: "x-office-document",     glyph: "󰂺" },
+    xls:      { icon: "x-office-spreadsheet",   fb: "",                      glyph: "󰈛" },
+    xlsx:     { icon: "x-office-spreadsheet",   fb: "",                      glyph: "󰈛" },
+    ods:      { icon: "x-office-spreadsheet",   fb: "",                      glyph: "󰈛" },
+    csv:      { icon: "text-csv",               fb: "x-office-spreadsheet",  glyph: "󰈛" },
+    tsv:      { icon: "text-csv",               fb: "x-office-spreadsheet",  glyph: "󰈛" },
+    ppt:      { icon: "x-office-presentation",  fb: "",                      glyph: "󰈧" },
+    pptx:     { icon: "x-office-presentation",  fb: "",                      glyph: "󰈧" },
+    odp:      { icon: "x-office-presentation",  fb: "",                      glyph: "󰈧" },
+    mp4:      { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
+    mkv:      { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
+    webm:     { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
+    mov:      { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
+    avi:      { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
+    mp3:      { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
+    flac:     { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
+    wav:      { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
+    ogg:      { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
+    m4a:      { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
+    opus:     { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
+    zip:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
+    tar:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
+    gz:       { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
+    xz:       { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
+    zst:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
+    tgz:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
+    bz2:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
+    "7z":     { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
+    rar:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
+    iso:      { icon: "application-x-cd-image", fb: "package-x-generic",     glyph: "󰗮" },
+    py:       { icon: "text-x-python",          fb: "text-x-script",         glyph: "󰌠" },
+    ipynb:    { icon: "text-x-python",          fb: "text-x-script",         glyph: "󰌠" },
+    rs:       { icon: "text-x-rust",            fb: "text-x-source",         glyph: "󱘗" },
+    c:        { icon: "text-x-csrc",            fb: "",                      glyph: "󰙱" },
+    h:        { icon: "text-x-chdr",            fb: "",                      glyph: "󰙱" },
+    cpp:      { icon: "text-x-c++src",          fb: "",                      glyph: "󰙲" },
+    hpp:      { icon: "text-x-c++hdr",          fb: "",                      glyph: "󰙲" },
+    js:       { icon: "text-x-javascript",      fb: "text-x-script",         glyph: "󰌞" },
+    jsx:      { icon: "text-x-javascript",      fb: "text-x-script",         glyph: "󰌞" },
+    ts:       { icon: "text-x-typescript",      fb: "text-x-script",         glyph: "󰛦" },
+    tsx:      { icon: "text-x-typescript",      fb: "text-x-script",         glyph: "󰛦" },
+    qml:      { icon: "text-x-qml",             fb: "text-x-script",         glyph: "󰘳" },
+    sh:       { icon: "text-x-script",          fb: "",                      glyph: "󰆍" },
+    fish:     { icon: "text-x-script",          fb: "",                      glyph: "󰆍" },
+    zsh:      { icon: "text-x-script",          fb: "",                      glyph: "󰆍" },
+    bash:     { icon: "text-x-script",          fb: "",                      glyph: "󰆍" },
+    html:     { icon: "text-html",              fb: "",                      glyph: "󰖟" },
+    htm:      { icon: "text-html",              fb: "",                      glyph: "󰖟" },
+    css:      { icon: "text-css",               fb: "",                      glyph: "󰌜" },
+    scss:     { icon: "text-css",               fb: "",                      glyph: "󰌜" },
+    json:     { icon: "application-json",       fb: "text-x-generic",        glyph: "󰘦" },
+    toml:     { icon: "text-x-generic",         fb: "",                      glyph: "󰘦" },
+    yaml:     { icon: "application-x-yaml",     fb: "text-x-generic",        glyph: "󰘦" },
+    yml:      { icon: "application-x-yaml",     fb: "text-x-generic",        glyph: "󰘦" },
+    xml:      { icon: "application-xml",        fb: "text-x-generic",        glyph: "󰗀" },
+    cur:      { icon: "application-x-theme",    fb: "",                      glyph: "󰇀" },
+    ani:      { icon: "application-x-theme",    fb: "",                      glyph: "󰇀" }
+};
+
+function fileFormatInfo(name, isDir, fullPath) {
+    if (isDir) {
+        return { icon: "folder", iconFb: "inode-directory", glyph: "󰉋", fmtBadge: "Folder" };
+    }
+    const dot = name.lastIndexOf(".");
+    const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+    if (isImageName(name)) {
+        return { icon: fullPath, iconFb: "image-x-generic", glyph: "󰋩", fmtBadge: ext.toUpperCase() };
+    }
+    const entry = FILE_FORMAT_TABLE[ext];
+    if (entry) {
+        return {
+            icon: entry.icon,
+            iconFb: entry.fb,
+            glyph: entry.glyph,
+            fmtBadge: ext ? ext.toUpperCase() : ""
+        };
+    }
+    return {
+        icon: "text-x-generic",
+        iconFb: "",
+        glyph: "󰈔",
+        fmtBadge: ext ? ext.toUpperCase() : ""
+    };
+}
+
+function isFilePathAllowed(filePath, excl, allow) {
+    const p = String(filePath || "");
+    if (!p) return true;
+    const slash = p.lastIndexOf("/");
+    const name = (slash >= 0 ? p.slice(slash + 1) : p).toLowerCase();
+    const dot = name.lastIndexOf(".");
+    const ext = (dot > 0 && dot < name.length - 1) ? name.slice(dot + 1) : "";
+
+    if (Array.isArray(excl) && excl.length > 0 && ext.length > 0) {
+        for (let i = 0; i < excl.length; i++) {
+            if (String(excl[i] || "").toLowerCase().replace(/^\.+/, "") === ext) return false;
+        }
+    }
+    if (Array.isArray(allow) && allow.length > 0) {
+        if (!ext) return false;
+        for (let j = 0; j < allow.length; j++) {
+            if (String(allow[j] || "").toLowerCase().replace(/^\.+/, "") === ext) return true;
+        }
+        return false;
+    }
+    return true;
+}

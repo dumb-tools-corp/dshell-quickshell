@@ -19,13 +19,6 @@ Singleton {
     property double _selfSaveGuardUntil: 0
     property bool _startupResyncScheduled: false
 
-    // Atomic writer queues
-    property string _configWritePayload: ""
-    property string _configQueuedPayload: ""
-    property bool _hasQueuedConfigWrite: false
-    property string _widgetDataWritePayload: ""
-    property string _widgetDataQueuedPayload: ""
-    property bool _hasQueuedWidgetDataWrite: false
     property bool _widgetDataLoaded: false
     property bool _widgetDataFileExists: false
     property var _legacyWidgetDataFromConfig: null
@@ -234,15 +227,7 @@ Singleton {
 
     function flushWidgetDataNow() {
         widgetDataSaveTimer.stop();
-        const txt = JSON.stringify(root.desktopWidgetData || ({}), null, 2);
-        if (widgetDataWriteProc.running) {
-            root._widgetDataQueuedPayload = txt;
-            root._hasQueuedWidgetDataWrite = true;
-            return;
-        }
-        root._widgetDataWritePayload = txt;
-        widgetDataWriteProc.stdinEnabled = true;
-        widgetDataWriteProc.running = true;
+        widgetDataWriter.write(JSON.stringify(root.desktopWidgetData || ({}), null, 2));
     }
 
     function defaultDesktopFolders() {
@@ -818,14 +803,7 @@ Singleton {
         const txt = JSON.stringify(out, null, 2);
         root._lastSavedJson = txt;
         root._selfSaveGuardUntil = Date.now() + 800;
-        if (configWriteProc.running) {
-            root._configQueuedPayload = txt;
-            root._hasQueuedConfigWrite = true;
-            return;
-        }
-        root._configWritePayload = txt;
-        configWriteProc.stdinEnabled = true;
-        configWriteProc.running = true;
+        configWriter.write(txt);
     }
 
     Component.onDestruction: {
@@ -1179,48 +1157,18 @@ Singleton {
         }
     }
 
-    Process {
-        id: configWriteProc
-        command: [root.helperBin, "atomic-write", root.configPath]
-        stdinEnabled: true
-        onStarted: {
-            configWriteProc.write(root._configWritePayload);
-            configWriteProc.stdinEnabled = false;
-        }
-        onExited: function (exitCode) {
-            if (exitCode !== 0) {
-                console.warn("Config: atomic_write settings.json failed with exit", exitCode);
-            }
-            if (root._hasQueuedConfigWrite) {
-                root._hasQueuedConfigWrite = false;
-                root._configWritePayload = root._configQueuedPayload;
-                root._configQueuedPayload = "";
-                configWriteProc.stdinEnabled = true;
-                configWriteProc.running = true;
-            }
-        }
+    AtomicFileWriter {
+        id: configWriter
+        helperBin: root.helperBin
+        targetPath: root.configPath
+        label: "Config (settings.json)"
     }
 
-    Process {
-        id: widgetDataWriteProc
-        command: [root.helperBin, "atomic-write", root.widgetDataPath]
-        stdinEnabled: true
-        onStarted: {
-            widgetDataWriteProc.write(root._widgetDataWritePayload);
-            widgetDataWriteProc.stdinEnabled = false;
-        }
-        onExited: function (exitCode) {
-            if (exitCode !== 0) {
-                console.warn("Config: atomic_write widget-data.json failed with exit", exitCode);
-            }
-            if (root._hasQueuedWidgetDataWrite) {
-                root._hasQueuedWidgetDataWrite = false;
-                root._widgetDataWritePayload = root._widgetDataQueuedPayload;
-                root._widgetDataQueuedPayload = "";
-                widgetDataWriteProc.stdinEnabled = true;
-                widgetDataWriteProc.running = true;
-            }
-        }
+    AtomicFileWriter {
+        id: widgetDataWriter
+        helperBin: root.helperBin
+        targetPath: root.widgetDataPath
+        label: "Config (widget-data.json)"
     }
 
     Timer {

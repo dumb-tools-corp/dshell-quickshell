@@ -45,7 +45,7 @@ ColumnLayout {
 
             Text {
                 text: "󰦝"
-                font.family: Theme.fontFamily; font.pixelSize: 15
+                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeLarge
                 color: WifiState.tailscaleActive ? Theme.primary : Theme.on_surface_variant
             }
             ColumnLayout {
@@ -65,7 +65,7 @@ ColumnLayout {
                                + (WifiState.tailscaleExitNode ? (" · Exit " + WifiState.tailscaleExitNode) : ""))
                             : "Disconnected")
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily; font.pixelSize: 10
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                     color: Theme.on_surface_variant
                 }
             }
@@ -123,7 +123,7 @@ ColumnLayout {
                         anchors.centerIn: parent
                         text: "None"
                         font.family: Theme.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.sf(10)
                         font.bold: noneExitChip.isSelected
                         color: noneExitChip.isSelected ? Theme.on_primary : Theme.foreground
                     }
@@ -157,7 +157,7 @@ ColumnLayout {
                             anchors.centerIn: parent
                             text: exitChip.modelData.label + (exitChip.isOnline ? "" : " (off)")
                             font.family: Theme.fontFamily
-                            font.pixelSize: 10
+                            font.pixelSize: Theme.sf(10)
                             font.bold: exitChip.isSelected
                             color: exitChip.isSelected ? Theme.on_primary : Theme.foreground
                         }
@@ -212,7 +212,7 @@ ColumnLayout {
 
                 Text {
                     text: "󰖂"
-                    font.family: Theme.fontFamily; font.pixelSize: 15
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeLarge
                     color: vpnRow.isActive ? Theme.primary : Theme.on_surface_variant
                 }
                 ColumnLayout {
@@ -230,7 +230,7 @@ ColumnLayout {
                         text: vpnRow.isBusy ? (vpnRow.isActive ? "Disconnecting…" : "Connecting…")
                             : (vpnRow.modelData.type === "wireguard" ? "WireGuard" : "VPN")
                               + (vpnRow.isActive ? " · Connected" : "")
-                        font.family: Theme.fontFamily; font.pixelSize: 10
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                         color: Theme.on_surface_variant
                     }
                 }

@@ -25,6 +25,7 @@ Singleton {
     property string _pendingFailMsg: ""
 
     signal registryUpdated()
+    signal widgetKvChanged(string widgetId)
     signal pendingReviewChanged(int count)
     signal actionCompleted(bool ok, string message)
 
@@ -356,22 +357,53 @@ Singleton {
         return true;
     }
 
+    property var _kvWriteQueue: []
+    property bool _kvDumpPending: false
+
+    function _enqueueKvWrite(cmd, env) {
+        const q = root._kvWriteQueue.slice();
+        q.push({ cmd: cmd, env: env || ({}) });
+        root._kvWriteQueue = q;
+        _drainKvWriteQueue();
+    }
+
+    function _drainKvWriteQueue() {
+        if (kvWriteProc.running || root._kvWriteQueue.length === 0) return;
+        const q = root._kvWriteQueue.slice();
+        const next = q.shift();
+        root._kvWriteQueue = q;
+        kvWriteProc.environment = next.env || ({});
+        kvWriteProc.command = next.cmd;
+        kvWriteProc.running = true;
+    }
+
     function refreshKvDump() {
-        if (kvDumpProc.running) return;
+        if (kvDumpProc.running) {
+            root._kvDumpPending = true;
+            return;
+        }
         kvDumpProc.command = [Config.helperBin, "widget", "kv-dump"];
         kvDumpProc.running = true;
     }
 
-    function getExternalSettings(id) {
-        const _r = root.kvRevision;
+    function peekExternalSettings(id) {
         const entry = root.kvDump && root.kvDump[String(id || "")];
         return (entry && entry.settings && typeof entry.settings === "object") ? entry.settings : ({});
     }
 
-    function getExternalData(id) {
-        const _r = root.kvRevision;
+    function peekExternalData(id) {
         const entry = root.kvDump && root.kvDump[String(id || "")];
         return (entry && entry.data && typeof entry.data === "object") ? entry.data : ({});
+    }
+
+    function getExternalSettings(id) {
+        const _r = root.kvRevision;
+        return peekExternalSettings(id);
+    }
+
+    function getExternalData(id) {
+        const _r = root.kvRevision;
+        return peekExternalData(id);
     }
 
     function saveExternalData(id, key, value) {
@@ -379,10 +411,7 @@ Singleton {
         const k = String(key || "").trim();
         if (!wid || !k) return false;
         const valJson = JSON.stringify(value);
-        if (kvWriteProc.running) kvWriteProc.running = false;
-        kvWriteProc.environment = ({});
-        kvWriteProc.command = [Config.helperBin, "widget", "kv-set", wid, "data", k, valJson];
-        kvWriteProc.running = true;
+        _enqueueKvWrite([Config.helperBin, "widget", "kv-set", wid, "data", k, valJson], ({}));
         return true;
     }
 
@@ -399,10 +428,7 @@ Singleton {
                 + "'" + String(k).replace(/'/g, "'\\''") + "' "
                 + "'" + String(valJson).replace(/'/g, "'\\''") + "' >/dev/null");
         }
-        if (kvWriteProc.running) kvWriteProc.running = false;
-        kvWriteProc.environment = { BIN: Config.helperBin, WID: wid };
-        kvWriteProc.command = ["sh", "-c", cmds.join(" && ")];
-        kvWriteProc.running = true;
+        _enqueueKvWrite(["sh", "-c", cmds.join(" && ")], { BIN: Config.helperBin, WID: wid });
         return true;
     }
 
@@ -411,10 +437,7 @@ Singleton {
         if (!wid) return false;
         const cmd = [Config.helperBin, "widget", "kv-clear", wid];
         if (ns && String(ns).length > 0) cmd.push(String(ns));
-        if (kvWriteProc.running) kvWriteProc.running = false;
-        kvWriteProc.environment = ({});
-        kvWriteProc.command = cmd;
-        kvWriteProc.running = true;
+        _enqueueKvWrite(cmd, ({}));
         return true;
     }
 
@@ -470,10 +493,34 @@ Singleton {
                 try {
                     const obj = JSON.parse(String(text || "{}"));
                     if (obj && obj.ok && obj.widgets && typeof obj.widgets === "object") {
-                        root.kvDump = obj.widgets;
+                        const prev = root.kvDump || ({});
+                        const next = obj.widgets;
+                        const seen = ({});
+                        const changedIds = [];
+                        const prevKeys = Object.keys(prev);
+                        const nextKeys = Object.keys(next);
+                        for (let i = 0; i < prevKeys.length; i++) seen[prevKeys[i]] = true;
+                        for (let i = 0; i < nextKeys.length; i++) seen[nextKeys[i]] = true;
+                        const allKeys = Object.keys(seen);
+                        for (let i = 0; i < allKeys.length; i++) {
+                            const k = allKeys[i];
+                            if (JSON.stringify(prev[k] || null) !== JSON.stringify(next[k] || null)) {
+                                changedIds.push(k);
+                            }
+                        }
+                        root.kvDump = next;
                         root.kvRevision = root.kvRevision + 1;
+                        for (let i = 0; i < changedIds.length; i++) {
+                            root.widgetKvChanged(changedIds[i]);
+                        }
                     }
                 } catch (e) {}
+            }
+        }
+        onExited: {
+            if (root._kvDumpPending) {
+                root._kvDumpPending = false;
+                root.refreshKvDump();
             }
         }
     }
@@ -482,7 +529,11 @@ Singleton {
         id: kvWriteProc
         onExited: {
             kvWriteProc.environment = ({});
-            root.refreshKvDump();
+            if (root._kvWriteQueue.length > 0) {
+                root._drainKvWriteQueue();
+            } else {
+                root.refreshKvDump();
+            }
         }
     }
 
@@ -504,5 +555,14 @@ Singleton {
         }
     }
 
-    Component.onCompleted: root.scan()
+    Connections {
+        target: Config
+        function onDesktopWidgetsEnabledChanged() {
+            if (Config.desktopWidgetsEnabled && !root.loaded) root.scan();
+        }
+    }
+
+    Component.onCompleted: {
+        if (Config.desktopWidgetsEnabled) root.scan();
+    }
 }

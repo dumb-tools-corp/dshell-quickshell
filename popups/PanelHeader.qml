@@ -24,6 +24,8 @@ RowLayout {
     IconButton {
         visible: root.showBack
         glyph: "󰅁"
+        Accessible.role: Accessible.Button
+        Accessible.name: "Back"
         onClicked: root.backClicked()
     }
 
@@ -56,7 +58,7 @@ RowLayout {
             text: root.subtitle
             elide: Text.ElideRight
             font.family: Theme.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: Theme.sf(10)
             font.letterSpacing: 1.4
             color: Theme.on_surface_variant
         }

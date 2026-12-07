@@ -260,8 +260,8 @@ Scope {
 
     IpcHandler {
         target: "snap"
-        function update(payload: string): void { root.applyPreviewPayload(payload); }
-        function assist(payload: string): void { root.applyAssistPayload(payload); }
+        function update(payload: string): void { if (!ShellState.screenLocked) root.applyPreviewPayload(payload); }
+        function assist(payload: string): void { if (!ShellState.screenLocked) root.applyAssistPayload(payload); }
         function hide(): void { root.hideAll(); }
     }
 
@@ -360,7 +360,7 @@ Scope {
                     text: "Open Split Pane"
                     color: Theme.alpha(Theme.foreground, 0.55)
                     font.family: Theme.fontFamily
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.fontSizeSmall
                     font.bold: true
                 }
             }
@@ -406,14 +406,14 @@ Scope {
                                 text: root.zoneIcon
                                 color: Theme.primary
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 14
+                                font.pixelSize: Theme.sf(14)
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Text {
                                 text: root.zoneLabel
                                 color: Theme.foreground
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.sf(12)
                                 font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
                             }
@@ -425,7 +425,7 @@ Scope {
                             text: root.zoneSublabel
                             color: Theme.on_surface_variant
                             font.family: Theme.fontFamily
-                            font.pixelSize: 10
+                            font.pixelSize: Theme.sf(10)
                         }
 
                         // Auto-commit dwell progress bar (fills smoothly over autoCommitMs)
@@ -581,7 +581,7 @@ Scope {
                             text: "󰯌"
                             color: Theme.primary
                             font.family: Theme.fontFamily
-                            font.pixelSize: 15
+                            font.pixelSize: Theme.fontSizeLarge
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -590,14 +590,14 @@ Scope {
                                 text: "Snap Assist"
                                 color: Theme.foreground
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.fontSize
                                 font.bold: true
                             }
                             Text {
                                 text: "Pick a window to tile into this split · Esc to cancel"
                                 color: Theme.on_surface_variant
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
@@ -612,7 +612,7 @@ Scope {
                                 anchors.centerIn: parent
                                 text: "✕"
                                 color: closeAssistM.containsMouse ? Theme.on_error : Theme.foreground
-                                font.family: Theme.fontFamily; font.pixelSize: 11; font.bold: true
+                                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
                             }
                             MouseArea {
                                 id: closeAssistM

@@ -92,7 +92,7 @@ Item {
                 text: overlay.snapBadgeText
                 color: Theme.foreground
                 font.family: Theme.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: Theme.sf(10)
                 font.bold: true
             }
         }
@@ -133,7 +133,7 @@ Item {
                     id: cntLbl; anchors.centerIn: parent
                     text: overlay.selectedCount + " selected"
                     color: Theme.primary
-                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                 }
             }
 
@@ -149,7 +149,7 @@ Item {
                     id: stkLbl; anchors.centerIn: parent
                     text: "󰓩 Stack"
                     color: stkM.containsMouse ? Theme.on_primary : Theme.primary
-                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                 }
                 MouseArea {
                     id: stkM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -168,7 +168,7 @@ Item {
                     id: spHLbl; anchors.centerIn: parent
                     text: "󰘞 Space H"
                     color: spHM.containsMouse ? Theme.on_primary : Theme.foreground
-                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                 }
                 MouseArea {
                     id: spHM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -187,7 +187,7 @@ Item {
                     id: spVLbl; anchors.centerIn: parent
                     text: "󰘟 Space V"
                     color: spVM.containsMouse ? Theme.on_primary : Theme.foreground
-                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                 }
                 MouseArea {
                     id: spVM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -208,7 +208,7 @@ Item {
                     id: dragGapLbl; anchors.centerIn: parent
                     text: (overlay.activeSpacingAxis === "h" ? "↔" : "↕") + " Gap " + overlay.activeSpacingPx + "px"
                     color: overlay.spacingDragging ? Theme.on_primary : Theme.foreground
-                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                 }
 
                 MouseArea {
@@ -239,7 +239,7 @@ Item {
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
                 color: alTM.containsMouse ? Theme.surface_variant : "transparent"
                 border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: "󰘡"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                Text { anchors.centerIn: parent; text: "󰘡"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12) }
                 MouseArea { id: alTM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.alignRequested("top") }
             }
 
@@ -248,7 +248,7 @@ Item {
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
                 color: alLM.containsMouse ? Theme.surface_variant : "transparent"
                 border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: "󰘠"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                Text { anchors.centerIn: parent; text: "󰘠"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12) }
                 MouseArea { id: alLM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.alignRequested("left") }
             }
 
@@ -257,7 +257,7 @@ Item {
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
                 color: grdM.containsMouse ? Theme.surface_variant : "transparent"
                 border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: "󰕰"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                Text { anchors.centerIn: parent; text: "󰕰"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12) }
                 MouseArea { id: grdM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.alignRequested("grid") }
             }
 
@@ -266,7 +266,7 @@ Item {
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
                 color: delSelM.containsMouse ? Theme.error : Theme.alpha(Theme.error, 0.14)
                 border.width: 1; border.color: delSelM.containsMouse ? Theme.error : Theme.alpha(Theme.error, 0.45)
-                Text { anchors.centerIn: parent; text: "󰆴"; color: delSelM.containsMouse ? Theme.on_primary : Theme.error; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                Text { anchors.centerIn: parent; text: "󰆴"; color: delSelM.containsMouse ? Theme.on_primary : Theme.error; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12) }
                 MouseArea { id: delSelM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.removeSelectedRequested() }
             }
 
@@ -275,7 +275,7 @@ Item {
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
                 color: clrSelM.containsMouse ? Theme.surface_variant : "transparent"
                 border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: "✕"; color: clrSelM.containsMouse ? Theme.foreground : Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                Text { anchors.centerIn: parent; text: "✕"; color: clrSelM.containsMouse ? Theme.foreground : Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10) }
                 MouseArea { id: clrSelM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.clearSelectionRequested() }
             }
         }

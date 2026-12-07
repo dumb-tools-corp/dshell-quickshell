@@ -49,9 +49,23 @@ Singleton {
     property int avatarRevision: 0
     property string activeLayout: "dwindle"
 
-    // ---- Per-monitor window occlusion & fullscreen state ----
+    // ---- Focused Quickshell screen (centralized to avoid duplicating Hyprland.focusedMonitor loops) ----
+    readonly property var focusedScreen: {
+        const fm = Hyprland.focusedMonitor;
+        if (fm) {
+            for (let i = 0; i < Quickshell.screens.length; i++) {
+                if (Quickshell.screens[i].name === fm.name) return Quickshell.screens[i];
+            }
+        }
+        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
+    }
+
+    // ---- Per-monitor window occlusion, fullscreen state & shared Hyprland client list ----
     property bool activeWindowFullscreen: false
     property var occludedMonitors: ({})
+    property var hyprClients: []
+    property int specialWindowCount: 0
+    property string specialWorkspaceName: ""
 
     function isMonitorOccluded(screenName) {
         const s = String(screenName || "");
@@ -136,12 +150,20 @@ Singleton {
         Quickshell.execDetached(["hyprctl", "switchxkblayout", dev, "next"]);
     }
 
+    property bool _ledsFallbackPending: false
+    property bool _ledsRefreshQueued: false
+    signal keyboardLedsRefreshed(bool capsLock, bool numLock)
+
     function refreshKeyboardDevices() {
         if (!kbDevicesProc.running) kbDevicesProc.running = true;
     }
 
     function refreshKeyboardLeds() {
-        if (!ledsProc.running) ledsProc.running = true;
+        if (ledsProc.running) {
+            root._ledsRefreshQueued = true;
+            return;
+        }
+        ledsProc.running = true;
     }
 
     Process {
@@ -153,17 +175,28 @@ Singleton {
                     const parsed = JSON.parse(String(text || "{}"));
                     const kbs = Array.isArray(parsed.keyboards) ? parsed.keyboards : [];
                     let chosen = null;
+                    let anyCaps = false;
+                    let anyNum = false;
                     for (let i = 0; i < kbs.length; i++) {
-                        if (kbs[i] && kbs[i].main) { chosen = kbs[i]; break; }
+                        if (!kbs[i]) continue;
+                        if (kbs[i].capsLock) anyCaps = true;
+                        if (kbs[i].numLock) anyNum = true;
+                        if (!chosen && kbs[i].main) chosen = kbs[i];
                     }
                     if (!chosen && kbs.length > 0) chosen = kbs[0];
                     if (chosen) {
                         root._mainKeyboardName = String(chosen.name || "");
                         if (chosen.active_keymap) root._applyKeymap(chosen.active_keymap);
-                        if (chosen.capsLock !== undefined) root.capsLockOn = !!chosen.capsLock;
-                        if (chosen.numLock !== undefined) root.numLockOn = !!chosen.numLock;
+                    }
+                    if (kbs.length > 0) {
+                        root.capsLockOn = anyCaps;
+                        root.numLockOn = anyNum;
                     }
                 } catch (e) {}
+                if (root._ledsFallbackPending) {
+                    root._ledsFallbackPending = false;
+                    root.keyboardLedsRefreshed(root.capsLockOn, root.numLockOn);
+                }
             }
         }
     }
@@ -172,17 +205,25 @@ Singleton {
         id: ledsProc
         command: [
             "sh", "-c",
-            "c=0; n=0; " +
-            "for f in /sys/class/leds/*::capslock/brightness; do [ -r \"$f\" ] && [ \"$(cat \"$f\" 2>/dev/null)\" = \"1\" ] && c=1; done; " +
-            "for f in /sys/class/leds/*::numlock/brightness; do [ -r \"$f\" ] && [ \"$(cat \"$f\" 2>/dev/null)\" = \"1\" ] && n=1; done; " +
-            "printf '%d %d\\n' \"$c\" \"$n\""
+            "found=0; c=0; n=0; " +
+            "for f in /sys/class/leds/*::capslock/brightness; do [ -r \"$f\" ] && found=1 && [ \"$(cat \"$f\" 2>/dev/null)\" = \"1\" ] && c=1; done; " +
+            "for f in /sys/class/leds/*::numlock/brightness; do [ -r \"$f\" ] && found=1 && [ \"$(cat \"$f\" 2>/dev/null)\" = \"1\" ] && n=1; done; " +
+            "printf '%d %d %d\\n' \"$found\" \"$c\" \"$n\""
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 const parts = String(text || "").trim().split(/\s+/);
-                if (parts.length >= 2) {
-                    root.capsLockOn = parts[0] === "1";
-                    root.numLockOn = parts[1] === "1";
+                if (parts.length >= 3 && parts[0] === "1") {
+                    root.capsLockOn = parts[1] === "1";
+                    root.numLockOn = parts[2] === "1";
+                    root.keyboardLedsRefreshed(root.capsLockOn, root.numLockOn);
+                } else {
+                    root._ledsFallbackPending = true;
+                    root.refreshKeyboardDevices();
+                }
+                if (root._ledsRefreshQueued) {
+                    root._ledsRefreshQueued = false;
+                    ledsProc.running = true;
                 }
             }
         }
@@ -193,6 +234,7 @@ Singleton {
     property bool _occlusionPending: false
 
     function scheduleOcclusionRefresh() {
+        if (root.screenLocked) return;
         occlusionDebounce.restart();
     }
 
@@ -243,12 +285,14 @@ Singleton {
 
             const monByWs = {};
             const nextOccluded = {};
+            const tiledAreaByMon = {};
             if (Array.isArray(monitors)) {
                 for (let i = 0; i < monitors.length; i++) {
                     const m = monitors[i];
                     if (!m || !m.name) continue;
                     const name = String(m.name);
                     nextOccluded[name] = false;
+                    tiledAreaByMon[name] = 0;
                     const scale = Math.max(0.25, Number(m.scale) || 1.0);
                     const tr = Number(m.transform) || 0;
                     const rot = (tr % 2 === 1);
@@ -270,11 +314,32 @@ Singleton {
                 }
             }
 
+            const mappedClients = [];
+            let spCount = 0;
+            let spName = "";
             if (Array.isArray(clients)) {
                 for (let j = 0; j < clients.length; j++) {
                     const c = clients[j];
                     if (!c || c.mapped === false || c.hidden === true) continue;
                     const wsId = (c.workspace && c.workspace.id !== undefined) ? Number(c.workspace.id) : -999998;
+                    const wname = c.workspace ? String(c.workspace.name || "") : "";
+                    if (c.address && c.address !== "0x0") {
+                        if (wsId < 0 || wname.indexOf("special:") === 0) {
+                            spCount++;
+                            if (!spName && wname.indexOf("special:") === 0) {
+                                spName = wname.slice("special:".length);
+                            }
+                        } else if (wsId > 0) {
+                            mappedClients.push({
+                                address: String(c.address),
+                                title: String(c.title || c.initialTitle || c.class || "Window"),
+                                className: String(c.class || ""),
+                                wsId: wsId,
+                                focusHistoryID: (c.focusHistoryID !== undefined) ? Number(c.focusHistoryID) : 999
+                            });
+                        }
+                    }
+
                     const mon = monByWs[wsId];
                     if (!mon) continue;
 
@@ -288,13 +353,18 @@ Singleton {
                     if (!c.floating && Array.isArray(c.size) && c.size.length >= 2) {
                         const cw = Math.max(0, Number(c.size[0]) || 0);
                         const ch = Math.max(0, Number(c.size[1]) || 0);
-                        if ((cw * ch) >= (mon.workArea * 0.90)) {
+                        tiledAreaByMon[mon.name] = (tiledAreaByMon[mon.name] || 0) + (cw * ch);
+                        if (tiledAreaByMon[mon.name] >= (mon.workArea * 0.85)) {
                             nextOccluded[mon.name] = true;
                         }
                     }
                 }
             }
+            mappedClients.sort((a, b) => a.focusHistoryID - b.focusHistoryID);
 
+            root.hyprClients = mappedClients;
+            root.specialWindowCount = spCount;
+            root.specialWorkspaceName = spName;
             root.activeWindowFullscreen = actFs;
             root.occludedMonitors = nextOccluded;
         } catch (e) {
@@ -346,6 +416,7 @@ Singleton {
                 return;
             }
             if (name === "activewindowv2" || name === "workspace" || name === "workspacev2"
+                    || name === "activespecial"
                     || name === "focusedmon" || name === "focusedmonv2" || name === "fullscreen"
                     || name === "closewindow" || name === "openwindow" || name === "movewindow"
                     || name === "movewindowv2" || name === "changefloatingmode"

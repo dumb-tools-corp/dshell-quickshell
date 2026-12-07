@@ -67,9 +67,9 @@ PanelWindow {
         { id: "scroll",    title: "Capture Scrolling Screenshot",         kw: "scroll screenshot long page stitch capture", glyph: "󰹑", cmd: ["quickshell", "ipc", "call", "capture", "scroll"] },
         { id: "record",    title: "Record Screen (MP4)",                  kw: "record video screen mp4 wf-recorder",      glyph: "󰑋", cmd: ["quickshell", "ipc", "call", "capture", "record"] },
         { id: "color",     title: "Screen Color Picker (Eyedropper)",     kw: "color picker eyedropper hex rgb oklch swatch", glyph: "󰈊", cmd: ["quickshell", "ipc", "call", "capture", "colorpicker"] },
-        { id: "mode-foc",  title: "Toggle Focus Mode",                    kw: "focus mode dnd pomodoro work",             glyph: "󰔟", cmd: ["quickshell", "ipc", "call", "mode", "toggle", "focus"] },
-        { id: "mode-pre",  title: "Toggle Presentation Mode",             kw: "presentation screen share dnd caffeine",   glyph: "󰐨", cmd: ["quickshell", "ipc", "call", "mode", "toggle", "presentation"] },
-        { id: "mode-ngt",  title: "Toggle Night Mode",                    kw: "night mode dark warm light dnd",           glyph: "󰖔", cmd: ["quickshell", "ipc", "call", "mode", "toggle", "night"] },
+        { id: "mode-foc",  title: "Toggle Focus Mode",                    kw: "focus mode dnd pomodoro work",             glyph: "󰔟", fn: () => FocusModes.toggleMode("focus") },
+        { id: "mode-pre",  title: "Toggle Presentation Mode",             kw: "presentation screen share dnd caffeine",   glyph: "󰐨", fn: () => FocusModes.toggleMode("presentation") },
+        { id: "mode-ngt",  title: "Toggle Night Mode",                    kw: "night mode dark warm light dnd",           glyph: "󰖔", fn: () => FocusModes.toggleMode("night") },
         { id: "wifi",      title: "Wi-Fi Panel",                          kw: "wifi wi-fi network internet",              glyph: "󰖩", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "wifi"] },
         { id: "bluetooth", title: "Bluetooth Panel",                      kw: "bluetooth devices pair",                   glyph: "󰂯", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "bluetooth"] },
         { id: "reidx",     title: "Refresh File & Vector Index",       kw: "reindex refresh files vector fts5 cache",       glyph: "󰑓", keepOpen: true, fn: () => root.rebuildFileCache(true) },
@@ -175,10 +175,10 @@ PanelWindow {
     visible: (open || card.opacity > 0.01) && !ShellState.nativePickerActive
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    implicitWidth: 760
-    implicitHeight: 520
+    implicitWidth: Math.min(760, screen ? Math.max(360, screen.width - 32) : 760)
+    implicitHeight: Math.min(520, screen ? Math.max(320, screen.height - 80) : 520)
     anchors { top: true }
-    margins.top: screen ? Math.round(screen.height * 0.14) : 120
+    margins.top: screen ? Math.min(Math.round(screen.height * 0.14), Math.max(24, Math.round((screen.height - implicitHeight) * 0.35))) : 120
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-launcher"
@@ -276,33 +276,11 @@ PanelWindow {
     }
 
     // ------------------------------------------------------------------ persistence & file cache
-    property bool _storeSavePending: false
-
-    Process {
-        id: storeSaveProc
-        command: [
-            "python3", "-c",
-            "import os, tempfile\n" +
-            "d = os.environ['QS_STORE_DIR']\n" +
-            "os.makedirs(d, exist_ok=True)\n" +
-            "fd, tmp = tempfile.mkstemp(prefix='.state.', suffix='.tmp', dir=d)\n" +
-            "try:\n" +
-            "    with os.fdopen(fd, 'w', encoding='utf-8') as f:\n" +
-            "        f.write(os.environ['QS_STORE_JSON'])\n" +
-            "    os.replace(tmp, os.path.join(d, 'state.json'))\n" +
-            "except Exception:\n" +
-            "    try:\n" +
-            "        os.unlink(tmp)\n" +
-            "    except OSError:\n" +
-            "        pass\n" +
-            "    raise\n"
-        ]
-        onExited: {
-            if (root._storeSavePending) {
-                root._storeSavePending = false;
-                root.saveStore();
-            }
-        }
+    AtomicFileWriter {
+        id: storeWriter
+        helperBin: Config.helperBin
+        targetPath: root.stateDir + "/state.json"
+        label: "Launcher (state.json)"
     }
 
     function loadStore() {
@@ -328,22 +306,14 @@ PanelWindow {
     }
 
     function saveStore() {
-        if (storeSaveProc.running) {
-            root._storeSavePending = true;
-            return;
-        }
-        storeSaveProc.environment = ({
-            QS_STORE_DIR: stateDir,
-            QS_STORE_JSON: JSON.stringify({
-                apps: store.apps || ({}),
-                usage: store.usage || ({}),
-                emoji: store.emoji || [],
-                hidden: store.hidden || [],
-                pinned: store.pinned || [],
-                pinnedClips: store.pinnedClips || []
-            })
-        });
-        storeSaveProc.running = true;
+        storeWriter.write(JSON.stringify({
+            apps: store.apps || ({}),
+            usage: store.usage || ({}),
+            emoji: store.emoji || [],
+            hidden: store.hidden || [],
+            pinned: store.pinned || [],
+            pinnedClips: store.pinnedClips || []
+        }));
     }
 
     function _updateStore(patch) {
@@ -785,11 +755,8 @@ PanelWindow {
     function present(m) {
         if (mode === "dmenu" && dmenuOutPath) finishDmenu("");
         const wasOpen = open;
-        const fm = Hyprland.focusedMonitor;
-        if (fm) {
-            for (let i = 0; i < Quickshell.screens.length; i++)
-                if (Quickshell.screens[i].name === fm.name) targetScreen = Quickshell.screens[i];
-        }
+        const focused = ShellState.focusedScreen;
+        if (focused) targetScreen = focused;
         searchInput.text = "";
         query = "";
         mode = normalizeMode(m);
@@ -823,11 +790,8 @@ PanelWindow {
 
     function presentDmenu(prompt, inPath, outPath) {
         if (dmenuOutPath) finishDmenu("");
-        const fm = Hyprland.focusedMonitor;
-        if (fm) {
-            for (let i = 0; i < Quickshell.screens.length; i++)
-                if (Quickshell.screens[i].name === fm.name) targetScreen = Quickshell.screens[i];
-        }
+        const focused = ShellState.focusedScreen;
+        if (focused) targetScreen = focused;
         dmenuPrompt = (prompt && prompt.trim().length > 0) ? prompt.trim() : "Select…";
         dmenuOutPath = String(outPath || "");
         dmenuLines = [];
@@ -1237,109 +1201,9 @@ PanelWindow {
         return out.slice(0, limit);
     }
 
-    // ---- file format visuals (live image thumbnails + XDG icon lookup + Nerd Font format glyphs)
+    // ---- file format visuals (delegated to LauncherHelpers.js)
     function isImageName(name) { return Helpers.isImageName(name); }
-
-    function fileFormatInfo(name, isDir, fullPath) {
-        if (isDir) {
-            return { icon: "folder", iconFb: "inode-directory", glyph: "󰉋", fmtBadge: "Folder" };
-        }
-        const dot = name.lastIndexOf(".");
-        const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
-
-        if (isImageName(name)) {
-            return { icon: fullPath, iconFb: "image-x-generic", glyph: "󰋩", fmtBadge: ext.toUpperCase() };
-        }
-
-        const table = {
-            pdf:      { icon: "application-pdf",        fb: "x-office-document",     glyph: "󰈦" },
-            md:       { icon: "text-x-markdown",        fb: "text-x-generic",        glyph: "󰍔" },
-            markdown: { icon: "text-x-markdown",        fb: "text-x-generic",        glyph: "󰍔" },
-            rst:      { icon: "text-x-generic",         fb: "",                      glyph: "󰍔" },
-            org:      { icon: "text-x-generic",         fb: "",                      glyph: "󰍔" },
-            tex:      { icon: "text-x-tex",             fb: "text-x-generic",        glyph: "󰙩" },
-            typ:      { icon: "text-x-generic",         fb: "",                      glyph: "󰙩" },
-            txt:      { icon: "text-x-generic",         fb: "",                      glyph: "󰈙" },
-            log:      { icon: "text-x-log",             fb: "text-x-generic",        glyph: "󰈙" },
-            doc:      { icon: "x-office-document",      fb: "",                      glyph: "󰈬" },
-            docx:     { icon: "x-office-document",      fb: "",                      glyph: "󰈬" },
-            odt:      { icon: "x-office-document",      fb: "",                      glyph: "󰈬" },
-            rtf:      { icon: "x-office-document",      fb: "",                      glyph: "󰈬" },
-            epub:     { icon: "application-epub+zip",   fb: "x-office-document",     glyph: "󰂺" },
-            xls:      { icon: "x-office-spreadsheet",   fb: "",                      glyph: "󰈛" },
-            xlsx:     { icon: "x-office-spreadsheet",   fb: "",                      glyph: "󰈛" },
-            ods:      { icon: "x-office-spreadsheet",   fb: "",                      glyph: "󰈛" },
-            csv:      { icon: "text-csv",               fb: "x-office-spreadsheet",  glyph: "󰈛" },
-            tsv:      { icon: "text-csv",               fb: "x-office-spreadsheet",  glyph: "󰈛" },
-            ppt:      { icon: "x-office-presentation",  fb: "",                      glyph: "󰈧" },
-            pptx:     { icon: "x-office-presentation",  fb: "",                      glyph: "󰈧" },
-            odp:      { icon: "x-office-presentation",  fb: "",                      glyph: "󰈧" },
-            mp4:      { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
-            mkv:      { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
-            webm:     { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
-            mov:      { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
-            avi:      { icon: "video-x-generic",        fb: "",                      glyph: "󰕧" },
-            mp3:      { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
-            flac:     { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
-            wav:      { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
-            ogg:      { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
-            m4a:      { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
-            opus:     { icon: "audio-x-generic",        fb: "",                      glyph: "󰎆" },
-            zip:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
-            tar:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
-            gz:       { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
-            xz:       { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
-            zst:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
-            tgz:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
-            bz2:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
-            "7z":     { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
-            rar:      { icon: "package-x-generic",      fb: "",                      glyph: "󰗀" },
-            iso:      { icon: "application-x-cd-image", fb: "package-x-generic",     glyph: "󰗮" },
-            py:       { icon: "text-x-python",          fb: "text-x-script",         glyph: "󰌠" },
-            ipynb:    { icon: "text-x-python",          fb: "text-x-script",         glyph: "󰌠" },
-            rs:       { icon: "text-x-rust",            fb: "text-x-source",         glyph: "󱘗" },
-            c:        { icon: "text-x-csrc",            fb: "",                      glyph: "󰙱" },
-            h:        { icon: "text-x-chdr",            fb: "",                      glyph: "󰙱" },
-            cpp:      { icon: "text-x-c++src",          fb: "",                      glyph: "󰙲" },
-            hpp:      { icon: "text-x-c++hdr",          fb: "",                      glyph: "󰙲" },
-            js:       { icon: "text-x-javascript",      fb: "text-x-script",         glyph: "󰌞" },
-            jsx:      { icon: "text-x-javascript",      fb: "text-x-script",         glyph: "󰌞" },
-            ts:       { icon: "text-x-typescript",      fb: "text-x-script",         glyph: "󰛦" },
-            tsx:      { icon: "text-x-typescript",      fb: "text-x-script",         glyph: "󰛦" },
-            qml:      { icon: "text-x-qml",             fb: "text-x-script",         glyph: "󰘳" },
-            sh:       { icon: "text-x-script",          fb: "",                      glyph: "󰆍" },
-            fish:     { icon: "text-x-script",          fb: "",                      glyph: "󰆍" },
-            zsh:      { icon: "text-x-script",          fb: "",                      glyph: "󰆍" },
-            bash:     { icon: "text-x-script",          fb: "",                      glyph: "󰆍" },
-            html:     { icon: "text-html",              fb: "",                      glyph: "󰖟" },
-            htm:      { icon: "text-html",              fb: "",                      glyph: "󰖟" },
-            css:      { icon: "text-css",               fb: "",                      glyph: "󰌜" },
-            scss:     { icon: "text-css",               fb: "",                      glyph: "󰌜" },
-            json:     { icon: "application-json",       fb: "text-x-generic",        glyph: "󰘦" },
-            toml:     { icon: "text-x-generic",         fb: "",                      glyph: "󰘦" },
-            yaml:     { icon: "application-x-yaml",     fb: "text-x-generic",        glyph: "󰘦" },
-            yml:      { icon: "application-x-yaml",     fb: "text-x-generic",        glyph: "󰘦" },
-            xml:      { icon: "application-xml",        fb: "text-x-generic",        glyph: "󰗀" },
-            cur:      { icon: "application-x-theme",    fb: "",                      glyph: "󰇀" },
-            ani:      { icon: "application-x-theme",    fb: "",                      glyph: "󰇀" }
-        };
-
-        const entry = table[ext];
-        if (entry) {
-            return {
-                icon: entry.icon,
-                iconFb: entry.fb,
-                glyph: entry.glyph,
-                fmtBadge: ext ? ext.toUpperCase() : ""
-            };
-        }
-        return {
-            icon: "text-x-generic",
-            iconFb: "",
-            glyph: "󰈔",
-            fmtBadge: ext ? ext.toUpperCase() : ""
-        };
-    }
+    function fileFormatInfo(name, isDir, fullPath) { return Helpers.fileFormatInfo(name, isDir, fullPath); }
 
     function ocrImageFile(filePath, math) {
         if (!filePath) return;
@@ -1407,19 +1271,7 @@ PanelWindow {
 
     function showInFolder(filePath) {
         if (!filePath) return;
-        Quickshell.execDetached([
-            "python3", "-c",
-            "import os, subprocess, sys, urllib.parse\n" +
-            "p = os.path.abspath(sys.argv[1])\n" +
-            "uri = 'file://' + urllib.parse.quote(p, safe='/')\n" +
-            "gvar = \"['\" + uri.replace(\"'\", \"\\\\'\") + \"']\"\n" +
-            "r = subprocess.run(['gdbus', 'call', '--session', '--dest', 'org.freedesktop.FileManager1', " +
-            "'--object-path', '/org/freedesktop/FileManager1', '--method', 'org.freedesktop.FileManager1.ShowItems', gvar, ''], " +
-            "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n" +
-            "if r.returncode != 0:\n" +
-            "    subprocess.Popen(['xdg-open', os.path.dirname(p) or '/'])\n",
-            String(filePath)
-        ]);
+        Quickshell.execDetached([Config.helperBin, "show-in-folder", String(filePath)]);
     }
 
     function buildFileActions(p, dir, isDir, name, jump) {
@@ -1540,28 +1392,7 @@ PanelWindow {
     }
 
     function isFilePathAllowed(filePath) {
-        const p = String(filePath || "");
-        if (!p) return true;
-        const slash = p.lastIndexOf("/");
-        const name = (slash >= 0 ? p.slice(slash + 1) : p).toLowerCase();
-        const dot = name.lastIndexOf(".");
-        const ext = (dot > 0 && dot < name.length - 1) ? name.slice(dot + 1) : "";
-
-        const excl = Config.launcherExcludedExtensions;
-        if (Array.isArray(excl) && excl.length > 0 && ext.length > 0) {
-            for (let i = 0; i < excl.length; i++) {
-                if (String(excl[i] || "").toLowerCase().replace(/^\.+/, "") === ext) return false;
-            }
-        }
-        const allow = Config.launcherAllowedExtensions;
-        if (Array.isArray(allow) && allow.length > 0) {
-            if (!ext) return false;
-            for (let j = 0; j < allow.length; j++) {
-                if (String(allow[j] || "").toLowerCase().replace(/^\.+/, "") === ext) return true;
-            }
-            return false;
-        }
-        return true;
+        return Helpers.isFilePathAllowed(filePath, Config.launcherExcludedExtensions, Config.launcherAllowedExtensions);
     }
 
     // ---- fast lexical dsearch (/api/launcher) + local filename cache
@@ -2087,7 +1918,7 @@ PanelWindow {
                 }
                 return;
             }
-            if (widgetDataLoader.item && widgetDataLoader.item.handleKey(ev)) return;
+            if (widgetDataPane.viewItem && widgetDataPane.viewItem.handleKey(ev)) return;
             if (ev.key === Qt.Key_Escape) { dismiss(); return; }
             if (ev.key === Qt.Key_Backspace && searchInput.text.length === 0) { setMode("all"); return; }
             ev.accepted = false;
@@ -2634,53 +2465,20 @@ PanelWindow {
                         }
                     }
 
-                    GridView {
+                    LauncherEmojiGrid {
                         id: gridView
                         anchors.fill: parent
                         anchors.margins: 8
                         visible: root.grid && !root.wallpaperGrid && root.results.length > 0
-                        clip: true
                         model: root.results
-                        boundsBehavior: Flickable.StopAtBounds
-                        cellWidth: Math.floor(width / Math.max(1, Math.floor(width / 54)))
-                        cellHeight: 52
-                        onWidthChanged: root.gridCols = Math.max(1, Math.floor(width / 54))
-
-                        delegate: Item {
-                            id: cell
-                            required property var modelData
-                            required property int index
-                            width: gridView.cellWidth
-                            height: gridView.cellHeight
-
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.margins: 2
-                                radius: 0
-                                color: index === root.selected ? Theme.alpha(Theme.primary, 0.20) : "transparent"
-                                border.width: index === root.selected ? 1 : 0
-                                border.color: Theme.alpha(Theme.primary, 0.6)
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: cell.modelData.glyph
-                                    font.pixelSize: Math.max(20, Math.round(26 * Config.fontScale))
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    onPositionChanged: root.selected = cell.index
-                                    onClicked: (m) => {
-                                        root.selected = cell.index;
-                                        if (m.button === Qt.RightButton) {
-                                            root.actionsOpen = true;
-                                            root.actionIndex = 0;
-                                        } else {
-                                            root.runAction(cell.modelData, cell.modelData.actions[0]);
-                                        }
-                                    }
-                                }
-                            }
+                        selectedIndex: root.selected
+                        onColsChanged: (cols) => { root.gridCols = cols; }
+                        onItemHovered: (idx) => { root.selected = idx; }
+                        onItemActivated: (item) => root.runAction(item, item.actions[0])
+                        onItemContextRequested: (idx) => {
+                            root.selected = idx;
+                            root.actionsOpen = true;
+                            root.actionIndex = 0;
                         }
                     }
 
@@ -2722,121 +2520,29 @@ PanelWindow {
                         }
                     }
 
-                    // ---- Integrated Agnostic Widget Data Inspector View (lazy-loaded)
-                    Item {
+                    // ---- Integrated Agnostic Widget Data Inspector View (extracted to LauncherWidgetDataPane.qml)
+                    LauncherWidgetDataPane {
+                        id: widgetDataPane
                         anchors.fill: parent
                         visible: root.widgetDataMode
-
-                        Flickable {
-                            id: widgetDataFlick
-                            anchors.fill: parent
-                            anchors.margins: 12
-                            contentWidth: width
-                            contentHeight: widgetDataLoader.item ? widgetDataLoader.item.implicitHeight : 0
-                            boundsBehavior: Flickable.StopAtBounds
-                            clip: true
-
-                            Loader {
-                                id: widgetDataLoader
-                                width: parent.width
-                                active: root.widgetDataMode
-                                sourceComponent: WidgetDataView {
-                                    width: parent ? parent.width : 0
-                                    searchQuery: root.widgetDataMode ? root.query : ""
-                                    onContextRequested: (title, actions) => {
-                                        root.widgetDataCtxTitle = title;
-                                        root.widgetDataCtxActions = actions;
-                                        root.widgetDataCtxIndex = 0;
-                                        root.widgetDataCtxOpen = true;
-                                    }
-                                    onEnsureVisibleY: (yPos, hVal) => {
-                                        if (yPos < widgetDataFlick.contentY) {
-                                            widgetDataFlick.contentY = Math.max(0, yPos - 6);
-                                        } else if (yPos + hVal > widgetDataFlick.contentY + widgetDataFlick.height) {
-                                            widgetDataFlick.contentY = Math.max(0, yPos + hVal - widgetDataFlick.height + 6);
-                                        }
-                                    }
-                                }
-                            }
+                        active: root.widgetDataMode
+                        searchQuery: root.query
+                        ctxOpen: root.widgetDataCtxOpen
+                        ctxTitle: root.widgetDataCtxTitle
+                        ctxActions: root.widgetDataCtxActions
+                        ctxIndex: root.widgetDataCtxIndex
+                        onContextRequested: (title, actions) => {
+                            root.widgetDataCtxTitle = title;
+                            root.widgetDataCtxActions = actions;
+                            root.widgetDataCtxIndex = 0;
+                            root.widgetDataCtxOpen = true;
                         }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            visible: root.widgetDataCtxOpen
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            z: 98
-                            onClicked: root.widgetDataCtxOpen = false
-                        }
-
-                        Rectangle {
-                            visible: root.widgetDataCtxOpen && root.widgetDataCtxActions.length > 0
-                            z: 99
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.rightMargin: 14
-                            anchors.bottomMargin: 10
-                            width: 240
-                            height: wdCtxCol.implicitHeight + 12
-                            radius: Theme.popupRadius
-                            color: Theme.surface_variant
-                            border.width: 1
-                            border.color: Theme.outline
-
-                            Column {
-                                id: wdCtxCol
-                                anchors.fill: parent
-                                anchors.margins: 6
-                                spacing: 2
-
-                                Text {
-                                    visible: root.widgetDataCtxTitle.length > 0
-                                    leftPadding: 10
-                                    topPadding: 3
-                                    bottomPadding: 4
-                                    text: root.widgetDataCtxTitle.toUpperCase()
-                                    color: Theme.on_surface_variant
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-                                    font.bold: true
-                                }
-
-                                Repeater {
-                                    model: root.widgetDataCtxActions
-                                    delegate: Rectangle {
-                                        id: wdAct
-                                        required property var modelData
-                                        required property int index
-                                        readonly property bool hi: index === root.widgetDataCtxIndex || wdActM.containsMouse
-                                        width: wdCtxCol.width
-                                        height: 30
-                                        radius: Config.cornerRadius
-                                        color: hi ? Theme.alpha(Theme.primary, 0.22) : "transparent"
-                                        border.width: hi ? 1 : 0
-                                        border.color: Theme.alpha(Theme.primary, 0.5)
-                                        Text {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            anchors.left: parent.left
-                                            anchors.leftMargin: 10
-                                            text: wdAct.modelData.label
-                                            color: wdAct.modelData.danger ? Theme.error : Theme.on_surface
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSize
-                                        }
-                                        MouseArea {
-                                            id: wdActM
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onEntered: root.widgetDataCtxIndex = wdAct.index
-                                            onClicked: {
-                                                const fn = wdAct.modelData.run;
-                                                root.widgetDataCtxOpen = false;
-                                                if (typeof fn === "function") fn();
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        onContextClosed: root.widgetDataCtxOpen = false
+                        onContextIndexHovered: (idx) => { root.widgetDataCtxIndex = idx; }
+                        onContextActionTriggered: (act) => {
+                            const fn = act ? act.run : null;
+                            root.widgetDataCtxOpen = false;
+                            if (typeof fn === "function") fn();
                         }
                     }
 

@@ -26,7 +26,8 @@ Item {
     property real boundsWidth: parent ? parent.width : 1920
     property real boundsHeight: parent ? parent.height : 1080
     property int edgeMargin: Math.max(8, Theme.popupGapLeft)
-    property int topSafeMargin: Config.barHeight + Config.barMargin + Theme.popupGapTop
+    property int topSafeMargin: Config.barPosition === "bottom" ? edgeMargin : (Config.barHeight + Config.barMargin + Theme.popupGapTop)
+    property int bottomSafeMargin: Config.barPosition === "bottom" ? (Config.barHeight + Config.barMargin + Theme.popupGapBottom) : edgeMargin
 
     property int minWidth: 96
     property int minHeight: 102
@@ -95,44 +96,7 @@ Item {
         if (!p) return;
         root.peekLoading = true;
         if (peekProc.running) peekProc.running = false;
-        peekProc.command = [
-            "python3", "-c",
-            "import os, sys, json, time\n" +
-            "root = sys.argv[1]\n" +
-            "if not os.path.isdir(root):\n" +
-            "    print(json.dumps({'ok': False, 'total': 0, 'items': []})); sys.exit(0)\n" +
-            "def fmt_sz(n):\n" +
-            "    for u in ('B','KB','MB','GB','TB'):\n" +
-            "        if n < 1024 or u == 'TB': return (f'{n:.0f}{u}' if u=='B' else f'{n:.1f}{u}')\n" +
-            "        n /= 1024.0\n" +
-            "def fmt_age(mt):\n" +
-            "    d = max(0, int(time.time() - mt))\n" +
-            "    if d < 60: return 'now'\n" +
-            "    if d < 3600: return f'{d//60}m'\n" +
-            "    if d < 86400: return f'{d//3600}h'\n" +
-            "    if d < 86400*30: return f'{d//86400}d'\n" +
-            "    return f'{d//(86400*30)}mo'\n" +
-            "rows = []\n" +
-            "try:\n" +
-            "    with os.scandir(root) as it:\n" +
-            "        for e in it:\n" +
-            "            if e.name.startswith('.'): continue\n" +
-            "            try:\n" +
-            "                st = e.stat(follow_symlinks=False)\n" +
-            "                is_dir = e.is_dir(follow_symlinks=True)\n" +
-            "                rows.append((st.st_mtime, e.name, e.path, is_dir, st.st_size))\n" +
-            "            except OSError:\n" +
-            "                pass\n" +
-            "except OSError:\n" +
-            "    pass\n" +
-            "total = len(rows)\n" +
-            "rows.sort(key=lambda r: r[0], reverse=True)\n" +
-            "items = []\n" +
-            "for mt, name, path, is_dir, sz in rows[:8]:\n" +
-            "    items.append({'name': name, 'path': path, 'isDir': is_dir, 'meta': ('Folder' if is_dir else fmt_sz(sz)) + ' · ' + fmt_age(mt)})\n" +
-            "print(json.dumps({'ok': True, 'total': total, 'items': items}))\n",
-            p
-        ];
+        peekProc.command = [Config.helperBin, "folder-peek", p, "8"];
         peekProc.running = true;
     }
 
@@ -213,7 +177,7 @@ Item {
         const bw = root.boundsWidth;
         const bh = root.boundsHeight;
         const cx = Math.max(root.edgeMargin, Math.min(nx, bw - nw - root.edgeMargin));
-        const cy = Math.max(root.topSafeMargin, Math.min(ny, bh - nh - root.edgeMargin));
+        const cy = Math.max(root.topSafeMargin, Math.min(ny, bh - nh - root.bottomSafeMargin));
         return { x: Math.round(cx), y: Math.round(cy) };
     }
 
@@ -307,7 +271,7 @@ Item {
                             text: root.folderIcon
                             color: root.glyphOnFolder
                             font.family: Theme.fontFamily
-                            font.pixelSize: 20
+                            font.pixelSize: Theme.sf(20)
                         }
 
                         // Subtle shortcut-link indicator in bottom-right corner (non-destructive reference)
@@ -325,7 +289,7 @@ Item {
                                 text: "↗"
                                 color: "#FFFFFF"
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 8
+                                font.pixelSize: Theme.sf(8)
                                 font.bold: true
                             }
                         }
@@ -375,7 +339,7 @@ Item {
                             text: root.folderIcon
                             color: root.glyphOnFolder
                             font.family: Theme.fontFamily
-                            font.pixelSize: 21
+                            font.pixelSize: Theme.sf(21)
                         }
 
                         // Shortcut-link indicator
@@ -393,7 +357,7 @@ Item {
                                 text: "↗"
                                 color: "#FFFFFF"
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 8
+                                font.pixelSize: Theme.sf(8)
                                 font.bold: true
                             }
                         }
@@ -566,7 +530,7 @@ Item {
                         text: Config.tildePath(root.rootPath)
                         elide: Text.ElideMiddle
                         color: Theme.outline
-                        font.family: Theme.fontFamily; font.pixelSize: 9
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9)
                     }
                 }
                 Rectangle {
@@ -579,7 +543,7 @@ Item {
                         anchors.centerIn: parent
                         text: "󰈈"
                         color: peekBtnM.containsMouse ? root.accentColor : Theme.on_surface_variant
-                        font.family: Theme.fontFamily; font.pixelSize: 12
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12)
                     }
                     MouseArea {
                         id: peekBtnM
@@ -591,7 +555,7 @@ Item {
                 }
                 Text {
                     text: "󰅖"
-                    color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 12
+                    color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12)
                     MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: root.customizerOpen = false }
                 }
             }
@@ -616,7 +580,7 @@ Item {
                     color: Theme.foreground
                     selectionColor: Theme.primary
                     selectedTextColor: Theme.on_primary
-                    font.family: Theme.fontFamily; font.pixelSize: 11
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
                     onAccepted: root.applyCustomLabel(text)
                     onEditingFinished: root.applyCustomLabel(text)
                     Keys.onEscapePressed: root.customizerOpen = false
@@ -646,7 +610,7 @@ Item {
                             anchors.centerIn: parent
                             text: parent.modelData.glyph
                             color: parent.sel ? root.accentColor : Theme.foreground
-                            font.family: Theme.fontFamily; font.pixelSize: 14
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(14)
                         }
 
                         MouseArea {
@@ -678,7 +642,7 @@ Item {
                         verticalAlignment: TextInput.AlignVCenter
                         clip: true
                         color: Theme.foreground
-                        font.family: Theme.fontFamily; font.pixelSize: 10
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                         onAccepted: {
                             if (root.applyCustomGlyph(text)) text = "";
                         }
@@ -686,7 +650,7 @@ Item {
                             visible: !glyphIn.text
                             anchors.verticalCenter: parent.verticalCenter
                             text: "Custom icon / emoji…"
-                            color: Theme.outline; font.family: Theme.fontFamily; font.pixelSize: 10
+                            color: Theme.outline; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                         }
                     }
                 }
@@ -700,7 +664,7 @@ Item {
                     Text {
                         anchors.centerIn: parent; text: "Set"
                         color: setGMouse.containsMouse ? Theme.on_primary : Theme.foreground
-                        font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                     }
                     MouseArea {
                         id: setGMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -770,13 +734,13 @@ Item {
                         clip: true
                         text: root.folderColorKey
                         color: Theme.foreground
-                        font.family: Theme.fontFamily; font.pixelSize: 10
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                         onAccepted: root.applyHexColor(text)
                         Text {
                             visible: !hexIn.text
                             anchors.verticalCenter: parent.verticalCenter
                             text: "#4A90E2"
-                            color: Theme.outline; font.family: Theme.fontFamily; font.pixelSize: 10
+                            color: Theme.outline; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                         }
                     }
                 }
@@ -790,7 +754,7 @@ Item {
                     Text {
                         anchors.centerIn: parent; text: "Apply"
                         color: setCMouse.containsMouse ? Theme.on_primary : Theme.foreground
-                        font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                     }
                     MouseArea {
                         id: setCMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -808,7 +772,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true; Layout.preferredHeight: 24; radius: Config.cornerRadius
                     color: opM.containsMouse ? Theme.alpha(Theme.primary, 0.2) : Theme.surface_variant
-                    Text { anchors.centerIn: parent; text: "󰏌 Open"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                    Text { anchors.centerIn: parent; text: "󰏌 Open"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10) }
                     MouseArea {
                         id: opM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: { root.customizerOpen = false; root.openInFileManager(); }
@@ -818,7 +782,7 @@ Item {
                     Layout.fillWidth: true; Layout.preferredHeight: 24; radius: Config.cornerRadius
                     color: hdM.containsMouse ? Theme.surface_variant : "transparent"
                     border.width: 1; border.color: Theme.outline_variant
-                    Text { anchors.centerIn: parent; text: "󰈉 Hide"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                    Text { anchors.centerIn: parent; text: "󰈉 Hide"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10) }
                     MouseArea {
                         id: hdM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: { root.customizerOpen = false; root.closeRequested(); }
@@ -827,7 +791,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true; Layout.preferredHeight: 24; radius: Config.cornerRadius
                     color: rmM.containsMouse ? Theme.alpha(Theme.error, 0.25) : Theme.surface_variant
-                    Text { anchors.centerIn: parent; text: "󰆴 Unpin"; color: rmM.containsMouse ? Theme.error : Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                    Text { anchors.centerIn: parent; text: "󰆴 Unpin"; color: rmM.containsMouse ? Theme.error : Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10) }
                     MouseArea {
                         id: rmM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: { root.customizerOpen = false; root.removeRequested(); }
@@ -870,7 +834,7 @@ Item {
                     text: root.folderIcon
                     color: root.accentColor
                     font.family: Theme.fontFamily
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.sf(14)
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -890,19 +854,19 @@ Item {
                             : (root.peekTotalCount === 0 ? "Empty folder" : (root.peekTotalCount + " item" + (root.peekTotalCount === 1 ? "" : "s") + " · recent"))
                         color: Theme.outline
                         font.family: Theme.fontFamily
-                        font.pixelSize: 9
+                        font.pixelSize: Theme.sf(9)
                     }
                 }
                 Rectangle {
                     width: 22; height: 22; radius: Config.cornerRadius
                     color: peekRefM.containsMouse ? Theme.surface_variant : "transparent"
-                    Text { anchors.centerIn: parent; text: "󰑐"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                    Text { anchors.centerIn: parent; text: "󰑐"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12) }
                     MouseArea { id: peekRefM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.refreshQuickPeek() }
                 }
                 Rectangle {
                     width: 22; height: 22; radius: Config.cornerRadius
                     color: peekCloseM.containsMouse ? Theme.surface_variant : "transparent"
-                    Text { anchors.centerIn: parent; text: "󰅖"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 11 }
+                    Text { anchors.centerIn: parent; text: "󰅖"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
                     MouseArea { id: peekCloseM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.peekOpen = false }
                 }
             }
@@ -919,7 +883,7 @@ Item {
                 text: "No visible files in this folder"
                 color: Theme.on_surface_variant
                 font.family: Theme.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: Theme.sf(10)
             }
 
             // Recent entries list (up to 8)
@@ -956,7 +920,7 @@ Item {
                                 text: root.peekGlyph(pRow.modelData)
                                 color: pRow.modelData.isDir ? root.accentColor : Theme.on_surface_variant
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.fontSize
                             }
 
                             ColumnLayout {
@@ -968,7 +932,7 @@ Item {
                                     elide: Text.ElideMiddle
                                     color: Theme.foreground
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 10
+                                    font.pixelSize: Theme.sf(10)
                                     font.bold: pRow.modelData.isDir
                                 }
                                 Text {
@@ -977,7 +941,7 @@ Item {
                                     elide: Text.ElideRight
                                     color: Theme.outline
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 8
+                                    font.pixelSize: Theme.sf(8)
                                 }
                             }
 
@@ -992,7 +956,7 @@ Item {
                                     text: "󰆏"
                                     color: cpPathM.containsMouse ? Theme.primary : Theme.outline
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.fontSizeSmall
                                 }
                                 MouseArea {
                                     id: cpPathM
@@ -1024,7 +988,7 @@ Item {
                         text: "󰏌 Open in Files"
                         color: Theme.foreground
                         font.family: Theme.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.sf(10)
                         font.bold: true
                     }
                     MouseArea {
@@ -1048,7 +1012,7 @@ Item {
                         text: "󰆏 Path"
                         color: Theme.on_surface_variant
                         font.family: Theme.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.sf(10)
                     }
                     MouseArea {
                         id: peekCopyM

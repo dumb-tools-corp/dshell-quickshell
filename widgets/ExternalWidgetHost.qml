@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import Quickshell.Services.Mpris
 import "WidgetUtils.js" as WidgetUtils
 import ".."
 
@@ -122,7 +121,7 @@ WidgetFrame {
             text: host._hdrBadge
             color: host._hdrBadgeColor
             font.family: Theme.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: Theme.sf(10)
             font.bold: true
             leftPadding: 2
             rightPadding: 4
@@ -141,7 +140,7 @@ WidgetFrame {
                 text: "󰌾"
                 color: permGearM.containsMouse ? Theme.primary : Theme.outline
                 font.family: Theme.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: Theme.fontSizeSmall
             }
 
             MouseArea {
@@ -192,19 +191,20 @@ WidgetFrame {
         return WidgetRegistry.hasPermission(host.widgetId, "system.caffeine");
     }
 
-    // ---- MPRIS state owned by host (exposed through widgetApi.media when `system.media` is granted) ----
-    property int _selectedPlayerIdx: -1
-    property real _mediaPosition: 0
-    readonly property var _mprisPlayers: _mediaPerm && Mpris.players ? (Mpris.players.values || []) : []
-    readonly property var _activePlayer: {
-        const list = _mprisPlayers;
-        if (!list || list.length === 0) return null;
-        if (_selectedPlayerIdx >= 0 && _selectedPlayerIdx < list.length) return list[_selectedPlayerIdx];
-        for (let i = 0; i < list.length; i++) {
-            if (list[i] && list[i].isPlaying) return list[i];
+    // Per-widget KV revision: only bumps when THIS widget's KV changes (avoids cross-widget invalidation).
+    property int _widgetKvRevision: 0
+
+    Connections {
+        target: WidgetRegistry
+        function onWidgetKvChanged(wid) {
+            if (wid === host.widgetId) host._widgetKvRevision += 1;
         }
-        return list[0];
     }
+
+    // ---- MPRIS state owned by Media singleton (exposed through widgetApi.media when `system.media` is granted) ----
+    property real _mediaPosition: 0
+    readonly property var _mprisPlayers: host._mediaPerm ? Media.players : []
+    readonly property var _activePlayer: host._mediaPerm ? Media.activePlayer : null
 
     on_ActivePlayerChanged: _mediaPosition = _activePlayer ? (Number(_activePlayer.position) || 0) : 0
     onIsStackTopChanged: if (isStackTop && _activePlayer) _mediaPosition = Number(_activePlayer.position) || 0
@@ -233,8 +233,25 @@ WidgetFrame {
             id: dynProc
             property var callback: null
             property string errLabel: "bridge"
+            property bool _streamHandled: false
+            property int _exitCode: 0
+            property Timer _cleanupFallback: Timer {
+                interval: 80
+                repeat: false
+                onTriggered: {
+                    if (dynProc._streamHandled) return;
+                    const cb = dynProc.callback;
+                    dynProc.callback = null;
+                    if (typeof cb === "function") {
+                        cb({ ok: false, error: dynProc.errLabel + " exited with code " + dynProc._exitCode });
+                    }
+                    dynProc.destroy();
+                }
+            }
             stdout: StdioCollector {
                 onStreamFinished: {
+                    dynProc._streamHandled = true;
+                    dynProc._cleanupFallback.stop();
                     const cb = dynProc.callback;
                     dynProc.callback = null;
                     if (typeof cb === "function") {
@@ -248,14 +265,9 @@ WidgetFrame {
                 }
             }
             onExited: (code) => {
-                // If process failed with empty stdout without triggering streamFinished cleanly
-                if (dynProc.callback !== null && code !== 0) {
-                    const cb = dynProc.callback;
-                    dynProc.callback = null;
-                    if (typeof cb === "function") {
-                        cb({ ok: false, error: dynProc.errLabel + " exited with code " + code });
-                    }
-                    dynProc.destroy();
+                dynProc._exitCode = code;
+                if (!dynProc._streamHandled) {
+                    dynProc._cleanupFallback.start();
                 }
             }
         }
@@ -294,7 +306,7 @@ WidgetFrame {
         id: api
 
         readonly property string widgetId: host.widgetId
-        readonly property int revision: WidgetRegistry.revision + WidgetRegistry.kvRevision
+        readonly property int revision: WidgetRegistry.revision + host._widgetKvRevision
         readonly property bool expanded: host.expanded
         readonly property bool isCompact: host.isCompact
         readonly property bool isWide: host.isWide
@@ -349,6 +361,10 @@ WidgetFrame {
 
         function alpha(c, a) {
             return Theme.alpha(c, a);
+        }
+
+        function sf(px) {
+            return Theme.sf(px);
         }
 
         function toggleThemeMode() {
@@ -407,10 +423,7 @@ WidgetFrame {
             function previous() { if (hasPlayer) host._activePlayer.previous(); }
             function cyclePlayer() {
                 if (!host._mediaPerm) return;
-                const list = host._mprisPlayers;
-                if (list.length <= 1) return;
-                const cur = list.indexOf(host._activePlayer);
-                host._selectedPlayerIdx = (cur + 1) % list.length;
+                Media.cyclePlayer();
             }
         }
 
@@ -549,7 +562,7 @@ WidgetFrame {
             readonly property bool wifiOn: host._netStatePerm && WifiState.wifiOn
             readonly property bool isConnected: host._netStatePerm && WifiState.isConnected
             readonly property string ssid: host._netStatePerm ? WifiState.ssid : ""
-            readonly property int signalStrength: host._netStatePerm ? WifiState.signalStrength : 0
+            readonly property real signalStrength: host._netStatePerm ? WifiState.signalStrength : 0.0
             readonly property string wifiIp: host._netStatePerm ? WifiState.wifiIp : ""
             readonly property bool wiredConnected: host._netStatePerm && WifiState.wiredConnected
             readonly property string wiredConnection: host._netStatePerm ? WifiState.wiredConnection : ""
@@ -624,8 +637,8 @@ WidgetFrame {
         }
 
         function getSetting(key, fallback) {
-            const _r = WidgetRegistry.kvRevision;
-            const map = WidgetRegistry.getExternalSettings(host.widgetId);
+            const _r = host._widgetKvRevision;
+            const map = WidgetRegistry.peekExternalSettings(host.widgetId);
             if (map && map.hasOwnProperty(key)) return map[key];
             if (host.liveMeta && Array.isArray(host.liveMeta.settingsSchema)) {
                 for (let i = 0; i < host.liveMeta.settingsSchema.length; i++) {
@@ -649,9 +662,9 @@ WidgetFrame {
         }
 
         function getData(key, fallback) {
-            const _r = WidgetRegistry.kvRevision;
+            const _r = host._widgetKvRevision;
             if (!hasPermission("storage")) return fallback;
-            const map = WidgetRegistry.getExternalData(host.widgetId);
+            const map = WidgetRegistry.peekExternalData(host.widgetId);
             return (map && map.hasOwnProperty(key)) ? map[key] : fallback;
         }
 
@@ -832,7 +845,7 @@ WidgetFrame {
                 text: "󰀪"
                 color: Theme.warning
                 font.family: Theme.fontFamily
-                font.pixelSize: 16
+                font.pixelSize: Theme.sf(16)
             }
 
             Text {
@@ -853,7 +866,7 @@ WidgetFrame {
                 : "Permissions changed or approval is pending."
             color: Theme.on_surface_variant
             font.family: Theme.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: Theme.sf(10)
         }
 
         Item { Layout.fillHeight: true }
@@ -872,7 +885,7 @@ WidgetFrame {
                 text: "Manage Permissions"
                 color: Theme.on_warning
                 font.family: Theme.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: Theme.sf(10)
                 font.bold: true
             }
 
@@ -907,7 +920,7 @@ WidgetFrame {
             text: host.liveMeta ? Config.tildePath(host.liveMeta.path + "/" + host.liveMeta.file) : ""
             color: Theme.on_surface_variant
             font.family: Theme.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: Theme.sf(10)
         }
     }
 }

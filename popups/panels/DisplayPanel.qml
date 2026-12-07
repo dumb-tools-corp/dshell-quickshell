@@ -501,7 +501,7 @@ ColumnLayout {
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
                             text: monTile.modelData.name
-                            font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                             color: monTile.modelData.disabled ? Theme.outline : Theme.foreground
                         }
 
@@ -512,7 +512,7 @@ ColumnLayout {
                             text: monTile.modelData.disabled
                                   ? "Disabled"
                                   : (monTile.modelData.width + "×" + monTile.modelData.height)
-                            font.family: Theme.fontFamily; font.pixelSize: 8
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(8)
                             color: Theme.on_surface_variant
                         }
 
@@ -522,7 +522,7 @@ ColumnLayout {
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
                             text: Math.round(monTile.pos.x) + "," + Math.round(monTile.pos.y)
-                            font.family: Theme.fontFamily; font.pixelSize: 8
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(8)
                             color: Theme.outline
                         }
                     }
@@ -589,7 +589,7 @@ ColumnLayout {
                 Text {
                     anchors.centerIn: parent
                     text: "󰄬  Apply Layout"
-                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                     color: Theme.on_primary
                 }
 
@@ -611,7 +611,7 @@ ColumnLayout {
                 Text {
                     anchors.centerIn: parent
                     text: "Discard"
-                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                     color: Theme.on_surface_variant
                 }
 
@@ -664,13 +664,13 @@ ColumnLayout {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: presetBtn.modelData.glyph
-                            font.family: Theme.fontFamily; font.pixelSize: 13
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize
                             color: presetBtn.isCur ? Theme.on_primary : Theme.foreground
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: presetBtn.modelData.label
-                            font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: presetBtn.isCur
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: presetBtn.isCur
                             color: presetBtn.isCur ? Theme.on_primary : Theme.on_surface_variant
                         }
                     }
@@ -709,7 +709,7 @@ ColumnLayout {
 
             Text {
                 text: placeRow.targetName ? (placeRow.targetName.toUpperCase() + ":") : "PLACE:"
-                font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                 color: Theme.on_surface_variant
             }
 
@@ -733,7 +733,7 @@ ColumnLayout {
                     Text {
                         anchors.centerIn: parent
                         text: plChip.modelData.label
-                        font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: plChip.sel
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: plChip.sel
                         color: plChip.sel ? Theme.on_primary : Theme.foreground
                     }
                     MouseArea {
@@ -797,7 +797,7 @@ ColumnLayout {
 
                     Text {
                         text: monCard.isInt ? "󰌢" : "󰍹"
-                        font.family: Theme.fontFamily; font.pixelSize: 16
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(16)
                         color: monCard.modelData.disabled ? Theme.outline : Theme.primary
                     }
 
@@ -821,7 +821,7 @@ ColumnLayout {
                                      + (monCard.curCmNorm === "hdr" ? " HDR" : "")
                                      + (monCard.modelData.mirrorOf !== "none" ? ("  ·  Mirror of " + monCard.modelData.mirrorOf) : ""))
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily; font.pixelSize: 10
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                             color: Theme.on_surface_variant
                         }
                     }
@@ -842,7 +842,7 @@ ColumnLayout {
 
                     Text {
                         text: "SCALE"
-                        font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.6
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true; font.letterSpacing: 0.6
                         color: Theme.on_surface_variant
                     }
 
@@ -867,7 +867,7 @@ ColumnLayout {
                                 Text {
                                     anchors.centerIn: parent
                                     text: scChip.modelData + "×"
-                                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: scChip.active
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: scChip.active
                                     color: scChip.active ? Theme.on_primary : Theme.foreground
                                 }
 
@@ -891,7 +891,7 @@ ColumnLayout {
 
                     Text {
                         text: "ROTATION"
-                        font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.6
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true; font.letterSpacing: 0.6
                         color: Theme.on_surface_variant
                     }
 
@@ -916,7 +916,7 @@ ColumnLayout {
                                 Text {
                                     anchors.centerIn: parent
                                     text: rotChip.modelData.label
-                                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: rotChip.active
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: rotChip.active
                                     color: rotChip.active ? Theme.on_primary : Theme.foreground
                                 }
 
@@ -943,13 +943,13 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             text: "RESOLUTION & REFRESH"
-                            font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.6
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true; font.letterSpacing: 0.6
                             color: Theme.on_surface_variant
                         }
                         Text {
                             visible: monCard.modelData.availableModes.length > 4
                             text: monCard.modesExpanded ? "Hide" : ("All (" + monCard.modelData.availableModes.length + ")")
-                            font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
                             color: Theme.primary
                             MouseArea {
                                 anchors.fill: parent; anchors.margins: -4
@@ -984,7 +984,7 @@ ColumnLayout {
                                     id: mLbl
                                     anchors.centerIn: parent
                                     text: mChip.modelData.replace(/\.00Hz$/, "Hz")
-                                    font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: mChip.active
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: mChip.active
                                     color: mChip.active ? Theme.on_primary : Theme.foreground
                                 }
 
@@ -1012,7 +1012,7 @@ ColumnLayout {
 
                         Text {
                             text: "ADAPTIVE SYNC (VRR)"
-                            font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.6
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true; font.letterSpacing: 0.6
                             color: Theme.on_surface_variant
                         }
 
@@ -1032,7 +1032,7 @@ ColumnLayout {
                                 return "Off";
                             }
                             font.family: Theme.fontFamily
-                            font.pixelSize: 9
+                            font.pixelSize: Theme.sf(9)
                             font.bold: cap && (live || curVrr > 0)
                             color: {
                                 if (!cap) return Theme.outline;
@@ -1070,7 +1070,7 @@ ColumnLayout {
                                 Text {
                                     anchors.centerIn: parent
                                     text: vrrChip.modelData.label
-                                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: vrrChip.active
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: vrrChip.active
                                     color: vrrChip.active ? Theme.on_primary : Theme.foreground
                                 }
 
@@ -1098,13 +1098,13 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             text: "COLOR & HDR"
-                            font.family: Theme.fontFamily; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.6
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true; font.letterSpacing: 0.6
                             color: Theme.on_surface_variant
                         }
                         Text {
                             visible: !!monCard.modelData.hdrCapable
                             text: "HDR capable"
-                            font.family: Theme.fontFamily; font.pixelSize: 9
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9)
                             color: Theme.primary
                         }
                     }
@@ -1130,7 +1130,7 @@ ColumnLayout {
                                 Text {
                                     anchors.centerIn: parent
                                     text: bdChip.modelData.label
-                                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: bdChip.active
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: bdChip.active
                                     color: bdChip.active ? Theme.on_primary : Theme.foreground
                                 }
 
@@ -1167,7 +1167,7 @@ ColumnLayout {
                                 Text {
                                     anchors.centerIn: parent
                                     text: cmChip.modelData.label
-                                    font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: cmChip.active
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: cmChip.active
                                     color: cmChip.active ? Theme.on_primary : Theme.foreground
                                 }
 
@@ -1281,7 +1281,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 text: "Reset"
                 color: rstLM.containsMouse ? Theme.error : Theme.on_surface_variant
-                font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
+                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
             }
             MouseArea {
                 id: rstLM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

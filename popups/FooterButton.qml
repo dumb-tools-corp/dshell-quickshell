@@ -13,6 +13,8 @@ Rectangle {
     implicitHeight: 28
     radius: Config.cornerRadius
     activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: root.label
     color: (mouse.containsMouse || activeFocus) ? Theme.surface_variant : "transparent"
     border.color: activeFocus ? Theme.primary : Theme.outline_variant
     border.width: activeFocus ? 2 : 1
@@ -29,7 +31,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: root.glyph
             font.family: Theme.fontFamily
-            font.pixelSize: 12
+            font.pixelSize: Theme.sf(12)
             color: Theme.primary
         }
 

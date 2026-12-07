@@ -161,13 +161,7 @@ Scope {
     }
 
     function resolveFocusedScreen() {
-        const fm = Hyprland.focusedMonitor;
-        if (fm) {
-            for (let i = 0; i < Quickshell.screens.length; i++) {
-                if (Quickshell.screens[i].name === fm.name) return Quickshell.screens[i];
-            }
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
+        return ShellState.focusedScreen;
     }
 
     function screenByName(name) {
@@ -300,61 +294,7 @@ Scope {
     // ---- Step 1: Query all monitors + visible windows + grab per-monitor freeze frames in parallel ----
     Process {
         id: prepProc
-        command: [
-            "python3", "-c",
-            "import json, os, re, subprocess, sys\n" +
-            "runtime_dir = sys.argv[1]\n" +
-            "mons = json.loads(subprocess.check_output(['hyprctl', 'monitors', '-j'], text=True))\n" +
-            "if not mons:\n" +
-            "    sys.exit(1)\n" +
-            "clients = json.loads(subprocess.check_output(['hyprctl', 'clients', '-j'], text=True))\n" +
-            "by_ws = {}\n" +
-            "for c in clients:\n" +
-            "    if not c.get('mapped') or c.get('hidden'): continue\n" +
-            "    ws = c.get('workspace', {}).get('id')\n" +
-            "    by_ws.setdefault(ws, []).append(c)\n" +
-            "focused_name = next((m['name'] for m in mons if m.get('focused')), mons[0]['name'])\n" +
-            "mon_map = {}\n" +
-            "targets = []\n" +
-            "for m in mons:\n" +
-            "    mon_name = m['name']\n" +
-            "    safe_name = re.sub(r'[^A-Za-z0-9._-]', '_', mon_name)\n" +
-            "    freeze_path = os.path.join(runtime_dir, f'qs_capture_freeze_{safe_name}.png')\n" +
-            "    scale = float(m.get('scale', 1.0) or 1.0)\n" +
-            "    transform = int(m.get('transform', 0) or 0)\n" +
-            "    pw, ph = float(m.get('width', 1920)), float(m.get('height', 1080))\n" +
-            "    if transform in (1, 3, 5, 7):\n" +
-            "        pw, ph = ph, pw\n" +
-            "    lw, lh = pw / scale, ph / scale\n" +
-            "    mx, my = float(m.get('x', 0)), float(m.get('y', 0))\n" +
-            "    ws_id = m.get('activeWorkspace', {}).get('id')\n" +
-            "    wins = []\n" +
-            "    for c in by_ws.get(ws_id, []):\n" +
-            "        at = c.get('at', [0, 0])\n" +
-            "        sz = c.get('size', [0, 0])\n" +
-            "        if sz[0] < 10 or sz[1] < 10: continue\n" +
-            "        wins.append({\n" +
-            "            'x': float(at[0]) - mx,\n" +
-            "            'y': float(at[1]) - my,\n" +
-            "            'w': float(sz[0]),\n" +
-            "            'h': float(sz[1]),\n" +
-            "            'title': str(c.get('title') or c.get('class') or 'Window'),\n" +
-            "            'class': str(c.get('class') or ''),\n" +
-            "            'floating': bool(c.get('floating'))\n" +
-            "        })\n" +
-            "    wins.sort(key=lambda w: 0 if w['floating'] else 1)\n" +
-            "    mon_map[mon_name] = {'name': mon_name, 'x': mx, 'y': my, 'w': lw, 'h': lh, 'scale': scale, 'freezePath': freeze_path, 'windows': wins}\n" +
-            "    targets.append((mon_name, freeze_path))\n" +
-            "if len(targets) == 1:\n" +
-            "    subprocess.run(['grim', '-o', targets[0][0], targets[0][1]], check=True)\n" +
-            "else:\n" +
-            "    procs = [subprocess.Popen(['grim', '-o', n, p]) for n, p in targets]\n" +
-            "    for p in procs:\n" +
-            "        if p.wait() != 0:\n" +
-            "            sys.exit(1)\n" +
-            "print(json.dumps({'focused': focused_name, 'monitors': mon_map, 'freezePaths': [p for _, p in targets]}))\n",
-            root.runtimeDir
-        ]
+        command: [root.helperBin, "capture-prep", root.runtimeDir]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -556,18 +496,7 @@ Scope {
         root.overlayOpen = false;
         const nx = Math.max(0, Math.min(0.9999, mx / Math.max(1, monW)));
         const ny = Math.max(0, Math.min(0.9999, my / Math.max(1, monH)));
-        colorSampleProc.command = [
-            "python3", "-c",
-            "import json, sys\n" +
-            "from PIL import Image\n" +
-            "img = Image.open(sys.argv[1]).convert('RGB')\n" +
-            "w, h = img.size\n" +
-            "px = max(0, min(w - 1, int(float(sys.argv[2]) * w)))\n" +
-            "py = max(0, min(h - 1, int(float(sys.argv[3]) * h)))\n" +
-            "r, g, b = img.getpixel((px, py))\n" +
-            "print(json.dumps({'r': r, 'g': g, 'b': b}))\n",
-            srcFreeze, String(nx), String(ny)
-        ];
+        colorSampleProc.command = [root.helperBin, "sample-color", srcFreeze, String(nx), String(ny)];
         colorSampleProc.running = true;
     }
 
@@ -919,9 +848,7 @@ Scope {
             }
             const script =
                 "mkdir -p \"$1\"; " + recCmd + " " +
-                "PID=$!; " +
-                "python3 -c 'import json,sys; open(sys.argv[1],\"w\",encoding=\"utf-8\").write(json.dumps({\"pid\":int(sys.argv[2]),\"path\":sys.argv[3],\"startMs\":int(sys.argv[4])}))' \"$5\" \"$PID\" \"$3\" \"$4\"; " +
-                "echo \"$PID\"";
+                "echo \"$!\"";
 
             recordLaunchProc.command = [
                 "sh", "-c", script, "sh",
@@ -933,6 +860,13 @@ Scope {
             ShellState.recordingPath = root.recordPath;
             recordLaunchProc.running = true;
         }
+    }
+
+    AtomicFileWriter {
+        id: recordStateWriter
+        helperBin: Config.helperBin
+        targetPath: root.recordStatePath
+        label: "CaptureStudio (record-state)"
     }
 
     function stopRecording() {
@@ -958,6 +892,11 @@ Scope {
                 const pid = parseInt(String(text || "").trim());
                 if (!isNaN(pid) && pid > 0) {
                     root.recordPid = pid;
+                    recordStateWriter.write(JSON.stringify({
+                        pid: pid,
+                        path: root.recordPath,
+                        startMs: root.recordStartMs
+                    }));
                 }
             }
         }
@@ -974,8 +913,10 @@ Scope {
         command: [
             "sh", "-c",
             "if [ -f \"$1\" ]; then " +
-            "  python3 -c 'import json,os,sys; d=json.load(open(sys.argv[1])); pid=int(d.get(\"pid\",0)); " +
-            "os.kill(pid,0); print(json.dumps(d))' \"$1\" 2>/dev/null || { rm -f \"$1\"; echo '{}'; }; " +
+            "  raw=$(cat \"$1\" 2>/dev/null); " +
+            "  pid=$(printf '%s' \"$raw\" | sed -n 's/.*\"pid\"[[:space:]]*:[[:space:]]*\\([0-9][0-9]*\\).*/\\1/p'); " +
+            "  if [ -n \"$pid\" ] && kill -0 \"$pid\" 2>/dev/null; then printf '%s\\n' \"$raw\"; " +
+            "  else rm -f \"$1\"; echo '{}'; fi; " +
             "else echo '{}'; fi",
             "sh", root.recordStatePath
         ]
@@ -1189,429 +1130,14 @@ Scope {
     }
 
     // =========================================================================
-    // UI 1: INTERACTIVE MULTI-MONITOR FREEZE-FRAME CAPTURE OVERLAY
+    // UI 1: INTERACTIVE MULTI-MONITOR FREEZE-FRAME CAPTURE OVERLAY (extracted to CaptureSelectorOverlay.qml)
     // =========================================================================
     LazyLoader {
         id: overlayLoader
         active: root.overlayOpen
 
-        Variants {
-            model: Quickshell.screens
-
-            PanelWindow {
-                id: capWin
-                required property var modelData
-                screen: modelData
-                readonly property string monName: modelData && modelData.name ? String(modelData.name) : ""
-                readonly property var monInfo: root.monitorInfoFor(modelData)
-                readonly property var monWindows: (monInfo && Array.isArray(monInfo.windows)) ? monInfo.windows : []
-                readonly property string monFreezePath: (monInfo && monInfo.freezePath) ? String(monInfo.freezePath) : root.freezePath
-                readonly property bool isActiveMonitor: root.activeHoverMonitor.length > 0
-                    ? (root.activeHoverMonitor === monName)
-                    : (root.targetScreen ? (modelData && modelData.name === root.targetScreen.name) : (Quickshell.screens.length > 0 && modelData === Quickshell.screens[0]))
-
-                anchors { top: true; bottom: true; left: true; right: true }
-                color: "transparent"
-                exclusionMode: ExclusionMode.Ignore
-                WlrLayershell.layer: WlrLayer.Overlay
-                WlrLayershell.namespace: "quickshell-capture"
-                WlrLayershell.keyboardFocus: capWin.isActiveMonitor ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-
-                property bool dragging: false
-                property real startX: 0
-                property real startY: 0
-                property real curX: 0
-                property real curY: 0
-                property real mouseX: -1
-                property real mouseY: -1
-                property var hoveredWin: null
-
-                readonly property real selX: dragging ? Math.min(startX, curX) : (hoveredWin ? hoveredWin.x : 0)
-                readonly property real selY: dragging ? Math.min(startY, curY) : (hoveredWin ? hoveredWin.y : 0)
-                readonly property real selW: dragging ? Math.abs(curX - startX) : (hoveredWin ? hoveredWin.w : 0)
-                readonly property real selH: dragging ? Math.abs(curY - startY) : (hoveredWin ? hoveredWin.h : 0)
-                readonly property bool hasSelection: (dragging && selW >= 6 && selH >= 6)
-                                                  || (!dragging && hoveredWin !== null)
-
-                function hitTestWindow(mx, my) {
-                    if (root.captureMode === "region") return null;
-                    const wins = capWin.monWindows;
-                    for (let i = 0; i < wins.length; i++) {
-                        const w = wins[i];
-                        if (mx >= w.x && mx <= w.x + w.w && my >= w.y && my <= w.y + w.h) {
-                            return w;
-                        }
-                    }
-                    return null;
-                }
-
-                FocusScope {
-                    id: capKeyScope
-                    anchors.fill: parent
-                    focus: capWin.isActiveMonitor
-                    Component.onCompleted: if (capWin.isActiveMonitor) Qt.callLater(() => capKeyScope.forceActiveFocus())
-                    Connections {
-                        target: capWin
-                        function onIsActiveMonitorChanged() {
-                            if (capWin.isActiveMonitor) Qt.callLater(() => capKeyScope.forceActiveFocus());
-                        }
-                    }
-
-                    Keys.onPressed: (ev) => {
-                        if (ev.key === Qt.Key_Escape) {
-                            root.overlayOpen = false;
-                            ev.accepted = true;
-                        } else if (ev.key === Qt.Key_Tab || ev.key === Qt.Key_Backtab) {
-                            const modes = ["smart", "scroll", "color"];
-                            const curMode = (root.captureMode === "region" || root.captureMode === "window")
-                                ? "smart" : root.captureMode;
-                            const idx = modes.indexOf(curMode);
-                            const step = (ev.key === Qt.Key_Backtab || (ev.modifiers & Qt.ShiftModifier)) ? -1 : 1;
-                            root.captureMode = modes[(idx >= 0 ? idx + step + modes.length : 0) % modes.length];
-                            ev.accepted = true;
-                        } else if ((ev.modifiers & Qt.ControlModifier) && ev.key === Qt.Key_A) {
-                            root.commitSelection(0, 0, capWin.width, capWin.height, capWin.monInfo);
-                            ev.accepted = true;
-                        } else if (ev.key === Qt.Key_1) {
-                            root.captureMode = "smart";
-                            ev.accepted = true;
-                        } else if (ev.key === Qt.Key_2 || ev.key === Qt.Key_S) {
-                            root.captureMode = "scroll";
-                            ev.accepted = true;
-                        } else if (ev.key === Qt.Key_3 || ev.key === Qt.Key_R) {
-                            root.openRecordModal();
-                            ev.accepted = true;
-                        } else if (ev.key === Qt.Key_4 || ev.key === Qt.Key_C) {
-                            root.captureMode = "color";
-                            ev.accepted = true;
-                        } else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
-                            root.commitSelection(0, 0, capWin.width, capWin.height, capWin.monInfo);
-                            ev.accepted = true;
-                        }
-                    }
-
-                    // Per-monitor frozen background
-                    Image {
-                        anchors.fill: parent
-                        source: (root.freezeSeq > 0 && capWin.monFreezePath.length > 0)
-                            ? ("file://" + capWin.monFreezePath + "?s=" + root.freezeSeq)
-                            : ""
-                        cache: false
-                        fillMode: Image.Stretch
-                        smooth: false
-                    }
-
-                    // 4-rect dim scrim leaving the active selection crystal-clear (un-dimmed in Color Picker mode)
-                    Item {
-                        anchors.fill: parent
-                        visible: capWin.hasSelection && root.captureMode !== "color"
-                        Rectangle { x: 0; y: 0; width: parent.width; height: Math.max(0, capWin.selY); color: Qt.rgba(0, 0, 0, 0.48) }
-                        Rectangle { x: 0; y: capWin.selY + capWin.selH; width: parent.width; height: Math.max(0, parent.height - (capWin.selY + capWin.selH)); color: Qt.rgba(0, 0, 0, 0.48) }
-                        Rectangle { x: 0; y: capWin.selY; width: Math.max(0, capWin.selX); height: capWin.selH; color: Qt.rgba(0, 0, 0, 0.48) }
-                        Rectangle { x: capWin.selX + capWin.selW; y: capWin.selY; width: Math.max(0, parent.width - (capWin.selX + capWin.selW)); height: capWin.selH; color: Qt.rgba(0, 0, 0, 0.48) }
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        visible: !capWin.hasSelection && root.captureMode !== "color"
-                        color: Qt.rgba(0, 0, 0, 0.36)
-                    }
-
-                    // Crosshair guides while positioning
-                    Rectangle {
-                        visible: capWin.mouseX >= 0 && !capWin.dragging
-                        x: capWin.mouseX; y: 0; width: 1; height: parent.height
-                        color: Theme.alpha(Theme.primary, 0.45)
-                    }
-                    Rectangle {
-                        visible: capWin.mouseY >= 0 && !capWin.dragging
-                        x: 0; y: capWin.mouseY; width: parent.width; height: 1
-                        color: Theme.alpha(Theme.primary, 0.45)
-                    }
-
-                    // Crisp selection outline + dimension badge
-                    Rectangle {
-                        visible: capWin.hasSelection && root.captureMode !== "color"
-                        x: capWin.selX
-                        y: capWin.selY
-                        width: capWin.selW
-                        height: capWin.selH
-                        color: "transparent"
-                        border.width: 2
-                        border.color: (root.captureMode === "record" || root.captureMode === "recordRegion")
-                            ? Theme.error
-                            : (root.captureMode === "scroll" ? Theme.warning : Theme.primary)
-
-                        Rectangle {
-                            x: 0
-                            y: (capWin.selY > 30) ? -28 : 6
-                            width: dimLbl.implicitWidth + 16
-                            height: 22
-                            radius: Config.cornerRadius
-                            color: Theme.alpha(Theme.surface, 0.94)
-                            border.width: 1
-                            border.color: parent.border.color
-
-                            Text {
-                                id: dimLbl
-                                anchors.centerIn: parent
-                                text: {
-                                    const sz = Math.round(capWin.selW) + " × " + Math.round(capWin.selH);
-                                    if (!capWin.dragging && capWin.hoveredWin) {
-                                        return sz + "  ·  " + String(capWin.hoveredWin.title).slice(0, 32);
-                                    }
-                                    return sz;
-                                }
-                                color: Theme.foreground
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 10
-                                font.bold: true
-                            }
-                        }
-                    }
-
-                    // Pointer selection area
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        cursorShape: Qt.CrossCursor
-
-                        onEntered: {
-                            if (capWin.monName) root.activeHoverMonitor = capWin.monName;
-                        }
-
-                        onExited: {
-                            capWin.mouseX = -1;
-                            capWin.mouseY = -1;
-                            if (!capWin.dragging) capWin.hoveredWin = null;
-                        }
-
-                        onPositionChanged: (m) => {
-                            if (capWin.monName && root.activeHoverMonitor !== capWin.monName) {
-                                root.activeHoverMonitor = capWin.monName;
-                            }
-                            capWin.mouseX = m.x;
-                            capWin.mouseY = m.y;
-                            if (capWin.dragging) {
-                                capWin.curX = m.x;
-                                capWin.curY = m.y;
-                            } else {
-                                capWin.hoveredWin = capWin.hitTestWindow(m.x, m.y);
-                            }
-                        }
-
-                        onPressed: (m) => {
-                            if (capWin.monName) root.activeHoverMonitor = capWin.monName;
-                            if (m.button === Qt.RightButton) {
-                                root.overlayOpen = false;
-                                return;
-                            }
-                            if (root.captureMode === "color") {
-                                root.pickColorAt(m.x, m.y, capWin.monInfo);
-                                return;
-                            }
-                            capWin.dragging = true;
-                            capWin.startX = m.x;
-                            capWin.startY = m.y;
-                            capWin.curX = m.x;
-                            capWin.curY = m.y;
-                        }
-
-                        onReleased: (m) => {
-                            if (m.button !== Qt.LeftButton || !capWin.dragging) return;
-                            capWin.dragging = false;
-                            const dx = Math.abs(m.x - capWin.startX);
-                            const dy = Math.abs(m.y - capWin.startY);
-
-                            if (dx >= 10 && dy >= 10) {
-                                root.commitSelection(
-                                    Math.min(capWin.startX, m.x),
-                                    Math.min(capWin.startY, m.y),
-                                    dx, dy,
-                                    capWin.monInfo
-                                );
-                            } else {
-                                // Single click: pick hovered window, or full monitor if open space
-                                const win = capWin.hitTestWindow(m.x, m.y);
-                                if (win) {
-                                    root.commitSelection(win.x, win.y, win.w, win.h, capWin.monInfo);
-                                } else {
-                                    root.commitSelection(0, 0, capWin.width, capWin.height, capWin.monInfo);
-                                }
-                            }
-                        }
-                    }
-
-                    // Floating mode & action HUD toolbar flush at the very top on top of the bar (active monitor)
-                    Rectangle {
-                        id: hudBar
-                        visible: capWin.isActiveMonitor
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.top
-                        anchors.topMargin: Math.max(0, Theme.barMargin)
-                        width: hudRow.implicitWidth + 20
-                        height: Math.max(34, Theme.barHeight)
-                        radius: Config.cornerRadius
-                        color: Theme.alpha(Theme.surface, 0.96)
-                        border.width: 1
-                        border.color: Theme.outline_variant
-                        z: 20
-
-                        // Block click-through onto selection canvas
-                        MouseArea { anchors.fill: parent }
-
-                        RowLayout {
-                            id: hudRow
-                            anchors.centerIn: parent
-                            spacing: 6
-
-                            // 1. Snap (Region / Window) — primary default
-                            Rectangle {
-                                readonly property bool sel: root.captureMode === "smart" || root.captureMode === "region" || root.captureMode === "window"
-                                implicitWidth: snapRow.implicitWidth + 14
-                                height: 26
-                                radius: Config.cornerRadius
-                                color: sel ? Theme.primary : (hudSnapM.containsMouse ? Theme.surface_variant : "transparent")
-                                Row {
-                                    id: snapRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    Text { text: "󰄀"; font.family: Theme.fontFamily; font.pixelSize: 12; color: parent.parent.sel ? Theme.on_primary : Theme.foreground }
-                                    Text { text: "Snap"; font.family: Theme.fontFamily; font.pixelSize: 11; font.bold: parent.parent.sel; color: parent.parent.sel ? Theme.on_primary : Theme.foreground }
-                                }
-                                MouseArea {
-                                    id: hudSnapM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.captureMode = "smart"
-                                }
-                            }
-
-                            // 2. Fullscreen capture (shortcut shown in bottom hint island)
-                            Rectangle {
-                                implicitWidth: fullRow.implicitWidth + 14
-                                height: 26
-                                radius: Config.cornerRadius
-                                color: fullM.containsMouse ? Theme.surface_variant : "transparent"
-                                Row {
-                                    id: fullRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    Text { text: "󰍹"; font.family: Theme.fontFamily; font.pixelSize: 12; color: Theme.foreground }
-                                    Text { text: "Fullscreen"; font.family: Theme.fontFamily; font.pixelSize: 11; color: Theme.foreground }
-                                }
-                                MouseArea {
-                                    id: fullM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.commitSelection(0, 0, capWin.width, capWin.height, capWin.monInfo)
-                                }
-                            }
-
-                            // 3. Scrolling screenshot
-                            Rectangle {
-                                readonly property bool sel: root.captureMode === "scroll"
-                                implicitWidth: scrollRow.implicitWidth + 14
-                                height: 26
-                                radius: Config.cornerRadius
-                                color: sel ? Theme.primary : (scrollM.containsMouse ? Theme.surface_variant : "transparent")
-                                Row {
-                                    id: scrollRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    Text { text: "󰹑"; font.family: Theme.fontFamily; font.pixelSize: 12; color: parent.parent.sel ? Theme.on_primary : Theme.foreground }
-                                    Text { text: "Scroll"; font.family: Theme.fontFamily; font.pixelSize: 11; font.bold: parent.parent.sel; color: parent.parent.sel ? Theme.on_primary : Theme.foreground }
-                                }
-                                MouseArea {
-                                    id: scrollM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.captureMode = "scroll"
-                                }
-                            }
-
-                            Rectangle { width: 1; height: 18; color: Theme.outline_variant }
-
-                            // 4. Record Screen -> ditches screenshot UI and opens dedicated 760x520 Recording Studio modal
-                            Rectangle {
-                                implicitWidth: recRow.implicitWidth + 14
-                                height: 26
-                                radius: Config.cornerRadius
-                                color: recM.containsMouse ? Theme.alpha(Theme.error, 0.22) : "transparent"
-                                Row {
-                                    id: recRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    Text { text: "󰑋"; font.family: Theme.fontFamily; font.pixelSize: 12; color: Theme.error }
-                                    Text { text: "Record"; font.family: Theme.fontFamily; font.pixelSize: 11; font.bold: recM.containsMouse; color: Theme.foreground }
-                                }
-                                MouseArea {
-                                    id: recM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.openRecordModal()
-                                }
-                            }
-
-                            // 5. Color Picker (Eyedropper)
-                            Rectangle {
-                                id: colorModeBtn
-                                readonly property bool sel: root.captureMode === "color"
-                                readonly property color onSecColor: Theme.on_secondary !== undefined ? Theme.on_secondary : Theme.background
-                                implicitWidth: clrRow.implicitWidth + 14
-                                height: 26
-                                radius: Config.cornerRadius
-                                color: sel ? Theme.secondary : (clrM.containsMouse ? Theme.surface_variant : "transparent")
-                                Accessible.role: Accessible.Button
-                                Accessible.name: "Color Picker mode"
-                                Row {
-                                    id: clrRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    Text { text: "󰈊"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1; color: colorModeBtn.sel ? colorModeBtn.onSecColor : Theme.foreground }
-                                    Text { text: "Color"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: colorModeBtn.sel; color: colorModeBtn.sel ? colorModeBtn.onSecColor : Theme.foreground }
-                                }
-                                MouseArea {
-                                    id: clrM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.captureMode = "color"
-                                }
-                            }
-
-                            Rectangle { width: 1; height: 18; color: Theme.outline_variant }
-
-                            // Cancel button
-                            Rectangle {
-                                width: 26; height: 26; radius: Config.cornerRadius
-                                color: escM.containsMouse ? Theme.alpha(Theme.error, 0.22) : "transparent"
-                                Text { anchors.centerIn: parent; text: "󰅖"; font.family: Theme.fontFamily; font.pixelSize: 12; color: Theme.on_surface_variant }
-                                MouseArea {
-                                    id: escM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.overlayOpen = false
-                                }
-                            }
-                        }
-                    }
-
-                    // Bottom helper hint (active monitor)
-                    Rectangle {
-                        visible: capWin.isActiveMonitor
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 18
-                        width: hintTxt.implicitWidth + 24
-                        height: 26
-                        radius: Config.cornerRadius
-                        color: Theme.alpha(Theme.surface, 0.88)
-                        border.width: 1; border.color: Theme.outline_variant
-                        Text {
-                            id: hintTxt
-                            anchors.centerIn: parent
-                            text: root.captureMode === "color"
-                                ? "Color Picker · Click any pixel to sample #HEX / rgb() / oklch() · Tab Mode · Esc cancel"
-                                : (root.captureMode === "scroll"
-                                    ? "Scroll mode · Drag or click a scrollable area, scroll slowly downwards, then Finish · Tab Mode"
-                                    : (root.captureMode === "recordRegion"
-                                        ? "Drag region or click a window to set recording area · Esc cancel"
-                                        : "Drag for region · Click window · Tab Mode · Ctrl+A Fullscreen · R Record · Esc cancel"))
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 10
-                        }
-                    }
-                }
-            }
+        CaptureSelectorOverlay {
+            studio: root
         }
     }
 
@@ -1656,132 +1182,23 @@ Scope {
     }
 
     // =========================================================================
-    // UI 2: NON-BLOCKING FLOATING SCROLLING CAPTURE HUD
+    // UI 2: NON-BLOCKING FLOATING SCROLLING CAPTURE HUD (extracted to CaptureScrollHud.qml)
     // =========================================================================
     LazyLoader {
         id: scrollHudLoader
         active: root.scrollActive && root.scrollHudVisible
 
-        PanelWindow {
-            id: scrollHud
-            screen: root.targetScreen
-            anchors {
-                top: true
-                right: root.scrollHudRight
-                left: !root.scrollHudRight
-            }
-            margins.top: (Config.barPosition === "top" && !Config.autoHideBar ? (Theme.barHeight + Theme.barMargin) : 0) + 16
-            margins.right: 16
-            margins.left: 16
-            implicitWidth: 232
-            implicitHeight: scrollCol.implicitHeight + 22
-            color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "quickshell-capture-hud"
-            // None so user can freely scroll the underlying window!
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-            Rectangle {
-                anchors.fill: parent
-                radius: Config.cornerRadius
-                color: Theme.alpha(Theme.surface, 0.96)
-                border.width: 1
-                border.color: root.scrollWarnMsg.length > 0 ? Theme.warning : Theme.primary
-
-                ColumnLayout {
-                    id: scrollCol
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 11
-                    spacing: 8
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Rectangle {
-                            width: 8; height: 8; radius: Config.cornerRadius; color: Theme.primary
-                            SequentialAnimation on opacity {
-                                loops: Animation.Infinite
-                                NumberAnimation { to: 0.25; duration: 600 }
-                                NumberAnimation { to: 1.0; duration: 600 }
-                            }
-                        }
-                        Text {
-                            text: "SCROLL CAPTURE"
-                            color: Theme.foreground
-                            font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
-                            Layout.fillWidth: true
-                        }
-                        Text {
-                            text: root.scrollFrames + "f · " + root.scrollHeight + "px"
-                            color: Theme.primary
-                            font.family: Theme.fontFamily; font.pixelSize: 10; font.bold: true
-                        }
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: root.scrollWarnMsg.length > 0
-                            ? ("⚠ " + root.scrollWarnMsg)
-                            : "Scroll smoothly downward inside the target window…"
-                        color: root.scrollWarnMsg.length > 0 ? Theme.warning : Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 10
-                    }
-
-                    // Live stitched strip preview
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 160
-                        radius: Config.cornerRadius
-                        color: Theme.alpha(Theme.background, 0.7)
-                        border.width: 1; border.color: Theme.outline_variant
-                        clip: true
-
-                        Image {
-                            anchors.fill: parent
-                            anchors.margins: 4
-                            source: root.scrollPreviewSeq > 0 ? ("file://" + root.scrollPreviewPath + "?s=" + root.scrollPreviewSeq) : ""
-                            cache: false
-                            asynchronous: true
-                            sourceSize: Qt.size(480, 360)
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        Rectangle {
-                            Layout.fillWidth: true; height: 28; radius: Config.cornerRadius
-                            color: Theme.primary
-                            Text { anchors.centerIn: parent; text: "󰄬 Finish"; color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: 11; font.bold: true }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.finishScrollCapture() }
-                        }
-
-                        Rectangle {
-                            width: 52; height: 28; radius: Config.cornerRadius
-                            color: snapM.containsMouse ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.6)
-                            border.width: 1; border.color: Theme.outline_variant
-                            Text { anchors.centerIn: parent; text: "Snap"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: 10 }
-                            MouseArea { id: snapM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.sendScrollCmd("SNAP") }
-                        }
-
-                        Rectangle {
-                            width: 28; height: 28; radius: Config.cornerRadius
-                            color: cnlM.containsMouse ? Theme.alpha(Theme.error, 0.22) : Theme.alpha(Theme.surface_variant, 0.6)
-                            border.width: 1; border.color: Theme.outline_variant
-                            Text { anchors.centerIn: parent; text: "󰅖"; color: Theme.error; font.family: Theme.fontFamily; font.pixelSize: 11 }
-                            MouseArea { id: cnlM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.cancelScrollCapture() }
-                        }
-                    }
-                }
-            }
+        CaptureScrollHud {
+            targetScreen: root.targetScreen
+            hudRight: root.scrollHudRight
+            warnMsg: root.scrollWarnMsg
+            frames: root.scrollFrames
+            stitchHeight: root.scrollHeight
+            previewPath: root.scrollPreviewPath
+            previewSeq: root.scrollPreviewSeq
+            onFinishRequested: root.finishScrollCapture()
+            onSnapRequested: root.sendScrollCmd("SNAP")
+            onCancelRequested: root.cancelScrollCapture()
         }
     }
 
@@ -1826,209 +1243,52 @@ Scope {
         id: toastLoader
         active: root.toastVisible
 
-        PanelWindow {
-            id: toastWin
-            screen: root.targetScreen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
-            anchors { bottom: true; right: true }
-            margins.bottom: 18 + (Config.barPosition === "bottom" && !Config.autoHideBar ? (Theme.barHeight + Theme.barMargin) : 0)
-            margins.right: 18
-            implicitWidth: 320
-            implicitHeight: toastCol.implicitHeight + 20
-            color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "quickshell-capture-toast"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-            HoverHandler {
-                onHoveredChanged: {
-                    root.toastHovered = hovered;
-                    if (!hovered && root.toastVisible) toastAutoHide.restart();
+        CapturePostToast {
+            targetScreen: root.targetScreen
+            toastKind: root.toastKind
+            toastPath: root.toastPath
+            toastSubtitle: root.toastSubtitle
+            toastSeq: root.toastSeq
+            gifConverting: root.gifConverting
+            deleteConfirmArmed: root._deleteConfirmArmed
+            onHoverChanged: (hov) => {
+                root.toastHovered = hov;
+                if (!hov && root.toastVisible) toastAutoHide.restart();
+            }
+            onDismissed: root.toastVisible = false
+            onPreviewClicked: {
+                if (root.toastKind === "image" || root.toastKind === "scroll") {
+                    root.openEditor(root.toastPath);
+                } else {
+                    Quickshell.execDetached(["xdg-open", root.toastPath]);
                 }
             }
-
-            Rectangle {
-                id: toastCard
-                width: parent.width
-                height: parent.height
-                property bool entered: false
-                y: entered ? 0 : 14
-                opacity: entered ? 1.0 : 0.0
-                Behavior on y { NumberAnimation { duration: 185; easing.type: Easing.OutCubic } }
-                Behavior on opacity { NumberAnimation { duration: 165; easing.type: Easing.OutCubic } }
-                Component.onCompleted: Qt.callLater(() => toastCard.entered = true)
-                radius: Config.cornerRadius
-                color: Theme.alpha(Theme.surface, 0.96)
-                border.width: 1
-                border.color: Theme.outline_variant
-
-                ColumnLayout {
-                    id: toastCol
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                    anchors.margins: 10
-                    spacing: 8
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Text {
-                            text: (root.toastKind === "video") ? "󰑋 Recording"
-                                : (root.toastKind === "gif" ? "󰵸 GIF Exported"
-                                : (root.toastKind === "scroll" ? "󰹑 Scrolling Capture" : "󰄀 Screenshot Saved"))
-                            color: Theme.foreground
-                            font.family: Theme.fontFamily; font.pixelSize: 11; font.bold: true
-                            Layout.fillWidth: true
-                        }
-                        Text {
-                            visible: root.toastSubtitle.length > 0
-                            text: root.toastSubtitle
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily; font.pixelSize: 10
-                        }
-                        Rectangle {
-                            width: 20; height: 20; radius: Config.cornerRadius
-                            color: tcM.containsMouse ? Theme.surface_variant : "transparent"
-                            Text { anchors.centerIn: parent; text: "󰅖"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: 11 }
-                            MouseArea { id: tcM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.toastVisible = false }
-                        }
-                    }
-
-                    // Preview image (for PNG / Scroll)
-                    Rectangle {
-                        visible: root.toastKind !== "video"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 132
-                        radius: Config.cornerRadius
-                        color: Theme.alpha(Theme.background, 0.7)
-                        border.width: 1; border.color: Theme.outline_variant
-                        clip: true
-
-                        Image {
-                            anchors.fill: parent
-                            anchors.margins: 4
-                            source: (root.toastKind !== "video" && root.toastPath) ? ("file://" + root.toastPath + "?s=" + root.toastSeq) : ""
-                            cache: false
-                            asynchronous: true
-                            sourceSize: Qt.size(480, 360)
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (root.toastKind === "image" || root.toastKind === "scroll") {
-                                    root.openEditor(root.toastPath);
-                                } else {
-                                    Quickshell.execDetached(["xdg-open", root.toastPath]);
-                                }
-                            }
-                        }
-                    }
-
-                    // Action row
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 5
-
-                        Repeater {
-                            model: (root.toastKind === "image" || root.toastKind === "scroll")
-                                ? [
-                                    { id: "edit",   glyph: "󰏫", label: "Edit" },
-                                    { id: "pin",    glyph: "󰐃", label: "Pin" },
-                                    { id: "ocr",    glyph: "󰊄", label: "OCR" },
-                                    { id: "copy",   glyph: "󰆏", label: "Copy" },
-                                    { id: "folder", glyph: "󰉋", label: "" },
-                                    { id: "delete", glyph: "󰆴", label: "" }
-                                  ]
-                                : (root.toastKind === "gif"
-                                ? [
-                                    { id: "open",   glyph: "󰐊", label: "View" },
-                                    { id: "copy",   glyph: "󰆏", label: "Copy" },
-                                    { id: "folder", glyph: "󰉋", label: "Folder" },
-                                    { id: "delete", glyph: "󰆴", label: "" }
-                                  ]
-                                : [
-                                    { id: "open",   glyph: "󰐊", label: "Play" },
-                                    { id: "gif",    glyph: "󰵸", label: root.gifConverting ? "GIF…" : "GIF" },
-                                    { id: "folder", glyph: "󰉋", label: "Folder" },
-                                    { id: "delete", glyph: "󰆴", label: "" }
-                                  ])
-                            delegate: Rectangle {
-                                id: actBtn
-                                required property var modelData
-                                readonly property bool isDelete: modelData.id === "delete"
-                                readonly property bool deleteArmed: isDelete && root._deleteConfirmArmed
-                                Layout.fillWidth: modelData.label.length > 0
-                                Layout.preferredWidth: modelData.label.length > 0 ? -1 : (deleteArmed ? 62 : 28)
-                                height: 26
-                                radius: Config.cornerRadius
-                                color: deleteArmed
-                                    ? Theme.error
-                                    : (actM.containsMouse
-                                        ? (isDelete ? Theme.alpha(Theme.error, 0.25) : Theme.primary)
-                                        : Theme.alpha(Theme.surface_variant, 0.72))
-                                border.width: 1
-                                border.color: deleteArmed ? Theme.error : Theme.outline_variant
-                                Accessible.role: Accessible.Button
-                                Accessible.name: deleteArmed ? "Confirm permanent delete" : (modelData.label.length > 0 ? modelData.label : modelData.id)
-
-                                Row {
-                                    anchors.centerIn: parent
-                                    spacing: 4
-                                    Text {
-                                        text: actBtn.modelData.glyph
-                                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
-                                        color: actBtn.deleteArmed
-                                            ? Theme.on_error
-                                            : (actM.containsMouse && !actBtn.isDelete
-                                                ? Theme.on_primary
-                                                : (actBtn.isDelete ? Theme.error : Theme.foreground))
-                                    }
-                                    Text {
-                                        visible: actBtn.modelData.label.length > 0 || actBtn.deleteArmed
-                                        text: actBtn.deleteArmed ? "Sure?" : actBtn.modelData.label
-                                        font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true
-                                        color: actBtn.deleteArmed
-                                            ? Theme.on_error
-                                            : (actM.containsMouse && !actBtn.isDelete ? Theme.on_primary : Theme.foreground)
-                                    }
-                                }
-                                MouseArea {
-                                    id: actM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        const a = actBtn.modelData.id;
-                                        if (a === "edit") root.openEditor(root.toastPath);
-                                        else if (a === "pin") root.pinImage(root.toastPath);
-                                        else if (a === "ocr") root.runOcr(root.toastPath);
-                                        else if (a === "copy") root.copyImageToClipboard(root.toastPath);
-                                        else if (a === "open") { root.toastVisible = false; Quickshell.execDetached(["xdg-open", root.toastPath]); }
-                                        else if (a === "gif") { root.convertVideoToGif(root.toastPath); }
-                                        else if (a === "folder") {
-                                            root.toastVisible = false;
-                                            const dir = root.toastPath.replace(/\/[^\/]+$/, "");
-                                            Quickshell.execDetached(["xdg-open", dir]);
-                                        } else if (a === "delete") {
-                                            if (root._hasGioTrash) {
-                                                Quickshell.execDetached(["gio", "trash", root.toastPath]);
-                                                root.toastVisible = false;
-                                                Notify.status("Moved capture to Trash");
-                                            } else if (!root._deleteConfirmArmed) {
-                                                root._deleteConfirmArmed = true;
-                                                deleteConfirmResetTimer.restart();
-                                                toastAutoHide.restart();
-                                            } else {
-                                                root._deleteConfirmArmed = false;
-                                                deleteConfirmResetTimer.stop();
-                                                Quickshell.execDetached(["rm", "-f", root.toastPath]);
-                                                root.toastVisible = false;
-                                                Notify.status("Deleted capture");
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+            onActionRequested: (a) => {
+                if (a === "edit") root.openEditor(root.toastPath);
+                else if (a === "pin") root.pinImage(root.toastPath);
+                else if (a === "ocr") root.runOcr(root.toastPath);
+                else if (a === "copy") root.copyImageToClipboard(root.toastPath);
+                else if (a === "open") { root.toastVisible = false; Quickshell.execDetached(["xdg-open", root.toastPath]); }
+                else if (a === "gif") { root.convertVideoToGif(root.toastPath); }
+                else if (a === "folder") {
+                    root.toastVisible = false;
+                    const dir = root.toastPath.replace(/\/[^\/]+$/, "");
+                    Quickshell.execDetached(["xdg-open", dir]);
+                } else if (a === "delete") {
+                    if (root._hasGioTrash) {
+                        Quickshell.execDetached(["gio", "trash", root.toastPath]);
+                        root.toastVisible = false;
+                        Notify.status("Moved capture to Trash");
+                    } else if (!root._deleteConfirmArmed) {
+                        root._deleteConfirmArmed = true;
+                        deleteConfirmResetTimer.restart();
+                        toastAutoHide.restart();
+                    } else {
+                        root._deleteConfirmArmed = false;
+                        deleteConfirmResetTimer.stop();
+                        Quickshell.execDetached(["rm", "-f", root.toastPath]);
+                        root.toastVisible = false;
+                        Notify.status("Deleted capture");
                     }
                 }
             }

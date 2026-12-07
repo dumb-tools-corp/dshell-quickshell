@@ -62,14 +62,7 @@ Scope {
     // Safe PAM status check (never submits credentials to PAM or triggers pam_faillock)
     property string lastPamProbeResult: ""
 
-    readonly property var activePlayer: {
-        if (!Mpris.players || !Mpris.players.values || Mpris.players.values.length === 0) return null;
-        for (let i = 0; i < Mpris.players.values.length; i++) {
-            const p = Mpris.players.values[i];
-            if (p && p.isPlaying) return p;
-        }
-        return Mpris.players.values[0];
-    }
+    readonly property var activePlayer: Media.activePlayer
     readonly property bool hasMedia: !!activePlayer && !!activePlayer.trackTitle && activePlayer.trackTitle.length > 0
 
     readonly property string netIcon: WifiState.networkIcon
@@ -225,7 +218,7 @@ Scope {
     }
 
     function refreshLockLeds() {
-        if (!capsProc.running) capsProc.running = true;
+        ShellState.refreshKeyboardLeds();
     }
 
     Process {
@@ -262,22 +255,6 @@ Scope {
         }
     }
 
-    Process {
-        id: capsProc
-        command: ["sh", "-c", "caps=$(cat /sys/class/leds/*::capslock/brightness 2>/dev/null | grep -q '^1$' && echo 1 || echo 0); num=$(cat /sys/class/leds/*::numlock/brightness 2>/dev/null | grep -q '^1$' && echo 1 || echo 0); echo \"$caps $num\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const parts = String(text || "").trim().split(/\s+/);
-                const caps = (parts[0] === "1");
-                const num = (parts[1] === "1");
-                root.capsLockOn = caps;
-                root.numLockOn = num;
-                ShellState.capsLockOn = caps;
-                ShellState.numLockOn = num;
-            }
-        }
-    }
-
     Connections {
         target: ShellState
         function onCapsLockOnChanged() {
@@ -290,7 +267,7 @@ Scope {
 
     Timer {
         id: clockTimer
-        interval: 1000
+        interval: Math.max(1000, (60 - root.now.getSeconds()) * 1000 - root.now.getMilliseconds() + 50)
         repeat: true
         running: sessionLock.locked
         onTriggered: root.now = new Date()
@@ -474,7 +451,7 @@ Scope {
                     scale: root.signInOpen ? 1.06 : 1.0
                     source: wpImage
                     visible: wpImage.status === Image.Ready
-                    blurEnabled: true
+                    blurEnabled: blur > 0.001
                     blurMax: 52
                     blur: root.signInOpen ? 0.72 : 0.0
                     brightness: root.signInOpen ? -0.18 : -0.04
@@ -625,7 +602,7 @@ Scope {
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "󰃭"
-                                        font.family: Theme.fontFamily; font.pixelSize: 13
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize
                                         color: Theme.primary
                                     }
                                     Text {
@@ -633,7 +610,7 @@ Scope {
                                         width: Math.min(390, implicitWidth)
                                         text: root.nextEventText
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Medium
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12); font.weight: Font.Medium
                                         color: Qt.rgba(1, 1, 1, 0.94)
                                     }
                                 }
@@ -655,13 +632,13 @@ Scope {
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "󰂚"
-                                        font.family: Theme.fontFamily; font.pixelSize: 13
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize
                                         color: Theme.secondary
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: root.unreadNotifications + " unread"
-                                        font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Medium
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12); font.weight: Font.Medium
                                         color: Qt.rgba(1, 1, 1, 0.94)
                                     }
                                 }
@@ -676,7 +653,7 @@ Scope {
                         anchors.bottomMargin: 32
                         text: "Click or press any key to unlock"
                         font.family: Theme.fontFamily
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.sf(12)
                         color: Qt.rgba(1, 1, 1, 0.72)
                         style: Text.Raised
                         styleColor: Qt.rgba(0, 0, 0, 0.45)

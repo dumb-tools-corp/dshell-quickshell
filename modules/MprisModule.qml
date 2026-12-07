@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Mpris
 import ".."
+import "../services"
 
 Rectangle {
     id: root
@@ -18,14 +19,7 @@ Rectangle {
     property color scrimBorder: "transparent"
 
     // Only show when a player is actively playing media with a track title
-    readonly property var activePlayer: {
-        if (!Mpris.players || !Mpris.players.values || Mpris.players.values.length === 0) return null;
-        for (let i = 0; i < Mpris.players.values.length; i++) {
-            let p = Mpris.players.values[i];
-            if (p && p.isPlaying && p.trackTitle && p.trackTitle.length > 0) return p;
-        }
-        return null;
-    }
+    readonly property var activePlayer: (Media.isPlaying && Media.title.length > 0) ? Media.activePlayer : null
 
     readonly property bool hasMedia: activePlayer !== null
     readonly property bool isHovered: hoverHandler.hovered && (!parentBar || parentBar.pointerInsideBar)
@@ -34,6 +28,8 @@ Rectangle {
     width: visible ? (contentRow.implicitWidth + 14) : 0
     color: isHovered ? root.hoverColor : "transparent"
     radius: Theme.moduleRadius
+    Accessible.role: Accessible.Button
+    Accessible.name: Media.title.length > 0 ? ("Now playing: " + Media.title) : "Media player"
 
     Rectangle {
         visible: root.useScrim && !root.isHovered

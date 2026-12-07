@@ -161,75 +161,7 @@ Singleton {
         return lines.join("\n");
     }
 
-    // Helper script invoked with `python3 -c` that reads ALL credentials strictly from
-    // Process.environment (0400 /proc/<pid>/environ), creates the NM profile over system D-Bus
-    // (zero secrets in argv or on disk), activates it by UUID, and cleans up the profile on failure.
-    readonly property string _nmConnectPy: [
-        "import os, subprocess, sys, uuid, dbus",
-        "ssid = os.environ.get('NM_SSID', '').strip()",
-        "pw = os.environ.get('NM_PASS', '')",
-        "sec = os.environ.get('NM_SEC', 'wpa-psk').strip().lower()",
-        "ident = os.environ.get('NM_IDENT', '').strip()",
-        "anon = os.environ.get('NM_ANON_IDENT', '').strip()",
-        "eap = os.environ.get('NM_EAP', 'peap').strip().lower()",
-        "if eap not in ('peap', 'ttls', 'pwd'): eap = 'peap'",
-        "hidden = os.environ.get('NM_HIDDEN', '0') == '1'",
-        "ifname = os.environ.get('NM_IFNAME', '').strip()",
-        "if not ssid:",
-        "    print('Missing SSID', file=sys.stderr); sys.exit(1)",
-        "if not ifname:",
-        "    out = subprocess.check_output(['nmcli', '-t', '-f', 'DEVICE,TYPE', 'dev'], text=True, timeout=5)",
-        "    for ln in out.splitlines():",
-        "        parts = ln.split(':')",
-        "        if len(parts) >= 2 and parts[1] == 'wifi' and parts[0] != 'ap0':",
-        "            ifname = parts[0]; break",
-        "if not ifname:",
-        "    print('No Wi-Fi interface found', file=sys.stderr); sys.exit(1)",
-        "bus = dbus.SystemBus()",
-        "s_obj = bus.get_object('org.freedesktop.NetworkManager', '/org/freedesktop/NetworkManager/Settings')",
-        "s_iface = dbus.Interface(s_obj, 'org.freedesktop.NetworkManager.Settings')",
-        "con_uuid = str(uuid.uuid4())",
-        "wifi_cfg = {'ssid': dbus.ByteArray(ssid.encode('utf-8')), 'mode': dbus.String('infrastructure')}",
-        "if hidden: wifi_cfg['hidden'] = dbus.Boolean(True)",
-        "profile = {",
-        "    'connection': {'id': dbus.String(ssid), 'uuid': dbus.String(con_uuid), 'type': dbus.String('802-11-wireless'), 'interface-name': dbus.String(ifname)},",
-        "    '802-11-wireless': wifi_cfg,",
-        "    'ipv4': {'method': dbus.String('auto')},",
-        "    'ipv6': {'method': dbus.String('auto')},",
-        "}",
-        "if sec == 'wpa-psk':",
-        "    profile['802-11-wireless-security'] = {'key-mgmt': dbus.String('wpa-psk'), 'psk': dbus.String(pw)}",
-        "elif sec == 'wpa-eap':",
-        "    profile['802-11-wireless-security'] = {'key-mgmt': dbus.String('wpa-eap')}",
-        "    eap_cfg = {'eap': dbus.Array([dbus.String(eap)], signature='s'), 'identity': dbus.String(ident), 'password': dbus.String(pw)}",
-        "    if eap == 'peap': eap_cfg['phase2-auth'] = dbus.String('mschapv2')",
-        "    elif eap == 'ttls': eap_cfg['phase2-auth'] = dbus.String('pap')",
-        "    if anon and eap != 'pwd': eap_cfg['anonymous-identity'] = dbus.String(anon)",
-        "    profile['802-1x'] = eap_cfg",
-        "conn_path = None",
-        "try:",
-        "    conn_path = s_iface.AddConnection(profile)",
-        "except Exception as exc:",
-        "    print(f'Failed to create profile: {exc}', file=sys.stderr); sys.exit(1)",
-        "def cleanup():",
-        "    try:",
-        "        c_obj = bus.get_object('org.freedesktop.NetworkManager', conn_path)",
-        "        dbus.Interface(c_obj, 'org.freedesktop.NetworkManager.Settings.Connection').Delete()",
-        "    except Exception:",
-        "        subprocess.run(['nmcli', 'connection', 'delete', 'uuid', con_uuid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)",
-        "try:",
-        "    res = subprocess.run(['nmcli', 'connection', 'up', 'uuid', con_uuid], capture_output=True, text=True, timeout=35)",
-        "    if res.returncode != 0:",
-        "        cleanup()",
-        "        msg = (res.stderr or res.stdout or 'Connection failed').strip().splitlines()[0]",
-        "        print(msg, file=sys.stderr); sys.exit(1)",
-        "except subprocess.TimeoutExpired:",
-        "    cleanup()",
-        "    print('Connection timed out', file=sys.stderr); sys.exit(1)",
-        "except Exception as exc:",
-        "    cleanup()",
-        "    print(str(exc), file=sys.stderr); sys.exit(1)",
-    ].join("\n")
+    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dshell-ctl"
 
     function signalGlyph(strength) {
         const s = Number(strength || 0);
@@ -367,7 +299,7 @@ Singleton {
             NM_IFNAME: ifname,
             NM_HIDDEN: "0"
         });
-        actionProc.command = ["python3", "-c", root._nmConnectPy];
+        actionProc.command = [root.helperBin, "nm-connect"];
         actionProc.running = true;
         return true;
     }
@@ -403,7 +335,7 @@ Singleton {
             NM_IFNAME: ifname,
             NM_HIDDEN: "1"
         });
-        actionProc.command = ["python3", "-c", root._nmConnectPy];
+        actionProc.command = [root.helperBin, "nm-connect"];
         actionProc.running = true;
         return true;
     }
@@ -430,7 +362,7 @@ Singleton {
             NM_IFNAME: ifname,
             NM_HIDDEN: "0"
         });
-        actionProc.command = ["python3", "-c", root._nmConnectPy];
+        actionProc.command = [root.helperBin, "nm-connect"];
         actionProc.running = true;
         return true;
     }
@@ -865,9 +797,11 @@ Singleton {
         }
     }
 
+    property int _nmMonitorRetries: 0
+
     Timer {
         id: nmMonitorRestartTimer
-        interval: 3000
+        interval: Math.min(60000, 3000 * Math.pow(2, Math.min(4, root._nmMonitorRetries)))
         repeat: false
         onTriggered: {
             if (!nmMonitor.running) {
@@ -878,17 +812,23 @@ Singleton {
     }
 
     // Event-driven NetworkManager watcher: updates wired/VPN/hotspot/connectivity state immediately,
-    // with automatic 3s backoff restart if NetworkManager reloads or nmcli monitor exits.
+    // with exponential backoff and retry cap if NetworkManager is absent.
     Process {
         id: nmMonitor
         running: true
         command: [Quickshell.env("HOME") + "/.local/bin/dshell-ctl", "nm-monitor"]
         stdout: SplitParser {
             onRead: (line) => {
+                root._nmMonitorRetries = 0;
                 if (root.isRelevantNmEvent(line)) refreshDebounce.restart();
             }
         }
-        onExited: nmMonitorRestartTimer.restart()
+        onExited: {
+            if (root._nmMonitorRetries < 8) {
+                root._nmMonitorRetries++;
+                nmMonitorRestartTimer.restart();
+            }
+        }
     }
 
     Component.onCompleted: root.refreshDetails()

@@ -130,19 +130,19 @@ PanelWindow {
 
                 Text {
                     text: "󰆏"
-                    font.family: Theme.fontFamily; font.pixelSize: 11; color: Theme.foreground
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground
                     padding: 3
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pinWin.copyRequested(pinWin.modelData.path) }
                 }
                 Text {
                     text: "󰏫"
-                    font.family: Theme.fontFamily; font.pixelSize: 11; color: Theme.foreground
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground
                     padding: 3
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pinWin.editRequested(pinWin.modelData.path) }
                 }
                 Text {
                     text: pinWin.pinOpacity < 0.9 ? "󰛐" : "󰛑"
-                    font.family: Theme.fontFamily; font.pixelSize: 11; color: Theme.foreground
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground
                     padding: 3
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -151,7 +151,7 @@ PanelWindow {
                 }
                 Text {
                     text: "󰅖"
-                    font.family: Theme.fontFamily; font.pixelSize: 11; color: Theme.error
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.error
                     padding: 3
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pinWin.closeRequested(pinWin.modelData.id) }
                 }

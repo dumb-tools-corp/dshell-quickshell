@@ -42,57 +42,23 @@ PopupBase {
     function fmtDay(d) { return dayNames[d.getDay()] + " " + d.getDate() + " " + monthNames[d.getMonth()].substring(0, 3); }
 
     readonly property string dsearchBin: "dsearch"
-    readonly property string dsearchApiBase: "http://127.0.0.1:17891"
-    readonly property string tokenPath: Quickshell.env("HOME") + "/.local/state/dsearch/dsearch-api-token"
-    property string apiToken: ""
-    property bool _tokenReady: false
     property bool _pendingFetch: false
     property var _eventsXhr: null
 
-    FileView {
-        id: tokenView
-        path: root.tokenPath
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            root.apiToken = String(text() || "").trim();
-            root._tokenReady = true;
-            if (root._pendingFetch) {
-                root._pendingFetch = false;
-                root.fetchEvents(root.viewYear, root.viewMonth);
-            }
-        }
-        onLoadFailed: {
-            root.apiToken = "";
-            root._tokenReady = true;
-            if (root._pendingFetch) {
+    Connections {
+        target: CalendarService
+        function onTokenReadyChanged() {
+            if (CalendarService.tokenReady && root._pendingFetch) {
                 root._pendingFetch = false;
                 root.fetchEvents(root.viewYear, root.viewMonth);
             }
         }
     }
 
-    Timer {
-        id: tokenFallbackTimer
-        interval: 250
-        repeat: false
-        onTriggered: {
-            if (!root._tokenReady) {
-                root._tokenReady = true;
-                if (root._pendingFetch) {
-                    root._pendingFetch = false;
-                    root.fetchEvents(root.viewYear, root.viewMonth);
-                }
-            }
-        }
-    }
-
-    // ---- events (shared with Launcher via dsearch /api/calendar, CLI fallback)
+    // ---- events (shared token & HTTP client via CalendarService, CLI fallback)
     function fetchEvents(year, month) {
-        if (!root._tokenReady) {
+        if (!CalendarService.tokenReady) {
             root._pendingFetch = true;
-            if (!tokenFallbackTimer.running) tokenFallbackTimer.start();
             return;
         }
         const from = new Date(year, month - 1, 1);
@@ -106,30 +72,22 @@ PopupBase {
             try { _eventsXhr.abort(); } catch (e) {}
             _eventsXhr = null;
         }
-        if (apiToken.length > 0) {
-            const xhr = new XMLHttpRequest();
-            xhr.open("GET", dsearchApiBase + "/api/calendar?from=" + encodeURIComponent(fromIso) + "&days=" + encodeURIComponent(String(days)));
-            xhr.timeout = 5000;
-            xhr.setRequestHeader("Authorization", "Bearer " + apiToken);
-            _eventsXhr = xhr;
-            xhr.onreadystatechange = function () {
-                if (xhr !== root._eventsXhr || xhr.readyState !== XMLHttpRequest.DONE) return;
-                root._eventsXhr = null;
-                if (xhr.status >= 200 && xhr.status < 300) {
-                    root.parseEvents(xhr.responseText);
-                } else {
-                    root._fetchEventsCli(fromIso, days);
-                }
-            };
-            xhr.send();
-        } else {
-            _fetchEventsCli(fromIso, days);
-        }
+        let handle = null;
+        handle = CalendarService.requestCalendarJson(fromIso, days, function (body) {
+            if (handle && handle !== root._eventsXhr) return;
+            root._eventsXhr = null;
+            root.parseEvents(body);
+        }, function () {
+            if (handle && handle !== root._eventsXhr) return;
+            root._eventsXhr = null;
+            root._fetchEventsCli(fromIso, days);
+        });
+        root._eventsXhr = handle;
     }
 
     function _fetchEventsCli(fromIso, days) {
         eventsProc.running = false;
-        eventsProc.command = [dsearchBin, "calendar", "list", "--from", fromIso, "--days", String(days)];
+        eventsProc.command = [dsearchBin, "calendar", "list", "--json", "--from", fromIso, "--days", String(days)];
         eventsProc.running = true;
     }
 
@@ -215,7 +173,12 @@ PopupBase {
     }
 
     onOpenChanged: {
-        if (open) refreshCalendar();
+        if (open) {
+            refreshCalendar();
+        } else if (_eventsXhr) {
+            try { _eventsXhr.abort(); } catch (e) {}
+            _eventsXhr = null;
+        }
     }
 
     function shiftMonth(delta) {
@@ -276,7 +239,7 @@ PopupBase {
                         anchors.centerIn: parent
                         text: "Today"
                         font.family: Theme.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.sf(10)
                         font.bold: true
                         color: Theme.primary
                     }
@@ -330,7 +293,7 @@ PopupBase {
                             anchors.centerIn: parent
                             text: parent.modelData
                             font.family: Theme.fontFamily
-                            font.pixelSize: 10
+                            font.pixelSize: Theme.sf(10)
                             font.bold: true
                             color: Theme.on_surface_variant
                         }
@@ -388,7 +351,7 @@ PopupBase {
                             anchors.verticalCenterOffset: cell.hasEvents ? -2 : 0
                             text: cell.displayDay
                             font.family: Theme.fontFamily
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.fontSizeSmall
                             font.bold: cell.isToday || cell.isSelected
                             color: cell.isToday ? Theme.on_primary
                                  : (cell.isCurrentMonth ? Theme.foreground : Theme.alpha(Theme.foreground, 0.3))
@@ -448,7 +411,7 @@ PopupBase {
                           ? root.fmtDay(new Date(root.viewYear, root.viewMonth, root.selectedDay)).toUpperCase()
                           : "UPCOMING"
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: Theme.sf(10)
                     font.bold: true
                     color: Theme.on_surface_variant
                 }
@@ -457,7 +420,7 @@ PopupBase {
                     visible: root.selectedDay < 0
                     text: "next 14 days"
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: Theme.sf(10)
                     color: Theme.outline
                 }
             }
@@ -523,7 +486,7 @@ PopupBase {
                                 }
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.sf(10)
                                 color: Theme.on_surface_variant
                             }
                         }
@@ -568,7 +531,7 @@ PopupBase {
                             clip: true
                             selectByMouse: true
                             font.family: Theme.fontFamily
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.sf(12)
                             color: Theme.foreground
                             selectionColor: Theme.primary
                             selectedTextColor: Theme.on_primary
@@ -582,7 +545,7 @@ PopupBase {
                             visible: titleField.text.length === 0
                             text: "New event title"
                             font.family: Theme.fontFamily
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.sf(12)
                             color: Theme.outline
                         }
                     }
@@ -606,7 +569,7 @@ PopupBase {
                             maximumLength: 5
                             selectByMouse: true
                             font.family: Theme.fontFamily
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.sf(12)
                             color: Theme.foreground
                             selectionColor: Theme.primary
                             selectedTextColor: Theme.on_primary
@@ -629,7 +592,7 @@ PopupBase {
                           : "Opens your default calendar with the event filled in. Double-click a date to open it there."
                     wrapMode: Text.WordWrap
                     font.family: Theme.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: Theme.sf(9)
                     color: root.statusText.length > 0 ? Theme.error : Theme.outline
                 }
             }
