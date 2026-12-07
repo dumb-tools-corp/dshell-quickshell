@@ -95,7 +95,7 @@ Item {
             text: "Grant 'Media Playback Info' to display now-playing track info and controls."
             color: root.th.on_surface_variant
             font.family: root.th.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
         }
         Item { Layout.fillHeight: true }
         Rectangle {
@@ -109,7 +109,7 @@ Item {
                 text: "Manage Permissions"
                 color: root.th.on_warning
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 font.bold: true
             }
             MouseArea {
@@ -140,7 +140,7 @@ Item {
                     text: "󰝛"
                     color: root.th.outline
                     font.family: root.th.fontFamily
-                    font.pixelSize: 26
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(26) : 26)
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -207,7 +207,7 @@ Item {
                     elide: Text.ElideRight
                     color: root.th.primary
                     font.family: root.th.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                     font.bold: true
                     font.letterSpacing: 0.6
                 }
@@ -240,7 +240,7 @@ Item {
                     elide: Text.ElideRight
                     color: root.th.outline
                     font.family: root.th.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 }
 
                 Item { Layout.fillHeight: true }
@@ -255,7 +255,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: "󰒮"
-                            font.family: root.th.fontFamily; font.pixelSize: 14
+                            font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                             color: root.canGoPrevious ? root.th.foreground : root.th.outline
                         }
                         MouseArea {
@@ -271,7 +271,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: root.isPlaying ? "󰏤" : "󰐊"
-                            font.family: root.th.fontFamily; font.pixelSize: 14
+                            font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                             color: cPlayMouse.containsMouse ? root.th.on_primary : root.th.foreground
                         }
                         MouseArea {
@@ -286,7 +286,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: "󰒭"
-                            font.family: root.th.fontFamily; font.pixelSize: 14
+                            font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                             color: root.canGoNext ? root.th.foreground : root.th.outline
                         }
                         MouseArea {
@@ -332,14 +332,14 @@ Item {
                         text: root.formatTime(root.displayPosition)
                         color: root.th.outline
                         font.family: root.th.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     }
                     Item { Layout.fillWidth: true }
                     Text {
                         text: root.formatTime(root.trackLength)
                         color: root.th.outline
                         font.family: root.th.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     }
                 }
             }
@@ -354,7 +354,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         text: "󰒮"
-                        font.family: root.th.fontFamily; font.pixelSize: 19
+                        font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(19) : 19)
                         color: root.canGoPrevious ? root.th.foreground : root.th.outline
                     }
                     MouseArea {
@@ -370,7 +370,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         text: root.isPlaying ? "󰏤" : "󰐊"
-                        font.family: root.th.fontFamily; font.pixelSize: 20
+                        font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(20) : 20)
                         color: ePlayMouse.containsMouse ? root.th.on_primary : root.th.foreground
                     }
                     MouseArea {
@@ -385,7 +385,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         text: "󰒭"
-                        font.family: root.th.fontFamily; font.pixelSize: 19
+                        font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(19) : 19)
                         color: root.canGoNext ? root.th.foreground : root.th.outline
                     }
                     MouseArea {

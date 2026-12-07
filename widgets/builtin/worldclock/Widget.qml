@@ -128,7 +128,7 @@ Item {
                         text: zCard.info.isDay ? "󰖙" : "󰖔"
                         color: zCard.info.isDay ? root.pal.warning : root.pal.primary
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 13
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(13) : 13)
                     }
                     Text {
                         Layout.fillWidth: true
@@ -142,7 +142,7 @@ Item {
                         text: zCard.info.off
                         color: root.pal.outline
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 9
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                     }
                     Text {
                         text: zCard.info.hm

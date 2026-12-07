@@ -114,7 +114,7 @@ Item {
                     text: root.todayMins + "m / " + root.dailyGoal + "m"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 15
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(15) : 15)
                     font.bold: true
                 }
                 Text {
@@ -123,7 +123,7 @@ Item {
                         : "Today's deep work"
                     color: root.running ? root.pal.primary : root.pal.on_surface_variant
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                 }
             }
             Item { Layout.fillWidth: true }
@@ -139,7 +139,7 @@ Item {
                     text: root.running ? "Pause" : "Focus"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     font.bold: true
                 }
                 MouseArea {
@@ -190,7 +190,7 @@ Item {
                         text: Qt.formatDate(new Date(root.currentDate.getTime() + barCol.modelData * 86400000), "ddd").slice(0, 2)
                         color: barCol.modelData === 0 ? root.pal.primary : root.pal.outline
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 9
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                         font.bold: barCol.modelData === 0
                     }
                 }

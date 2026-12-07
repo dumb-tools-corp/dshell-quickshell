@@ -112,7 +112,7 @@ Item {
                         elide: Text.ElideRight
                         color: root.pal.foreground
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 11
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                         font.bold: true
                     }
 
@@ -145,7 +145,7 @@ Item {
                         text: String(root.counts[tRow.index] || 0)
                         color: root.pal.primary
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 14
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                         font.bold: true
                     }
 

@@ -106,14 +106,14 @@ Item {
                 text: "Click slot: Focus / Break"
                 color: root.pal.on_surface_variant
                 font.family: root.pal.fontFamily
-                font.pixelSize: 9
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
             }
             Item { Layout.fillWidth: true }
             Text {
                 text: Qt.formatTime(root.now, "HH:mm")
                 color: root.pal.primary
                 font.family: root.pal.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 font.bold: true
             }
         }
@@ -164,7 +164,7 @@ Item {
                         text: String(hRow.modelData).padStart(2, "0") + ":00"
                         color: hRow.isNow ? root.pal.primary : root.pal.on_surface_variant
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                         font.bold: hRow.isNow
                     }
                     Rectangle {
@@ -177,7 +177,7 @@ Item {
                         text: hRow.st === 1 ? "Deep Work" : (hRow.st === 2 ? "Meeting / Break" : "Open")
                         color: hRow.st === 1 ? root.pal.foreground : (hRow.st === 2 ? root.pal.secondary : root.pal.outline)
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                         font.bold: hRow.st === 1
                     }
                     Rectangle {

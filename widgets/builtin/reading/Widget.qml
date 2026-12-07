@@ -93,7 +93,7 @@ Item {
                 text: "p. " + root.currentPage + " / " + root.totalPages
                 color: root.pal.primary
                 font.family: root.pal.fontFamily
-                font.pixelSize: 16
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(16) : 16)
                 font.bold: true
             }
             Item { Layout.fillWidth: true }
@@ -101,7 +101,7 @@ Item {
                 text: Math.round(root.pct * 100) + "% · " + (root.totalPages - root.currentPage) + " left"
                 color: root.pal.on_surface_variant
                 font.family: root.pal.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
         }
 
@@ -138,7 +138,7 @@ Item {
                         text: pgB.modelData.l
                         color: pgM.containsMouse ? root.pal.on_primary : root.pal.foreground
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                         font.bold: true
                     }
                     MouseArea {

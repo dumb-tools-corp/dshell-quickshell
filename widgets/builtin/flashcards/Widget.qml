@@ -103,7 +103,7 @@ Item {
                     text: root.flipped ? "ANSWER" : root.deckName.toUpperCase()
                     color: root.flipped ? root.pal.primary : root.pal.on_surface_variant
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                     font.bold: true
                     font.letterSpacing: 1
                 }
@@ -144,7 +144,7 @@ Item {
                     text: "󰅁"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 12
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(12) : 12)
                 }
                 MouseArea {
                     id: pM
@@ -168,7 +168,7 @@ Item {
                     text: root.flipped ? "Show Question" : "Flip Card"
                     color: fM.containsMouse ? root.pal.on_primary : root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     font.bold: true
                 }
                 MouseArea {
@@ -193,7 +193,7 @@ Item {
                     text: "󰅂"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 12
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(12) : 12)
                 }
                 MouseArea {
                     id: nM

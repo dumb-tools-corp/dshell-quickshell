@@ -123,7 +123,7 @@ ColumnLayout {
                 text: "Save"
                 color: root.th.on_primary
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 font.bold: true
             }
             MouseArea {
@@ -139,6 +139,6 @@ ColumnLayout {
         text: root.errorText
         color: root.th.warning
         font.family: root.th.fontFamily
-        font.pixelSize: 10
+        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
     }
 }

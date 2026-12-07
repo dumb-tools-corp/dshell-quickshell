@@ -97,7 +97,7 @@ Status labels: `[OPEN]` | `[SOLVED]` | `[PARTIAL]`
 
 ## 8. Typography, Accessibility & Documentation Sync
 
-- [ ] `[PARTIAL]` **M-01** — **Typography (`Config.fontScale`) & Accessibility (`Accessible.*`)**: Migrate hardcoded `font.pixelSize` literals in touched UI files toward `Theme.fontSize*` / scaled sizes and add `Accessible.role` / `Accessible.name` to core interactive controls.
+- [x] `[SOLVED]` **M-01** — **Typography (`Config.fontScale`) & Accessibility (`Accessible.*`)**: Added `Theme.sf()` + `widgetApi.sf()`, migrated all 390 remaining hardcoded `font.pixelSize` literals across `modules/`, `launcher/`, `overlays/`, `popups/`, and `widgets/` (0 remaining), and added `Accessible.role` / `Accessible.name` across shared popup controls and bar modules (`BarIconModule`, `ClockModule`, `MprisModule`, `NotificationBellModule`, `Workspaces`, `FooterButton`, `PanelHeader`, capture overlays, and Wi-Fi cards).
 - [x] `[SOLVED]` **M-02** — **Documentation & Makefile sync (`README.md`, `Makefile`, `docs/*`)**: Fixed stale pre-loaded popup claim and completed IPC/directory map in `docs/ARCHITECTURE.md`, fixed broken `data/data/bangs.json` path in `docs/BANGS.md`, replaced hardcoded absolute symlink `docs/THEMING.md` with self-contained doc, synced `README.md`/`docs/LAUNCHER.md`/`docs/PERFORMANCE.md`/`docs/NOTIFICATIONS.md`, and added safe `DTHEME_DIR` validation in `Makefile`.
 
 
@@ -105,4 +105,4 @@ Status labels: `[OPEN]` | `[SOLVED]` | `[PARTIAL]`
 
 - C-01 through C-07 and C-09 were verified against the current implementation; their listed persistence, monitor isolation, notification, audio/privacy, battery, service, and helper-script protections are present. The remaining repeatable separator lookup ambiguity in C-01 is now guarded by requiring an exact zone/index.
 - C-08 now includes a low-frequency user-service watchdog. It only acts when a `dsearch.service` or `dsearch-daemon.service` unit is installed; otherwise it does nothing.
-- M-01 remains partial: literal pixel sizes in the launcher now scale with `Config.fontScale`, but accessibility metadata and typography still need a repository-wide pass across the remaining UI.
+- M-01 is now complete across all shell modules, popups, overlays, launcher, and builtin widgets (`0` standalone hardcoded `font.pixelSize` literals remaining).

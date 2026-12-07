@@ -158,7 +158,7 @@ Item {
                     text: root.playing ? "Pause" : "Play"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     font.bold: true
                 }
                 MouseArea {
@@ -181,7 +181,7 @@ Item {
                     text: "Step"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                 }
                 MouseArea {
                     id: stM
@@ -205,7 +205,7 @@ Item {
                     text: "Seed"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                 }
                 MouseArea {
                     id: rnM
@@ -229,7 +229,7 @@ Item {
                     text: "Clr"
                     color: root.pal.on_surface_variant
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                 }
                 MouseArea {
                     id: clM

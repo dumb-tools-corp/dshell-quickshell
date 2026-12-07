@@ -84,7 +84,7 @@ ColumnLayout {
                 text: "Save"
                 color: root.th.on_primary
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 font.bold: true
             }
             MouseArea {
@@ -113,7 +113,7 @@ ColumnLayout {
                     text: presetBtn.modelData + " (" + (presetBtn.modelData * 0.25).toFixed(1) + "L)"
                     color: root.th.foreground
                     font.family: root.th.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                 }
                 MouseArea {
                     id: presetM

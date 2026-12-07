@@ -174,7 +174,7 @@ Item {
                 text: String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0")
                 color: root.active ? root.pal.primary : root.pal.foreground
                 font.family: root.pal.fontFamily
-                font.pixelSize: 26
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(26) : 26)
                 font.bold: true
             }
             Item { Layout.fillWidth: true }
@@ -191,7 +191,7 @@ Item {
                     text: root.active ? "Pause" : "Resume"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     font.bold: true
                 }
                 MouseArea {
@@ -213,7 +213,7 @@ Item {
                     text: "󰑐"
                     color: clrM.containsMouse ? root.pal.error : root.pal.on_surface_variant
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 12
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(12) : 12)
                 }
                 MouseArea {
                     id: clrM
@@ -261,7 +261,7 @@ Item {
                         text: pTile.modelData + "m"
                         color: ptM.containsMouse ? root.pal.on_primary : root.pal.foreground
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 11
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                         font.bold: true
                     }
                     MouseArea {

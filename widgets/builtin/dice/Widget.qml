@@ -65,7 +65,7 @@ Item {
                 text: root.lastRoll
                 color: root.pal.primary
                 font.family: root.pal.fontFamily
-                font.pixelSize: 28
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(28) : 28)
                 font.bold: true
             }
             Item { Layout.fillWidth: true }
@@ -73,7 +73,7 @@ Item {
                 text: root.lastDie.length > 0 ? ("Last: " + root.lastDie) : "Pick a die"
                 color: root.pal.on_surface_variant
                 font.family: root.pal.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
         }
 
@@ -99,7 +99,7 @@ Item {
                         text: dieBtn.modelData.label
                         color: dM.containsMouse ? root.pal.on_primary : root.pal.foreground
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                         font.bold: true
                     }
 
@@ -121,7 +121,7 @@ Item {
             wrapMode: Text.Wrap
             color: root.pal.outline
             font.family: root.pal.fontFamily
-            font.pixelSize: 9
+            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
         }
     }
 }

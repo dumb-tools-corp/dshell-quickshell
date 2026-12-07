@@ -203,7 +203,7 @@ Item {
                         text: tRow.modelData.done ? "󰄲" : "󰄱"
                         color: tRow.modelData.done ? root.pal.success : root.pal.on_surface_variant
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 14
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
@@ -230,7 +230,7 @@ Item {
                         text: "󰅖"
                         color: delM.containsMouse ? root.pal.error : root.pal.outline
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 11
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                         MouseArea {
                             id: delM
                             anchors.fill: parent

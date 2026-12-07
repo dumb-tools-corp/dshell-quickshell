@@ -166,7 +166,7 @@ Item {
                             text: qBox.modelData.title
                             color: qBox.modelData.c
                             font.family: root.pal.fontFamily
-                            font.pixelSize: 9
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                             font.bold: true
                         }
                         Item { Layout.fillWidth: true }
@@ -174,7 +174,7 @@ Item {
                             text: "󰏫"
                             color: editM.containsMouse ? root.pal.primary : root.pal.outline
                             font.family: root.pal.fontFamily
-                            font.pixelSize: 10
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                             MouseArea {
                                 id: editM
                                 anchors.fill: parent
@@ -191,7 +191,7 @@ Item {
                             text: qBox.isDone ? "󰄲" : "󰄱"
                             color: qBox.modelData.c
                             font.family: root.pal.fontFamily
-                            font.pixelSize: 12
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(12) : 12)
                             MouseArea {
                                 anchors.fill: parent
                                 anchors.margins: -4
@@ -211,7 +211,7 @@ Item {
                         font.strikeout: qBox.isDone
                         color: qBox.isDone ? root.pal.outline : root.pal.foreground
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
 
                         MouseArea {
                             anchors.fill: parent
@@ -240,7 +240,7 @@ Item {
                             text: String((root.quadItems && root.quadItems[qBox.modelData.k]) || "")
                             color: root.pal.foreground
                             font.family: root.pal.fontFamily
-                            font.pixelSize: 10
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                             wrapMode: TextInput.Wrap
                             selectByMouse: true
                             clip: true

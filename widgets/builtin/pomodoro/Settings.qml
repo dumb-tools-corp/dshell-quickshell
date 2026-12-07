@@ -77,7 +77,7 @@ ColumnLayout {
                 text: "Focus (min)"
                 color: root.th.foreground
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
             Rectangle {
                 Layout.fillWidth: true
@@ -108,7 +108,7 @@ ColumnLayout {
                 text: "Short Break (min)"
                 color: root.th.foreground
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
             Rectangle {
                 Layout.fillWidth: true
@@ -139,7 +139,7 @@ ColumnLayout {
                 text: "Long Break (min)"
                 color: root.th.foreground
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
             Rectangle {
                 Layout.fillWidth: true
@@ -170,7 +170,7 @@ ColumnLayout {
                 text: "Long break every"
                 color: root.th.foreground
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
             Rectangle {
                 Layout.fillWidth: true
@@ -220,7 +220,7 @@ ColumnLayout {
                 text: "Start short or long break automatically when a focus session finishes"
                 color: root.th.on_surface_variant
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
         }
 
@@ -273,7 +273,7 @@ ColumnLayout {
                 text: "Start the next focus session automatically after a break finishes"
                 color: root.th.on_surface_variant
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
         }
 
@@ -317,7 +317,7 @@ ColumnLayout {
             text: "Save Settings"
             color: root.th.on_primary
             font.family: root.th.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             font.bold: true
         }
         MouseArea {

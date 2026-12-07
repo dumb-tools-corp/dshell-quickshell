@@ -136,7 +136,7 @@ Item {
                             text: unitCard.modelData.v
                             color: root.pal.foreground
                             font.family: root.pal.fontFamily
-                            font.pixelSize: 18
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(18) : 18)
                             font.bold: true
                         }
                         Text {
@@ -144,7 +144,7 @@ Item {
                             text: unitCard.modelData.u
                             color: root.pal.outline
                             font.family: root.pal.fontFamily
-                            font.pixelSize: 9
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                         }
                     }
                 }
@@ -182,7 +182,7 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         color: root.pal.foreground
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                         selectByMouse: true
                         clip: true
                         onAccepted: root.saveTarget()
@@ -205,7 +205,7 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         color: root.pal.foreground
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                         selectByMouse: true
                         clip: true
                         onAccepted: root.saveTarget()
@@ -225,7 +225,7 @@ Item {
                         text: "Set"
                         color: svM.containsMouse ? root.pal.on_primary : root.pal.foreground
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     }
                     MouseArea {
                         id: svM

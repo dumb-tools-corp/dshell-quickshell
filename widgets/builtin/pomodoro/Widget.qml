@@ -286,7 +286,7 @@ Item {
                     text: root.running ? "󰏤" : "󰐊"
                     color: playM.containsMouse ? root.pal.on_primary : root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 15
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(15) : 15)
                 }
                 MouseArea {
                     id: playM
@@ -307,7 +307,7 @@ Item {
                     text: "󰒭"
                     color: root.pal.on_surface_variant
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 14
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                 }
                 MouseArea {
                     id: skipM
@@ -328,7 +328,7 @@ Item {
                     text: "󰑐"
                     color: root.pal.on_surface_variant
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 14
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                 }
                 MouseArea {
                     id: rstM
@@ -374,7 +374,7 @@ Item {
                         text: pBtn.modelData.label
                         color: root.modeIdx === pBtn.index ? root.pal.primary : root.pal.on_surface_variant
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                         font.bold: root.modeIdx === pBtn.index
                     }
                     MouseArea {
@@ -400,7 +400,7 @@ Item {
             }
             color: root.pal.on_surface_variant
             font.family: root.pal.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
         }
     }
 }

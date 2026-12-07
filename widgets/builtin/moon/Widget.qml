@@ -143,27 +143,27 @@ Item {
                 elide: Text.ElideRight
                 color: root.pal.foreground
                 font.family: root.pal.fontFamily
-                font.pixelSize: 13
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(13) : 13)
                 font.bold: true
             }
             Text {
                 text: root.illumination + "% illuminated"
                 color: root.pal.primary
                 font.family: root.pal.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                 font.bold: true
             }
             Text {
                 text: root.daysToFull === 0 ? "Full Moon tonight" : ("Full Moon in " + root.daysToFull + "d")
                 color: root.pal.on_surface_variant
                 font.family: root.pal.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
             Text {
                 text: "Day " + Math.round(root.cyclePhase * root.synodicDays) + " of 29.5"
                 color: root.pal.outline
                 font.family: root.pal.fontFamily
-                font.pixelSize: 9
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
             }
         }
     }

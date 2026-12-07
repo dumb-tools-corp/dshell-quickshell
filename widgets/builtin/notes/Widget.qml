@@ -167,14 +167,14 @@ Item {
                 text: words + " words · " + noteEdit.text.length + " chars"
                 color: root.pal.outline
                 font.family: root.pal.fontFamily
-                font.pixelSize: 9
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
             }
             Item { Layout.fillWidth: true }
             Text {
                 text: saveDebounce.running ? "Saving…" : "Saved"
                 color: root.pal.on_surface_variant
                 font.family: root.pal.fontFamily
-                font.pixelSize: 9
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
             }
         }
     }

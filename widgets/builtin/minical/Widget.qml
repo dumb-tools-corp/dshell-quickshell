@@ -121,7 +121,7 @@ Item {
                     text: "Jump to Today"
                     color: todayM.containsMouse ? root.pal.on_primary : root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                     font.bold: true
                 }
                 MouseArea {
@@ -148,7 +148,7 @@ Item {
                     text: modelData
                     color: root.pal.outline
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                     font.bold: true
                 }
             }

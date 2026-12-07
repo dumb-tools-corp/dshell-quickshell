@@ -104,7 +104,7 @@ Item {
                     text: root.active ? root.phaseLabels[root.phase] : "4-4-4-4"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 12
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(12) : 12)
                     font.bold: true
                 }
                 Text {
@@ -113,7 +113,7 @@ Item {
                     text: String(4 - root.secInPhase)
                     color: root.pal.primary
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 11
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                 }
             }
         }
@@ -131,7 +131,7 @@ Item {
                 text: root.active ? "Stop" : "Start Breathing"
                 color: bM.containsMouse ? root.pal.on_primary : root.pal.foreground
                 font.family: root.pal.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 font.bold: true
             }
 

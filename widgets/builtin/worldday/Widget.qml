@@ -93,7 +93,7 @@ Item {
                     text: tzRow.modelData.name
                     color: tzRow.workHours ? root.pal.foreground : root.pal.on_surface_variant
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     font.bold: tzRow.workHours
                 }
 
@@ -125,7 +125,7 @@ Item {
                     text: tzRow.ct.hm
                     color: tzRow.workHours ? root.pal.primary : root.pal.outline
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     font.bold: tzRow.workHours
                 }
             }

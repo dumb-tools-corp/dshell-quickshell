@@ -144,9 +144,13 @@ Item {
         }
     }
 
+    property bool _pollInFlight: false
+
     function pollNow() {
-        if (!widgetApi || !hasPerm) return;
+        if (!widgetApi || !hasPerm || root._pollInFlight) return;
+        root._pollInFlight = true;
         widgetApi.getSystemStats(root.showDetails, function (res) {
+            root._pollInFlight = false;
             root.applyStats(res);
         });
     }
@@ -183,7 +187,7 @@ Item {
             text: "Grant 'CPU & System Metrics' to display live system telemetry."
             color: root.th.on_surface_variant
             font.family: root.th.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
         }
         Item { Layout.fillHeight: true }
         Rectangle {
@@ -197,7 +201,7 @@ Item {
                 text: "Manage Permissions"
                 color: root.th.on_warning
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 font.bold: true
             }
             MouseArea {
@@ -229,7 +233,7 @@ Item {
                     text: "󰻠"
                     color: root.usageColor(root.cpuPercent)
                     font.family: root.th.fontFamily
-                    font.pixelSize: 14
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                 }
                 Text {
                     text: "CPU"
@@ -244,7 +248,7 @@ Item {
                     text: "load " + root.loadText
                     color: root.th.outline
                     font.family: root.th.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 }
                 Text {
                     text: Math.round(root.cpuPercent) + "%"
@@ -334,7 +338,7 @@ Item {
                     text: "󰍛"
                     color: root.th.secondary
                     font.family: root.th.fontFamily
-                    font.pixelSize: 14
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                 }
                 Text {
                     text: "RAM"
@@ -348,7 +352,7 @@ Item {
                     text: root.memText + " (" + Math.round(root.memPercent) + "%)"
                     color: root.th.on_surface_variant
                     font.family: root.th.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 }
             }
 
@@ -380,7 +384,7 @@ Item {
                     text: "󰋊"
                     color: root.th.color6
                     font.family: root.th.fontFamily
-                    font.pixelSize: 14
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                 }
                 Text {
                     text: "Disk /"
@@ -394,7 +398,7 @@ Item {
                     text: root.diskText + " (" + Math.round(root.diskPercent) + "%)"
                     color: root.th.on_surface_variant
                     font.family: root.th.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 }
             }
 
@@ -461,7 +465,7 @@ Item {
                     text: "TOP PROCESSES"
                     color: root.th.on_surface_variant
                     font.family: root.th.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                     font.bold: true
                     font.letterSpacing: 0.6
                 }
@@ -470,7 +474,7 @@ Item {
                     text: "Up " + root.uptimeText
                     color: root.th.outline
                     font.family: root.th.fontFamily
-                    font.pixelSize: 9
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                 }
             }
 
@@ -486,20 +490,20 @@ Item {
                         elide: Text.ElideRight
                         color: root.th.foreground
                         font.family: root.th.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     }
                     Text {
                         text: String(parent.modelData.cpu || "0") + "% CPU"
                         color: root.th.primary
                         font.family: root.th.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     }
                     Text {
                         visible: root.isWide
                         text: String(parent.modelData.mem || "0") + "% MEM"
                         color: root.th.on_surface_variant
                         font.family: root.th.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     }
                 }
             }

@@ -83,7 +83,7 @@ Item {
                 text: root.bpm + " BPM"
                 color: root.pal.foreground
                 font.family: root.pal.fontFamily
-                font.pixelSize: 20
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(20) : 20)
                 font.bold: true
             }
             Item { Layout.fillWidth: true }
@@ -174,7 +174,7 @@ Item {
                     text: root.active ? "Stop" : "Start"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     font.bold: true
                 }
                 MouseArea {
@@ -200,7 +200,7 @@ Item {
                     text: "Tap Tempo"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 }
                 MouseArea {
                     id: tapM

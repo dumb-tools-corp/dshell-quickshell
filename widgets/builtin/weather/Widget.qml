@@ -258,7 +258,7 @@ Item {
                         text: root.updatedAt
                         color: root.th.outline
                         font.family: root.th.fontFamily
-                        font.pixelSize: 9
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                     }
                 }
 
@@ -278,7 +278,7 @@ Item {
                     elide: Text.ElideRight
                     color: root.th.outline
                     font.family: root.th.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 }
 
                 Rectangle {
@@ -293,7 +293,7 @@ Item {
                         text: "Manage Permissions"
                         color: root.th.on_warning
                         font.family: root.th.fontFamily
-                        font.pixelSize: 9
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                         font.bold: true
                     }
                     MouseArea {
@@ -333,13 +333,13 @@ Item {
                             text: parent.parent.modelData.icon
                             color: root.th.secondary
                             font.family: root.th.fontFamily
-                            font.pixelSize: 11
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                         }
                         Text {
                             text: parent.parent.modelData.val
                             color: root.th.foreground
                             font.family: root.th.fontFamily
-                            font.pixelSize: 10
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                         }
                     }
                 }
@@ -385,7 +385,7 @@ Item {
                                 text: String(parent.parent.modelData.label || "")
                                 color: root.th.on_surface_variant
                                 font.family: root.th.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                                 font.bold: true
                             }
                             Text {
@@ -393,21 +393,21 @@ Item {
                                 text: String(parent.parent.modelData.glyph || "󰖐")
                                 color: root.th.primary
                                 font.family: root.th.fontFamily
-                                font.pixelSize: 20
+                                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(20) : 20)
                             }
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
                                 text: String(parent.parent.modelData.maxT || "") + " / " + String(parent.parent.modelData.minT || "")
                                 color: root.th.foreground
                                 font.family: root.th.fontFamily
-                                font.pixelSize: 10
+                                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                             }
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
                                 text: "󰖗 " + String(parent.parent.modelData.rain || "0%")
                                 color: root.th.outline
                                 font.family: root.th.fontFamily
-                                font.pixelSize: 9
+                                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                             }
                         }
                     }

@@ -144,7 +144,7 @@ Item {
                         text: hRow.todayDone ? "󰄲" : "󰄱"
                         color: hRow.todayDone ? root.pal.success : root.pal.on_surface_variant
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 14
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                     }
 
                     Text {
@@ -179,7 +179,7 @@ Item {
                         text: root.streak(hRow.modelData) + "d"
                         color: root.pal.primary
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                         font.bold: true
                     }
                 }

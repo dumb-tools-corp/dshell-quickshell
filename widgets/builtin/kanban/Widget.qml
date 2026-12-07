@@ -134,7 +134,7 @@ Item {
                     verticalAlignment: Text.AlignVCenter
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     selectByMouse: true
                     clip: true
                     onAccepted: root.addCard()
@@ -205,14 +205,14 @@ Item {
                                 elide: Text.ElideRight
                                 color: colBox.index === 1 ? root.pal.primary : (colBox.index === 2 ? root.pal.success : root.pal.on_surface_variant)
                                 font.family: root.pal.fontFamily
-                                font.pixelSize: 9
+                                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                                 font.bold: true
                             }
                             Text {
                                 text: String(colBox.items.length)
                                 color: root.pal.outline
                                 font.family: root.pal.fontFamily
-                                font.pixelSize: 9
+                                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                             }
                         }
 
@@ -244,13 +244,13 @@ Item {
                                         elide: Text.ElideRight
                                         color: root.pal.foreground
                                         font.family: root.pal.fontFamily
-                                        font.pixelSize: 10
+                                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                                     }
                                     Text {
                                         text: "×"
                                         color: rmM.containsMouse ? root.pal.error : root.pal.outline
                                         font.family: root.pal.fontFamily
-                                        font.pixelSize: 11
+                                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                                         MouseArea {
                                             id: rmM
                                             anchors.fill: parent

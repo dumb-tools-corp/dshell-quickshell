@@ -93,7 +93,7 @@ Item {
                         text: barItem.modelData.pct.toFixed(1) + "%"
                         color: root.pal.on_surface_variant
                         font.family: root.pal.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                         font.bold: true
                     }
                 }

@@ -93,7 +93,7 @@ ColumnLayout {
                 text: "Save"
                 color: root.th.on_primary
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 font.bold: true
             }
             MouseArea {
@@ -126,7 +126,7 @@ ColumnLayout {
                 text: "Celsius (°C)"
                 color: root.currentUnits !== "f" ? root.th.on_primary : root.th.foreground
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 font.bold: root.currentUnits !== "f"
             }
             MouseArea {
@@ -148,7 +148,7 @@ ColumnLayout {
                 text: "Fahrenheit (°F)"
                 color: root.currentUnits === "f" ? root.th.on_primary : root.th.foreground
                 font.family: root.th.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 font.bold: root.currentUnits === "f"
             }
             MouseArea {

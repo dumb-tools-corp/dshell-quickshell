@@ -91,14 +91,14 @@ Item {
                 text: "H H · M M · S S"
                 color: root.pal.outline
                 font.family: root.pal.fontFamily
-                font.pixelSize: 9
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
             }
             Item { Layout.fillWidth: true }
             Text {
                 text: Qt.formatTime(root.now, "HH:mm:ss")
                 color: root.pal.foreground
                 font.family: root.pal.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                 font.bold: true
             }
         }

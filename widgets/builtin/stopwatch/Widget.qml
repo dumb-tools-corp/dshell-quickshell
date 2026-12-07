@@ -165,7 +165,7 @@ Item {
                     text: root.running ? "Pause" : "Start"
                     color: stM.containsMouse ? root.pal.on_primary : root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 11
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                     font.bold: true
                 }
                 MouseArea {
@@ -190,7 +190,7 @@ Item {
                     text: "Lap"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 11
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                 }
                 MouseArea {
                     id: lpM
@@ -214,7 +214,7 @@ Item {
                     text: "󰑐"
                     color: root.pal.on_surface_variant
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 13
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(13) : 13)
                 }
                 MouseArea {
                     id: rsM
@@ -238,7 +238,7 @@ Item {
                 text: modelData
                 color: root.pal.on_surface_variant
                 font.family: root.pal.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
         }
     }

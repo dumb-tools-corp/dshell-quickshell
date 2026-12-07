@@ -129,14 +129,14 @@ Item {
                             text: mBtn.modelData.glyph
                             color: mBtn.sel ? mBtn.modelData.c : root.pal.foreground
                             font.family: root.pal.fontFamily
-                            font.pixelSize: 16
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(16) : 16)
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: mBtn.modelData.label
                             color: mBtn.sel ? mBtn.modelData.c : root.pal.outline
                             font.family: root.pal.fontFamily
-                            font.pixelSize: 8
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(8) : 8)
                         }
                     }
 
@@ -157,7 +157,7 @@ Item {
                 text: "LAST 14 DAYS"
                 color: root.pal.on_surface_variant
                 font.family: root.pal.fontFamily
-                font.pixelSize: 9
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
                 font.bold: true
             }
 

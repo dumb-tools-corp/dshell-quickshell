@@ -93,7 +93,7 @@ Item {
                 text: "󰖌"
                 color: root.accentColor
                 font.family: root.pal.fontFamily
-                font.pixelSize: 28
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(28) : 28)
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -102,14 +102,14 @@ Item {
                     text: root.glasses + " / " + root.goal + " glasses"
                     color: root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 15
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(15) : 15)
                     font.bold: true
                 }
                 Text {
                     text: (root.glasses * 250) + " ml  ·  " + Math.min(100, Math.round((root.glasses / Math.max(1, root.goal)) * 100)) + "%"
                     color: root.pal.on_surface_variant
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                 }
             }
         }
@@ -169,7 +169,7 @@ Item {
                     text: "+ 1 Glass (250ml)"
                     color: pM.containsMouse ? root.pal.on_primary : root.pal.foreground
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     font.bold: true
                 }
                 MouseArea {
@@ -193,7 +193,7 @@ Item {
                     text: "󰑐"
                     color: root.pal.on_surface_variant
                     font.family: root.pal.fontFamily
-                    font.pixelSize: 12
+                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(12) : 12)
                 }
                 MouseArea {
                     id: rM

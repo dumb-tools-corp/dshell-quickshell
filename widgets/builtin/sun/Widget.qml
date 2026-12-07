@@ -153,21 +153,21 @@ Item {
                 text: "󰖜 " + root.fmtHr(root.sunriseHr)
                 color: root.pal.warning
                 font.family: root.pal.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
             Item { Layout.fillWidth: true }
             Text {
                 text: root.isDaytime ? (Math.round(root.progress * 100) + "% daylight") : "Night"
                 color: root.pal.on_surface_variant
                 font.family: root.pal.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
             Item { Layout.fillWidth: true }
             Text {
                 text: "󰖛 " + root.fmtHr(root.sunsetHr)
                 color: root.pal.secondary
                 font.family: root.pal.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
             }
         }
     }
