@@ -232,31 +232,6 @@ Rectangle {
             width: parent.width
             height: 36
             radius: Config.cornerRadius
-            color: configAction.containsMouse ? Theme.surface_variant : "transparent"
-            Accessible.role: Accessible.MenuItem
-            Accessible.name: "Open Quickshell settings"
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                text: "󰒓  Open Quickshell settings"
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
-            }
-            MouseArea {
-                id: configAction
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: menu.openConfigRequested()
-            }
-        }
-
-        Rectangle {
-            width: parent.width
-            height: 36
-            radius: Config.cornerRadius
             color: editFilesAction.containsMouse ? Theme.surface_variant : "transparent"
             Accessible.role: Accessible.MenuItem
             Accessible.name: "Edit config files in editor"
