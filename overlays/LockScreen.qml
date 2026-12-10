@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
@@ -32,6 +33,9 @@ Scope {
 
     property string wallpaperUrl: ""
     property var wallpaperByOutput: ({})
+    // The software Qt Quick backend cannot render MultiEffect/ShaderEffect items.
+    // Fall back to the crisp wallpaper + vignette instead of a blank background.
+    readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
     property bool signInOpen: false
     property bool showPassword: false
     property bool powerMenuOpen: false
@@ -443,14 +447,14 @@ Scope {
                     cache: false
                     sourceSize: Qt.size(Math.max(1, Math.round(container.width)), Math.max(1, Math.round(container.height)))
                     smooth: true
-                    visible: false
+                    visible: root.softwareRendering && wpImage.status === Image.Ready
                 }
 
                 MultiEffect {
                     anchors.fill: parent
                     scale: root.signInOpen ? 1.06 : 1.0
                     source: wpImage
-                    visible: wpImage.status === Image.Ready
+                    visible: !root.softwareRendering && wpImage.status === Image.Ready
                     blurEnabled: blur > 0.001
                     blurMax: 52
                     blur: root.signInOpen ? 0.72 : 0.0
