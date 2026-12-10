@@ -10,7 +10,7 @@ This shell uses Quickshell's `LazyLoader` for expensive windows and popup trees,
 - **Desktop widget lock & occlusion gating**: `widgets/Desktop.qml` only instantiates `Loader` delegates for currently enabled widgets on their assigned monitor (no multi-monitor duplication). All widget timers, `Process` pollers, network fetches, and continuous `Canvas`/property animations are gated on `ShellState.screenLocked || widgetPaused`, where `widgetPaused` includes Hyprland per-monitor fullscreen/maximized occlusion (`ShellState.isMonitorOccluded`) as well as widgets buried in stacks.
 - **On-demand battery history**: `Battery.qml` no longer spawns `battery_history.py` every 2 minutes in the background while closed; history is fetched on demand when `BatteryPanel` opens (`Battery.refreshHistory()`) and cached.
 - **Texture & thumbnail handling**: `WallpaperPickerView` keeps Qt image caching enabled with lockfile-guarded thumbnail precaching for smooth scrolling, while large full-resolution transient surfaces (`LockScreen`, `PreviewPane`, `CaptureStudio`) avoid retaining unused textures after closing.
-- **Runtime memory & GPU tuning** (`systemd/user/quickshell.service` & `hypr/conf/autostart.lua`): uses `QSG_RHI_BACKEND=vulkan` (hardware Intel/Vulkan with zero-copy `dmabuf` ScreencopyView, avoiding Mesa Gallium's OpenGL footprint) and jemalloc tuning (`MALLOC_CONF=narenas:2,dirty_decay_ms:500,muzzy_decay_ms:500,tcache_max:4096`) so freed pages return promptly to the OS.
+- **Runtime memory & GPU tuning** (`systemd/user/quickshell.service` & `hypr/conf/autostart.lua`): uses `QT_QUICK_BACKEND=software` and jemalloc tuning (`MALLOC_CONF=narenas:2,dirty_decay_ms:500,muzzy_decay_ms:500,tcache_max:4096`) so freed pages return promptly to the OS. On this laptop the Vulkan backend held ~290 MB of DRM buffers (~200 MB extra shmem) for the always-on bar/desktop layers; the software backend drops Quickshell's cgroup from ~360 MB to ~90 MB. Trade-off: desktop widget animations repaint on the CPU, and the lockscreen falls back to a crisp wallpaper + vignette because the software backend cannot run `MultiEffect` blur.
 - **Shared event-driven singletons**: `Display`, `WifiState`, `BluetoothPower`, `Audio`, `Caffeine`, `Keybinds`, `CalendarService`, `Media`, and `ShellHealth` centralize hardware and D-Bus state so bar modules and desktop widgets share one subscription instead of spawning redundant pollers.
 
 ## Behaviour and trade-offs
@@ -19,11 +19,12 @@ This shell uses Quickshell's `LazyLoader` for expensive windows and popup trees,
 - Launcher state is read from disk on creation; its initial file-index refresh runs when first opened (or via `quickshell ipc call launcher reindex`) instead of at shell startup, avoiding unnecessary `dsearch` work before the launcher is used.
 - `HyprSettings.qml` batches state reads via `hyprctl --batch` rather than spawning per-option subprocesses.
 - Bar modules remain resident because they provide always-visible status indicators. Their service bindings are event-driven rather than per-module polling loops.
-- No visual effects, blur, shadows, or functionality were removed.
+- The software backend keeps desktop widgets but redraws their animations on the CPU. When widgets are hidden, Quickshell's software surface is effectively idle; with widgets visible, expect a few percent of one core during active updates.
+- Lockscreen blur is only available on the Vulkan backend; the software path shows the wallpaper and vignette without blur.
 
 ## Measure the result
 
-Record Quickshell's RSS after the desktop settles, then compare after opening and closing the launcher, popups, and settings:
+Record Quickshell's RSS after the desktop settles, then compare after opening and closing the launcher, popups, and settings. The `dshell-ram-diag` one-shot service also writes a full 30-second post-login timeline to `~/.local/state/dshell/ram-diag/latest/report.txt`.
 
 ```sh
 pid=$(pgrep -n quickshell)
