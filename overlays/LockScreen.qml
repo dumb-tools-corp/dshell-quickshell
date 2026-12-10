@@ -1376,11 +1376,5 @@ Scope {
         }
     }
 
-    IpcHandler {
-        target: "lockscreen"
-        function lock(): void { root.lock(); }
-        function isLocked(): bool { return sessionLock.locked; }
-        function testPam(): string { return root.runPamProbe(); }
-        function lastProbe(): string { return root.lastPamProbeResult; }
-    }
+
 }

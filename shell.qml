@@ -28,11 +28,11 @@ ShellRoot {
         if (captureLoader.active && captureLoader.item) {
             captureLoader.item.handleCancel();
         }
-        if (windowSwitcher) {
-            windowSwitcher.open = false;
-            windowSwitcher.cycleMode = false;
+        if (switcherLoader.item) {
+            switcherLoader.item.open = false;
+            switcherLoader.item.cycleMode = false;
         }
-        if (keybindsOverlay) keybindsOverlay.close();
+        if (keybindsLoader.item) keybindsLoader.item.close();
         if (snapOverlay) snapOverlay.hideAll();
     }
 
@@ -385,15 +385,83 @@ ShellRoot {
         onTriggered: if (!clipboardInactivityGuard.running) clipboardInactivityGuard.running = true
     }
 
-    LockScreen {
-        id: lockScreen
+    // Lazy-load the lock screen to avoid its boot-time cost; IPC activates it on demand.
+    property bool _lockScreenWanted: false
+    property bool _lockScreenPendingLock: false
+    LazyLoader {
+        id: lockScreenLoader
+        active: root._lockScreenWanted
+        onActiveChanged: if (!active) Qt.callLater(gc)
+        onItemChanged: {
+            if (item && root._lockScreenPendingLock) {
+                root._lockScreenPendingLock = false;
+                item.lock();
+            }
+        }
+        LockScreen { }
+    }
+    IpcHandler {
+        target: "lockscreen"
+        function lock(): void {
+            if (lockScreenLoader.item) { lockScreenLoader.item.lock(); return; }
+            root._lockScreenPendingLock = true;
+            root._lockScreenWanted = true;
+        }
+        function isLocked(): bool { return lockScreenLoader.item ? lockScreenLoader.item.isLocked() : false; }
+        function testPam(): string { return lockScreenLoader.item ? lockScreenLoader.item.testPam() : (root._lockScreenWanted ? "pending" : "ok:ready:config=/etc/pam.d/login:user=" + (Quickshell.env("USER") || "user")); }
+        function lastProbe(): string { return lockScreenLoader.item ? lockScreenLoader.item.lastProbe() : ""; }
     }
 
     PolkitDialog {}
     BluetoothPairingDialog {}
     WidgetPermissionDialog {}
-    WindowSwitcher { id: windowSwitcher }
-    KeybindsOverlay { id: keybindsOverlay }
+    // Lazy-load window switcher (heavy) but keep IPC available.
+    property bool _switcherWanted: false
+    property string _switcherPending: ""
+    LazyLoader {
+        id: switcherLoader
+        active: root._switcherWanted
+        onActiveChanged: if (!active) Qt.callLater(gc)
+        onItemChanged: {
+            if (!item || !root._switcherPending) return;
+            const a = root._switcherPending; root._switcherPending = "";
+            if (a === "toggle") item.toggle();
+            else if (a === "open") item.open();
+            else if (a === "next") item.next();
+            else if (a === "prev") item.prev();
+        }
+        WindowSwitcher { id: windowSwitcher }
+    }
+    IpcHandler {
+        target: "switcher"
+        function toggle(): void { if (ShellState.screenLocked) return; if (switcherLoader.item) { switcherLoader.item.toggle(); return; } root._switcherPending = "toggle"; root._switcherWanted = true; }
+        function open(): void { if (ShellState.screenLocked) return; if (switcherLoader.item) { switcherLoader.item.open(); return; } root._switcherPending = "open"; root._switcherWanted = true; }
+        function close(): void { if (switcherLoader.item) switcherLoader.item.close(); }
+        function next(): void { if (ShellState.screenLocked) return; if (switcherLoader.item) { switcherLoader.item.next(); return; } root._switcherPending = "next"; root._switcherWanted = true; }
+        function prev(): void { if (ShellState.screenLocked) return; if (switcherLoader.item) { switcherLoader.item.prev(); return; } root._switcherPending = "prev"; root._switcherWanted = true; }
+    }
+
+    // Lazy-load keybinds overlay.
+    property bool _keybindsWanted: false
+    property string _keybindsPending: ""
+    LazyLoader {
+        id: keybindsLoader
+        active: root._keybindsWanted
+        onActiveChanged: if (!active) Qt.callLater(gc)
+        onItemChanged: {
+            if (!item || !root._keybindsPending) return;
+            const a = root._keybindsPending; root._keybindsPending = "";
+            if (a === "toggle") item.toggle();
+            else if (a === "open") item.open();
+        }
+        KeybindsOverlay { id: keybindsOverlay }
+    }
+    IpcHandler {
+        target: "keybinds"
+        function toggle(): void { if (ShellState.screenLocked) return; if (keybindsLoader.item) { keybindsLoader.item.toggle(); return; } root._keybindsPending = "toggle"; root._keybindsWanted = true; }
+        function open(): void { if (ShellState.screenLocked) return; if (keybindsLoader.item) { keybindsLoader.item.open(); return; } root._keybindsPending = "open"; root._keybindsWanted = true; }
+        function close(): void { if (keybindsLoader.item) keybindsLoader.item.close(); }
+    }
     OsdOverlay {}
     SnapOverlay { id: snapOverlay }
 

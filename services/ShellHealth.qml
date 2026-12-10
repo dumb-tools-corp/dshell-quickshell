@@ -39,8 +39,7 @@ Singleton {
         "cliphist.service",
         "dtheme-watch.service",
         "hypridle.service",
-        "awww-daemon.service",
-        "udiskie.service"
+        "awww-daemon.service"
     ]
     property var unitStates: ({})
 
@@ -416,7 +415,7 @@ Singleton {
             "sh", "-c",
             "command -v systemctl >/dev/null 2>&1 || exit 0; " +
             "raw=$(systemctl --user show --property=Id,LoadState,ActiveState --value " +
-            "dsearch.service dsearch-daemon.service dshell-screensaver.service cliphist.service dtheme-watch.service hypridle.service awww-daemon.service udiskie.service 2>/dev/null); " +
+            "dsearch.service dsearch-daemon.service dshell-screensaver.service cliphist.service dtheme-watch.service hypridle.service awww-daemon.service 2>/dev/null); " +
             "dunit=''; dst=''; " +
             "printf '%s\\n\\n' \"$raw\" | awk -v RS='' -v FS='\\n' '{" +
             "  id=$1; load=$2; act=$3; " +

@@ -34,6 +34,8 @@ int cmd_set_avatar(int argc, char** argv);
 int cmd_show_in_folder(int argc, char** argv);
 int cmd_bluez_agent(int argc, char** argv);
 int cmd_screensaver_bridge(int argc, char** argv);
+int cmd_automount(int argc, char** argv);
+int cmd_dtheme_host(int argc, char** argv);
 int cmd_nm_monitor(int argc, char** argv);
 int cmd_nm_connect(int argc, char** argv);
 int cmd_hotspot_ctl(int argc, char** argv);

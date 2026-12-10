@@ -62,23 +62,7 @@ Scope {
         return out;
     }
 
-    IpcHandler {
-        target: "keybinds"
-        function toggle(): void {
-            if (ShellState.screenLocked) return;
-            if (root.open) {
-                root.close();
-            } else {
-                root.query = ""; root.activeCategory = "All"; Keybinds.refresh();
-                root.open = true;
-            }
-        }
-        function open(): void {
-            if (ShellState.screenLocked) return;
-            root.query = ""; root.activeCategory = "All"; Keybinds.refresh(); root.open = true;
-        }
-        function close(): void { root.close(); }
-    }
+
 
     LazyLoader {
         active: root.windowLoaded

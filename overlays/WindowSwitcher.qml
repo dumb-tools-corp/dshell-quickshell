@@ -349,18 +349,6 @@ Scope {
         if (win && win.address) root.closeByAddress(win.address);
     }
 
-    IpcHandler {
-        target: "switcher"
-        function toggle(): void {
-            if (ShellState.screenLocked) return;
-            if (root.open) { root.open = false; root.cycleMode = false; }
-            else root.openWithStep(0, false);
-        }
-        function open(): void { if (!ShellState.screenLocked) root.openWithStep(0, false); }
-        function close(): void { root.open = false; root.cycleMode = false; }
-        function next(): void { if (!ShellState.screenLocked) root.openWithStep(1, true); }
-        function prev(): void { if (!ShellState.screenLocked) root.openWithStep(-1, true); }
-    }
 
     LazyLoader {
         active: root.windowLoaded

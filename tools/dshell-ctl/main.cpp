@@ -4,6 +4,18 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
+    using namespace dshell;
+
+    // Allow argv[0] multi-call symlink dispatch (e.g. ~/.local/bin/dtheme-host -> dshell-ctl)
+    if (argc >= 1 && argv[0]) {
+        std::string_view prog(argv[0]);
+        size_t slash = prog.rfind('/');
+        if (slash != std::string_view::npos) prog.remove_prefix(slash + 1);
+        if (prog == "dtheme-host") {
+            return cmd_dtheme_host(argc - 1, argv + 1);
+        }
+    }
+
     if (argc < 2) {
         std::cerr << "usage: dshell-ctl <subcommand> [args...]\n";
         return 2;
@@ -12,8 +24,6 @@ int main(int argc, char** argv) {
     std::string_view sub(argv[1]);
     int sub_argc = argc - 2;
     char** sub_argv = argv + 2;
-
-    using namespace dshell;
 
     // Core system & persistence commands
     if (sub == "atomic-write")       return cmd_atomic_write(sub_argc, sub_argv);
@@ -48,6 +58,8 @@ int main(int argc, char** argv) {
     if (sub == "show-in-folder")     return cmd_show_in_folder(sub_argc, sub_argv);
     if (sub == "bluez-agent")        return cmd_bluez_agent(sub_argc, sub_argv);
     if (sub == "screensaver-bridge") return cmd_screensaver_bridge(sub_argc, sub_argv);
+    if (sub == "automount")          return cmd_automount(sub_argc, sub_argv);
+    if (sub == "dtheme-host")        return cmd_dtheme_host(sub_argc, sub_argv);
     if (sub == "nm-monitor")         return cmd_nm_monitor(sub_argc, sub_argv);
     if (sub == "nm-connect")         return cmd_nm_connect(sub_argc, sub_argv);
 

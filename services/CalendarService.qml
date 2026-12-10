@@ -156,10 +156,8 @@ Singleton {
             }, function () {
                 root._xhr = null;
             });
-        } else if (!cliProc.running) {
-            cliProc.command = ["sh", "-c", "dsearch calendar list --from \"$1\" --days 3 --json 2>/dev/null || echo '[]'", "sh", fromIso];
-            cliProc.running = true;
         }
+        // No CLI fallback: `dsearch calendar` was removed; reminders need the dsearch API token.
     }
 
     FileView {
@@ -206,10 +204,10 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: root.parsePayload(text) }
     }
 
-    // Refresh agenda from dsearch every 10 minutes
+    // Refresh agenda from dsearch every 10 minutes (only when API token is configured)
     Timer {
         interval: 600000
-        running: true
+        running: root.apiToken.length > 0
         repeat: true
         onTriggered: root.refresh()
     }

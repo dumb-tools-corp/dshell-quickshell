@@ -20,7 +20,9 @@
 #include <iostream>
 #include <map>
 #include <poll.h>
+#include <sys/inotify.h>
 #include <sys/prctl.h>
+#include <sys/stat.h>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -1153,7 +1155,237 @@ int cmd_bluez_agent(int /*argc*/, char** /*argv*/) {
     return 0;
 }
 
-int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
+// ---------------------------------------------------------------------------
+// Native UDisks2 removable-media automounter (replaces Python udiskie)
+// ---------------------------------------------------------------------------
+namespace {
+
+struct UdisksAutomountCtx {
+    const SdBusApi* api = nullptr;
+    sd_bus* system_bus = nullptr;
+    std::vector<std::string> pending_mounts;
+
+    // Inspect an a{sa{sv}} interfaces map at current cursor position in `m`.
+    // Returns true if the object is an unmounted, auto-mountable removable filesystem.
+    bool parse_interfaces_mountable(sd_bus_message* m) {
+        bool has_block = false;
+        bool has_fs = false;
+        bool id_usage_fs = false;
+        bool hint_ignore = false;
+        bool hint_system = false;
+        bool hint_auto = false;
+        bool already_mounted = false;
+
+        if (api->message_enter_container(m, 'a', "{sa{sv}}") <= 0) return false;
+        while (api->message_enter_container(m, 'e', "sa{sv}") > 0) {
+            const char* iface = nullptr;
+            if (api->message_read_basic(m, 's', &iface) >= 0 && iface) {
+                std::string_view ifv(iface);
+                if (ifv == "org.freedesktop.UDisks2.Block") {
+                    has_block = true;
+                    if (api->message_enter_container(m, 'a', "{sv}") > 0) {
+                        while (api->message_enter_container(m, 'e', "sv") > 0) {
+                            const char* key = nullptr;
+                            if (api->message_read_basic(m, 's', &key) >= 0 && key) {
+                                std::string_view kv(key);
+                                if (kv == "IdUsage") {
+                                    if (api->message_enter_container(m, 'v', "s") > 0) {
+                                        const char* val = nullptr;
+                                        if (api->message_read_basic(m, 's', &val) >= 0 && val) {
+                                            id_usage_fs = (std::string_view(val) == "filesystem");
+                                        }
+                                        api->message_exit_container(m);
+                                    } else {
+                                        api->message_skip(m, "v");
+                                    }
+                                } else if (kv == "HintIgnore" || kv == "HintSystem" || kv == "HintAuto") {
+                                    if (api->message_enter_container(m, 'v', "b") > 0) {
+                                        int bval = 0;
+                                        if (api->message_read_basic(m, 'b', &bval) >= 0) {
+                                            if (kv == "HintIgnore") hint_ignore = (bval != 0);
+                                            else if (kv == "HintSystem") hint_system = (bval != 0);
+                                            else if (kv == "HintAuto") hint_auto = (bval != 0);
+                                        }
+                                        api->message_exit_container(m);
+                                    } else {
+                                        api->message_skip(m, "v");
+                                    }
+                                } else {
+                                    api->message_skip(m, "v");
+                                }
+                            } else {
+                                api->message_skip(m, "v");
+                            }
+                            api->message_exit_container(m);
+                        }
+                        api->message_exit_container(m);
+                    } else {
+                        api->message_skip(m, "a{sv}");
+                    }
+                } else if (ifv == "org.freedesktop.UDisks2.Filesystem") {
+                    has_fs = true;
+                    if (api->message_enter_container(m, 'a', "{sv}") > 0) {
+                        while (api->message_enter_container(m, 'e', "sv") > 0) {
+                            const char* key = nullptr;
+                            if (api->message_read_basic(m, 's', &key) >= 0 && key &&
+                                std::string_view(key) == "MountPoints") {
+                                if (api->message_enter_container(m, 'v', "aay") > 0) {
+                                    if (api->message_enter_container(m, 'a', "ay") > 0) {
+                                        while (api->message_enter_container(m, 'a', "y") > 0) {
+                                            already_mounted = true;
+                                            uint8_t byte = 0;
+                                            while (api->message_read_basic(m, 'y', &byte) > 0) {}
+                                            api->message_exit_container(m);
+                                        }
+                                        api->message_exit_container(m);
+                                    }
+                                    api->message_exit_container(m);
+                                } else {
+                                    api->message_skip(m, "v");
+                                }
+                            } else {
+                                api->message_skip(m, "v");
+                            }
+                            api->message_exit_container(m);
+                        }
+                        api->message_exit_container(m);
+                    } else {
+                        api->message_skip(m, "a{sv}");
+                    }
+                } else {
+                    api->message_skip(m, "a{sv}");
+                }
+            } else {
+                api->message_skip(m, "a{sv}");
+            }
+            api->message_exit_container(m);
+        }
+        api->message_exit_container(m);
+
+        return has_block && has_fs && id_usage_fs && hint_auto && !hint_ignore && !hint_system && !already_mounted;
+    }
+
+    void scan_existing() {
+        if (!api || !system_bus) return;
+        sd_bus_error err{};
+        sd_bus_message* reply = nullptr;
+        int r = call_dbus_timeout(
+            *api, system_bus,
+            "org.freedesktop.UDisks2", "/org/freedesktop/UDisks2",
+            "org.freedesktop.DBus.ObjectManager", "GetManagedObjects",
+            5000000ULL, &err, &reply
+        );
+        if (r >= 0 && reply) {
+            if (api->message_enter_container(reply, 'a', "{oa{sa{sv}}}") > 0) {
+                while (api->message_enter_container(reply, 'e', "oa{sa{sv}}") > 0) {
+                    const char* obj_path = nullptr;
+                    if (api->message_read_basic(reply, 'o', &obj_path) >= 0 && obj_path) {
+                        if (parse_interfaces_mountable(reply)) {
+                            pending_mounts.emplace_back(obj_path);
+                        }
+                    } else {
+                        api->message_skip(reply, "a{sa{sv}}");
+                    }
+                    api->message_exit_container(reply);
+                }
+                api->message_exit_container(reply);
+            }
+        }
+        if (reply) api->message_unref(reply);
+        api->error_free(&err);
+    }
+
+    void flush_mounts() {
+        if (!api || !system_bus || pending_mounts.empty()) return;
+        std::vector<std::string> batch;
+        batch.swap(pending_mounts);
+        for (const auto& obj_path : batch) {
+            sd_bus_error err{};
+            sd_bus_message* reply = nullptr;
+            call_dbus_timeout(
+                *api, system_bus,
+                "org.freedesktop.UDisks2", obj_path.c_str(),
+                "org.freedesktop.UDisks2.Filesystem", "Mount",
+                8000000ULL, &err, &reply,
+                [&](sd_bus_message* m) {
+                    return api->message_open_container(m, 'a', "{sv}") >= 0 &&
+                           api->message_close_container(m) >= 0;
+                }
+            );
+            if (reply) api->message_unref(reply);
+            api->error_free(&err);
+        }
+    }
+};
+
+int on_udisks_interfaces_added(sd_bus_message* m, void* userdata, sd_bus_error* /*ret_error*/) {
+    auto* ctx = static_cast<UdisksAutomountCtx*>(userdata);
+    if (!ctx || !ctx->api) return 0;
+    const char* obj_path = nullptr;
+    if (ctx->api->message_read_basic(m, 'o', &obj_path) < 0 || !obj_path) return 0;
+    if (ctx->parse_interfaces_mountable(m)) {
+        ctx->pending_mounts.emplace_back(obj_path);
+    }
+    return 0;
+}
+
+void serialize_json_compact(const JsonVal& v, std::string& out) {
+    switch (v.type) {
+        case JsonVal::Type::Null:
+            out.append("null");
+            break;
+        case JsonVal::Type::Bool:
+            out.append(v.b ? "true" : "false");
+            break;
+        case JsonVal::Type::Number: {
+            char buf[64];
+            if (std::floor(v.num) == v.num && std::abs(v.num) < 1e15) {
+                std::snprintf(buf, sizeof(buf), "%.0f", v.num);
+            } else {
+                std::snprintf(buf, sizeof(buf), "%.15g", v.num);
+            }
+            out.append(buf);
+            break;
+        }
+        case JsonVal::Type::String:
+            out.push_back('"');
+            out.append(json_escape(v.str));
+            out.push_back('"');
+            break;
+        case JsonVal::Type::Array:
+            out.push_back('[');
+            for (size_t i = 0; i < v.arr.size(); ++i) {
+                if (i > 0) out.push_back(',');
+                serialize_json_compact(v.arr[i], out);
+            }
+            out.push_back(']');
+            break;
+        case JsonVal::Type::Object:
+            out.push_back('{');
+            bool first = true;
+            for (const auto& kv : v.obj) {
+                if (!first) out.push_back(',');
+                first = false;
+                out.push_back('"');
+                out.append(json_escape(kv.first));
+                out.append("\":");
+                serialize_json_compact(kv.second, out);
+            }
+            out.push_back('}');
+            break;
+    }
+}
+
+} // namespace
+
+int cmd_screensaver_bridge(int argc, char** argv) {
+    bool enable_automount = true;
+    for (int i = 0; i < argc; ++i) {
+        if (argv[i] && std::string_view(argv[i]) == "--no-automount") {
+            enable_automount = false;
+        }
+    }
+
     const auto& api = SdBusApi::instance();
     if (!api.ok) {
         std::cerr << "screensaver_bridge: libsystemd D-Bus library not available\n";
@@ -1172,9 +1404,13 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
 
     sd_bus* system_bus = nullptr;
     sd_bus_slot* sleep_slot = nullptr;
+    sd_bus_slot* udisks_slot = nullptr;
     SleepAudioGuardCtx guard;
     guard.api = &api;
     guard.session_bus = session_bus;
+
+    UdisksAutomountCtx udisks_ctx;
+    udisks_ctx.api = &api;
 
     if (api.open_system(&system_bus) >= 0 && system_bus) {
         guard.system_bus = system_bus;
@@ -1184,6 +1420,18 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
             on_prepare_for_sleep, &guard
         );
         guard.acquire_delay_lock();
+
+        if (enable_automount) {
+            udisks_ctx.system_bus = system_bus;
+            api.match_signal(
+                system_bus, &udisks_slot,
+                "org.freedesktop.UDisks2", "/org/freedesktop/UDisks2",
+                "org.freedesktop.DBus.ObjectManager", "InterfacesAdded",
+                on_udisks_interfaces_added, &udisks_ctx
+            );
+            udisks_ctx.scan_existing();
+            udisks_ctx.flush_mounts();
+        }
     }
 
     // If hypridle is starting in parallel, give it a brief window to claim
@@ -1267,6 +1515,7 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
         while (api.process(session_bus, nullptr) > 0) {}
         if (system_bus) {
             while (api.process(system_bus, nullptr) > 0) {}
+            udisks_ctx.flush_mounts();
         }
         guard.check_resume_timer();
         if (g_daemon_stop) break;
@@ -1308,6 +1557,7 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
 
     if (unlock_slot) api.slot_unref(unlock_slot);
     if (lock_slot) api.slot_unref(lock_slot);
+    if (udisks_slot) api.slot_unref(udisks_slot);
     if (sleep_slot) api.slot_unref(sleep_slot);
     if (system_bus) api.flush_close_unref(system_bus);
     if (lost_slot) api.slot_unref(lost_slot);
@@ -1319,12 +1569,296 @@ int cmd_screensaver_bridge(int /*argc*/, char** /*argv*/) {
     return 0;
 }
 
+int cmd_automount(int /*argc*/, char** /*argv*/) {
+    const auto& api = SdBusApi::instance();
+    if (!api.ok) {
+        std::cerr << "automount: libsystemd D-Bus library not available\n";
+        return 1;
+    }
+    sd_bus* system_bus = nullptr;
+    if (api.open_system(&system_bus) < 0 || !system_bus) {
+        std::cerr << "automount: failed to connect to system D-Bus\n";
+        return 1;
+    }
+    g_daemon_stop = 0;
+    std::signal(SIGTERM, on_daemon_signal);
+    std::signal(SIGINT, on_daemon_signal);
+
+    UdisksAutomountCtx ctx;
+    ctx.api = &api;
+    ctx.system_bus = system_bus;
+
+    sd_bus_slot* slot = nullptr;
+    api.match_signal(
+        system_bus, &slot,
+        "org.freedesktop.UDisks2", "/org/freedesktop/UDisks2",
+        "org.freedesktop.DBus.ObjectManager", "InterfacesAdded",
+        on_udisks_interfaces_added, &ctx
+    );
+    ctx.scan_existing();
+    ctx.flush_mounts();
+
+    while (!g_daemon_stop) {
+        while (api.process(system_bus, nullptr) > 0) {}
+        ctx.flush_mounts();
+        if (g_daemon_stop) break;
+        int fd = api.get_fd(system_bus);
+        if (fd < 0) break;
+        struct pollfd pfd{};
+        pfd.fd = fd;
+        pfd.events = static_cast<short>(api.get_events(system_bus));
+        int poll_ms = merge_sdbus_timeout_ms(api, system_bus, -1);
+        ::poll(&pfd, 1, poll_ms);
+    }
+
+    if (slot) api.slot_unref(slot);
+    api.flush_close_unref(system_bus);
+    return 0;
+}
+
+int cmd_dtheme_host(int /*argc*/, char** /*argv*/) {
+    std::signal(SIGPIPE, SIG_IGN);
+    g_daemon_stop = 0;
+    std::signal(SIGTERM, on_daemon_signal);
+    std::signal(SIGINT, on_daemon_signal);
+
+    std::string theme_env = get_env_str("DTHEME_FIREFOX_JSON");
+    if (theme_env.empty()) theme_env = get_env_str("GEIST_THEME_JSON");
+    if (theme_env.empty()) theme_env = "~/.config/theme/firefox/theme.json";
+    fs::path theme_path = expand_home(theme_env);
+    fs::path theme_dir = theme_path.parent_path();
+    std::string theme_name = theme_path.filename().string();
+
+    int ifd = ::inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    if (ifd >= 0) {
+        std::error_code ec;
+        fs::create_directories(theme_dir, ec);
+        if (::inotify_add_watch(ifd, theme_dir.c_str(), IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE) < 0) {
+            ::close(ifd);
+            ifd = -1;
+        }
+    }
+
+    auto read_stamp = [&](int64_t& mtime_ns, int64_t& size_b) -> bool {
+        struct stat st{};
+        if (::stat(theme_path.c_str(), &st) != 0) return false;
+        mtime_ns = static_cast<int64_t>(st.st_mtim.tv_sec) * 1000000000LL + static_cast<int64_t>(st.st_mtim.tv_nsec);
+        size_b = static_cast<int64_t>(st.st_size);
+        return true;
+    };
+
+    auto build_payload = [&]() -> std::string {
+        bool ok = false;
+        std::string raw = read_file_trimmed(theme_path, &ok);
+        if (!ok || raw.empty()) return {};
+        JsonVal doc;
+        if (!parse_json(raw, doc) || !doc.is_object()) return {};
+        const JsonVal* colors = doc.get("colors");
+        if (!colors || !colors->is_object() || colors->obj.empty()) return {};
+
+        std::string out;
+        out.reserve(raw.size() + 48);
+        out.append("{\"type\":\"theme\",\"theme\":{\"colors\":");
+        serialize_json_compact(*colors, out);
+        const JsonVal* props = doc.get("properties");
+        if (props && props->is_object()) {
+            out.append(",\"properties\":");
+            serialize_json_compact(*props, out);
+        }
+        out.append("}}");
+        return out;
+    };
+
+    std::string last_sent;
+    bool has_stamp = false;
+    int64_t last_mtime = 0;
+    int64_t last_size = 0;
+
+    auto push = [&]() -> bool {
+        has_stamp = read_stamp(last_mtime, last_size);
+        std::string payload = build_payload();
+        if (payload.empty() || payload == last_sent) return true;
+        uint32_t len = static_cast<uint32_t>(payload.size());
+        if (!write_all(STDOUT_FILENO, reinterpret_cast<const char*>(&len), sizeof(len)) ||
+            !write_all(STDOUT_FILENO, payload.data(), payload.size())) {
+            return false;
+        }
+        last_sent = std::move(payload);
+        return true;
+    };
+
+    if (!push()) {
+        if (ifd >= 0) ::close(ifd);
+        return 0;
+    }
+
+    bool due_active = false;
+    auto due_at = std::chrono::steady_clock::now();
+
+    while (!g_daemon_stop) {
+        int timeout_ms = 1000;
+        if (due_active) {
+            auto now = std::chrono::steady_clock::now();
+            if (now >= due_at) {
+                timeout_ms = 0;
+            } else {
+                auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(due_at - now).count();
+                timeout_ms = static_cast<int>(std::max<long long>(1, std::min<long long>(ms, 1000)));
+            }
+        }
+
+        struct pollfd pfds[2]{};
+        nfds_t nfds = 1;
+        pfds[0].fd = STDIN_FILENO;
+        pfds[0].events = POLLIN;
+        if (ifd >= 0) {
+            pfds[1].fd = ifd;
+            pfds[1].events = POLLIN;
+            nfds = 2;
+        }
+
+        int pr = ::poll(pfds, nfds, timeout_ms);
+        if (pr < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+
+        if (pr > 0 && (pfds[0].revents & (POLLIN | POLLHUP | POLLERR))) {
+            char sink[4096];
+            ssize_t n = ::read(STDIN_FILENO, sink, sizeof(sink));
+            if (n <= 0) break;
+        }
+
+        if (ifd >= 0 && pr > 0 && (pfds[1].revents & POLLIN)) {
+            alignas(struct inotify_event) char buf[8192];
+            bool hit = false;
+            while (true) {
+                ssize_t n = ::read(ifd, buf, sizeof(buf));
+                if (n <= 0) break;
+                ssize_t off = 0;
+                while (off + static_cast<ssize_t>(sizeof(struct inotify_event)) <= n) {
+                    const auto* ev = reinterpret_cast<const struct inotify_event*>(buf + off);
+                    if (ev->len > 0 && std::string_view(ev->name) == theme_name) {
+                        hit = true;
+                    }
+                    off += static_cast<ssize_t>(sizeof(struct inotify_event)) + static_cast<ssize_t>(ev->len);
+                }
+            }
+            if (hit) {
+                due_active = true;
+                due_at = std::chrono::steady_clock::now() + std::chrono::milliseconds(80);
+            }
+        }
+
+        if (due_active && std::chrono::steady_clock::now() >= due_at) {
+            due_active = false;
+            if (!push()) break;
+        } else if (pr == 0) {
+            int64_t m = 0, s = 0;
+            bool ok = read_stamp(m, s);
+            if (ok != has_stamp || (ok && (m != last_mtime || s != last_size))) {
+                if (!push()) break;
+            }
+        }
+    }
+
+    if (ifd >= 0) ::close(ifd);
+    return 0;
+}
+
 int cmd_nm_monitor(int /*argc*/, char** /*argv*/) {
     pid_t orig_ppid = ::getppid();
     ::prctl(PR_SET_PDEATHSIG, SIGTERM);
     if (::getppid() != orig_ppid) return 0;
-    ::execlp("nmcli", "nmcli", "monitor", static_cast<char*>(nullptr));
-    return 127;
+
+    const auto& api = SdBusApi::instance();
+    sd_bus* bus = nullptr;
+    if (!api.ok || api.open_system(&bus) < 0 || !bus) {
+        // Fallback to nmcli if libsystemd/system D-Bus is unavailable.
+        ::execlp("nmcli", "nmcli", "monitor", static_cast<char*>(nullptr));
+        return 127;
+    }
+
+    g_daemon_stop = 0;
+    std::signal(SIGTERM, on_daemon_signal);
+    std::signal(SIGINT, on_daemon_signal);
+    std::signal(SIGPIPE, SIG_IGN);
+
+    struct NmMonCtx {
+        bool dirty = false;
+        const char* pending_line = "connectivity is now changed";
+    } ctx;
+
+    auto on_nm_sig = +[](sd_bus_message* m, void* userdata, sd_bus_error* /*ret_error*/) -> int {
+        auto* c = static_cast<NmMonCtx*>(userdata);
+        if (!c) return 0;
+        c->dirty = true;
+        const auto& a = SdBusApi::instance();
+        const char* member = a.message_get_member ? a.message_get_member(m) : nullptr;
+        if (member) {
+            std::string_view mv(member);
+            if (mv == "DeviceAdded") c->pending_line = "device added";
+            else if (mv == "DeviceRemoved") c->pending_line = "device removed";
+            else if (mv == "StateChanged") c->pending_line = "connectivity is now connected";
+            else c->pending_line = "primary connection changed";
+        }
+        return 0;
+    };
+
+    std::vector<sd_bus_slot*> slots;
+    auto add_match = [&](const char* path, const char* iface, const char* member) {
+        sd_bus_slot* s = nullptr;
+        if (api.match_signal(bus, &s, "org.freedesktop.NetworkManager", path, iface, member, on_nm_sig, &ctx) >= 0 && s) {
+            slots.push_back(s);
+        }
+    };
+    add_match("/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager", "StateChanged");
+    add_match("/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager", "PropertiesChanged");
+    add_match("/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager", "DeviceAdded");
+    add_match("/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager", "DeviceRemoved");
+    add_match(nullptr, "org.freedesktop.NetworkManager.Device", "StateChanged");
+    add_match(nullptr, "org.freedesktop.NetworkManager.Connection.Active", "StateChanged");
+
+    bool emit_scheduled = false;
+    auto emit_at = std::chrono::steady_clock::now();
+
+    while (!g_daemon_stop) {
+        while (api.process(bus, nullptr) > 0) {}
+        if (ctx.dirty) {
+            ctx.dirty = false;
+            if (!emit_scheduled) {
+                emit_scheduled = true;
+                emit_at = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
+            }
+        }
+        if (emit_scheduled && std::chrono::steady_clock::now() >= emit_at) {
+            emit_scheduled = false;
+            std::string line = std::string(ctx.pending_line) + "\n";
+            if (!write_all(STDOUT_FILENO, line.data(), line.size())) break;
+        }
+        if (g_daemon_stop) break;
+
+        int bus_fd = api.get_fd(bus);
+        if (bus_fd < 0) break;
+        int poll_ms = merge_sdbus_timeout_ms(api, bus, -1);
+        if (emit_scheduled) {
+            auto now = std::chrono::steady_clock::now();
+            int rem = 0;
+            if (emit_at > now) {
+                auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(emit_at - now).count();
+                rem = static_cast<int>(std::min<long long>(ms + 1, INT_MAX));
+            }
+            poll_ms = (poll_ms < 0) ? rem : std::min(poll_ms, rem);
+        }
+        struct pollfd pfd{};
+        pfd.fd = bus_fd;
+        pfd.events = static_cast<short>(api.get_events(bus));
+        ::poll(&pfd, 1, poll_ms);
+    }
+
+    for (auto* s : slots) api.slot_unref(s);
+    api.flush_close_unref(bus);
+    return 0;
 }
 
 namespace {
