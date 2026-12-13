@@ -104,7 +104,7 @@ function finishDmenu(root, value) {
 }
 
 function dismiss(root) {
-    root.dsearch.abortAll();
+    root.dsearchItem.abortAll();
     if (root.mode === "dmenu" && root.dmenuOutPath) { finishDmenu(root, ""); return; }
     root.open = false;
     root.actionsOpen = false;
