@@ -2,13 +2,9 @@ import QtQuick
 import Quickshell
 
 // Owns the color-picker result toast and its interactions.
-Item {
+Scope {
     id: host
     required property var studio
-
-    visible: false
-    width: 0
-    height: 0
 
     LazyLoader {
         id: colorToastLoader
