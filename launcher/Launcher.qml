@@ -47,6 +47,7 @@ PanelWindow {
     // Expose the search header to the extracted .pragma library controllers.
     property alias searchHeaderItem: searchHeader
     property alias dsearchItem: dsearch
+    property alias bangCalcItem: bangCalc
     property alias clipboardProviderItem: clipboardProvider
     property alias emojiSnippetItem: emojiSnippet
     property alias sysActionsItem: sysActions
