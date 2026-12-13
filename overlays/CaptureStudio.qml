@@ -25,7 +25,6 @@ import "CaptureStudioLogic.js" as CaptureStudioLogic
 //   quickshell ipc call capture clipboardEdit
 Scope {
     id: root
-
     // ---- Overlay state ----
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
     property bool overlayOpen: false
@@ -55,7 +54,6 @@ Scope {
     }
 
     Component.onDestruction: cleanupFreezeFiles()
-
     // ---- Scroll capture state ----
     property bool scrollActive: false
     property string scrollOutPath: ""
