@@ -263,15 +263,20 @@ function add(root, env, n) {
         return;
     }
 
+    const desktopEntry = String(n.desktopEntry || h["desktop-entry"] || "");
+    const appLow = (String(n.appName || "") + " " + desktopEntry).toLowerCase();
+    const isBrowser = /(helium|chrom|brave|vivaldi|firefox|zen|librewolf|floorp|opera|edge|epiphany|waterfox|tor-browser|browser)/.test(appLow);
+
     const acts = [];
     for (let i = 0; i < n.actions.length; i++) {
         const a = n.actions[i];
-        if (a.identifier !== "default" && a.identifier !== "inline-reply") {
-            acts.push({ id: a.identifier, text: a.text });
-        }
+        const aid = String(a.identifier || "").trim().toLowerCase();
+        const atxt = String(a.text || "").trim().toLowerCase();
+        if (aid === "default" || aid === "inline-reply") continue;
+        if (isBrowser && (aid === "settings" || atxt === "settings" || atxt === "site settings" || atxt === "notification settings")) continue;
+        acts.push({ id: a.identifier, text: a.text });
     }
 
-    const desktopEntry = String(n.desktopEntry || h["desktop-entry"] || "");
     const data = {
         key: key,
         appName: n.appName || "",

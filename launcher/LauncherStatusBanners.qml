@@ -8,13 +8,10 @@ ColumnLayout {
     property bool showDsearchError: false
     property string dsearchErrorText: ""
 
-    property bool showClipboardStrip: false
-    property int pinnedClipsCount: 0
-
     signal startDsearchDaemonRequested()
     signal retryDsearchRequested()
 
-    visible: showDsearchError || showClipboardStrip
+    visible: showDsearchError
     Layout.fillWidth: true
     Layout.fillHeight: false
     spacing: 0
@@ -62,32 +59,6 @@ ColumnLayout {
                     color: Theme.on_surface; font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
                 }
                 MouseArea { id: retryDsM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: banners.retryDsearchRequested() }
-            }
-        }
-    }
-
-    // ---- inline Clipboard shortcuts strip (Incognito removed)
-    Rectangle {
-        visible: banners.showClipboardStrip
-        Layout.fillWidth: true
-        Layout.preferredHeight: 28
-        color: Theme.alpha(Theme.surfaceContainerHigh, 0.35)
-
-        Rectangle {
-            anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
-            height: 1; color: Theme.outline_variant
-        }
-
-        RowLayout {
-            anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 8
-
-            M3Icon { icon: "content_paste"; color: Theme.primary; size: Theme.fontSizeSmall }
-            Text {
-                Layout.fillWidth: true
-                text: (banners.pinnedClipsCount > 0 ? (banners.pinnedClipsCount + " pinned · ") : "") + "Alt+P Pin · Del Delete · Ctrl+D Clear"
-                elide: Text.ElideRight
-                color: Theme.on_surface_variant
-                font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
             }
         }
     }

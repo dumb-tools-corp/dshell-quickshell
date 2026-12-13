@@ -10,13 +10,15 @@ OSD pill through `overlays/OsdOverlay.qml`.
   Handles transient hardware & system state feedback (Volume, Mic Mute,
   Brightness, Power Profile, Night Light, Caffeine, Airplane Mode, Touchpad,
   Display Projection, Caps Lock, Num Lock, and `Notify.status(...)` confirmations).
-  - Non-interactive (`WlrKeyboardFocus.None`, empty input `mask`) and centered near the bottom edge (automatically respecting bottom bar offset).
+  - Non-interactive (`WlrKeyboardFocus.None`, empty input `mask`), crisp unrounded (`Theme.osdRadius: 0`), and centered near the bottom edge.
   - Exposes `ShellState.osdVisible` so `NotificationToasts` automatically shifts real app
     notification cards upward while the OSD pill is visible (zero overlap).
-  - Can be toggled in **Settings Center → Bar & Desktop → Native OSD Pill** (`Config.nativeOsdEnabled`).
+  - Can be toggled in **Control Center → Bar & Shell → Desktop & Overlays → Native OSD Pill** (`Config.nativeOsdEnabled`).
 - **Desktop Notifications (`services/NotificationDaemon.qml` + `popups/NotificationToasts.qml` + `popups/NotificationCenter.qml` + `popups/NotificationCard.qml`)**:
   Handles real application notifications with per-app collapsible grouping,
   persistent history (`persistenceSupported: true`, stored in `RuntimeState`), inline replies, actions, per-app mute/snooze, and Do Not Disturb.
+  - Preserves a crisp unrounded (`Theme.notifRadius: 0`) surface with a uniform border (no left-only accent stripe).
+  - **Browser `"Settings"` action filtering**: Redundant `"Settings"` action buttons attached by Chromium/Helium/Firefox web notifications are filtered out automatically in `services/NotificationDaemonEntryHelpers.js`, while real web actions (reply, mark read, dismiss, open) are preserved.
   - Normal notifications stay for 5 seconds; low-urgency for 3 seconds; critical remain until dismissed.
   - **`transient` hint**: Notifications marked `transient` show as toasts without being appended to persistent history.
   - **`resident` hint**: Notifications marked `resident` stay visible after invoking an action until explicitly dismissed.

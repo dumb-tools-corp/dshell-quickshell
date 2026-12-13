@@ -11,26 +11,18 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
-    readonly property bool isSidebar: Config.barStyle === "sidebar"
-    readonly property bool isClassic: Config.barStyle === "classic"
-    readonly property bool isRightSidebar: isSidebar && Config.sidebarPosition === "right"
-    readonly property bool isBottom: !isSidebar && Config.barPosition === "bottom"
-
     anchors {
-        top: barWindow.isSidebar ? true : !barWindow.isBottom
-        bottom: barWindow.isSidebar ? true : barWindow.isBottom
-        left: barWindow.isSidebar ? !barWindow.isRightSidebar : true
-        right: barWindow.isSidebar ? barWindow.isRightSidebar : true
+        top: true
+        left: true
+        right: true
     }
     margins {
-        left: barWindow.isSidebar ? 0 : Theme.barMarginLeft
-        right: barWindow.isSidebar ? 0 : Theme.barMarginRight
-        top: barWindow.isSidebar ? 0 : (barWindow.isBottom ? 0 : Theme.barMargin)
-        bottom: barWindow.isSidebar ? 0 : (barWindow.isBottom ? Theme.barMargin : 0)
+        left: Theme.barMarginLeft
+        right: Theme.barMarginRight
+        top: Theme.barMargin
     }
 
-    implicitHeight: barWindow.isSidebar ? 0 : Theme.barHeight
-    implicitWidth: barWindow.isSidebar ? Theme.sidebarWidth : 0
+    implicitHeight: Theme.barHeight
     color: "transparent"
 
     exclusionMode: Config.autoHideBar ? ExclusionMode.Ignore : ExclusionMode.Auto
@@ -163,9 +155,7 @@ PanelWindow {
             const it = mods[keys[i]];
             if (!it || !it.visible || it.width <= 0 || it.height <= 0) continue;
             const p = it.mapToItem(barContent, 0, 0);
-            const ry = barWindow.isBottom
-                ? Math.max(0, Math.round(sh - Theme.barMargin - barWindow.height + p.y))
-                : Math.max(0, Math.round(Theme.barMargin + p.y));
+            const ry = Math.max(0, Math.round(Theme.barMargin + p.y));
             regs.push({ id: keys[i], x: Math.max(0, Math.round(Theme.barMarginLeft + p.x)), y: ry, w: Math.max(4, Math.round(it.width)), h: Math.max(8, Math.round(it.height)) });
         }
         return regs;
@@ -183,7 +173,7 @@ PanelWindow {
         const regs = barWindow.collectBarRegions();
         if (regs.length === 0) return;
         const outName = barWindow.screen ? String(barWindow.screen.name || "") : "";
-        const sig = outName + "|" + Config.barStyle + "|" + Config.barPosition + "|" + Theme.wallpaperRevision + "|" + Theme.outputWallpaperRevision(outName) + "|" + regs.map(r => r.id + ":" + Math.round(r.x / 16) + ":" + Math.round(r.w / 16)).join(",");
+        const sig = outName + "|" + Theme.wallpaperRevision + "|" + Theme.outputWallpaperRevision(outName) + "|" + regs.map(r => r.id + ":" + Math.round(r.x / 16) + ":" + Math.round(r.w / 16)).join(",");
         if (!force && sig === barWindow._lastLayoutSig) return;
         if (lumaProc.running) { barWindow._pendingForceSample = true; return; }
         barWindow._lastLayoutSig = sig;
@@ -222,12 +212,10 @@ PanelWindow {
     onDynamicOpacityActiveChanged: recomputeDynamicOpacity()
     onBaseBgAlphaChanged: if (wallpaperSamplingActive) recomputeDynamicOpacity()
     onWidthChanged: if (wallpaperSamplingActive) scheduleContrastSample(true)
-    onIsBottomChanged: if (wallpaperSamplingActive) scheduleContrastSample(true)
 
     Connections {
         target: Config
         function onBarChanged() { if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(true); }
-        function onBarStyleChanged() { barWindow.activePopup = ""; if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(true); }
         function onAutoHideBarChanged() {
             if (!Config.autoHideBar) { hideTimer.stop(); barWindow.barShown = true; }
             else if (!hoverSensor.hovered && barWindow.activePopup === "") hideTimer.restart();
@@ -236,12 +224,11 @@ PanelWindow {
 
     Item {
         id: inputMaskItem
-        anchors.top: barWindow.isSidebar ? parent.top : (barWindow.isBottom ? undefined : parent.top)
-        anchors.bottom: barWindow.isSidebar ? parent.bottom : (barWindow.isBottom ? parent.bottom : undefined)
-        anchors.left: (barWindow.isSidebar && barWindow.isRightSidebar) ? undefined : parent.left
-        anchors.right: (barWindow.isSidebar && !barWindow.isRightSidebar) ? undefined : parent.right
-        width: (barWindow.isSidebar && Config.autoHideBar && !barWindow.barShown) ? barWindow.revealHeight : barWindow.width
-        height: (!barWindow.isSidebar && Config.autoHideBar && !barWindow.barShown) ? barWindow.revealHeight : barWindow.height
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        width: barWindow.width
+        height: (Config.autoHideBar && !barWindow.barShown) ? barWindow.revealHeight : barWindow.height
     }
 
     Timer {
@@ -294,12 +281,10 @@ PanelWindow {
     MouseArea { anchors.fill: parent; z: -1; onClicked: barWindow.activePopup = "" }
 
     Item {
-        anchors.top: barWindow.isSidebar ? parent.top : (barWindow.isBottom ? undefined : parent.top)
-        anchors.bottom: barWindow.isSidebar ? parent.bottom : (barWindow.isBottom ? parent.bottom : undefined)
-        anchors.left: (barWindow.isSidebar && barWindow.isRightSidebar) ? undefined : parent.left
-        anchors.right: (barWindow.isSidebar && !barWindow.isRightSidebar) ? undefined : parent.right
-        width: (barWindow.isSidebar && Config.autoHideBar && !barWindow.barShown) ? barWindow.revealHeight : parent.width
-        height: (!barWindow.isSidebar && Config.autoHideBar && !barWindow.barShown) ? barWindow.revealHeight : parent.height
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: (Config.autoHideBar && !barWindow.barShown) ? barWindow.revealHeight : parent.height
         z: 10
         HoverHandler {
             id: hoverSensor
@@ -314,55 +299,32 @@ PanelWindow {
         id: barContent
         width: parent.width
         height: parent.height
-        x: (barWindow.isSidebar && Config.autoHideBar && !barWindow.barShown) ? (barWindow.isRightSidebar ? Theme.sidebarWidth : -Theme.sidebarWidth) : 0
-        y: (!barWindow.isSidebar && Config.autoHideBar && !barWindow.barShown) ? (barWindow.isBottom ? Theme.barHeight : -Theme.barHeight) : 0
+        y: (Config.autoHideBar && !barWindow.barShown) ? -Theme.barHeight : 0
         opacity: (Config.autoHideBar && !barWindow.barShown) ? 0.0 : 1.0
 
-        Behavior on x { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.4 } }
         Behavior on y { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.4 } }
         Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
 
-        // Unified Bar Surface (Minimal = sleek edge-to-edge, Classic = ChromeOS M3 translucent shelf, Sidebar = flush vertical rail)
+        // Minimal edge-to-edge Bar Surface
         Rectangle {
             anchors.fill: parent
-            radius: (!barWindow.isSidebar && !barWindow.isClassic && Theme.barMargin > 0) ? Theme.barRadius : 0
-            color: barWindow.isClassic
-                ? Theme.alpha(Theme.surfaceContainer, Math.max(0.88, barWindow.effectiveBgAlpha))
-                : Theme.alpha(Theme.surface, barWindow.effectiveBgAlpha)
+            radius: Theme.barMargin > 0 ? Theme.barRadius : 0
+            color: Theme.alpha(Theme.surface, barWindow.effectiveBgAlpha)
             border.width: (Config.autoHideBar && barWindow.effectiveBgAlpha > 0.15) ? 1 : 0
             border.color: Theme.popupBorderColor
             Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-
-            // Subtle ChromeOS shelf inner hairline border
-            Rectangle {
-                visible: barWindow.isClassic
-                anchors.left: parent.left; anchors.right: parent.right
-                anchors.top: barWindow.isBottom ? parent.top : undefined
-                anchors.bottom: barWindow.isBottom ? undefined : parent.bottom
-                height: 1
-                color: Theme.alpha(Theme.outline_variant, 0.75)
-            }
         }
 
-        Loader {
-            anchors.fill: parent
-            active: !barWindow.isSidebar
-            sourceComponent: BarModuleHost { parentBarWindow: barWindow }
-        }
-
-        Loader {
-            anchors.fill: parent
-            active: barWindow.isSidebar
-            sourceComponent: BarSidebarView { parentBarWindow: barWindow }
+        BarModuleHost {
+            parentBarWindow: barWindow
         }
 
         Item {
             id: settingsCornerHotspot
-            anchors.top: barWindow.isSidebar ? undefined : parent.top
-            anchors.bottom: barWindow.isSidebar ? parent.bottom : undefined
+            anchors.top: parent.top
             anchors.right: parent.right
-            width: barWindow.isSidebar ? parent.width : 2
-            height: barWindow.isSidebar ? 2 : parent.height
+            width: 2
+            height: parent.height
             z: 25
             MouseArea {
                 anchors.fill: parent

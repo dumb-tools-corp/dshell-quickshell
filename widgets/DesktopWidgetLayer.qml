@@ -2,47 +2,62 @@ import QtQuick
 import ".."
 
 // Desktop widget Repeater mounting enabled SQLite-registered widgets via ExternalWidgetHost.
-// Uses Repeater as the root so instantiated Loader delegates remain direct children of
-// Desktop's widgetsLayer (preserving exact sibling z-ordering with desktop folders).
+// Uses an incremental ListModel so adding or removing a single widget only mounts/destroys
+// that widget's Loader without reloading any sibling widgets.
 Repeater {
     id: widgetRepeater
 
     required property var desktop
 
-    // Track only enabled widget descriptors so disabled catalog entries create zero Loader objects.
-    // Reassigned ONLY when the enabled ID set actually changes (never during drag/resize commits).
-    property var enabledWidgetModels: []
-    property string _enabledWidgetSig: ""
-
-    model: enabledWidgetModels
+    model: activeWidgetsModel
 
     function syncEnabledWidgetModels() {
         if (!Config.isLoaded || !widgetRepeater.desktop) return;
-        const list = [];
-        const ids = [];
+        const desired = {};
+        const order = [];
         if (Config.desktopWidgetsEnabled) {
             const catalog = WidgetRegistry.approvedWidgets;
             for (let i = 0; i < catalog.length; i++) {
                 const meta = catalog[i];
-                const c = widgetRepeater.desktop.getScreenWidgetConfig(meta.id);
+                const id = String(meta.id || "");
+                if (!id) continue;
+                const c = widgetRepeater.desktop.getScreenWidgetConfig(id);
                 if (c && c.enabled) {
-                    list.push(meta);
-                    ids.push(meta.id + ":" + (meta.qmlSha256 || ""));
+                    desired[id] = String(meta.qmlSha256 || "");
+                    order.push(id);
                 }
             }
         }
-        const sig = ids.join(",");
-        if (sig !== widgetRepeater._enabledWidgetSig) {
-            const prevCount = widgetRepeater.enabledWidgetModels.length;
-            widgetRepeater._enabledWidgetSig = sig;
-            widgetRepeater.enabledWidgetModels = list;
-            if (list.length < prevCount) Qt.callLater(gc);
+
+        // 1. Remove only disabled widgets or widgets whose QML hash changed.
+        let removed = false;
+        const present = {};
+        for (let i = activeWidgetsModel.count - 1; i >= 0; i--) {
+            const row = activeWidgetsModel.get(i);
+            const id = String(row.widgetId || "");
+            if (!desired.hasOwnProperty(id) || desired[id] !== String(row.sha || "")) {
+                activeWidgetsModel.remove(i);
+                removed = true;
+            } else {
+                present[id] = true;
+            }
         }
+
+        // 2. Append only newly enabled widgets; existing sibling Loaders stay untouched.
+        for (let i = 0; i < order.length; i++) {
+            const id = order[i];
+            if (!present[id]) {
+                activeWidgetsModel.append({ widgetId: id, sha: desired[id] });
+            }
+        }
+
+        if (removed) Qt.callLater(gc);
     }
 
     Component.onCompleted: syncEnabledWidgetModels()
 
     resources: [
+        ListModel { id: activeWidgetsModel },
         Connections {
             target: Config
             function onDesktopWidgetsEnabledChanged() { widgetRepeater.syncEnabledWidgetModels(); }
@@ -61,10 +76,14 @@ Repeater {
 
     delegate: Loader {
         id: widgetLoader
-        required property var modelData
+        required property string widgetId
+        readonly property var modelData: {
+            const _r = WidgetRegistry.revision;
+            return WidgetRegistry.byId(widgetId) || ({ id: widgetId });
+        }
         readonly property var cfg: {
             const _rev = Config.desktopLayoutRevision;
-            return widgetRepeater.desktop.getScreenWidgetConfig(modelData.id);
+            return widgetRepeater.desktop.getScreenWidgetConfig(widgetId);
         }
 
         readonly property bool isExternal: !!modelData.sourceUrl && String(modelData.sourceUrl).length > 0
@@ -74,7 +93,7 @@ Repeater {
 
         function syncItem() {
             if (!item || !widgetRepeater.desktop) return;
-            if (isExternal && item.widgetMeta !== undefined) {
+            if (isExternal && item.widgetMeta !== undefined && (!item.widgetMeta || String(item.widgetMeta.id) !== widgetLoader.widgetId)) {
                 item.widgetMeta = widgetLoader.modelData;
             }
             item.boundsWidth = widgetRepeater.desktop.width;
@@ -85,13 +104,12 @@ Repeater {
         onLoaded: {
             const desk = widgetRepeater.desktop;
             syncItem();
-            const wid = String(widgetLoader.modelData.id);
+            const wid = widgetLoader.widgetId;
             item.selected = Qt.binding(function () { return desk.selectedKeys.indexOf("w:" + wid) >= 0; });
             item.stackDropTarget = Qt.binding(function () { return desk.stackDropTargetId === wid; });
             if (item.widgetPaused !== undefined) {
                 item.widgetPaused = Qt.binding(function () { return desk.widgetsPaused; });
             }
-            // Record initial hydration state and watch for transitions (false -> true promotes to top of stack)
             const initMap = Object.assign({}, desk._prevHasData);
             initMap[wid] = item.hasData !== false;
             desk._prevHasData = initMap;

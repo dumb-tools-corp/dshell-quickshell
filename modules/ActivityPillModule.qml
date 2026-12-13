@@ -1,378 +1,166 @@
 import QtQuick
-import Quickshell
 import ".."
+import "../ActivityStateHelper.js" as ActivityHelper
 
-// Contextual "Now Active" Pill cluster in the Bar.
-// Ordered left-to-right by priority & role:
-//   1. Live Capture & Privacy cluster (Recording countdown/active, Scroll capture, Camera, Mic, Screen share)
-//   2. Session Mode & Timer cluster (Focus/Present/Night mode, Pomodoro/QuickTimer)
-//   3. System Status cluster (Shell Health alerts, In-shell updates)
-Row {
+// Compact tray-style Activity state icon in the Bar.
+// Shows a single Nerd Font glyph representing the highest-priority active state
+// (recording, privacy, focus mode, timer, updates, health alert) with a subtle dot badge
+// when multiple states are active, and opens the expandable ActivityMenuPopup on click.
+Rectangle {
     id: root
 
     property var parentBar: null
     property color fgColor: Theme.foreground
     property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
-    property bool textHalo: false
-    property color haloColor: "transparent"
 
-    readonly property bool privacyActive: ShellState.micInUse || !!ShellState.cameraInUse || !!ShellState.screenShareActive
-    readonly property int pillH: Math.max(18, Theme.barHeight - 4)
+    readonly property var modeMeta: ShellState.activeMode.length > 0 ? FocusModes.getMeta(ShellState.activeMode) : null
+    readonly property var entries: ActivityHelper.collect({
+        recordCountdownActive: ShellState.recordCountdownActive,
+        recordCountdownRemaining: ShellState.recordCountdownRemaining,
+        recording: ShellState.recording,
+        recordingTime: ShellState.formatMMSS(ShellState.recordingSeconds),
+        scrollCapturing: ShellState.scrollCapturing,
+        scrollFrames: ShellState.scrollFrames,
+        cameraInUse: !!ShellState.cameraInUse,
+        cameraApps: ShellState.cameraApps,
+        screenShareActive: !!ShellState.screenShareActive,
+        screenShareApps: ShellState.screenShareApps,
+        micInUse: ShellState.micInUse,
+        micApps: ShellState.micApps,
+        micMuted: Audio.sourceMuted,
+        updatesInstalling: ShellHealth.updatesInstalling,
+        updatesStage: ShellHealth.updatesStage,
+        hasAlert: ShellHealth.hasAlert,
+        alertSeverity: ShellHealth.alertSeverity,
+        alertCount: ShellHealth.alertCount,
+        alertIssues: ShellHealth.issues,
+        activeMode: ShellState.activeMode,
+        modeLabel: modeMeta ? modeMeta.label : "",
+        modeGlyph: modeMeta ? modeMeta.icon : "󰔟",
+        timerRunning: ShellState.timerRunning,
+        timerLabel: ShellState.timerLabel,
+        timerSource: ShellState.timerSource,
+        timerRemaining: ShellState.formatMMSS(ShellState.timerRemainingSecs)
+    })
 
-    spacing: 4
-    visible: Config.showActivityPill && (ShellState.hasActivity || !!ShellState.cameraInUse || !!ShellState.screenShareActive || ShellHealth.updatesInstalling || ShellHealth.hasAlert)
+    readonly property var primaryEntry: entries.length > 0 ? entries[0] : null
+    readonly property string tooltipText: ActivityHelper.buildTooltip(entries)
+    readonly property bool isActive: !!parentBar && parentBar.activePopup === "activity"
+    readonly property bool isHovered: actHover.hovered && (!parentBar || parentBar.pointerInsideBar)
+
+    readonly property color stateColor: {
+        if (!primaryEntry) return root.fgColor;
+        if (primaryEntry.tone === "error") return Theme.error;
+        if (primaryEntry.tone === "warning") return Theme.warning;
+        if (primaryEntry.tone === "primary") return Theme.primary;
+        return root.fgColor;
+    }
+
+    function runQuickAction() {
+        if (!primaryEntry) return;
+        const a = String(primaryEntry.quickAction || "");
+        if (a === "cancel_countdown" && ShellState.recordCountdownActive) ShellState.cancelRecordCountdownRequested();
+        else if (a === "stop_recording" && ShellState.recording) ShellState.stopRecordingRequested();
+        else if (a === "finish_scroll") ShellState.finishScrollRequested();
+        else if (a === "toggle_mic") Audio.toggleNodeMute(Audio.source);
+        else if (a === "exit_mode") ShellState.exitModeRequested();
+        else if (a === "stop_timer") ShellState.clearTimerIfSource("focus");
+        else if (a === "toggle_timer") ShellState.toggleTimerRequested();
+        else if (a === "open_status" && root.parentBar) {
+            ShellHealth.pendingSettingsView = "status";
+            root.parentBar.activePopup = "settings";
+        }
+    }
+
+    visible: Config.showActivityPill && entries.length > 0
+    width: visible ? Theme.moduleWidth : 0
     height: Theme.barHeight
+    radius: Theme.moduleRadius
+    color: (isHovered || isActive) ? root.hoverColor : "transparent"
+    Accessible.role: Accessible.Button
+    Accessible.name: primaryEntry ? (primaryEntry.title + (entries.length > 1 ? (" (+" + (entries.length - 1) + " more)") : "")) : "Activity status"
 
-    // 1a. Pre-Record Countdown Pill
-    Rectangle {
-        visible: ShellState.recordCountdownActive && !ShellState.recording
-        anchors.verticalCenter: parent.verticalCenter
-        width: recCdRow.implicitWidth + 14
-        height: root.pillH
-        radius: Theme.moduleRadius
-        color: recCdM.containsMouse ? Theme.alpha(Theme.warning, 0.24) : Theme.alpha(Theme.warning, 0.14)
-        border.width: 1
-        border.color: Theme.alpha(Theme.warning, 0.45)
+    Behavior on color { ColorAnimation { duration: 120 } }
 
-        Row {
-            id: recCdRow
-            anchors.centerIn: parent
-            spacing: 5
-
-            Rectangle {
-                width: 6; height: 6; radius: 3
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.error
-                SequentialAnimation on opacity {
-                    running: root.visible && !ShellState.screenLocked && ShellState.recordCountdownActive && !ShellState.recording
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.2; duration: 350 }
-                    NumberAnimation { to: 1.0; duration: 350 }
-                }
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "REC in " + ShellState.recordCountdownRemaining + "s"
-                color: Theme.warning
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
+    onIsHoveredChanged: {
+        if (!parentBar || !parentBar.showTooltip) return;
+        if (isHovered && visible && !isActive && parentBar.activePopup === "" && tooltipText.length > 0) {
+            parentBar.showTooltip(root, tooltipText);
+        } else {
+            parentBar.hideTooltip(root);
         }
+    }
+    onTooltipTextChanged: {
+        if (isHovered && parentBar && parentBar.updateTooltip) parentBar.updateTooltip(root, tooltipText);
+    }
+    onVisibleChanged: {
+        if (!visible && parentBar && parentBar.hideTooltip) parentBar.hideTooltip(root);
+    }
+    Component.onDestruction: {
+        if (parentBar && parentBar.hideTooltip) parentBar.hideTooltip(root);
+    }
 
-        MouseArea {
-            id: recCdM
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: if (ShellState.recordCountdownActive) ShellState.cancelRecordCountdownRequested()
+    Rectangle {
+        visible: root.isActive && !Config.barTransparent
+        anchors.fill: parent
+        radius: Theme.moduleRadius
+        color: Theme.alpha(root.stateColor, 0.14)
+    }
+
+    Text {
+        id: stateGlyph
+        anchors.centerIn: parent
+        text: root.primaryEntry ? root.primaryEntry.barGlyph : ""
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSize
+        font.bold: true
+        color: root.stateColor
+        style: Text.Normal
+
+        Behavior on color { ColorAnimation { duration: 180 } }
+
+        SequentialAnimation on opacity {
+            running: root.visible && !ShellState.screenLocked && !!(root.primaryEntry && root.primaryEntry.pulse)
+            loops: Animation.Infinite
+            alwaysRunToEnd: false
+            NumberAnimation { to: 0.35; duration: 550; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1.0; duration: 550; easing.type: Easing.InOutSine }
+            onRunningChanged: if (!running) stateGlyph.opacity = 1.0
         }
     }
 
-    // 1b. Active Screen Recording Pill
+    // Subtle top-right dot indicating multiple concurrent active states
     Rectangle {
-        visible: ShellState.recording
-        anchors.verticalCenter: parent.verticalCenter
-        width: recRow.implicitWidth + 14
-        height: root.pillH
-        radius: Theme.moduleRadius
-        color: recM.containsMouse ? Theme.alpha(Theme.error, 0.26) : Theme.alpha(Theme.error, 0.15)
+        visible: root.entries.length > 1
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 3
+        anchors.rightMargin: 4
+        width: 5
+        height: 5
+        radius: 3
+        color: root.stateColor
         border.width: 1
-        border.color: Theme.alpha(Theme.error, 0.5)
-
-        Row {
-            id: recRow
-            anchors.centerIn: parent
-            spacing: 5
-
-            Rectangle {
-                width: 6; height: 6; radius: 3
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.error
-                SequentialAnimation on opacity {
-                    running: root.visible && !ShellState.screenLocked && ShellState.recording
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.2; duration: 550 }
-                    NumberAnimation { to: 1.0; duration: 550 }
-                }
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "REC " + ShellState.formatMMSS(ShellState.recordingSeconds)
-                color: Theme.error
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-        }
-
-        MouseArea {
-            id: recM
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: if (ShellState.recording) ShellState.stopRecordingRequested()
-        }
+        border.color: Theme.surface
     }
 
-    // 1c. Active Scrolling Screenshot Pill
-    Rectangle {
-        visible: ShellState.scrollCapturing
-        anchors.verticalCenter: parent.verticalCenter
-        width: scrRow.implicitWidth + 14
-        height: root.pillH
-        radius: Theme.moduleRadius
-        color: scrM.containsMouse ? Theme.alpha(Theme.primary, 0.22) : Theme.alpha(Theme.primary, 0.12)
-        border.width: 1
-        border.color: Theme.alpha(Theme.primary, 0.35)
-
-        Row {
-            id: scrRow
-            anchors.centerIn: parent
-            spacing: 5
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Theme.icon("󰹑")
-                color: Theme.primary
-                font.family: Theme.iconFontFor("󰹑")
-                font.pixelSize: Theme.fontSizeSmall
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Scroll " + ShellState.scrollFrames + "f"
-                color: root.fgColor
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-        }
-
-        MouseArea {
-            id: scrM
-            anchors.fill: parent
-            hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: Qt.PointingHandCursor
-            onClicked: (m) => {
-                if (m.button === Qt.RightButton) ShellState.cancelScrollRequested();
-                else ShellState.finishScrollRequested();
-            }
-        }
+    HoverHandler {
+        id: actHover
+        cursorShape: Qt.PointingHandCursor
     }
 
-    // 1d. Unified Live Privacy Capsule (Camera · Microphone · Screen Share)
-    Rectangle {
-        id: privacyCapsule
-        visible: root.privacyActive
-        anchors.verticalCenter: parent.verticalCenter
-        width: privacyRow.implicitWidth + 8
-        height: root.pillH
-        radius: Theme.moduleRadius
-        color: Theme.alpha(!!ShellState.cameraInUse ? Theme.error : Theme.warning, 0.12)
-        border.width: 1
-        border.color: Theme.alpha(!!ShellState.cameraInUse ? Theme.error : Theme.warning, 0.38)
-
-        Row {
-            id: privacyRow
-            anchors.centerIn: parent
-            spacing: 2
-
-            // Camera Privacy Indicator
-            Rectangle {
-                id: camPill
-                visible: !!ShellState.cameraInUse
-                anchors.verticalCenter: parent.verticalCenter
-                width: camRow.implicitWidth + 8
-                height: root.pillH - 2
-                radius: Math.max(0, Theme.moduleRadius - 1)
-                color: camHover.hovered ? root.hoverColor : "transparent"
-                Accessible.role: Accessible.Indicator
-                Accessible.name: camPill.tooltipText
-
-                readonly property string tooltipText: {
-                    const apps = Array.isArray(ShellState.cameraApps) ? ShellState.cameraApps : [];
-                    return apps.length > 0 ? ("Camera in use: " + apps.join(", ")) : "Camera in use";
-                }
-                readonly property bool isHovered: camHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
-
-                onIsHoveredChanged: {
-                    if (!root.parentBar || !root.parentBar.showTooltip) return;
-                    if (isHovered && visible && root.parentBar.activePopup === "") root.parentBar.showTooltip(camPill, tooltipText);
-                    else root.parentBar.hideTooltip(camPill);
-                }
-                onTooltipTextChanged: {
-                    if (isHovered && root.parentBar && root.parentBar.updateTooltip) root.parentBar.updateTooltip(camPill, tooltipText);
-                }
-                onVisibleChanged: {
-                    if (!visible && root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(camPill);
-                }
-
-                Row {
-                    id: camRow
-                    anchors.centerIn: parent
-                    spacing: 4
-                    Rectangle {
-                        width: 5; height: 5; radius: 3
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: Theme.error
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Theme.icon("󰄀")
-                        color: Theme.error
-                        font.family: Theme.iconFontFor("󰄀")
-                        font.pixelSize: Theme.fontSizeSmall
-                        style: root.textHalo ? Text.Outline : Text.Normal
-                        styleColor: root.haloColor
-                    }
-                }
-
-                HoverHandler { id: camHover }
-            }
-
-            // Microphone Privacy Indicator (click to mute/unmute)
-            Rectangle {
-                id: micPill
-                visible: ShellState.micInUse
-                anchors.verticalCenter: parent.verticalCenter
-                width: micRow.implicitWidth + 8
-                height: root.pillH - 2
-                radius: Math.max(0, Theme.moduleRadius - 1)
-                color: micHover.hovered ? root.hoverColor : "transparent"
-
-                readonly property string tooltipText: {
-                    const base = ShellState.micStreams.length > 0
-                        ? ("Microphone in use: " + ShellState.micStreams.join(", "))
-                        : "Microphone in use";
-                    return base + (Audio.sourceMuted ? " (Muted · click to unmute)" : " (Click to mute)");
-                }
-                readonly property bool isHovered: micHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
-
-                onIsHoveredChanged: {
-                    if (!root.parentBar || !root.parentBar.showTooltip) return;
-                    if (isHovered && visible && root.parentBar.activePopup === "") root.parentBar.showTooltip(micPill, tooltipText);
-                    else root.parentBar.hideTooltip(micPill);
-                }
-                onTooltipTextChanged: {
-                    if (isHovered && root.parentBar && root.parentBar.updateTooltip) root.parentBar.updateTooltip(micPill, tooltipText);
-                }
-                onVisibleChanged: {
-                    if (!visible && root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(micPill);
-                }
-
-                Row {
-                    id: micRow
-                    anchors.centerIn: parent
-                    spacing: 4
-                    Rectangle {
-                        width: 5; height: 5; radius: 3
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: Audio.sourceMuted ? Theme.error : Theme.warning
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Theme.icon(Audio.sourceMuted ? "󰍭" : "󰍬")
-                        color: Audio.sourceMuted ? Theme.error : Theme.warning
-                        font.family: Theme.iconFontFor(Audio.sourceMuted ? "󰍭" : "󰍬")
-                        font.pixelSize: Theme.fontSizeSmall
-                        style: root.textHalo ? Text.Outline : Text.Normal
-                        styleColor: root.haloColor
-                    }
-                }
-
-                HoverHandler {
-                    id: micHover
-                    cursorShape: Qt.PointingHandCursor
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: false
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Audio.toggleNodeMute(Audio.source)
-                }
-            }
-
-            // Screen-Sharing Privacy Indicator
-            Rectangle {
-                id: sharePill
-                visible: !!ShellState.screenShareActive
-                anchors.verticalCenter: parent.verticalCenter
-                width: shareRow.implicitWidth + 8
-                height: root.pillH - 2
-                radius: Math.max(0, Theme.moduleRadius - 1)
-                color: shareHover.hovered ? root.hoverColor : "transparent"
-                Accessible.role: Accessible.Indicator
-                Accessible.name: sharePill.tooltipText
-
-                readonly property string tooltipText: {
-                    const apps = Array.isArray(ShellState.screenShareApps) ? ShellState.screenShareApps : [];
-                    return apps.length > 0 ? ("Screen sharing: " + apps.join(", ")) : "Screen sharing active";
-                }
-                readonly property bool isHovered: shareHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
-
-                onIsHoveredChanged: {
-                    if (!root.parentBar || !root.parentBar.showTooltip) return;
-                    if (isHovered && visible && root.parentBar.activePopup === "") root.parentBar.showTooltip(sharePill, tooltipText);
-                    else root.parentBar.hideTooltip(sharePill);
-                }
-                onTooltipTextChanged: {
-                    if (isHovered && root.parentBar && root.parentBar.updateTooltip) root.parentBar.updateTooltip(sharePill, tooltipText);
-                }
-                onVisibleChanged: {
-                    if (!visible && root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(sharePill);
-                }
-
-                Row {
-                    id: shareRow
-                    anchors.centerIn: parent
-                    spacing: 4
-                    Rectangle {
-                        width: 5; height: 5; radius: 3
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: Theme.warning
-                        SequentialAnimation on opacity {
-                            running: root.visible && !ShellState.screenLocked && !!ShellState.screenShareActive
-                            loops: Animation.Infinite
-                            NumberAnimation { to: 0.25; duration: 600 }
-                            NumberAnimation { to: 1.0; duration: 600 }
-                        }
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Theme.icon("󱒃")
-                        color: Theme.warning
-                        font.family: Theme.iconFontFor("󱒃")
-                        font.pixelSize: Theme.fontSizeSmall
-                        style: root.textHalo ? Text.Outline : Text.Normal
-                        styleColor: root.haloColor
-                    }
-                }
-
-                HoverHandler { id: shareHover }
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: false
+        cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        onClicked: (mouse) => {
+            if (root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(root);
+            if (mouse.button === Qt.MiddleButton) {
+                root.runQuickAction();
+            } else if (root.parentBar) {
+                root.parentBar.activePopup = (root.parentBar.activePopup === "activity" ? "" : "activity");
             }
         }
-    }
-
-    // 2 & 3. Session Mode, Timer & System Status clusters
-    ActivityPillClusters {
-        anchors.verticalCenter: parent.verticalCenter
-        parentBar: root.parentBar
-        fgColor: root.fgColor
-        hoverColor: root.hoverColor
-        textHalo: root.textHalo
-        haloColor: root.haloColor
-        pillH: root.pillH
-        moduleVisible: root.visible
     }
 }

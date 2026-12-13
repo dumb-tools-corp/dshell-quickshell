@@ -16,9 +16,7 @@ Scope {
 
         PanelWindow {
             screen: root.daemon.targetScreen
-            readonly property int baseBottomMargin: (Config.barPosition === "bottom" && !Config.autoHideBar)
-                ? (Theme.barHeight + Theme.barMargin + Theme.popupGapBottom)
-                : root.daemon.bottomMargin
+            readonly property int baseBottomMargin: root.daemon.bottomMargin
             anchors.bottom: true
             margins.bottom: ShellState.osdVisible ? (baseBottomMargin + 60) : baseBottomMargin
             implicitWidth: Math.max(256, stack.implicitWidth)

@@ -59,7 +59,7 @@ QtObject {
         surfaceContainerHigh: Theme.surfaceContainerHigh,
         surfaceContainerHighest: Theme.surfaceContainerHighest,
         primaryContainer: Theme.primaryContainer,
-        onPrimaryContainer: Theme.onPrimaryContainer,
+        onPrimaryContainer: Theme.on_primary_container,
         fontFamily: Theme.fontFamily,
         iconFontFamily: Theme.iconFontFamily,
         fontSize: Theme.fontSize,

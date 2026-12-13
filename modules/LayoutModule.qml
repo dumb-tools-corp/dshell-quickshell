@@ -299,18 +299,14 @@ Rectangle {
                         return Math.round(Math.max(Theme.popupGapLeft, Math.min(maxX, base + p.x)));
                     }
                     y: {
-                        const isBot = Config.barPosition === "bottom";
                         const barH = root.parentBar ? root.parentBar.height : Theme.barHeight;
-                        const barM = root.parentBar ? (isBot ? root.parentBar.margins.bottom : root.parentBar.margins.top) : Theme.barMargin;
-                        const slide = Math.round((1.0 - layoutMenuWin.menuAnim) * (isBot ? 6 : -6));
-                        if (isBot) {
-                            return Math.max(Theme.popupGapTop, layoutMenuWin.height - barM - barH - Theme.popupGapBottom - height) + slide;
-                        }
+                        const barM = root.parentBar ? root.parentBar.margins.top : Theme.barMargin;
+                        const slide = Math.round((1.0 - layoutMenuWin.menuAnim) * -6);
                         return barM + barH + Theme.popupGapTop + slide;
                     }
                     opacity: layoutMenuWin.menuAnim
                     scale: 0.96 + 0.04 * layoutMenuWin.menuAnim
-                    transformOrigin: Config.barPosition === "bottom" ? Item.Bottom : Item.Top
+                    transformOrigin: Item.Top
                     radius: Theme.popupRadius
                     color: Theme.alpha(Theme.surface, 0.97)
                     border.width: Theme.popupBorderWidth

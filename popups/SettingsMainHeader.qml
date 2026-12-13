@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Top header bar of SettingsPopup main view: User session status pill, Settings Center button, and Power menu button.
+// Top header bar of SettingsPopup main view: User session status pill and Power menu button.
 RowLayout {
     id: hdrRoot
 
@@ -15,7 +15,6 @@ RowLayout {
     readonly property alias userPillItem: userPill
 
     signal openViewRequested(string name)
-    signal openSettingsCenterRequested()
     signal clearKeyboardNavRequested()
 
     spacing: 6
@@ -36,6 +35,7 @@ RowLayout {
 
         Keys.onReturnPressed: hdrRoot.openViewRequested("status")
         Keys.onSpacePressed: hdrRoot.openViewRequested("status")
+        KeyNavigation.right: powerMenuBtn
         KeyNavigation.down: hdrRoot.downLeftTarget
 
         RowLayout {
@@ -110,46 +110,6 @@ RowLayout {
         }
     }
 
-    // Open full Settings Center button
-    Rectangle {
-        id: settingsCenterBtn
-        readonly property bool focusRing: activeFocus && hdrRoot.keyboardNavActive
-
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Button
-        Accessible.name: "Open Settings Center"
-        width: 30
-        height: 30
-        radius: Theme.isExpressive ? 15 : Theme.controlRadius
-        color: (scBtnMouse.containsMouse || focusRing) ? Theme.surfaceContainerHigh : (Theme.isExpressive ? Theme.surfaceContainerLow : "transparent")
-        border.width: focusRing ? 2 : (Theme.isExpressive ? 0 : 1)
-        border.color: focusRing ? Theme.primary : Theme.outline_variant
-
-        Keys.onReturnPressed: hdrRoot.openSettingsCenterRequested()
-        Keys.onSpacePressed: hdrRoot.openSettingsCenterRequested()
-        KeyNavigation.right: powerMenuBtn
-        KeyNavigation.down: hdrRoot.downRightTarget
-
-        Text {
-            anchors.centerIn: parent
-            text: Theme.icon("󰒓")
-            font.family: Theme.iconFontFor("󰒓")
-            font.pixelSize: Math.max(11, Math.round(14 * Config.fontScale))
-            color: scBtnMouse.containsMouse ? Theme.primary : Theme.foreground
-        }
-
-        MouseArea {
-            id: scBtnMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                hdrRoot.clearKeyboardNavRequested();
-                hdrRoot.openSettingsCenterRequested();
-            }
-        }
-    }
-
     // Single Power button -> slides into PowerPanel subview
     Rectangle {
         id: powerMenuBtn
@@ -167,6 +127,7 @@ RowLayout {
 
         Keys.onReturnPressed: hdrRoot.openViewRequested("power")
         Keys.onSpacePressed: hdrRoot.openViewRequested("power")
+        KeyNavigation.left: userPill
         KeyNavigation.down: hdrRoot.downRightTarget
 
         Text {

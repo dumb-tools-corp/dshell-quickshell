@@ -25,7 +25,7 @@ PanelWindow {
         right: scrollHud.hudRight
         left: !scrollHud.hudRight
     }
-    margins.top: (Config.barPosition === "top" && !Config.autoHideBar ? (Theme.barHeight + Theme.barMargin) : 0) + 16
+    margins.top: (!Config.autoHideBar ? (Theme.barHeight + Theme.barMargin) : 0) + 16
     margins.right: 16
     margins.left: 16
     implicitWidth: 232

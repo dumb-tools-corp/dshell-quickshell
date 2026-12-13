@@ -7,9 +7,9 @@ The launcher is the keyboard-driven application and workflow surface for this Qu
 | Mode | Shortcut | Sigil in All mode | Purpose |
 | --- | --- | --- | --- |
 | All | `Alt+1` | Default | Search apps, open windows, commands, files, snippets, calculator/base conversions, and configured bangs |
-| Files | `Alt+2` | `/` | Search filenames and indexed document/image content |
-| Clipboard | `Alt+3` | `;` | Browse, preview, pin, incognito-pause, copy, and paste `cliphist` history |
-| Emoji | `Alt+4` | `'` | Search and paste emoji (with deduplicated recents) |
+| Files | `Alt+2` | `/` | Search filenames and indexed document/image content (with rendered HTML preview) |
+| Clipboard | `Alt+3` | `;` | Browse, preview, pin, copy, and paste `cliphist` history |
+| Emoji | `Alt+4` | `'` | Enlarged emoji grid; pastes silently without adding to `cliphist` history (with deduplicated recents) |
 | Snippets | `Alt+5` | `,` | Search, expand (with `{clipboard}`), create, and delete text templates |
 | Wallpapers | `Alt+6` | — | Browse, search, randomize, and apply wallpapers (globally or per-monitor) |
 | Widgets | `Alt+7` | — | Browse, enable/disable, and manage desktop widgets and stored widget data |
@@ -25,6 +25,7 @@ Use `Tab` and `Shift+Tab` to cycle modes, or click the mode tab/hint strip. The 
 - `Ctrl+C` / `Ctrl+Y`: copy path or snippet text (with status toast confirmation).
 - `Ctrl+O`: run printed-text OCR on the selected image file.
 - `Del` / `Ctrl+D` (in Clipboard mode): delete entry / clear clipboard history (with confirmation). Clipboard paste refocuses the prior window and uses terminal-aware `Ctrl+Shift+V` when pasting into terminals.
+- **Silent Emoji Paste**: Selecting an emoji in Emoji mode inserts it cleanly without recording an entry into `cliphist` history (emojis copied from outside the launcher are still stored in clipboard history as usual).
 
 Other All-mode prefixes:
 
@@ -87,6 +88,10 @@ dsearch uses Rust-native PP-OCRv6 Tiny for printed text and Texo for formula rec
 ## Open at match and previews
 
 Content hits from dsearch carry the matching `page` (PDFs) or `line` (plain-text and code files). Enter opens the file at that spot, Ctrl+Enter still shows it in the folder. The preview pane shows the matching PDF page, or the lines around the matching line (marked with `▶`).
+
+### HTML file preview (`Preview | Source`)
+
+Selecting `.html`, `.htm`, or `.xhtml` files in `Files` or `All` mode invokes `dshell-ctl doc-preview` to render a cached offline screenshot (via headless Chromium/Helium in an isolated temporary profile with `--host-resolver-rules` blocking external network requests), extract `<title>` and a readable text excerpt, and load raw HTML source. Use the **`Preview | Source`** toggle in the preview header to switch between the rendered webpage view and raw HTML source.
 
 Override the commands at the top of `Launcher.qml` if needed. Placeholders are `{file}`, `{page}`, `{line}` and `{find}`:
 

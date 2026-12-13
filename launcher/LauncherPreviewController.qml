@@ -44,9 +44,12 @@ Item {
                 const doc = JSON.parse(raw);
                 if (!doc || doc.kind === "missing") return;
                 const meta = [
-                    ["Kind", String(doc.format || doc.kind || "Document")],
-                    ["Size", String(doc.sizeText || "—")]
+                    ["Kind", String(doc.format || doc.kind || "Document")]
                 ];
+                if (doc.title && String(doc.title).length > 0) {
+                    meta.push(["Title", String(doc.title)]);
+                }
+                meta.push(["Size", String(doc.sizeText || "—")]);
                 if (doc.pageCount > 0) {
                     const unit = (doc.format === "PPTX" || doc.format === "ODP") ? "Slides"
                         : ((doc.format === "XLSX" || doc.format === "ODS") ? "Sheets" : "Pages");
@@ -61,7 +64,17 @@ Item {
                 meta.push(["Path", ctrl._tilde(String(path))]);
 
                 const body = String(doc.excerpt || fallbackSnippet || "");
-                if (doc.thumbPath && doc.thumbPath.length > 0) {
+                if (doc.kind === "html") {
+                    setFn({
+                        kind: "html",
+                        isPage: true,
+                        key: itKey,
+                        source: (doc.thumbPath && doc.thumbPath.length > 0) ? ("file://" + doc.thumbPath) : "",
+                        ocrText: body,
+                        htmlSource: String(doc.source || fallbackSnippet || ""),
+                        meta: meta
+                    });
+                } else if (doc.thumbPath && doc.thumbPath.length > 0) {
                     setFn({
                         kind: "image",
                         isPage: doc.kind === "pdf" || doc.kind === "note",
@@ -109,6 +122,10 @@ Item {
             const pvPath = String(pv.path || "");
             if (!pv.isDir && Helpers.isImageName(pvPath)) {
                 set({ kind: "image", key: it.key, source: "file://" + pvPath, ocrText: String(pv.snippet || ""), meta: immediateMeta });
+            } else if (!pv.isDir && Helpers.isHtmlName(pvPath)) {
+                set({ kind: "html", loading: true, key: it.key, source: "", ocrText: String(pv.snippet || "Rendering HTML preview…"), htmlSource: String(pv.snippet || ""), meta: immediateMeta });
+                loadRichDocPreview(pvPath, 1, it.key, String(pv.snippet || ""), [], set);
+                return;
             } else if (!pv.isDir && Helpers.isRichDocName(pvPath)) {
                 set({ kind: "text", key: it.key, text: String(pv.snippet || "Rendering document preview…"), meta: immediateMeta });
                 loadRichDocPreview(pvPath, pv.page || 1, it.key, String(pv.snippet || ""), pv.page ? [["Match", "Page " + pv.page]] : [], set);

@@ -328,7 +328,6 @@ Scope {
             screen: root.targetScreen
             anchors { bottom: true }
             margins.bottom: 15
-                + (Config.barStyle !== "sidebar" && Config.barPosition === "bottom" && !Config.autoHideBar ? (Theme.barHeight + Theme.barMargin) : 0)
             implicitWidth: Math.max(210, Math.min(440, pillRow.implicitWidth + 32))
             implicitHeight: root.osdPercent >= 0 ? 52 : 40
             color: "transparent"

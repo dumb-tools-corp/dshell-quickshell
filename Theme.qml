@@ -26,17 +26,13 @@ Singleton {
     readonly property int fontSizeSmall: Math.max(9, Math.round(11 * Config.fontScale))
     readonly property int fontSizeLarge: Math.max(12, Math.round(15 * Config.fontScale))
     function sf(px) { return Math.max(8, Math.round(Number(px) * Config.fontScale)); }
-    readonly property int barHeight: {
-        if (Config.barStyle === "classic") return Math.max(42, Config.barHeight + 12);
-        return Config.barHeight;
-    }
-    readonly property int sidebarWidth: sf(44)
+    readonly property int barHeight: Config.barHeight
     // Bar and popup geometry is driven by the user's persisted settings.
     readonly property int barMargin: Config.barMargin
     readonly property int barMarginLeft: Config.barMarginLeft
     readonly property int barMarginRight: Config.barMarginRight
     // Fixed width of every icon module on the right (like Waybar)
-    readonly property int moduleWidth: Config.barStyle === "classic" ? 32 : 31
+    readonly property int moduleWidth: 31
 
     // ---- Material 3 Expressive & Brutalist Style Tokens ----
     readonly property bool isBrutalist: Config.uiStyle === "brutalist" || Config.cornerRadius <= 0
@@ -56,7 +52,7 @@ Singleton {
     readonly property int notifRadius: 0
     readonly property int osdRadius: 0
 
-    readonly property int barRadius: Config.barStyle === "classic" ? 0 : shapeSmall
+    readonly property int barRadius: shapeSmall
     readonly property int popupRadius: shapeLarge
     readonly property int dialogRadius: shapeExtraLarge
     readonly property int radiusLg: shapeLarge
@@ -97,7 +93,7 @@ Singleton {
     readonly property color surfaceContainerHigh: surface_variant
     readonly property color surfaceContainerHighest: mix(surface_variant, foreground, isDark ? 0.08 : 0.06)
     readonly property color primaryContainer: mix(surface_variant, primary, isDark ? 0.24 : 0.16)
-    readonly property color onPrimaryContainer: isDark ? mix(foreground, primary, 0.20) : mix(foreground, primary, 0.35)
+    readonly property color on_primary_container: isDark ? mix(foreground, primary, 0.20) : mix(foreground, primary, 0.35)
     readonly property color popupBorderColor: isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14)
     readonly property int popupBorderWidth: 1
     // Synced with Hyprland general:gaps_out & general:border_size so popups

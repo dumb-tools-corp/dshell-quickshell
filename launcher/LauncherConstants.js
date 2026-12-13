@@ -20,7 +20,7 @@ const MODE_META = {
 const SIGILS = { "/": "files", ";": "clipboard", "'": "emoji" };
 
 const SYS_COMMANDS = [
-    { id: "settings",     title: "Settings Center",                        kw: "settings preferences appearance theme bar launcher config", glyph: "󰒓", cmd: ["quickshell", "ipc", "call", "settings", "toggle"] },
+    { id: "settings",     title: "Control Center",                         kw: "settings preferences control center appearance theme bar launcher config", glyph: "󰒓", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "settings"] },
     { id: "powermenu",    title: "Power / Session Menu",                   kw: "power session menu shutdown reboot sleep lock logout",      glyph: "󰐥", cmd: ["quickshell", "ipc", "call", "powermenu", "toggle"] },
     { id: "lock",         title: "Lock Screen",                            kw: "lock hyprlock screen",                                      glyph: "󰌾", cmd: ["quickshell", "ipc", "call", "lockscreen", "lock"] },
     { id: "sleep",        title: "Sleep",                                  kw: "suspend sleep",                                             glyph: "󰒲", cmd: ["systemctl", "suspend"] },

@@ -60,6 +60,8 @@ Item {
         sourceComponent: GeneralSettingsPanel {
             width: generalLoader.width
             showBack: true
+            active: subRoot.popupOpen && subRoot.activeView === "general"
+            onPageChanged: subRoot.resetScrollRequested()
             onBackClicked: subRoot.backToMainRequested()
         }
     }
@@ -87,6 +89,7 @@ Item {
             width: appearanceLoader.width
             showBack: true
             active: subRoot.popupOpen && subRoot.activeView === "appearance"
+            onPageChanged: subRoot.resetScrollRequested()
             onBackClicked: subRoot.backToMainRequested()
             onRequestDismiss: subRoot.dismissRequested()
         }

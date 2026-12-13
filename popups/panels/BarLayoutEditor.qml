@@ -4,9 +4,8 @@ import Quickshell
 import "../.."
 import ".."
 
-// Clean, cohesive Bar Elements Editor working across Minimal, Classic ChromeOS Shelf, and Sidebar.
-// Supports editing ALL bar items: visual zone overview, instant left/right reorder across zones,
-// one-click zone reassignment (Left/Center/Right or Top/Middle/Bottom), remove, and add from pool.
+// Clean, cohesive Bar Elements Editor: visual 3-zone overview, instant left/right reorder,
+// one-click zone reassignment (Left / Center / Right), remove, and add from pool.
 ColumnLayout {
     id: root
 
@@ -16,7 +15,6 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 10
 
-    readonly property bool isSidebar: Config.barStyle === "sidebar"
     readonly property var leftIds: (Config.bar && Array.isArray(Config.bar.left)) ? Config.bar.left : []
     readonly property var centerIds: (Config.bar && Array.isArray(Config.bar.center)) ? Config.bar.center : []
     readonly property var rightIds: (Config.bar && Array.isArray(Config.bar.right)) ? Config.bar.right : []
@@ -26,14 +24,8 @@ ColumnLayout {
         return Config.barAvailableModules();
     }
 
-    function zoneLabel(z) {
-        if (root.isSidebar) return z === "left" ? "Top" : (z === "center" ? "Middle" : "Bottom");
-        return z === "left" ? "Left" : (z === "center" ? "Center" : "Right");
-    }
-    function zoneShort(z) {
-        if (root.isSidebar) return z === "left" ? "T" : (z === "center" ? "M" : "B");
-        return z === "left" ? "L" : (z === "center" ? "C" : "R");
-    }
+    function zoneLabel(z) { return z === "left" ? "Left" : (z === "center" ? "Center" : "Right"); }
+    function zoneShort(z) { return z === "left" ? "L" : (z === "center" ? "C" : "R"); }
     function zoneItems(z) { return z === "left" ? leftIds : (z === "center" ? centerIds : rightIds); }
 
     // Header + Reset
@@ -44,7 +36,7 @@ ColumnLayout {
 
         SectionLabel {
             Layout.fillWidth: true
-            title: root.isSidebar ? "SIDEBAR ELEMENTS" : "BAR ELEMENTS"
+            title: "BAR ELEMENTS"
             detail: (leftIds.length + centerIds.length + rightIds.length) + " active"
         }
 
@@ -105,7 +97,7 @@ ColumnLayout {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             font.bold: zTab.sel
-                            color: zTab.sel && Theme.isExpressive ? Theme.onPrimaryContainer : (zTab.sel ? Theme.foreground : Theme.on_surface_variant)
+                            color: zTab.sel && Theme.isExpressive ? Theme.on_primary_container : (zTab.sel ? Theme.foreground : Theme.on_surface_variant)
                         }
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
@@ -279,8 +271,8 @@ ColumnLayout {
                 Row {
                     id: pRow; anchors.centerIn: parent; spacing: 5
                     M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "add"; size: Theme.sf(12); color: Theme.primary }
-                    M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: poolChip.modelData.icon; size: Theme.sf(13); color: pM.containsMouse && Theme.isExpressive ? Theme.onPrimaryContainer : Theme.foreground }
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: poolChip.modelData.label; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; color: pM.containsMouse && Theme.isExpressive ? Theme.onPrimaryContainer : Theme.foreground }
+                    M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: poolChip.modelData.icon; size: Theme.sf(13); color: pM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: poolChip.modelData.label; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; color: pM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground }
                 }
 
                 MouseArea {
@@ -301,7 +293,7 @@ ColumnLayout {
             Row {
                 id: sepRow; anchors.centerIn: parent; spacing: 5
                 M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "add"; size: Theme.sf(12); color: Theme.primary }
-                Text { anchors.verticalCenter: parent.verticalCenter; text: "Separator |"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; color: sepM.containsMouse && Theme.isExpressive ? Theme.onPrimaryContainer : Theme.foreground }
+                Text { anchors.verticalCenter: parent.verticalCenter; text: "Separator |"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; color: sepM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground }
             }
             MouseArea {
                 id: sepM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

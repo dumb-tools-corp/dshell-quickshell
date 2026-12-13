@@ -1,15 +1,15 @@
 import QtQuick
 import ".."
 
-// Optional Bar Control Center pill: left-click opens Control Center, right-click opens Bar Settings,
-// middle-click opens the full Settings Center.
+// Optional Bar Control Center pill: left-click opens Control Center, right-click opens Bar & Shell,
+// middle-click opens Appearance settings inside Control Center.
 BarIconModule {
     id: root
 
     popupName: "settings"
     glyph: "󰒓"
     glyphColor: isActive ? Theme.primary : fgColor
-    tooltipText: "Control Center · Click to open\nRight-click: Bar Settings · Middle-click: Settings Center"
+    tooltipText: "Control Center · Click to open\nRight-click: Bar & Shell · Middle-click: Appearance"
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
     onClicked: (mouse) => {
@@ -18,8 +18,9 @@ BarIconModule {
             if (parentBar && parentBar.activePopup === "settings") parentBar.activePopup = "";
             Qt.callLater(() => { if (parentBar) parentBar.activePopup = "settings"; });
         } else if (mouse.button === Qt.MiddleButton) {
-            if (parentBar && parentBar.activePopup !== "") parentBar.activePopup = "";
-            Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "toggle"]);
+            ShellHealth.pendingSettingsView = "appearance";
+            if (parentBar && parentBar.activePopup === "settings") parentBar.activePopup = "";
+            Qt.callLater(() => { if (parentBar) parentBar.activePopup = "settings"; });
         } else {
             ShellHealth.pendingSettingsView = "";
             togglePopup();

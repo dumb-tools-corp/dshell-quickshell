@@ -63,6 +63,15 @@ Item {
     }
 
     PopupSlot {
+        name: "activity"
+        ActivityMenuPopup {
+            parentBar: host.parentBarWindow
+            anchorItem: host.parentBarWindow.moduleItem("activity") || host.cornerHotspot
+            open: host.parentBarWindow.activePopup === "activity"
+        }
+    }
+
+    PopupSlot {
         name: "calendar"
         CalendarPopup {
             parentBar: host.parentBarWindow
@@ -75,7 +84,7 @@ Item {
         name: "settings"
         SettingsPopup {
             parentBar: host.parentBarWindow
-            anchorItem: host.parentBarWindow.moduleItem("settings") || host.parentBarWindow.moduleItem("bat") || host.cornerHotspot
+            anchorItem: host.cornerHotspot
             open: host.parentBarWindow.activePopup === "settings"
         }
     }
@@ -93,7 +102,7 @@ Item {
         name: "power"
         PowerPopup {
             parentBar: host.parentBarWindow
-            anchorItem: host.parentBarWindow.moduleItem("settings") || host.cornerHotspot
+            anchorItem: host.cornerHotspot
             open: host.parentBarWindow.activePopup === "power"
         }
     }
@@ -106,28 +115,17 @@ Item {
             id: tooltipWin
             screen: host.parentBarWindow.screen
             anchors {
-                top: host.parentBarWindow.isSidebar ? true : !host.parentBarWindow.isBottom
-                bottom: host.parentBarWindow.isSidebar ? false : host.parentBarWindow.isBottom
-                left: host.parentBarWindow.isSidebar ? !host.parentBarWindow.isRightSidebar : true
-                right: host.parentBarWindow.isSidebar ? host.parentBarWindow.isRightSidebar : false
+                top: true
+                left: true
             }
-            margins.top: {
-                if (host.parentBarWindow.isSidebar) {
-                    const p = host.parentBarWindow.tooltipAnchor ? host.parentBarWindow.tooltipAnchor.mapToItem(null, 0, 0) : Qt.point(0, 0);
-                    return Math.max(8, Math.round(p.y + (host.parentBarWindow.tooltipAnchor ? host.parentBarWindow.tooltipAnchor.height / 2 : 0) - implicitHeight / 2));
-                }
-                return host.parentBarWindow.isBottom ? 0 : (host.parentBarWindow.margins.top + host.parentBarWindow.height + Theme.popupGapTop);
-            }
-            margins.bottom: (host.parentBarWindow.isSidebar || !host.parentBarWindow.isBottom) ? 0 : (host.parentBarWindow.margins.bottom + host.parentBarWindow.height + Theme.popupGapBottom)
+            margins.top: host.parentBarWindow.margins.top + host.parentBarWindow.height + Theme.popupGapTop
             margins.left: {
-                if (host.parentBarWindow.isSidebar) return host.parentBarWindow.isRightSidebar ? 0 : (host.parentBarWindow.margins.left + host.parentBarWindow.width + Theme.popupGapLeft);
                 if (!host.parentBarWindow.tooltipAnchor) return Theme.popupGapLeft;
                 const p = host.parentBarWindow.tooltipAnchor.mapToItem(null, 0, 0);
                 const screenW = host.parentBarWindow.width + host.parentBarWindow.margins.left + host.parentBarWindow.margins.right;
                 const desired = p.x + host.parentBarWindow.margins.left + host.parentBarWindow.tooltipAnchor.width / 2 - implicitWidth / 2;
                 return Math.round(Math.max(Theme.popupGapLeft, Math.min(screenW - implicitWidth - Theme.popupGapRight, desired)));
             }
-            margins.right: (host.parentBarWindow.isSidebar && host.parentBarWindow.isRightSidebar) ? (host.parentBarWindow.margins.right + host.parentBarWindow.width + Theme.popupGapRight) : 0
 
             readonly property int contentW: Math.min(280, Math.ceil(tipMeasure.implicitWidth))
             implicitWidth: contentW + 20

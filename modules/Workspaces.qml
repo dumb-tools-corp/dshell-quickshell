@@ -4,13 +4,11 @@ import Quickshell.Hyprland
 import ".."
 import "../services"
 
-// Roman numeral workspace switcher (I..X) working natively in both horizontal bars
-// and vertical Sidebars — frameless by default (no per-item background color).
-Grid {
+// Roman numeral workspace switcher (I..X) — frameless by default (no per-item background color).
+Row {
     id: root
 
     property var parentBar: null
-    property bool vertical: false
     property color fgColor: Theme.foreground
     property color mutedColor: Theme.color15
     property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
@@ -20,9 +18,7 @@ Grid {
     property color scrimColor: "transparent"
     property color scrimBorder: "transparent"
 
-    columns: vertical ? 1 : 12
-    rowSpacing: vertical ? 2 : 0
-    columnSpacing: vertical ? 0 : 1
+    spacing: 1
 
     readonly property var romanNumerals: ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
     readonly property var persistentWorkspaces: [1, 2, 3, 4, 5]
@@ -158,8 +154,8 @@ Grid {
             readonly property bool isHovered: hoverHandler.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
 
             visible: isPersistent || isOccupied || isFocused || isMonitorActive || isUrgent
-            width: root.vertical ? (Theme.sidebarWidth - 6) : (wsText.implicitWidth + 21)
-            height: root.vertical ? Theme.sf(26) : Theme.barHeight
+            width: wsText.implicitWidth + 21
+            height: Theme.barHeight
             color: isUrgent
                 ? Theme.alpha(Theme.error, isHovered ? 0.34 : 0.22)
                 : (isHovered ? root.hoverColor : "transparent")
@@ -225,8 +221,8 @@ Grid {
         id: specialPill
         visible: root.specialCount > 0
         readonly property bool isHovered: spHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
-        width: visible ? (root.vertical ? (Theme.sidebarWidth - 6) : (spRow.implicitWidth + 14)) : 0
-        height: root.vertical ? Theme.sf(26) : Theme.barHeight
+        width: visible ? (spRow.implicitWidth + 14) : 0
+        height: Theme.barHeight
         radius: Theme.moduleRadius
         color: isHovered ? root.hoverColor : "transparent"
 
@@ -234,7 +230,7 @@ Grid {
             id: spRow
             anchors.centerIn: parent
             spacing: 4
-            M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "window"; color: Theme.primary; size: Theme.fontSizeSmall + 1 }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "󰖲"; color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1 }
             Text { anchors.verticalCenter: parent.verticalCenter; text: String(root.specialCount); color: root.fgColor; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true }
         }
 

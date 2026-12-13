@@ -166,8 +166,8 @@ GridLayout {
         id: tileGeneral
         showFocusRing: gridRoot.keyboardNavActive
         glyph: "󰒓"
-        title: "Bar & Layout"
-        subtitle: Config.barStyle === "sidebar" ? ("Sidebar (" + Config.sidebarPosition + ")") : (Config.barStyle === "classic" ? "Classic shelf" : "Minimal bar")
+        title: "Bar & Shell"
+        subtitle: Config.autoHideBar ? "Auto-hide" : (Config.barHeight + "px bar")
         active: false
         hasDetail: true
         onClicked: gridRoot.openViewRequested("general")

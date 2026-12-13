@@ -6,7 +6,7 @@ var BAR_MODULE_CATALOG = [
     { id: "ws",       label: "Workspaces",    shortLabel: "WS",     icon: "󰍺", legacyKey: "showWorkspaces",        repeatable: false },
     { id: "layout",   label: "Layout Mode",   shortLabel: "Layout", icon: "󰕰", legacyKey: "showLayout",            repeatable: false },
     { id: "mpris",    label: "Media",         shortLabel: "Media",  icon: "󰎈", legacyKey: "showMpris",             repeatable: false },
-    { id: "activity", label: "Activity Pill", shortLabel: "Active", icon: "󰑊", legacyKey: "showActivityPill",      repeatable: false },
+    { id: "activity", label: "Activity",      shortLabel: "Active", icon: "󰑊", legacyKey: "showActivityPill",      repeatable: false },
     { id: "clock",    label: "Clock",         shortLabel: "Clock",  icon: "󰥔", legacyKey: "showClock",             repeatable: false },
     { id: "tray",     label: "System Tray",   shortLabel: "Tray",   icon: "󰇄", legacyKey: "showTray",              repeatable: false },
     { id: "bt",       label: "Bluetooth",     shortLabel: "BT",     icon: "󰂯", legacyKey: "showBluetooth",         repeatable: false },

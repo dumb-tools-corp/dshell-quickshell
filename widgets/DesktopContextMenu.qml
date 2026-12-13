@@ -97,7 +97,7 @@ Rectangle {
 
         MenuRow {
             icon: "settings"
-            label: "Settings Center…"
+            label: "Control Center…"
             onClicked: menu.openConfigRequested()
         }
 
@@ -139,7 +139,7 @@ Rectangle {
                 icon: mRow.icon
                 size: Theme.sf(15)
                 color: mRow.toneColor.a > 0 ? mRow.toneColor
-                     : (mRow.accent ? (rowMa.containsMouse && Theme.isExpressive ? Theme.onPrimaryContainer : Theme.primary)
+                     : (mRow.accent ? (rowMa.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.primary)
                      : (mRow.muted ? Theme.on_surface_variant : Theme.foreground))
             }
 
@@ -148,7 +148,7 @@ Rectangle {
                 text: mRow.label
                 elide: Text.ElideRight
                 color: mRow.toneColor.a > 0 ? mRow.toneColor
-                     : (mRow.accent ? (rowMa.containsMouse && Theme.isExpressive ? Theme.onPrimaryContainer : Theme.primary)
+                     : (mRow.accent ? (rowMa.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.primary)
                      : (mRow.muted ? Theme.on_surface_variant : Theme.foreground))
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

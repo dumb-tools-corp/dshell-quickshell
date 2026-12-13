@@ -2,30 +2,86 @@ import QtQuick
 import ".."
 
 // Pinned desktop folder & file shortcut Repeater.
-// Uses Repeater as the root so FolderWidget delegates remain direct children of
-// Desktop's widgetsLayer (preserving exact sibling z-ordering with desktop widgets).
+// Uses an incremental ListModel so adding, moving, or removing one folder never reloads siblings.
 Repeater {
     id: folderRepeater
 
     required property var desktop
 
-    model: {
-        const _rev = Config.desktopLayoutRevision;
-        if (!Config.desktopWidgetsEnabled || !folderRepeater.desktop) return [];
+    model: activeFoldersModel
+
+    function findFolderConfig(fid) {
         const all = Array.isArray(Config.desktopFolders) ? Config.desktopFolders : [];
-        return all.filter(f => {
-            if (!f || !f.enabled) return false;
-            const sc = String(f.screen || "");
-            if (sc.length > 0) return sc === folderRepeater.desktop.screenName;
-            return folderRepeater.desktop.isPrimaryScreen;
-        });
+        for (let i = 0; i < all.length; i++) {
+            if (all[i] && String(all[i].id || "") === fid) return all[i];
+        }
+        return null;
     }
+
+    function syncActiveFolders() {
+        if (!folderRepeater.desktop) return;
+        const desired = {};
+        const order = [];
+        if (Config.desktopWidgetsEnabled) {
+            const all = Array.isArray(Config.desktopFolders) ? Config.desktopFolders : [];
+            for (let i = 0; i < all.length; i++) {
+                const f = all[i];
+                if (!f || !f.enabled) continue;
+                const sc = String(f.screen || "");
+                const onScreen = sc.length > 0 ? (sc === folderRepeater.desktop.screenName) : folderRepeater.desktop.isPrimaryScreen;
+                if (!onScreen) continue;
+                const id = String(f.id || "");
+                if (id.length > 0 && !desired[id]) {
+                    desired[id] = true;
+                    order.push(id);
+                }
+            }
+        }
+
+        let removed = false;
+        const present = {};
+        for (let i = activeFoldersModel.count - 1; i >= 0; i--) {
+            const id = String(activeFoldersModel.get(i).fid || "");
+            if (!desired[id]) {
+                activeFoldersModel.remove(i);
+                removed = true;
+            } else {
+                present[id] = true;
+            }
+        }
+        for (let i = 0; i < order.length; i++) {
+            if (!present[order[i]]) activeFoldersModel.append({ fid: order[i] });
+        }
+        if (removed) Qt.callLater(gc);
+    }
+
+    Component.onCompleted: syncActiveFolders()
+
+    resources: [
+        ListModel { id: activeFoldersModel },
+        Connections {
+            target: Config
+            function onDesktopWidgetsEnabledChanged() { folderRepeater.syncActiveFolders(); }
+            function onDesktopLayoutRevisionChanged() { folderRepeater.syncActiveFolders(); }
+            function onDesktopFoldersChanged() { folderRepeater.syncActiveFolders(); }
+            function onIsLoadedChanged() { folderRepeater.syncActiveFolders(); }
+        },
+        Connections {
+            target: folderRepeater.desktop
+            function onScreenNameChanged() { folderRepeater.syncActiveFolders(); }
+        }
+    ]
 
     delegate: FolderWidget {
         id: folderCard
-        required property var modelData
+        required property string fid
+        readonly property var modelData: {
+            const _rev = Config.desktopLayoutRevision;
+            const _arr = Config.desktopFolders;
+            return folderRepeater.findFolderConfig(fid) || ({ id: fid, enabled: false });
+        }
 
-        folderId: String(modelData.id || "folder")
+        folderId: fid
         folderLabel: String(modelData.label || "Folder")
         rootPath: String(modelData.path || (Config.homeDir + "/Desktop"))
         folderIcon: String(modelData.icon || (modelData.isFile ? "󰈔" : "󰉋"))

@@ -410,8 +410,12 @@ function isImageName(name) {
     return /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(String(name || ""));
 }
 
+function isHtmlName(p) {
+    return /\.(html?|xhtml)$/i.test(String(p || ""));
+}
+
 function isRichDocName(p) {
-    return /\.(pdf|ps|eps|docx|odt|pptx|odp|xlsx|ods|odg|odf|epub|rtf|scrvn|xopp|rnote|svgz)$/i.test(String(p || ""));
+    return /\.(pdf|ps|eps|docx|odt|pptx|odp|xlsx|ods|odg|odf|epub|rtf|scrvn|xopp|rnote|svgz|html?|xhtml)$/i.test(String(p || ""));
 }
 
 const TERMINAL_CLASSES = ["ghostty", "kitty", "alacritty", "foot", "wezterm", "konsole", "tmux"];

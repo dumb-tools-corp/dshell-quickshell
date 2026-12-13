@@ -72,8 +72,8 @@ Rectangle {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: Theme.icon(root.isDnd ? "󰂛" : (root.unread > 0 ? "󱅫" : "󰂚"))
-            font.family: Theme.iconFontFor(root.isDnd ? "󰂛" : (root.unread > 0 ? "󱅫" : "󰂚"))
+            text: root.isDnd ? "󰂛" : (root.unread > 0 ? "󱅫" : "󰂚")
+            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             color: root.isDnd ? Theme.warning : (root.unread > 0 ? Theme.primary : root.fgColor)
             style: Text.Normal

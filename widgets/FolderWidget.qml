@@ -25,8 +25,8 @@ Item {
     property real boundsWidth: parent ? parent.width : 1920
     property real boundsHeight: parent ? parent.height : 1080
     property int edgeMargin: Math.max(8, Theme.popupGapLeft)
-    property int topSafeMargin: Config.barPosition === "bottom" ? edgeMargin : (Config.barHeight + Config.barMargin + Theme.popupGapTop)
-    property int bottomSafeMargin: Config.barPosition === "bottom" ? (Config.barHeight + Config.barMargin + Theme.popupGapBottom) : edgeMargin
+    property int topSafeMargin: Config.barHeight + Config.barMargin + Theme.popupGapTop
+    property int bottomSafeMargin: edgeMargin
 
     property int minWidth: 96
     property int minHeight: 102

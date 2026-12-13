@@ -33,7 +33,6 @@ ShellRoot {
             switcherLoader.item.cycleMode = false;
         }
         if (keybindsLoader.item) keybindsLoader.item.close();
-        if (settingsCenterLoader.item) settingsCenterLoader.item.close();
         if (snapOverlay) snapOverlay.hideAll();
     }
 
@@ -292,45 +291,6 @@ ShellRoot {
         function toggle(): void { if (ShellState.screenLocked) return; if (keybindsLoader.item) { keybindsLoader.item.doToggle(); return; } root._keybindsPending = "toggle"; root._keybindsWanted = true; }
         function open(): void { if (ShellState.screenLocked) return; if (keybindsLoader.item) { keybindsLoader.item.doOpen(); return; } root._keybindsPending = "open"; root._keybindsWanted = true; }
         function close(): void { if (keybindsLoader.item) keybindsLoader.item.close(); }
-    }
-
-    // Lazy-load Settings Center overlay (same footprint as expanded Launcher: 760x520).
-    property bool _settingsCenterWanted: false
-    property string _settingsCenterPendingAction: ""
-    property string _settingsCenterPendingTab: ""
-    LazyLoader {
-        id: settingsCenterLoader
-        active: root._settingsCenterWanted
-        onActiveChanged: if (!active) Qt.callLater(gc)
-        onItemChanged: {
-            if (!item || !root._settingsCenterPendingAction) return;
-            const act = root._settingsCenterPendingAction;
-            const tab = root._settingsCenterPendingTab;
-            root._settingsCenterPendingAction = "";
-            root._settingsCenterPendingTab = "";
-            if (act === "toggle") item.doToggle();
-            else if (act === "open") item.doOpen(tab);
-        }
-        SettingsCenter { id: settingsCenter }
-    }
-    IpcHandler {
-        target: "settings"
-        function toggle(): void {
-            if (ShellState.screenLocked) return;
-            if (settingsCenterLoader.item) { settingsCenterLoader.item.doToggle(); return; }
-            root._settingsCenterPendingAction = "toggle";
-            root._settingsCenterPendingTab = "";
-            root._settingsCenterWanted = true;
-        }
-        function open(tab: string): void {
-            if (ShellState.screenLocked) return;
-            if (settingsCenterLoader.item) { settingsCenterLoader.item.doOpen(tab); return; }
-            root._settingsCenterPendingAction = "open";
-            root._settingsCenterPendingTab = tab;
-            root._settingsCenterWanted = true;
-        }
-        function close(): void { if (settingsCenterLoader.item) settingsCenterLoader.item.close(); }
-        function isOpen(): bool { return !!(settingsCenterLoader.item && settingsCenterLoader.item.open); }
     }
     OsdOverlay {}
     SnapOverlay { id: snapOverlay }

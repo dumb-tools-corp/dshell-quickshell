@@ -22,7 +22,7 @@ PopupBase {
     PopupSurface {
         id: surfaceCard
         animProgress: root.animProgress
-        origin: root.isBottomBar ? Item.BottomRight : Item.TopRight
+        origin: Item.TopRight
         surfaceHeight: Math.min(root.maxPopupHeight, Math.max(180, panel.implicitHeight + 28))
         animateHeight: root.open && root._animShown
         clip: true

@@ -1,200 +1,180 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import "../.."
 import ".."
 
-// Bar & Shell Settings submenu (Bar module layout editor, hidden tray restore, desktop & lock options).
+// Bar & Shell settings panel with hub + drill-in sub-pages (Bar & Behaviour,
+// Bar Elements, Desktop & Overlays, and Lock Screen).
 ColumnLayout {
     id: root
 
     property bool showBack: true
-    readonly property bool editingText: lockGraceRow.editing
+    property bool active: false
+    property string page: ""          // "" | "bar" | "elements" | "desktop" | "lock"
     signal backClicked()
 
+    property var activeEditor: null
+    readonly property bool editingText: activeEditor !== null
+
+    function setEditing(item, isEditing) {
+        if (isEditing) root.activeEditor = item;
+        else if (root.activeEditor === item) root.activeEditor = null;
+    }
+
+    // Directional page transition matching Control Center and LauncherSettingsPanel.
+    property int pageDir: 1
+    property real pageAnim: 1.0
+    NumberAnimation {
+        id: pageTransition
+        target: root
+        property: "pageAnim"
+        from: 0.0
+        to: 1.0
+        duration: 195
+        easing.type: Easing.OutCubic
+    }
+
+    readonly property var pageMeta: ({
+        "":       { title: "Bar & Shell",        glyph: "dashboard",  subtitle: "" },
+        bar:      { title: "Bar & Behaviour",    glyph: "dashboard",  subtitle: "BAR & SHELL" },
+        elements: { title: "Bar Elements",       glyph: "view_quilt", subtitle: "BAR & SHELL" },
+        desktop:  { title: "Desktop & Overlays", glyph: "widgets",    subtitle: "BAR & SHELL" },
+        lock:     { title: "Lock Screen",        glyph: "lock",       subtitle: "BAR & SHELL" }
+    })
+
+    readonly property int activeModuleCount: {
+        const b = Config.bar || ({});
+        const l = Array.isArray(b.left) ? b.left.length : 0;
+        const c = Array.isArray(b.center) ? b.center.length : 0;
+        const r = Array.isArray(b.right) ? b.right.length : 0;
+        return l + c + r;
+    }
+
+    readonly property int hiddenTrayCount: Array.isArray(Config.trayHiddenApps) ? Config.trayHiddenApps.length : 0
+
     spacing: 12
+    transform: Translate { x: Math.round((1.0 - root.pageAnim) * 16 * root.pageDir) }
+    opacity: 0.25 + 0.75 * root.pageAnim
+
+    function navigate(id) {
+        if (id === root.page) return;
+        root.activeEditor = null;
+        root.pageDir = (id === "") ? -1 : 1;
+        root.page = id;
+        pageTransition.restart();
+    }
+
+    function goBack() {
+        root.activeEditor = null;
+        if (root.page !== "") root.navigate("");
+        else root.backClicked();
+    }
+
+    onActiveChanged: {
+        HyprSettings.markActive(active);
+        if (!active) { page = ""; activeEditor = null; }
+    }
+    onPageChanged: root.activeEditor = null
+    Component.onCompleted: if (active) HyprSettings.markActive(true)
 
     PanelHeader {
-        showBack: root.showBack
-        glyph: "󰒓"
-        title: "Bar Settings"
-        onBackClicked: root.backClicked()
+        showBack: root.showBack || root.page !== ""
+        glyph: (root.pageMeta[root.page] && root.pageMeta[root.page].glyph) || "dashboard"
+        title: (root.pageMeta[root.page] && root.pageMeta[root.page].title) || "Bar & Shell"
+        subtitle: root.page === ""
+            ? ("BAR · " + Config.barHeight + "PX" + (Config.autoHideBar ? " · AUTO-HIDE" : "")).toUpperCase()
+            : ((root.pageMeta[root.page] && root.pageMeta[root.page].subtitle) || "")
+        onBackClicked: root.goBack()
+
+        Rectangle {
+            visible: HyprSettings.history.length > 0
+            implicitWidth: undoRow.implicitWidth + 14
+            implicitHeight: 26
+            radius: Theme.isExpressive ? 13 : Theme.controlRadius
+            color: undoM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
+            border.width: Theme.isExpressive ? 0 : 1
+            border.color: undoM.containsMouse ? Theme.primary : Theme.outline_variant
+            Accessible.role: Accessible.Button
+            Accessible.name: "Undo last setting change"
+
+            Row {
+                id: undoRow
+                anchors.centerIn: parent
+                spacing: 4
+                M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "undo"; size: Theme.sf(13); color: Theme.primary }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: String(HyprSettings.history.length)
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(10)
+                    font.bold: true
+                    color: undoM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground
+                }
+            }
+
+            MouseArea {
+                id: undoM
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: if (HyprSettings.history.length > 0) HyprSettings.undoOne(HyprSettings.history[0].id)
+            }
+        }
     }
 
     Divider {}
 
-    SectionCard {
-        SettingRow {
-            label: "Bar style"
-            type: "choice"
-            value: Config.barStyle
-            choices: [
-                { val: "classic", label: "Classic" },
-                { val: "minimal", label: "Minimal" },
-                { val: "sidebar", label: "Sidebar" }
-            ]
-            onChangedTo: (v) => HyprSettings.setConfig("barStyle", v, "Bar style")
-        }
-        Divider { subtle: true }
-        SettingRow {
-            label: Config.barStyle === "sidebar" ? "Sidebar edge" : "Bar position"
-            type: "choice"
-            value: Config.barStyle === "sidebar" ? Config.sidebarPosition : Config.barPosition
-            choices: Config.barStyle === "sidebar"
-                ? [ { val: "left", label: "Left" }, { val: "right", label: "Right" } ]
-                : [ { val: "top", label: "Top" }, { val: "bottom", label: "Bottom" } ]
-            onChangedTo: (v) => {
-                if (Config.barStyle === "sidebar") HyprSettings.setConfig("sidebarPosition", v, "Sidebar edge");
-                else HyprSettings.setConfig("barPosition", v, "Bar position");
-            }
-        }
-    }
-
-    BarLayoutEditor {
-        Layout.fillWidth: true
-        showHeader: true
-    }
-
+    // =========================================================================
+    // HUB VIEW
+    // =========================================================================
     ColumnLayout {
-        visible: Array.isArray(Config.trayHiddenApps) && Config.trayHiddenApps.length > 0
+        visible: root.page === ""
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel { title: "HIDDEN TRAY APPS" }
+        SectionLabel { title: "CONFIGURE" }
 
         SectionCard {
-            Repeater {
-                model: Array.isArray(Config.trayHiddenApps) ? Config.trayHiddenApps : []
-                delegate: ColumnLayout {
-                    id: hidWrap
-                    required property string modelData
-                    required property int index
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Divider { subtle: true; visible: index > 0 }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: hidWrap.modelData
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.foreground
-                        }
-
-                        Rectangle {
-                            width: 48
-                            height: 22
-                            radius: Config.cornerRadius
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Show " + hidWrap.modelData + " in tray"
-                            color: unhideM.containsMouse ? Theme.primary : Theme.surface
-                            border.width: 1
-                            border.color: unhideM.containsMouse ? Theme.primary : Theme.outline_variant
-                            Text {
-                                anchors.centerIn: parent
-                                text: "Show"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                                font.bold: true
-                                color: unhideM.containsMouse ? Theme.on_primary : Theme.foreground
-                            }
-                            MouseArea {
-                                id: unhideM
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Config.unhideTrayApp(hidWrap.modelData)
-                            }
-                        }
-                    }
-                }
+            NavRow {
+                glyph: "dashboard"
+                title: "Bar & Behaviour"
+                subtitle: Config.barHeight + "px"
+                    + (Config.barTransparent ? (Config.barDynamicOpacity ? " · Dynamic opacity" : " · Transparent") : " · Solid")
+                    + (Config.autoHideBar ? " · Auto-hide" : "")
+                onClicked: root.navigate("bar")
+            }
+            Divider { subtle: true }
+            NavRow {
+                glyph: "view_quilt"
+                title: "Bar Elements"
+                badge: String(root.activeModuleCount)
+                subtitle: root.hiddenTrayCount > 0
+                    ? ("Edit all zones · " + root.hiddenTrayCount + " hidden tray app" + (root.hiddenTrayCount === 1 ? "" : "s"))
+                    : "Add, reorder & move every bar module"
+                onClicked: root.navigate("elements")
+            }
+            Divider { subtle: true }
+            NavRow {
+                glyph: "widgets"
+                title: "Desktop & Overlays"
+                subtitle: "Widgets " + (Config.desktopWidgetsEnabled ? "on" : "off")
+                    + " · OSD " + (Config.nativeOsdEnabled ? "on" : "off")
+                    + " · Snap " + (Config.floatSnapEnabled ? "on" : "off")
+                onClicked: root.navigate("desktop")
+            }
+            Divider { subtle: true }
+            NavRow {
+                glyph: "lock"
+                title: "Lock Screen"
+                subtitle: (Config.lockScreenPrivacy ? "Private" : "Standard")
+                    + " · " + Config.lockScreenGraceSeconds + "s grace"
+                    + (Config.lockScreenAllowPowerActions ? " · Power actions" : "")
+                onClicked: root.navigate("lock")
             }
         }
     }
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 6
-
-        SectionLabel { title: "DESKTOP & OVERLAYS" }
-
-        SectionCard {
-            SettingRow {
-                label: "Desktop widgets"
-                type: "bool"
-                value: Config.desktopWidgetsEnabled
-                onChangedTo: (v) => Config.set("desktopWidgetsEnabled", v)
-            }
-            Divider { subtle: true }
-            SettingRow {
-                label: "Snap widgets to grid"
-                type: "bool"
-                enabled: Config.desktopWidgetsEnabled
-                value: Config.desktopGridSnap
-                onChangedTo: (v) => Config.set("desktopGridSnap", v)
-            }
-            Divider { subtle: true }
-            SettingRow {
-                label: "Native OSD"
-                type: "bool"
-                value: Config.nativeOsdEnabled
-                onChangedTo: (v) => Config.set("nativeOsdEnabled", v)
-            }
-            Divider { subtle: true }
-            SettingRow {
-                label: "Suppress OSD in fullscreen"
-                type: "bool"
-                enabled: Config.nativeOsdEnabled
-                value: Config.osdSuppressFullscreen
-                onChangedTo: (v) => Config.set("osdSuppressFullscreen", v)
-            }
-            Divider { subtle: true }
-            SettingRow {
-                label: "Window snap overlays"
-                type: "bool"
-                value: Config.floatSnapEnabled
-                onChangedTo: (v) => Config.set("floatSnapEnabled", v)
-            }
-        }
-    }
-
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 6
-
-        SectionLabel { title: "LOCK SCREEN" }
-
-        SectionCard {
-            SettingRow {
-                label: "Privacy mode"
-                hint: "Hide upcoming events, unread count & media on lock screen"
-                type: "bool"
-                value: Config.lockScreenPrivacy
-                onChangedTo: (v) => Config.set("lockScreenPrivacy", v)
-            }
-            Divider { subtle: true }
-            SettingRow {
-                label: "Allow power actions"
-                type: "bool"
-                value: Config.lockScreenAllowPowerActions
-                onChangedTo: (v) => Config.set("lockScreenAllowPowerActions", v)
-            }
-            Divider { subtle: true }
-            SettingRow {
-                id: lockGraceRow
-                label: "Lock grace period"
-                type: "int"
-                unit: "s"
-                min: 0; max: 300; step: 5
-                value: Config.lockScreenGraceSeconds
-                onChangedTo: (v) => Config.set("lockScreenGraceSeconds", v)
-            }
-        }
-    }
+    // Sub-pages
+    GeneralBarPage { panel: root }
+    GeneralDesktopLockPage { panel: root }
 }

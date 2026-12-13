@@ -45,7 +45,6 @@ Scope {
             property int selectedIndex: -1
             property int ageTick: 0
             readonly property bool open: !!root.daemon && root.daemon.centerOpen
-            readonly property bool isBottomBar: Config.barPosition === "bottom"
 
             // Ordered list of currently visible notification HIDs across Flat or Grouped views.
             readonly property var visibleNavHids: {
@@ -119,11 +118,9 @@ Scope {
 
             visible: open || _closing
             screen: root.daemon ? root.daemon.targetScreen : null
-            anchors.top: !isBottomBar
-            anchors.bottom: isBottomBar
+            anchors.top: true
             anchors.right: true
-            margins.top: isBottomBar ? 0 : (Theme.barHeight + Theme.barMargin + Theme.popupGapTop)
-            margins.bottom: isBottomBar ? (Theme.barHeight + Theme.barMargin + Theme.popupGapBottom) : 0
+            margins.top: Theme.barHeight + Theme.barMargin + Theme.popupGapTop
             margins.right: Theme.popupGapRight
             implicitWidth: Math.min(364, screen ? Math.max(280, screen.width - Theme.popupGapLeft - Theme.popupGapRight) : 364)
             implicitHeight: Math.min(maxCenterHeight, Math.max(220, centerCol.implicitHeight + 28))
@@ -233,7 +230,7 @@ Scope {
                 y: 0
                 opacity: centerWin._animShown ? 1.0 : 0.0
                 scale: centerWin._animShown ? 1.0 : 0.975
-                transformOrigin: centerWin.isBottomBar ? Item.BottomRight : Item.TopRight
+                transformOrigin: Item.TopRight
                 Behavior on y { NumberAnimation { duration: centerWin._animShown ? 175 : 130; easing.type: centerWin._animShown ? Easing.OutCubic : Easing.InCubic } }
                 Behavior on opacity { NumberAnimation { duration: centerWin._animShown ? 160 : 120; easing.type: centerWin._animShown ? Easing.OutCubic : Easing.InCubic } }
                 Behavior on scale { NumberAnimation { duration: centerWin._animShown ? 175 : 130; easing.type: centerWin._animShown ? Easing.OutCubic : Easing.InCubic } }

@@ -10,11 +10,15 @@ GridView {
     signal itemActivated(var item)
     signal itemContextRequested(int index)
 
+    readonly property int targetCellWidth: 74
+    readonly property int colCount: Math.max(1, Math.floor(width / targetCellWidth))
+
     clip: true
     boundsBehavior: Flickable.StopAtBounds
-    cellWidth: Math.floor(width / Math.max(1, Math.floor(width / 54)))
-    cellHeight: 52
-    onWidthChanged: gridView.colsChanged(Math.max(1, Math.floor(width / 54)))
+    cellWidth: Math.floor(width / colCount)
+    cellHeight: 72
+    onColCountChanged: gridView.colsChanged(colCount)
+    Component.onCompleted: gridView.colsChanged(colCount)
 
     delegate: Item {
         id: cell
@@ -25,7 +29,7 @@ GridView {
 
         Rectangle {
             anchors.fill: parent
-            anchors.margins: 2
+            anchors.margins: 3
             radius: Theme.controlRadius
             color: cell.index === gridView.selectedIndex ? Theme.primaryContainer : "transparent"
             border.width: cell.index === gridView.selectedIndex ? 1 : 0
@@ -35,7 +39,7 @@ GridView {
             Text {
                 anchors.centerIn: parent
                 text: cell.modelData.glyph
-                font.pixelSize: Math.max(20, Math.round(26 * Config.fontScale))
+                font.pixelSize: Math.max(34, Math.round(42 * Config.fontScale))
             }
             MouseArea {
                 anchors.fill: parent

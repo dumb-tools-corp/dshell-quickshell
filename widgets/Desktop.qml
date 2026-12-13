@@ -345,7 +345,7 @@ PanelWindow {
         onWallpaperRequested: { root.releaseDesktopFocus(); root.wallpaperRequested(); }
         onOpenConfigRequested: {
             root.releaseDesktopFocus();
-            Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open"]);
+            Quickshell.execDetached(["quickshell", "ipc", "call", "popup", "toggle", "settings"]);
         }
         onEditConfigFilesRequested: {
             root.releaseDesktopFocus();

@@ -22,7 +22,7 @@ PanelWindow {
 
     screen: targetScreen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     anchors { bottom: true; right: true }
-    margins.bottom: 18 + (Config.barPosition === "bottom" && !Config.autoHideBar ? (Theme.barHeight + Theme.barMargin) : 0)
+    margins.bottom: 18
     margins.right: 18
     implicitWidth: 308
     implicitHeight: col.implicitHeight + 22

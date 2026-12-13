@@ -14,26 +14,12 @@ LazyLoader {
     PanelWindow {
         id: previewWin
         screen: loader.wsRoot.parentBar ? loader.wsRoot.parentBar.screen : null
-        readonly property bool isSidebar: Config.barStyle === "sidebar"
-        readonly property bool isRightSidebar: isSidebar && Config.sidebarPosition === "right"
-        readonly property bool isBottomBar: !isSidebar && Config.barPosition === "bottom"
-
         anchors {
-            top: isSidebar ? true : !isBottomBar
-            bottom: isSidebar ? false : isBottomBar
-            left: isSidebar ? !isRightSidebar : true
-            right: isSidebar ? isRightSidebar : false
+            top: true
+            left: true
         }
-        margins.top: {
-            if (isSidebar) {
-                const p = loader.wsRoot.previewAnchor ? loader.wsRoot.previewAnchor.mapToItem(null, 0, 0) : Qt.point(0, 0);
-                return Math.max(8, Math.round(p.y));
-            }
-            return isBottomBar ? 0 : ((loader.wsRoot.parentBar ? (loader.wsRoot.parentBar.margins.top + loader.wsRoot.parentBar.height) : (Theme.barMargin + Theme.barHeight)) + Theme.popupGapTop);
-        }
-        margins.bottom: (isSidebar || !isBottomBar) ? 0 : ((loader.wsRoot.parentBar ? (loader.wsRoot.parentBar.margins.bottom + loader.wsRoot.parentBar.height) : (Theme.barMargin + Theme.barHeight)) + Theme.popupGapBottom)
+        margins.top: (loader.wsRoot.parentBar ? (loader.wsRoot.parentBar.margins.top + loader.wsRoot.parentBar.height) : (Theme.barMargin + Theme.barHeight)) + Theme.popupGapTop
         margins.left: {
-            if (isSidebar) return isRightSidebar ? 0 : (Theme.sidebarWidth + Theme.popupGapLeft);
             if (!loader.wsRoot.previewAnchor || !loader.wsRoot.parentBar) return Theme.popupGapLeft;
             const p = loader.wsRoot.previewAnchor.mapToItem(null, 0, 0);
             const screenW = loader.wsRoot.parentBar.width + loader.wsRoot.parentBar.margins.left + loader.wsRoot.parentBar.margins.right;
@@ -41,7 +27,6 @@ LazyLoader {
             const maxX = Math.max(Theme.popupGapLeft, screenW - implicitWidth - Theme.popupGapRight);
             return Math.round(Math.max(Theme.popupGapLeft, Math.min(maxX, desired)));
         }
-        margins.right: (isSidebar && isRightSidebar) ? (Theme.sidebarWidth + Theme.popupGapRight) : 0
 
         readonly property int maxPreviewW: screen ? Math.max(220, screen.width - Theme.popupGapLeft - Theme.popupGapRight) : 800
         readonly property int countShown: Math.min(4, loader.wsRoot.previewClients.length)
@@ -112,7 +97,7 @@ LazyLoader {
                             id: moreBadgeTxt
                             anchors.centerIn: parent
                             text: "+" + (loader.wsRoot.previewClients.length - 4) + " more"
-                            color: Theme.onPrimaryContainer
+                            color: Theme.on_primary_container
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.sf(9)
                             font.bold: true

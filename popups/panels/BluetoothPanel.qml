@@ -4,8 +4,8 @@ import Quickshell
 import "../.."
 import ".."
 
-// Reusable Bluetooth panel shared by BluetoothPopup (bar), SettingsPopup (Control Center),
-// and SettingsCenter: separates Paired vs. Nearby devices with Pair/Forget actions and
+// Reusable Bluetooth panel shared by BluetoothPopup (bar) and SettingsPopup (Control Center):
+// separates Paired vs. Nearby devices with Pair/Forget actions and
 // headset audio profile switching (A2DP Hi-Fi vs. HFP Mic).
 ColumnLayout {
     id: root

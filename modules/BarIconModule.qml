@@ -71,11 +71,14 @@ Rectangle {
         Behavior on color { ColorAnimation { duration: 180 } }
     }
 
-    M3Icon {
+    Text {
         anchors.centerIn: parent
-        icon: root.glyph
-        size: Theme.fontSize
+        text: root.glyph
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSize
+        font.bold: true
         color: root.glyphColor
+        style: Text.Normal
         Behavior on color { ColorAnimation { duration: 200 } }
     }
 

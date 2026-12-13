@@ -144,6 +144,7 @@ PopupBase {
         enabled: root.visible && !root.escapeCloses
                  && !(root.activeView === "launcher" && subViews.launcherLoader.item && subViews.launcherLoader.item.editingText)
                  && !(root.activeView === "general" && subViews.generalLoader.item && subViews.generalLoader.item.editingText)
+                 && !(root.activeView === "appearance" && subViews.appearanceLoader.item && subViews.appearanceLoader.item.editingText)
         onActivated: {
             if (root.activeView === "wifi" && subViews.wifiLoader.item && subViews.wifiLoader.item.hasPrompt) {
                 if (typeof subViews.wifiLoader.item.cancelPrompt === "function") subViews.wifiLoader.item.cancelPrompt();
@@ -151,6 +152,10 @@ PopupBase {
                 if (typeof subViews.wifiLoader.item.cancelHotspotForm === "function") subViews.wifiLoader.item.cancelHotspotForm();
             } else if (root.activeView === "launcher" && subViews.launcherLoader.item && subViews.launcherLoader.item.page !== "") {
                 subViews.launcherLoader.item.goBack();
+            } else if (root.activeView === "general" && subViews.generalLoader.item && subViews.generalLoader.item.page !== "") {
+                subViews.generalLoader.item.goBack();
+            } else if (root.activeView === "appearance" && subViews.appearanceLoader.item && subViews.appearanceLoader.item.page !== "") {
+                subViews.appearanceLoader.item.goBack();
             } else {
                 root.openView("main");
             }
@@ -163,9 +168,14 @@ PopupBase {
                  && !(root.activeView === "wifi" && subViews.wifiLoader.item && subViews.wifiLoader.item.hasPrompt)
                  && !(root.activeView === "launcher" && subViews.launcherLoader.item && subViews.launcherLoader.item.editingText)
                  && !(root.activeView === "general" && subViews.generalLoader.item && subViews.generalLoader.item.editingText)
+                 && !(root.activeView === "appearance" && subViews.appearanceLoader.item && subViews.appearanceLoader.item.editingText)
         onActivated: {
             if (root.activeView === "launcher" && subViews.launcherLoader.item && subViews.launcherLoader.item.page !== "") {
                 subViews.launcherLoader.item.goBack();
+            } else if (root.activeView === "general" && subViews.generalLoader.item && subViews.generalLoader.item.page !== "") {
+                subViews.generalLoader.item.goBack();
+            } else if (root.activeView === "appearance" && subViews.appearanceLoader.item && subViews.appearanceLoader.item.page !== "") {
+                subViews.appearanceLoader.item.goBack();
             } else {
                 root.openView("main");
             }
@@ -215,7 +225,7 @@ PopupBase {
         animProgress: root.animProgress
         slideOffset: 0
         minScale: 0.975
-        origin: root.isBottomBar ? Item.BottomRight : Item.TopRight
+        origin: Item.TopRight
         surfaceHeight: Math.min(root.maxPopupHeight, Math.max(180, root.activeColHeight + (root.activeView === "battery" ? 32 : 28)))
         animateHeight: root.open && root._animShown && !(root.activeView === "wifi" && subViews.wifiLoader.item && subViews.wifiLoader.item.qrAnimating)
         clip: true
@@ -261,7 +271,7 @@ PopupBase {
                     visible: root.activeView === "main"
                     spacing: 12
 
-                    // Header: User session & system status pill + Settings Center + Power submenu button
+                    // Header: User session & system status pill + Power submenu button
                     SettingsMainHeader {
                         id: mainHeader
                         Layout.fillWidth: true
@@ -271,10 +281,6 @@ PopupBase {
                         downLeftTarget: quickGrid.tileNetworkItem
                         downRightTarget: quickGrid.tileBtItem
                         onOpenViewRequested: (name) => root.openView(name)
-                        onOpenSettingsCenterRequested: {
-                            root.dismiss();
-                            Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "toggle"]);
-                        }
                         onClearKeyboardNavRequested: root.keyboardNavActive = false
                     }
 

@@ -371,8 +371,6 @@ PanelWindow {
                     || (root.mode === "all" && (root.query.trim().length >= 2 || root.currentBangType() === "dsearch-filter"))
                 )
                 dsearchErrorText: dsearch.lastError
-                showClipboardStrip: root.mode === "clipboard"
-                pinnedClipsCount: (launcherStore.store.pinnedClips || []).length
                 onStartDsearchDaemonRequested: fileProvider.startDsearchDaemon()
                 onRetryDsearchRequested: { dsearch.loadConfig(); root.dispatchDsearchForQuery(root.query); }
             }

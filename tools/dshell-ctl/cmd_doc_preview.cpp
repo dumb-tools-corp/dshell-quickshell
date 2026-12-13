@@ -46,6 +46,9 @@ bool in_ext_set(std::string_view ext, const std::initializer_list<std::string_vi
 bool is_image_ext(std::string_view ext) {
     return in_ext_set(ext, {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".ico", ".avif", ".tif", ".tiff"});
 }
+bool is_html_ext(std::string_view ext) {
+    return in_ext_set(ext, {".html", ".htm", ".xhtml"});
+}
 bool is_pdf_ext(std::string_view ext) { return ext == ".pdf"; }
 bool is_ps_ext(std::string_view ext) { return ext == ".ps" || ext == ".eps"; }
 bool is_note_ext(std::string_view ext) {
@@ -950,6 +953,89 @@ std::string read_text_excerpt(const std::string& path, size_t max_chars) {
     return clean_excerpt(buf, max_chars);
 }
 
+std::string encode_file_url_path(const std::string& path) {
+    static constexpr char kHex[] = "0123456789ABCDEF";
+    std::string out = "file://";
+    out.reserve(path.size() + 16);
+    for (unsigned char c : path) {
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+            c == '/' || c == '-' || c == '_' || c == '.' || c == '~') {
+            out.push_back(static_cast<char>(c));
+        } else {
+            out.push_back('%');
+            out.push_back(kHex[(c >> 4) & 0x0F]);
+            out.push_back(kHex[c & 0x0F]);
+        }
+    }
+    return out;
+}
+
+std::string resolve_headless_browser() {
+    static constexpr const char* kBrowsers[] = {
+        "helium-browser", "chromium", "chromium-browser",
+        "google-chrome", "google-chrome-stable", "brave", "brave-browser", "vivaldi"
+    };
+    for (const char* b : kBrowsers) {
+        if (command_exists(b)) return b;
+    }
+    return "";
+}
+
+std::string extract_html_title(std::string_view html_src) {
+    std::string low = to_lower(std::string(html_src));
+    size_t t1 = low.find("<title");
+    if (t1 == std::string::npos) return "";
+    size_t gt = low.find('>', t1 + 6);
+    if (gt == std::string::npos) return "";
+    size_t t2 = low.find("</title>", gt + 1);
+    if (t2 == std::string::npos || t2 <= gt + 1) return "";
+    return clean_excerpt(decode_xml_entities(html_src.substr(gt + 1, t2 - (gt + 1))), 160);
+}
+
+std::string render_html_thumb(const std::string& path, const struct stat& st, int scale) {
+    std::string browser = resolve_headless_browser();
+    if (browser.empty()) return "";
+
+    std::string key = file_cache_key(path, st, 1, scale);
+    fs::path out_png = thumb_cache_dir() / ("html-" + key + ".png");
+    std::error_code ec;
+    if (fs::is_regular_file(out_png, ec) && fs::file_size(out_png, ec) > 0) {
+        return out_png.string();
+    }
+
+    fs::path abs_path = fs::weakly_canonical(fs::path(path), ec);
+    std::string file_url = encode_file_url_path(ec ? path : abs_path.string());
+
+    std::string tmpl = (fs::path(user_runtime_dir()) / "dshell-html-XXXXXX").string();
+    std::vector<char> tmpl_buf(tmpl.begin(), tmpl.end());
+    tmpl_buf.push_back('\0');
+    char* created = ::mkdtemp(tmpl_buf.data());
+    if (!created) return "";
+    std::string tmp_prof(created);
+
+    int w = std::max(640, std::min(1280, scale * 2));
+    int h = std::max(480, (w * 3) / 4);
+    std::string out;
+    int rc = 0;
+    run_capture_timeout(
+        {browser, "--headless=new", "--disable-gpu", "--no-first-run",
+         "--disable-extensions", "--disable-background-networking", "--disable-sync",
+         "--metrics-recording-only",
+         "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost",
+         "--user-data-dir=" + tmp_prof,
+         "--window-size=" + std::to_string(w) + "," + std::to_string(h),
+         "--hide-scrollbars", "--virtual-time-budget=1200",
+         "--screenshot=" + out_png.string(), file_url},
+        5500, out, rc
+    );
+    fs::remove_all(tmp_prof, ec);
+
+    if (fs::is_regular_file(out_png, ec) && fs::file_size(out_png, ec) > 0) {
+        return out_png.string();
+    }
+    return "";
+}
+
 struct EntryInfo {
     std::string name;
     std::string displayName;
@@ -957,11 +1043,13 @@ struct EntryInfo {
     std::string kind = "file";
     bool isDir = false;
     std::string format;
+    std::string title;
     long long size = 0;
     std::string sizeText;
     long long mtime = 0;
     std::string thumbPath;
     std::string excerpt;
+    std::string sourceExcerpt;
     std::vector<std::string> lines;
     int pageCount = 0;
     std::string icon;
@@ -1041,6 +1129,25 @@ EntryInfo inspect_entry(const std::string& path, bool want_thumb, bool want_text
         return item;
     }
 
+    if (is_html_ext(ext)) {
+        item.kind = "html";
+        item.format = "HTML";
+        if (want_thumb) item.thumbPath = render_html_thumb(p.string(), st, scale);
+        if (want_text) {
+            std::ifstream ifs(p.string(), std::ios::binary);
+            if (ifs) {
+                std::string raw(65536, '\0');
+                ifs.read(raw.data(), static_cast<std::streamsize>(raw.size()));
+                raw.resize(static_cast<size_t>(ifs.gcount()));
+                item.title = extract_html_title(raw);
+                item.excerpt = clean_excerpt(strip_all_tags(raw), max_chars);
+                item.sourceExcerpt = clean_excerpt(raw, max_chars);
+                item.lines = first_non_empty_lines(item.excerpt.empty() ? item.sourceExcerpt : item.excerpt, 8);
+            }
+        }
+        return item;
+    }
+
     if (is_pdf_ext(ext)) {
         item.kind = "pdf";
         item.format = "PDF";
@@ -1113,11 +1220,13 @@ std::string serialize_entry(const EntryInfo& it) {
     out += "\"kind\": \"" + json_escape(it.kind) + "\", ";
     out += "\"isDir\": " + std::string(it.isDir ? "true" : "false") + ", ";
     out += "\"format\": \"" + json_escape(it.format) + "\", ";
+    out += "\"title\": \"" + json_escape(it.title) + "\", ";
     out += "\"size\": " + std::to_string(it.size) + ", ";
     out += "\"sizeText\": \"" + json_escape(it.sizeText) + "\", ";
     out += "\"mtime\": " + std::to_string(it.mtime) + ", ";
     out += "\"thumbPath\": \"" + json_escape(it.thumbPath) + "\", ";
     out += "\"excerpt\": \"" + json_escape(it.excerpt) + "\", ";
+    out += "\"source\": \"" + json_escape(it.sourceExcerpt) + "\", ";
     out += "\"lines\": [";
     for (size_t i = 0; i < it.lines.size(); ++i) {
         if (i > 0) out += ", ";
@@ -1186,7 +1295,7 @@ int run_doc_list(int argc, char** argv) {
     for (size_t i = 0; i < cap; ++i) {
         const auto& ep = raw_entries[i].path;
         std::string ext = to_lower(ep.extension().string());
-        bool allow_thumb = thumbs && ((!is_pdf_ext(ext) && !is_note_ext(ext)) || pdf_rendered < 16);
+        bool allow_thumb = thumbs && !is_html_ext(ext) && ((!is_pdf_ext(ext) && !is_note_ext(ext)) || pdf_rendered < 16);
         bool want_txt = is_office_ext(ext) || is_known_text_ext(ext) || ext == ".desktop";
         EntryInfo item = inspect_entry(ep.string(), allow_thumb, want_txt, 1, thumb_scale, 480);
         if ((is_pdf_ext(ext) || is_note_ext(ext)) && !item.thumbPath.empty()) ++pdf_rendered;

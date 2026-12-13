@@ -35,14 +35,10 @@ Singleton {
     property bool themeMatchWallpaper: true
 
     // Bar
-    property string barStyle: "minimal"     // "classic" (ChromeOS M3 shelf) | "minimal" | "sidebar"
-    property string sidebarPosition: "left" // "left" | "right"
     property int barHeight: 22
     property int barMargin: 0
     property int barMarginLeft: 0
     property int barMarginRight: 0
-    property string barPosition: "top" // "top" | "bottom"
-    property var shelfPinnedApps: ["ghostty", "helium", "org.gnome.Nautilus", "obsidian", "spotifast"]
     readonly property var barModuleCatalog: BarLayout.BAR_MODULE_CATALOG
     readonly property var defaultBar: BarLayout.DEFAULT_BAR
     readonly property var allBarModules: BarLayout.ALL_BAR_MODULES
@@ -142,8 +138,7 @@ Singleton {
     // Keys persisted to settings.json (legacy bar keys, transient snoozes & widget content are excluded).
     readonly property var persistedKeys: [
         "fontFamily", "fontScale", "uiStyle", "cornerRadius", "themeMatchWallpaper",
-        "barStyle", "sidebarPosition", "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "barPosition", "bar", "autoHideBar", "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
-        "shelfPinnedApps",
+        "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar", "autoHideBar", "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
         "trayCollapsible", "trayHiddenApps",
         "mutedNotificationApps", "notificationSounds", "clockFormat",
         "floatSnapEnabled", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
