@@ -7,9 +7,9 @@
 // .pragma library script.
 
 function launchApp(root, e) {
-    root.launcherStore.bumpApp(e.id);
+    root.launcherStoreItem.bumpApp(e.id);
     const cmd = (e && e.command && e.command.length > 0) ? Array.from(e.command) : null;
-    if (cmd) root.sysActions.spawnScoped(e.runInTerminal ? root.sysActions.terminalExecArgs(cmd) : cmd, e.workingDirectory || "");
+    if (cmd) root.sysActionsItem.spawnScoped(e.runInTerminal ? root.sysActionsItem.terminalExecArgs(cmd) : cmd, e.workingDirectory || "");
     else e.execute();
 }
 
@@ -17,20 +17,20 @@ function recordActionUsage(root, item, action) {
     if (!item || !item.key) return;
     const k = String(item.key);
     if (k.indexOf("cmd:") === 0 || k.indexOf("file:") === 0) {
-        if (!action.keepOpen) root.launcherStore.bumpUsage(k);
+        if (!action.keepOpen) root.launcherStoreItem.bumpUsage(k);
     } else if (k.indexOf("bang-cmd:") === 0 || k.indexOf("bang-url:") === 0 || k.indexOf("bang-sh:") === 0) {
         const parts = k.split(":");
-        if (parts.length >= 2 && parts[1]) root.launcherStore.bumpUsage("bang:" + parts[1].toLowerCase());
+        if (parts.length >= 2 && parts[1]) root.launcherStoreItem.bumpUsage("bang:" + parts[1].toLowerCase());
     } else if (k.indexOf("bang-hint:") === 0) {
         const name = k.slice("bang-hint:".length).toLowerCase();
-        if (name) root.launcherStore.bumpUsage("bang:" + name);
+        if (name) root.launcherStoreItem.bumpUsage("bang:" + name);
     }
 }
 
 function runAction(root, item, action) {
     if (!item || !action) return;
     const ck = item.key + "|" + action.label;
-    if (action.confirm && root.confirmKey !== ck) { root.confirmKey = ck; root.confirmTimer.restart(); return; }
+    if (action.confirm && root.confirmKey !== ck) { root.confirmKey = ck; root.confirmTimerItem.restart(); return; }
     root.confirmKey = "";
     recordActionUsage(root, item, action);
     action.run();
@@ -44,8 +44,8 @@ function confirmPendingAction(root) {
     const actionLabel = split >= 0 ? root.confirmKey.slice(split + 1) : "";
     if (actionLabel.indexOf("Clear All History") === 0) {
         root.confirmKey = "";
-        if (root.confirmTimer.running) root.confirmTimer.stop();
-        root.clipboardProvider.wipe();
+        if (root.confirmTimerItem.running) root.confirmTimerItem.stop();
+        root.clipboardProviderItem.wipe();
         return;
     }
     let item = null;
@@ -57,7 +57,7 @@ function confirmPendingAction(root) {
         if (actions[i].label !== actionLabel) continue;
         const action = actions[i];
         root.confirmKey = "";
-        if (root.confirmTimer.running) root.confirmTimer.stop();
+        if (root.confirmTimerItem.running) root.confirmTimerItem.stop();
         action.run();
         if (!action.keepOpen) root.dismiss();
         return;
@@ -84,12 +84,12 @@ function handleKey(root, ev, api, Q) {
         mode: root.mode,
         modeOrder: root.modeOrder,
         widgetsMode: root.widgetsMode,
-        widgetsViewItem: root.launcherBody.widgetsViewItem,
+        widgetsViewItem: root.launcherBodyItem.widgetsViewItem,
         widgetDataMode: root.widgetDataMode,
         widgetDataCtxOpen: root.widgetDataCtxOpen,
         widgetDataCtxActions: root.widgetDataCtxActions,
         widgetDataCtxIndex: root.widgetDataCtxIndex,
-        widgetDataViewItem: root.launcherBody.widgetDataViewItem,
+        widgetDataViewItem: root.launcherBodyItem.widgetDataViewItem,
         wallpaperGrid: root.wallpaperGrid,
         wallpaperSearchActive: root.wallpaperSearchActive,
         actionsOpen: root.actionsOpen,
@@ -99,9 +99,9 @@ function handleKey(root, ev, api, Q) {
         wallGridCols: root.wallGridCols,
         current: root.current,
         resultsLength: root.results.length,
-        clipLinesLength: root.clipboardProvider.lines.length,
-        searchText: root.searchHeader.text,
-        selectedSearchText: root.searchHeader.selectedText,
+        clipLinesLength: root.clipboardProviderItem.lines.length,
+        searchText: root.searchHeaderItem.text,
+        selectedSearchText: root.searchHeaderItem.selectedText,
         confirmPendingAction: root.confirmPendingAction,
         clearConfirmKey: () => { root.confirmKey = ""; },
         expandCollapsed: () => { root.navExpanded = true; },
@@ -112,21 +112,21 @@ function handleKey(root, ev, api, Q) {
         setWidgetDataCtxIndex: (i) => { root.widgetDataCtxIndex = i; },
         toggleTheme: () => api.theme.toggleMode(),
         setWallpaperSearchActive: (v) => { root.wallpaperSearchActive = v; },
-        appendSearchText: root.searchHeader.appendText,
-        focusSearchInput: root.searchHeader.focusInput,
+        appendSearchText: root.searchHeaderItem.appendText,
+        focusSearchInput: root.searchHeaderItem.focusInput,
         move: root.move,
         setSelected: (i) => { root.selected = i; },
         applyRandomWallpaper: root.applyRandomWallpaper,
         runAction: root.runAction,
         setActionsOpen: (v) => { root.actionsOpen = v; },
         toggleActionsOpen: () => { root.actionsOpen = !root.actionsOpen; root.actionIndex = 0; },
-        deleteClipboardEntry: (raw) => { root.previewController.clear(); root.clipboardProvider.deleteEntry(raw); },
-        clearClipboardHistory: () => root.clipboardProvider.wipe(),
-        openInNeovim: root.sysActions.openInNeovim,
-        ocrImageFile: (p) => root.sysActions.ocrImageFile(p, false),
+        deleteClipboardEntry: (raw) => { root.previewControllerItem.clear(); root.clipboardProviderItem.deleteEntry(raw); },
+        clearClipboardHistory: () => root.clipboardProviderItem.wipe(),
+        openInNeovim: root.sysActionsItem.openInNeovim,
+        ocrImageFile: (p) => root.sysActionsItem.ocrImageFile(p, false),
         isImageName: api.helpers.isImageName,
-        togglePinned: root.launcherStore.togglePinned,
-        toggleClipboardPin: (info) => root.launcherStore.toggleClipboardPin(info, root.clipboardProvider, root.sysActions.sh),
+        togglePinned: root.launcherStoreItem.togglePinned,
+        toggleClipboardPin: (info) => root.launcherStoreItem.toggleClipboardPin(info, root.clipboardProviderItem, root.sysActionsItem.sh),
         execDetached: (cmd) => api.quickshell.execDetached(cmd),
         notify: (msg) => api.notify.status(msg)
     }, Q);
