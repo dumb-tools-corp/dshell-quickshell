@@ -44,6 +44,9 @@ PanelWindow {
     readonly property var bangConfig: bangCalc.bangConfig
     readonly property var sysCommands: Constants.SYS_COMMANDS
 
+    // Expose the search header to the extracted .pragma library controllers.
+    property alias searchHeaderItem: searchHeader
+
     // ------------------------------------------------------------------ state
     property bool open: false
     property string mode: "all"

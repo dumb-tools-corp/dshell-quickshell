@@ -28,7 +28,7 @@ function setMode(root, m, api) {
     root.mode = nextMode;
     if (changed) {
         root.query = "";
-        root.searchHeader.clearText();
+        root.searchHeaderItem.clearText();
         root.previewController.clear();
     }
     root.selected = 0;
@@ -52,7 +52,7 @@ function present(root, m, api) {
     const wasOpen = root.open;
     const focused = api.shellState.focusedScreen;
     if (focused) root.targetScreen = focused;
-    root.searchHeader.clearText();
+    root.searchHeaderItem.clearText();
     root.query = "";
     root.mode = normalizeMode(root, m, api);
     root.selected = 0;
@@ -75,7 +75,7 @@ function presentDmenu(root, prompt, inPath, outPath, api) {
     root.dmenuPrompt = (prompt && prompt.trim().length > 0) ? prompt.trim() : "Select…";
     root.dmenuOutPath = String(outPath || "");
     root.dmenuLines = [];
-    root.searchHeader.clearText();
+    root.searchHeaderItem.clearText();
     root.query = "";
     root.mode = "dmenu";
     root.selected = 0;

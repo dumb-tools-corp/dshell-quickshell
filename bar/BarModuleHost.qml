@@ -9,10 +9,10 @@ import "../modules"
 Item {
     id: host
 
-    required property var barWindow
+    required property var parentBarWindow
     anchors.fill: parent
 
-    readonly property bool isClassic: barWindow.isClassic
+    readonly property bool isClassic: parentBarWindow.isClassic
     readonly property var barCfg: Config.bar || ({ left: [], center: [], right: [] })
     readonly property bool clockInCenter: Array.isArray(barCfg.center) && barCfg.center.indexOf("clock") >= 0
     readonly property var classicCenterExtras: {
@@ -44,20 +44,20 @@ Item {
         return null;
     }
 
-    Component { id: compWs; Workspaces { parentBar: host.barWindow; visible: true; fgColor: host.barWindow.modFg("ws"); mutedColor: host.barWindow.modWsMuted("ws"); hoverColor: host.barWindow.modHover("ws") } }
-    Component { id: compLayout; LayoutModule { parentBar: host.barWindow; fgColor: host.barWindow.modFg("layout"); mutedColor: host.barWindow.modWsMuted("layout"); hoverColor: host.barWindow.modHover("layout") } }
-    Component { id: compMpris; MprisModule { parentBar: host.barWindow; fgColor: host.barWindow.modFg("mpris"); mutedColor: host.barWindow.modMuted("mpris"); hoverColor: host.barWindow.modHover("mpris") } }
-    Component { id: compActivity; ActivityPillModule { parentBar: host.barWindow; fgColor: host.barWindow.modFg("activity"); hoverColor: host.barWindow.modHover("activity") } }
-    Component { id: compClock; ClockModule { parentBar: host.barWindow; visible: true; fgColor: host.barWindow.modFg("clock"); hoverColor: host.barWindow.modHover("clock"); onWidthChanged: if (host.barWindow.wallpaperSamplingActive) host.barWindow.scheduleContrastSample(false) } }
-    Component { id: compTray; SystemTrayModule { parentBar: host.barWindow; fgColor: host.barWindow.modFg("tray"); hoverColor: host.barWindow.modHover("tray") } }
-    Component { id: compBt; BluetoothModule { parentBar: host.barWindow; visible: true; fgColor: host.barWindow.modFg("bt"); mutedColor: host.barWindow.modMuted("bt"); hoverColor: host.barWindow.modHover("bt") } }
-    Component { id: compCaffeine; CaffeineModule { parentBar: host.barWindow; visible: true; fgColor: host.barWindow.modFg("caffeine"); mutedColor: host.barWindow.modMuted("caffeine"); hoverColor: host.barWindow.modHover("caffeine") } }
-    Component { id: compNet; NetworkModule { parentBar: host.barWindow; visible: true; fgColor: host.barWindow.modFg("net"); mutedColor: host.barWindow.modMuted("net"); hoverColor: host.barWindow.modHover("net") } }
-    Component { id: compVol; VolumeModule { parentBar: host.barWindow; fgColor: host.barWindow.modFg("vol"); mutedColor: host.barWindow.modMuted("vol"); hoverColor: host.barWindow.modHover("vol") } }
-    Component { id: compBell; NotificationBellModule { parentBar: host.barWindow; notifications: host.barWindow.notifications; visible: true; fgColor: host.barWindow.modFg("bell"); mutedColor: host.barWindow.modMuted("bell"); hoverColor: host.barWindow.modHover("bell") } }
-    Component { id: compBat; BatteryModule { parentBar: host.barWindow; visible: true; fgColor: host.barWindow.modFg("bat"); hoverColor: host.barWindow.modHover("bat") } }
-    Component { id: compAppearance; AppearanceModule { parentBar: host.barWindow; visible: true; fgColor: host.barWindow.modFg("appearance"); hoverColor: host.barWindow.modHover("appearance") } }
-    Component { id: compSettings; SettingsModule { parentBar: host.barWindow; visible: true; fgColor: host.barWindow.modFg("settings"); hoverColor: host.barWindow.modHover("settings") } }
+    Component { id: compWs; Workspaces { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("ws"); mutedColor: host.parentBarWindow.modWsMuted("ws"); hoverColor: host.parentBarWindow.modHover("ws") } }
+    Component { id: compLayout; LayoutModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("layout"); mutedColor: host.parentBarWindow.modWsMuted("layout"); hoverColor: host.parentBarWindow.modHover("layout") } }
+    Component { id: compMpris; MprisModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("mpris"); mutedColor: host.parentBarWindow.modMuted("mpris"); hoverColor: host.parentBarWindow.modHover("mpris") } }
+    Component { id: compActivity; ActivityPillModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("activity"); hoverColor: host.parentBarWindow.modHover("activity") } }
+    Component { id: compClock; ClockModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("clock"); hoverColor: host.parentBarWindow.modHover("clock"); onWidthChanged: if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false) } }
+    Component { id: compTray; SystemTrayModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("tray"); hoverColor: host.parentBarWindow.modHover("tray") } }
+    Component { id: compBt; BluetoothModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("bt"); mutedColor: host.parentBarWindow.modMuted("bt"); hoverColor: host.parentBarWindow.modHover("bt") } }
+    Component { id: compCaffeine; CaffeineModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("caffeine"); mutedColor: host.parentBarWindow.modMuted("caffeine"); hoverColor: host.parentBarWindow.modHover("caffeine") } }
+    Component { id: compNet; NetworkModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("net"); mutedColor: host.parentBarWindow.modMuted("net"); hoverColor: host.parentBarWindow.modHover("net") } }
+    Component { id: compVol; VolumeModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("vol"); mutedColor: host.parentBarWindow.modMuted("vol"); hoverColor: host.parentBarWindow.modHover("vol") } }
+    Component { id: compBell; NotificationBellModule { parentBar: host.parentBarWindow; notifications: host.parentBarWindow.notifications; visible: true; fgColor: host.parentBarWindow.modFg("bell"); mutedColor: host.parentBarWindow.modMuted("bell"); hoverColor: host.parentBarWindow.modHover("bell") } }
+    Component { id: compBat; BatteryModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("bat"); hoverColor: host.parentBarWindow.modHover("bat") } }
+    Component { id: compAppearance; AppearanceModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("appearance"); hoverColor: host.parentBarWindow.modHover("appearance") } }
+    Component { id: compSettings; SettingsModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("settings"); hoverColor: host.parentBarWindow.modHover("settings") } }
     Component {
         id: compSep
         Item {
@@ -68,7 +68,7 @@ Item {
                 anchors.centerIn: parent
                 width: 1
                 height: 14
-                color: host.barWindow.modDividerColor(parent.contrastKey)
+                color: host.parentBarWindow.modDividerColor(parent.contrastKey)
                 Behavior on color { ColorAnimation { duration: 200 } }
             }
         }
@@ -99,11 +99,11 @@ Item {
                     if (slotWrap.modelData === "sep" && item && item.hasOwnProperty("contrastKey")) item.contrastKey = slotWrap.regId;
                     _registeredItem = item;
                     _registeredKey = slotWrap.regId;
-                    host.barWindow.registerModule(slotWrap.regId, item);
+                    host.parentBarWindow.registerModule(slotWrap.regId, item);
                 }
                 Component.onDestruction: {
                     if (_registeredItem && _registeredKey) {
-                        host.barWindow.unregisterModule(_registeredKey, _registeredItem);
+                        host.parentBarWindow.unregisterModule(_registeredKey, _registeredItem);
                         _registeredItem = null;
                         _registeredKey = "";
                     }
@@ -130,7 +130,7 @@ Item {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             height: Theme.barHeight
-            onWidthChanged: if (host.barWindow.wallpaperSamplingActive) host.barWindow.scheduleContrastSample(false)
+            onWidthChanged: if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false)
 
             Repeater {
                 model: Array.isArray(host.barCfg.left) ? host.barCfg.left : []
@@ -148,7 +148,7 @@ Item {
 
         BarChromeShelfApps {
             visible: host.isClassic
-            parentBar: host.barWindow
+            parentBar: host.parentBarWindow
             anchors.verticalCenter: parent.verticalCenter
         }
 
@@ -157,7 +157,7 @@ Item {
             objectName: "center"
             height: Theme.barHeight
             anchors.verticalCenter: parent.verticalCenter
-            onWidthChanged: if (host.barWindow.wallpaperSamplingActive) host.barWindow.scheduleContrastSample(false)
+            onWidthChanged: if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false)
 
             Repeater {
                 model: host.isClassic
@@ -198,7 +198,7 @@ Item {
                 anchors.rightMargin: host.isClassic ? 7 : 0
                 anchors.verticalCenter: parent.verticalCenter
                 height: Theme.barHeight
-                onWidthChanged: if (host.barWindow.wallpaperSamplingActive) host.barWindow.scheduleContrastSample(false)
+                onWidthChanged: if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false)
 
                 Repeater {
                     model: host.isClassic
