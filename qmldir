@@ -4,6 +4,7 @@ singleton Theme 1.0 Theme.qml
 
 # Root shell components
 ShellIpcHandlers 1.0 ShellIpcHandlers.qml
+ShellClipboardGuard 1.0 ShellClipboardGuard.qml
 
 # Domain state singletons (services/)
 singleton Notify 1.0 services/Notify.qml
