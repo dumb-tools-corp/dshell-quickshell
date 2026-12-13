@@ -15,10 +15,10 @@ function normalizeMode(root, m, api) {
 function enterMode(root, m) {
     root.wallpaperSearchActive = false;
     root.navExpanded = false;
-    if (m === "clipboard") root.clipboardProvider.refresh();
-    else if (m === "files" || m === "all") root.fileProvider.ensureFileCache();
-    else if (m === "emoji") root.emojiSnippet.loadEmoji();
-    else if (m === "wallpapers") root.wallpaperProvider.load(root.mode, root.query);
+    if (m === "clipboard") root.clipboardProviderItem.refresh();
+    else if (m === "files" || m === "all") root.fileProviderItem.ensureFileCache();
+    else if (m === "emoji") root.emojiSnippetItem.loadEmoji();
+    else if (m === "wallpapers") root.wallpaperProviderItem.load(root.mode, root.query);
 }
 
 function setMode(root, m, api) {
@@ -29,15 +29,15 @@ function setMode(root, m, api) {
     if (changed) {
         root.query = "";
         root.searchHeaderItem.clearText();
-        root.previewController.clear();
+        root.previewControllerItem.clear();
     }
     root.selected = 0;
     root.actionsOpen = false;
     root.widgetDataCtxOpen = false;
     root.confirmKey = "";
     enterMode(root, root.mode);
-    if (root.mode === "clipboard") root.clipboardRefreshTimer.restart();
-    root.focusTimer.restart();
+    if (root.mode === "clipboard") root.clipboardRefreshTimerItem.restart();
+    root.focusTimerItem.restart();
 }
 
 function cycleMode(root, dir, api) {
@@ -62,10 +62,10 @@ function present(root, m, api) {
     enterMode(root, root.mode);
     root._openedAtMs = Date.now();
     root.open = true;
-    root.focusTimer.restart();
+    root.focusTimerItem.restart();
     if (wasOpen) return;
-    root.sysActions.captureActiveWindow();
-    root.sysActions.refreshOpenWindows();
+    root.sysActionsItem.captureActiveWindow();
+    root.sysActionsItem.refreshOpenWindows();
 }
 
 function presentDmenu(root, prompt, inPath, outPath, api) {
@@ -82,10 +82,10 @@ function presentDmenu(root, prompt, inPath, outPath, api) {
     root.actionsOpen = false;
     root.widgetDataCtxOpen = false;
     root.confirmKey = "";
-    root.sysActions.runCapture(["cat", String(inPath || "")], function (raw) {
+    root.sysActionsItem.runCapture(["cat", String(inPath || "")], function (raw) {
         root.dmenuLines = String(raw || "").split("\n").filter(l => l.length > 0);
         root.open = true;
-        root.focusTimer.restart();
+        root.focusTimerItem.restart();
     });
 }
 
@@ -94,7 +94,7 @@ function finishDmenu(root, value) {
     root.dmenuOutPath = "";
     root.dmenuLines = [];
     if (out) {
-        root.sysActions.sh("mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$2\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"", [out, String(value || "")]);
+        root.sysActionsItem.sh("mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$2\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"", [out, String(value || "")]);
     }
     root.open = false;
     root.actionsOpen = false;
@@ -119,7 +119,7 @@ function toggle(root, m, api) {
 }
 
 function pasteIntoPreviousApp(root, text, skipHistory) {
-    if (!root.sysActions.schedulePaste(text, skipHistory)) return;
+    if (!root.sysActionsItem.schedulePaste(text, skipHistory)) return;
     root.dismiss();
 }
 
