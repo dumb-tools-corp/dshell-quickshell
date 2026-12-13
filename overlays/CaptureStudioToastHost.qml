@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import ".."
 
 // Owns the post-capture toast lifecycle and its optional trash integration.
 Scope {
