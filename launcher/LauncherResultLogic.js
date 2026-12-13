@@ -8,7 +8,7 @@
 function fileCtx(root, api) {
     return {
         helpers: api.helpers,
-        dsearchBin: root.dsearchItemBin,
+        dsearchBin: root.dsearchBin,
         dsearchResults: root.dsearchItem.results,
         dsearchActiveFilter: root.dsearchItem.activeFilter,
         semanticSearchEnabled: root.dsearchItem.semanticSearchEnabled,
@@ -64,7 +64,7 @@ function itemCtx(root, api) {
         fileItemsFromCache: (terms, limit) => api.fileItems.fileItemsFromCache(terms, limit, fCtx),
         bangItems: (q) => root.bangCalcItem.bangItems(q, {
             dsearch: root.dsearchItem,
-            dsearchBin: root.dsearchItemBin,
+            dsearchBin: root.dsearchBin,
             frecencyBoost: root.launcherStoreItem.frecencyBoost,
             setSearchText: root.searchHeaderItem.setTextAndFocus,
             openUrl: root.sysActionsItem.openUrl,
