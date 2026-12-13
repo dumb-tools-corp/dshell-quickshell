@@ -46,6 +46,18 @@ PanelWindow {
 
     // Expose the search header to the extracted .pragma library controllers.
     property alias searchHeaderItem: searchHeader
+    property alias dsearchItem: dsearch
+    property alias clipboardProviderItem: clipboardProvider
+    property alias emojiSnippetItem: emojiSnippet
+    property alias sysActionsItem: sysActions
+    property alias launcherStoreItem: launcherStore
+    property alias fileProviderItem: fileProvider
+    property alias wallpaperProviderItem: wallpaperProvider
+    property alias previewControllerItem: previewController
+    property alias launcherBodyItem: launcherBody
+    property alias focusTimerItem: focusTimer
+    property alias confirmTimerItem: confirmTimer
+    property alias clipboardRefreshTimerItem: clipboardRefreshTimer
 
     // ------------------------------------------------------------------ state
     property bool open: false
