@@ -461,28 +461,10 @@ Scope {
     }
 
     // =========================================================================
-    // UI 3C: COLOR PICKER RESULT TOAST (extracted to CaptureColorToast.qml)
+    // UI 3C: COLOR PICKER RESULT TOAST (extracted to CaptureStudioColorToastHost.qml)
     // =========================================================================
-    LazyLoader {
-        id: colorToastLoader
-        active: root.colorToastVisible
-
-        CaptureColorToast {
-            targetScreen: root.targetScreen
-            pickedColor: root.pickedColor
-            recentColors: root.recentColors
-            onCopyRequested: (val, tag) => root.copyColorValue(val, tag)
-            onSelectSwatch: (entry) => { root.pickedColor = entry; }
-            onPickAgainRequested: {
-                root.colorToastVisible = false;
-                root.startCapture("color", false);
-            }
-            onDismissed: root.colorToastVisible = false
-            onHoverChanged: (hov) => {
-                root.colorToastHovered = hov;
-                if (!hov && root.colorToastVisible) colorToastTimer.restart();
-            }
-        }
+    CaptureStudioColorToastHost {
+        studio: root
     }
 
     // =========================================================================
