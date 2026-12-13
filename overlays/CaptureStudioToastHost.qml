@@ -3,17 +3,13 @@ import Quickshell
 import Quickshell.Io
 
 // Owns the post-capture toast lifecycle and its optional trash integration.
-Item {
+Scope {
     id: host
     required property var studio
 
     property bool hasGioTrash: false
     property bool gioChecked: false
     property bool deleteConfirmArmed: false
-
-    visible: false
-    width: 0
-    height: 0
 
     Process {
         id: gioCheckProc
