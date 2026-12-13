@@ -347,13 +347,13 @@ PanelWindow {
         Loader {
             anchors.fill: parent
             active: !barWindow.isSidebar
-            sourceComponent: BarModuleHost { barWindow: barWindow }
+            sourceComponent: BarModuleHost { parentBarWindow: barWindow }
         }
 
         Loader {
             anchors.fill: parent
             active: barWindow.isSidebar
-            sourceComponent: BarSidebarView { barWindow: barWindow }
+            sourceComponent: BarSidebarView { parentBarWindow: barWindow }
         }
 
         Item {
@@ -382,7 +382,7 @@ PanelWindow {
     }
 
     BarPopupsHost {
-        barWindow: barWindow
+        parentBarWindow: barWindow
         cornerHotspot: settingsCornerHotspot
     }
 }
