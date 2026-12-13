@@ -298,6 +298,10 @@ Scope {
         }
     }
 
+    function restartToastAutoHide() {
+        toastAutoHide.restart();
+    }
+
     function copyImageToClipboard(path) {
         if (!path) return;
         const isGif = String(path).toLowerCase().endsWith(".gif");
@@ -437,96 +441,10 @@ Scope {
     }
 
     // =========================================================================
-    // UI 3: POST-CAPTURE PREVIEW TOAST
+    // UI 3: POST-CAPTURE PREVIEW TOAST (extracted to CaptureStudioToastHost.qml)
     // =========================================================================
-    property bool _hasGioTrash: false
-    property bool _gioChecked: false
-    property bool _deleteConfirmArmed: false
-
-    Process {
-        id: gioCheckProc
-        command: ["sh", "-c", "command -v gio >/dev/null 2>&1 && echo 1 || echo 0"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root._hasGioTrash = (String(text || "").trim() === "1");
-                root._gioChecked = true;
-            }
-        }
-    }
-
-    Timer {
-        id: deleteConfirmResetTimer
-        interval: 4000
-        repeat: false
-        onTriggered: root._deleteConfirmArmed = false
-    }
-
-    onToastVisibleChanged: {
-        root._deleteConfirmArmed = false;
-        deleteConfirmResetTimer.stop();
-        if (toastVisible && !root._gioChecked && !gioCheckProc.running) {
-            gioCheckProc.running = true;
-        }
-    }
-    onToastPathChanged: {
-        root._deleteConfirmArmed = false;
-        deleteConfirmResetTimer.stop();
-    }
-
-    LazyLoader {
-        id: toastLoader
-        active: root.toastVisible
-
-        CapturePostToast {
-            targetScreen: root.targetScreen
-            toastKind: root.toastKind
-            toastPath: root.toastPath
-            toastSubtitle: root.toastSubtitle
-            toastSeq: root.toastSeq
-            gifConverting: root.gifConverting
-            deleteConfirmArmed: root._deleteConfirmArmed
-            onHoverChanged: (hov) => {
-                root.toastHovered = hov;
-                if (!hov && root.toastVisible) toastAutoHide.restart();
-            }
-            onDismissed: root.toastVisible = false
-            onPreviewClicked: {
-                if (root.toastKind === "image" || root.toastKind === "scroll") {
-                    root.openEditor(root.toastPath);
-                } else {
-                    Quickshell.execDetached(["xdg-open", root.toastPath]);
-                }
-            }
-            onActionRequested: (a) => {
-                if (a === "edit") root.openEditor(root.toastPath);
-                else if (a === "pin") root.pinImage(root.toastPath);
-                else if (a === "ocr") root.runOcr(root.toastPath);
-                else if (a === "copy") root.copyImageToClipboard(root.toastPath);
-                else if (a === "open") { root.toastVisible = false; Quickshell.execDetached(["xdg-open", root.toastPath]); }
-                else if (a === "gif") { root.convertVideoToGif(root.toastPath); }
-                else if (a === "folder") {
-                    root.toastVisible = false;
-                    const dir = root.toastPath.replace(/\/[^\/]+$/, "");
-                    Quickshell.execDetached(["xdg-open", dir]);
-                } else if (a === "delete") {
-                    if (root._hasGioTrash) {
-                        Quickshell.execDetached(["gio", "trash", root.toastPath]);
-                        root.toastVisible = false;
-                        Notify.status("Moved capture to Trash");
-                    } else if (!root._deleteConfirmArmed) {
-                        root._deleteConfirmArmed = true;
-                        deleteConfirmResetTimer.restart();
-                        toastAutoHide.restart();
-                    } else {
-                        root._deleteConfirmArmed = false;
-                        deleteConfirmResetTimer.stop();
-                        Quickshell.execDetached(["rm", "-f", root.toastPath]);
-                        root.toastVisible = false;
-                        Notify.status("Deleted capture");
-                    }
-                }
-            }
-        }
+    CaptureStudioToastHost {
+        studio: root
     }
 
     // =========================================================================
