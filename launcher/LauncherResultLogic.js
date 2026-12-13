@@ -9,22 +9,22 @@ function fileCtx(root, api) {
     return {
         helpers: api.helpers,
         dsearchBin: root.dsearchBin,
-        dsearchResults: root.dsearch.results,
-        dsearchActiveFilter: root.dsearch.activeFilter,
-        semanticSearchEnabled: root.dsearch.semanticSearchEnabled,
-        cachedFiles: root.fileProvider.cachedFiles,
+        dsearchResults: root.dsearchItem.results,
+        dsearchActiveFilter: root.dsearchItem.activeFilter,
+        semanticSearchEnabled: root.dsearchItem.semanticSearchEnabled,
+        cachedFiles: root.fileProviderItem.cachedFiles,
         excludedExtensions: api.config.launcherExcludedExtensions,
         allowedExtensions: api.config.launcherAllowedExtensions,
         tilde: root.tilde,
-        frecencyBoost: root.launcherStore.frecencyBoost,
-        openAtMatch: root.sysActions.openAtMatch,
-        openFile: root.sysActions.openFile,
-        openUrl: root.sysActions.openUrl,
-        ocrImageFile: root.sysActions.ocrImageFile,
-        requestImageSearch: (p) => root.fileProvider.requestImageSearch(p, root.query),
-        showInFolder: root.sysActions.showInFolder,
-        spawnScoped: root.sysActions.spawnScoped,
-        terminalDirArgs: root.sysActions.terminalDirArgs,
+        frecencyBoost: root.launcherStoreItem.frecencyBoost,
+        openAtMatch: root.sysActionsItem.openAtMatch,
+        openFile: root.sysActionsItem.openFile,
+        openUrl: root.sysActionsItem.openUrl,
+        ocrImageFile: root.sysActionsItem.ocrImageFile,
+        requestImageSearch: (p) => root.fileProviderItem.requestImageSearch(p, root.query),
+        showInFolder: root.sysActionsItem.showInFolder,
+        spawnScoped: root.sysActionsItem.spawnScoped,
+        terminalDirArgs: root.sysActionsItem.terminalDirArgs,
         execDetached: (cmd) => api.quickshell.execDetached(cmd),
         notify: (msg) => api.notify.status(msg)
     };
@@ -36,41 +36,41 @@ function itemCtx(root, api) {
         helpers: api.helpers,
         searchUrl: root.searchUrl,
         desktopEntries: api.desktopEntries.applications.values,
-        store: root.launcherStore.store,
+        store: root.launcherStoreItem.store,
         sysCommands: root.sysCommands,
-        openWindows: root.sysActions.openWindows,
+        openWindows: root.sysActionsItem.openWindows,
         dmenuLines: root.dmenuLines,
         dmenuPrompt: root.dmenuPrompt,
-        isAppHidden: root.launcherStore.isAppHidden,
-        setAppHidden: root.launcherStore.setAppHidden,
-        isPinned: root.launcherStore.isPinned,
-        togglePinned: root.launcherStore.togglePinned,
-        frecencyBoost: root.launcherStore.frecencyBoost,
-        bumpApp: root.launcherStore.bumpApp,
+        isAppHidden: root.launcherStoreItem.isAppHidden,
+        setAppHidden: root.launcherStoreItem.setAppHidden,
+        isPinned: root.launcherStoreItem.isPinned,
+        togglePinned: root.launcherStoreItem.togglePinned,
+        frecencyBoost: root.launcherStoreItem.frecencyBoost,
+        bumpApp: root.launcherStoreItem.bumpApp,
         launchApp: root.launchApp,
-        openUrl: root.sysActions.openUrl,
-        spawnScoped: root.sysActions.spawnScoped,
-        terminalExecArgs: root.sysActions.terminalExecArgs,
-        copyDesktopPath: root.sysActions.copyDesktopPath,
-        focusWindow: root.sysActions.focusWindow,
-        closeWindow: root.sysActions.closeWindow,
+        openUrl: root.sysActionsItem.openUrl,
+        spawnScoped: root.sysActionsItem.spawnScoped,
+        terminalExecArgs: root.sysActionsItem.terminalExecArgs,
+        copyDesktopPath: root.sysActionsItem.copyDesktopPath,
+        focusWindow: root.sysActionsItem.focusWindow,
+        closeWindow: root.sysActionsItem.closeWindow,
         setMode: root.setMode,
         finishDmenu: root.finishDmenu,
         execDetached: (cmd) => api.quickshell.execDetached(cmd),
-        calcItem: root.bangCalc.calcItem,
-        baseItem: root.bangCalc.baseItem,
-        unitItem: root.bangCalc.unitItem,
-        runItem: (q) => root.bangCalc.runItem(q, root.sysActions.terminalExecArgs),
+        calcItem: root.bangCalcItem.calcItem,
+        baseItem: root.bangCalcItem.baseItem,
+        unitItem: root.bangCalcItem.unitItem,
+        runItem: (q) => root.bangCalcItem.runItem(q, root.sysActionsItem.terminalExecArgs),
         fileItemsFromCache: (terms, limit) => api.fileItems.fileItemsFromCache(terms, limit, fCtx),
-        bangItems: (q) => root.bangCalc.bangItems(q, {
-            dsearch: root.dsearch,
+        bangItems: (q) => root.bangCalcItem.bangItems(q, {
+            dsearch: root.dsearchItem,
             dsearchBin: root.dsearchBin,
-            frecencyBoost: root.launcherStore.frecencyBoost,
+            frecencyBoost: root.launcherStoreItem.frecencyBoost,
             setSearchText: root.searchHeaderItem.setTextAndFocus,
-            openUrl: root.sysActions.openUrl,
-            openInNeovim: root.sysActions.openInNeovim,
+            openUrl: root.sysActionsItem.openUrl,
+            openInNeovim: root.sysActionsItem.openInNeovim,
             dsearchHitToItem: (cr, t, sec) => api.fileItems.dsearchHitToItem(cr, t, sec, fCtx),
-            terminalExecArgs: root.sysActions.terminalExecArgs
+            terminalExecArgs: root.sysActionsItem.terminalExecArgs
         }),
         commandHandlers: {
             "theme": () => api.theme.toggleMode(),
@@ -78,10 +78,10 @@ function itemCtx(root, api) {
             "mode-foc": () => api.focusModes.toggleMode("focus"),
             "mode-pre": () => api.focusModes.toggleMode("presentation"),
             "mode-ngt": () => api.focusModes.toggleMode("night"),
-            "reidx": () => root.fileProvider.rebuildFileCache(true),
-            "reidx-img": () => root.fileProvider.rebuildImageIndex(),
-            "semantic": () => root.fileProvider.buildSemanticIndex(),
-            "semantic-off": () => root.fileProvider.disableSemanticSearch()
+            "reidx": () => root.fileProviderItem.rebuildFileCache(true),
+            "reidx-img": () => root.fileProviderItem.rebuildImageIndex(),
+            "semantic": () => root.fileProviderItem.buildSemanticIndex(),
+            "semantic-off": () => root.fileProviderItem.disableSemanticSearch()
         }
     };
 }
@@ -94,18 +94,18 @@ function computeResults(root, api) {
     if (root.mode === "dmenu") return api.itemsBuilder.dmenuItems(terms, itemCtx(root, api));
     if (root.mode === "hidden") return api.itemsBuilder.appItems(terms, true, itemCtx(root, api));
     if (root.mode === "clipboard") {
-        return root.clipboardProvider.buildItems(terms, {
-            pinnedClips: root.launcherStore.store.pinnedClips || [],
-            openUrl: root.sysActions.openUrl,
-            onDelete: (rawLine) => { if (!rawLine) return; root.previewController.clear(); root.clipboardProvider.deleteEntry(rawLine); },
-            onWipe: () => root.clipboardProvider.wipe(),
-            onTogglePin: (info) => root.launcherStore.toggleClipboardPin(info, root.clipboardProvider, root.sysActions.sh),
-            getPasteTarget: () => ({ address: root.sysActions.previousWindowAddress, className: root.sysActions.previousWindowClass })
+        return root.clipboardProviderItem.buildItems(terms, {
+            pinnedClips: root.launcherStoreItem.store.pinnedClips || [],
+            openUrl: root.sysActionsItem.openUrl,
+            onDelete: (rawLine) => { if (!rawLine) return; root.previewControllerItem.clear(); root.clipboardProviderItem.deleteEntry(rawLine); },
+            onWipe: () => root.clipboardProviderItem.wipe(),
+            onTogglePin: (info) => root.launcherStoreItem.toggleClipboardPin(info, root.clipboardProviderItem, root.sysActionsItem.sh),
+            getPasteTarget: () => ({ address: root.sysActionsItem.previousWindowAddress, className: root.sysActionsItem.previousWindowClass })
         });
     }
     if (root.mode === "files") return api.fileItems.fileItemsFromCache(terms, 80, fileCtx(root, api));
-    if (root.mode === "emoji") return root.emojiSnippet.emojiItems(terms, root.launcherStore.store.emoji, root.launcherStore.bumpEmoji, (txt) => root.pasteIntoPreviousApp(txt, true));
-    if (root.mode === "wallpapers") return root.wallpaperProvider.buildItems(terms, root.tilde);
+    if (root.mode === "emoji") return root.emojiSnippetItem.emojiItems(terms, root.launcherStoreItem.store.emoji, root.launcherStoreItem.bumpEmoji, (txt) => root.pasteIntoPreviousApp(txt, true));
+    if (root.mode === "wallpapers") return root.wallpaperProviderItem.buildItems(terms, root.tilde);
     if (root.mode === "widgets" || root.mode === "widgetdata") return [];
     return api.itemsBuilder.rootItems(q, terms, itemCtx(root, api));
 }
@@ -113,10 +113,10 @@ function computeResults(root, api) {
 function emptyText(root, api) {
     return api.constants.emptyText({
         mode: root.mode,
-        dsearchError: root.dsearch.lastError,
-        fileIndexing: root.fileProvider.fileIndexing,
-        emojiCount: root.emojiSnippet.emojiData.length,
-        wallpaperLoading: root.wallpaperProvider.loading,
+        dsearchError: root.dsearchItem.lastError,
+        fileIndexing: root.fileProviderItem.fileIndexing,
+        emojiCount: root.emojiSnippetItem.emojiData.length,
+        wallpaperLoading: root.wallpaperProviderItem.loading,
         wallpaperDirTilde: root.tilde(api.config.wallpaperDir || "~/Pictures/Wallpapers")
     });
 }
