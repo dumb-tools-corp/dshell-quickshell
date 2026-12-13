@@ -66,7 +66,7 @@ function itemCtx(root, api) {
             dsearch: root.dsearch,
             dsearchBin: root.dsearchBin,
             frecencyBoost: root.launcherStore.frecencyBoost,
-            setSearchText: root.searchHeader.setTextAndFocus,
+            setSearchText: root.searchHeaderItem.setTextAndFocus,
             openUrl: root.sysActions.openUrl,
             openInNeovim: root.sysActions.openInNeovim,
             dsearchHitToItem: (cr, t, sec) => api.fileItems.dsearchHitToItem(cr, t, sec, fCtx),
