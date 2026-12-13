@@ -64,21 +64,18 @@ Rectangle {
         anchors.centerIn: parent
         width: parent.width - 2
         height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
+        radius: Theme.moduleRadius
         color: root.scrimColor
         border.width: 1
         border.color: root.scrimBorder
         Behavior on color { ColorAnimation { duration: 180 } }
     }
 
-    Text {
+    M3Icon {
         anchors.centerIn: parent
-        text: root.glyph
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSize
-        font.bold: true
+        icon: root.glyph
+        size: Theme.fontSize
         color: root.glyphColor
-        style: Text.Normal
         Behavior on color { ColorAnimation { duration: 200 } }
     }
 

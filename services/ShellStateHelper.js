@@ -1,0 +1,216 @@
+.pragma library
+
+// Pure XKB abbreviation, Hyprland occlusion batch parsing, and timer formatting helpers for ShellState.qml.
+
+function abbreviateKeymap(fullName) {
+    var s = String(fullName || "").trim();
+    if (!s) return "";
+    var paren = s.match(/\(([^)]+)\)/);
+    if (paren && paren[1]) {
+        var inner = paren[1].trim();
+        if (/^[A-Za-z]{2,3}$/.test(inner)) return inner.toUpperCase();
+    }
+    var low = s.toLowerCase();
+    if (low.indexOf("english") === 0) {
+        if (low.indexOf("uk") >= 0 || low.indexOf("british") >= 0) return "GB";
+        if (low.indexOf("dvorak") >= 0) return "DV";
+        if (low.indexOf("colemak") >= 0) return "CM";
+        return "US";
+    }
+    var prefixes = [
+        ["german", "DE"], ["french", "FR"], ["spanish", "ES"], ["italian", "IT"],
+        ["portuguese", "PT"], ["russian", "RU"], ["ukrainian", "UA"], ["polish", "PL"],
+        ["swedish", "SE"], ["norwegian", "NO"], ["danish", "DK"], ["finnish", "FI"],
+        ["dutch", "NL"], ["japanese", "JP"], ["korean", "KR"], ["chinese", "ZH"],
+        ["arabic", "AR"], ["hebrew", "HE"], ["greek", "GR"], ["turkish", "TR"],
+        ["czech", "CZ"]
+    ];
+    for (var i = 0; i < prefixes.length; i++) {
+        if (low.indexOf(prefixes[i][0]) === 0) return prefixes[i][1];
+    }
+    var letters = s.replace(/[^A-Za-z]/g, "");
+    return letters.slice(0, 2).toUpperCase() || s.slice(0, 2).toUpperCase();
+}
+
+function parseKeyboardsJson(raw) {
+    var parsed = JSON.parse(String(raw || "{}"));
+    var kbs = Array.isArray(parsed.keyboards) ? parsed.keyboards : [];
+    var chosen = null;
+    var anyCaps = false;
+    var anyNum = false;
+    for (var i = 0; i < kbs.length; i++) {
+        if (!kbs[i]) continue;
+        if (kbs[i].capsLock) anyCaps = true;
+        if (kbs[i].numLock) anyNum = true;
+        if (!chosen && kbs[i].main) chosen = kbs[i];
+    }
+    if (!chosen && kbs.length > 0) chosen = kbs[0];
+    return {
+        hasKeyboards: kbs.length > 0,
+        hasChosen: !!chosen,
+        mainName: chosen ? String(chosen.name || "") : "",
+        activeKeymap: (chosen && chosen.active_keymap) ? String(chosen.active_keymap) : "",
+        anyCaps: anyCaps,
+        anyNum: anyNum
+    };
+}
+
+function splitJsonSequence(raw) {
+    var s = String(raw || "");
+    var items = [];
+    var depth = 0;
+    var inStr = false;
+    var esc = false;
+    var start = -1;
+    for (var i = 0; i < s.length; i++) {
+        var ch = s[i];
+        if (inStr) {
+            if (esc) { esc = false; continue; }
+            if (ch === "\\") { esc = true; continue; }
+            if (ch === "\"") inStr = false;
+            continue;
+        }
+        if (ch === "\"") { inStr = true; continue; }
+        if (ch === "{" || ch === "[") {
+            if (depth === 0) start = i;
+            depth++;
+        } else if (ch === "}" || ch === "]") {
+            depth--;
+            if (depth === 0 && start >= 0) {
+                items.push(s.slice(start, i + 1));
+                start = -1;
+            }
+        }
+    }
+    return items;
+}
+
+function parseOcclusionBatch(raw) {
+    var chunks = splitJsonSequence(raw);
+    if (chunks.length < 2) return null;
+    var monitors = JSON.parse(chunks[0]);
+    var clients = JSON.parse(chunks[1]);
+    var activeWin = chunks.length >= 3 ? JSON.parse(chunks[2]) : {};
+
+    var actFs = false;
+    if (activeWin && typeof activeWin === "object") {
+        var fsVal = Number(activeWin.fullscreen);
+        var fsClient = Number(activeWin.fullscreenClient);
+        actFs = (fsVal > 0) || (fsClient > 0);
+    }
+
+    var monByWs = {};
+    var nextOccluded = {};
+    var tiledAreaByMon = {};
+    if (Array.isArray(monitors)) {
+        for (var i = 0; i < monitors.length; i++) {
+            var m = monitors[i];
+            if (!m || !m.name) continue;
+            var name = String(m.name);
+            nextOccluded[name] = false;
+            tiledAreaByMon[name] = 0;
+            var scale = Math.max(0.25, Number(m.scale) || 1.0);
+            var tr = Number(m.transform) || 0;
+            var rot = (tr % 2 === 1);
+            var rawW = Number(m.width) || 1920;
+            var rawH = Number(m.height) || 1080;
+            var logW = (rot ? rawH : rawW) / scale;
+            var logH = (rot ? rawW : rawH) / scale;
+            var res = Array.isArray(m.reserved) ? m.reserved : [0, 0, 0, 0];
+            var workW = Math.max(1, logW - (Number(res[0]) || 0) - (Number(res[2]) || 0));
+            var workH = Math.max(1, logH - (Number(res[1]) || 0) - (Number(res[3]) || 0));
+            var wsId = (m.activeWorkspace && m.activeWorkspace.id !== undefined)
+                ? Number(m.activeWorkspace.id)
+                : -999999;
+            monByWs[wsId] = {
+                name: name,
+                workArea: workW * workH,
+                focused: !!m.focused
+            };
+        }
+    }
+
+    var mappedClients = [];
+    var spCount = 0;
+    var spName = "";
+    if (Array.isArray(clients)) {
+        for (var j = 0; j < clients.length; j++) {
+            var c = clients[j];
+            if (!c || c.mapped === false || c.hidden === true) continue;
+            var cWsId = (c.workspace && c.workspace.id !== undefined) ? Number(c.workspace.id) : -999998;
+            var wname = c.workspace ? String(c.workspace.name || "") : "";
+            if (c.address && c.address !== "0x0") {
+                if (cWsId < 0 || wname.indexOf("special:") === 0) {
+                    spCount++;
+                    if (!spName && wname.indexOf("special:") === 0) {
+                        spName = wname.slice("special:".length);
+                    }
+                } else if (cWsId > 0) {
+                    mappedClients.push({
+                        address: String(c.address),
+                        title: String(c.title || c.initialTitle || c.class || "Window"),
+                        className: String(c.class || ""),
+                        wsId: cWsId,
+                        focusHistoryID: (c.focusHistoryID !== undefined) ? Number(c.focusHistoryID) : 999
+                    });
+                }
+            }
+
+            var mon = monByWs[cWsId];
+            if (!mon) continue;
+
+            var cFsVal = Number(c.fullscreen) || 0;
+            var cFsClient = Number(c.fullscreenClient) || 0;
+            if (cFsVal > 0 || cFsClient > 0) {
+                nextOccluded[mon.name] = true;
+                if (mon.focused) actFs = true;
+                continue;
+            }
+            if (!c.floating && Array.isArray(c.size) && c.size.length >= 2) {
+                var cw = Math.max(0, Number(c.size[0]) || 0);
+                var ch = Math.max(0, Number(c.size[1]) || 0);
+                tiledAreaByMon[mon.name] = (tiledAreaByMon[mon.name] || 0) + (cw * ch);
+                if (tiledAreaByMon[mon.name] >= (mon.workArea * 0.85)) {
+                    nextOccluded[mon.name] = true;
+                }
+            }
+        }
+    }
+    mappedClients.sort(function (a, b) { return a.focusHistoryID - b.focusHistoryID; });
+
+    return {
+        hyprClients: mappedClients,
+        specialWindowCount: spCount,
+        specialWorkspaceName: spName,
+        activeWindowFullscreen: actFs,
+        occludedMonitors: nextOccluded
+    };
+}
+
+var OCCLUSION_EVENTS = {
+    activewindowv2: true,
+    workspace: true,
+    workspacev2: true,
+    activespecial: true,
+    focusedmon: true,
+    focusedmonv2: true,
+    fullscreen: true,
+    closewindow: true,
+    openwindow: true,
+    movewindow: true,
+    movewindowv2: true,
+    changefloatingmode: true,
+    monitoradded: true,
+    monitorremoved: true
+};
+
+function isOcclusionEvent(name) {
+    return !!OCCLUSION_EVENTS[String(name || "")];
+}
+
+function formatMMSS(secs) {
+    var s = Math.max(0, Math.floor(Number(secs) || 0));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+}

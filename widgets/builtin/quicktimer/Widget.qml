@@ -182,7 +182,7 @@ Item {
                 visible: root.leftSecs > 0
                 Layout.preferredWidth: 58
                 Layout.preferredHeight: 26
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: root.active ? root.alpha(root.pal.warning, 0.22) : root.alpha(root.pal.primary, 0.22)
                 border.width: 1
                 border.color: root.active ? root.pal.warning : root.pal.primary
@@ -204,7 +204,7 @@ Item {
                 visible: root.leftSecs > 0
                 Layout.preferredWidth: 26
                 Layout.preferredHeight: 26
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: clrM.containsMouse ? root.alpha(root.pal.error, 0.22) : "transparent"
                 border.width: 1
                 border.color: clrM.containsMouse ? root.pal.error : root.pal.outline_variant
@@ -252,7 +252,7 @@ Item {
                     required property int modelData
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: 4
+                    radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                     color: ptM.containsMouse ? root.pal.primary : root.alpha(root.pal.surface_variant, 0.72)
                     border.width: 1
                     border.color: root.pal.outline_variant

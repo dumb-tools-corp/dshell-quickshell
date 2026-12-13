@@ -121,7 +121,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             height: 26
-            radius: 4
+            radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
             color: bM.containsMouse ? root.pal.primary : root.alpha(root.pal.primary, 0.2)
             border.width: 1
             border.color: root.pal.primary

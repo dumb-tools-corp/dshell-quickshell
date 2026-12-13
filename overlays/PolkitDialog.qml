@@ -141,27 +141,26 @@ Scope {
                     }
                 } catch (e) {}
                 root.busy = false;
-                pwIn.text = "";
-                pwIn.forceActiveFocus();
+                authForm.clearAndFocus();
             }
 
             function submit() {
                 if (win.customMode) {
                     if (ShellHealth.passwordPromptBusy) return;
-                    const val = pwIn.text;
-                    pwIn.text = "";
+                    const val = authForm.passwordText;
+                    authForm.clearInput();
                     ShellHealth.submitPasswordPrompt(val);
                     return;
                 }
                 if (root.busy || !win.flow || !win.flow.isResponseRequired) return;
-                const val = pwIn.text;
-                pwIn.text = "";
+                const val = authForm.passwordText;
+                authForm.clearInput();
                 root.busy = true;
                 win.flow.submit(val);
             }
 
             function cancel() {
-                pwIn.text = "";
+                authForm.clearInput();
                 if (win.customMode) {
                     ShellHealth.cancelPasswordPrompt();
                     return;
@@ -204,7 +203,7 @@ Scope {
 
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: pwIn.forceActiveFocus()
+                        onClicked: authForm.focusInput()
                     }
 
                 Rectangle {
@@ -231,8 +230,7 @@ Scope {
                         target: root
                         function onShakeNonceChanged() {
                             shakeAnim.restart();
-                            pwIn.text = "";
-                            pwIn.forceActiveFocus();
+                            authForm.clearAndFocus();
                         }
                     }
 
@@ -241,8 +239,7 @@ Scope {
                         function onPasswordPromptShakeNonceChanged() {
                             if (win.customMode) {
                                 shakeAnim.restart();
-                                pwIn.text = "";
-                                pwIn.forceActiveFocus();
+                                authForm.clearAndFocus();
                             }
                         }
                     }
@@ -269,8 +266,8 @@ Scope {
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: win.customMode ? (ShellHealth.passwordPromptGlyph || "󰌾") : "󰌾"
-                                    font.family: Theme.fontFamily
+                                    text: Theme.icon(win.customMode ? (ShellHealth.passwordPromptGlyph || "󰌾") : "󰌾")
+                                    font.family: Theme.iconFontFor(win.customMode ? (ShellHealth.passwordPromptGlyph || "󰌾") : "󰌾")
                                     font.pixelSize: Math.round(20 * Config.fontScale)
                                     color: Theme.primary
                                 }
@@ -319,156 +316,17 @@ Scope {
                             color: Theme.foreground
                         }
 
-                        // Multi-identity selector (shown when polkit allows choosing among multiple admin users)
-                        ColumnLayout {
-                            visible: win.identityList.length > 1
+                        PolkitAuthForm {
+                            id: authForm
                             Layout.fillWidth: true
-                            spacing: 6
-
-                            Text {
-                                text: "IDENTITY"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 2)
-                                font.bold: true
-                                color: Theme.on_surface_variant
-                            }
-
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
-
-                                Repeater {
-                                    model: win.identityList
-                                    delegate: Rectangle {
-                                        id: idChip
-                                        required property var modelData
-                                        readonly property string label: root.identityName(modelData)
-                                        readonly property bool isCurrent: label.length > 0 && label === win.authUser
-                                        height: 28
-                                        width: idChipTxt.implicitWidth + 18
-                                        radius: Config.cornerRadius
-                                        activeFocusOnTab: true
-                                        color: isCurrent ? Theme.primary : ((idChipM.containsMouse || activeFocus) ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.6))
-                                        border.width: activeFocus ? 1.5 : 1
-                                        border.color: activeFocus ? Theme.foreground : (isCurrent ? Theme.primary : Theme.outline_variant)
-                                        Accessible.role: Accessible.RadioButton
-                                        Accessible.name: "Authenticate as " + label
-                                        Keys.onReturnPressed: win.selectIdentity(modelData)
-                                        Keys.onEnterPressed: win.selectIdentity(modelData)
-                                        Keys.onSpacePressed: win.selectIdentity(modelData)
-
-                                        Text {
-                                            id: idChipTxt
-                                            anchors.centerIn: parent
-                                            text: idChip.label
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSizeSmall
-                                            font.bold: idChip.isCurrent
-                                            color: idChip.isCurrent ? Theme.on_primary : Theme.foreground
-                                        }
-
-                                        MouseArea {
-                                            id: idChipM
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: win.selectIdentity(idChip.modelData)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Password input box
-                        Rectangle {
-                            Layout.fillWidth: true
-                            height: 40
-                            radius: Config.cornerRadius
-                            color: Theme.surface_variant
-                            border.width: 1
-                            border.color: pwIn.activeFocus ? Theme.primary : Theme.outline_variant
-                            clip: true
-
-                            Rectangle {
-                                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                                height: 2
-                                color: win.isError ? Theme.error : Theme.primary
-                            }
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 6
-                                anchors.bottomMargin: 2
-                                spacing: 6
-
-                                TextInput {
-                                    id: pwIn
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    verticalAlignment: Text.AlignVCenter
-                                    focus: true
-                                    activeFocusOnTab: true
-                                    enabled: !root.isBusy
-                                    KeyNavigation.tab: cancelBtn
-                                    KeyNavigation.backtab: authBtn
-                                    echoMode: (root.showPw || (win.flow && win.flow.responseVisible)) ? TextInput.Normal : TextInput.Password
-                                    passwordCharacter: "•"
-                                    color: Theme.foreground
-                                    selectionColor: Theme.primary
-                                    selectedTextColor: Theme.on_primary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSize
-                                    clip: true
-                                    Accessible.role: Accessible.EditableText
-                                    Accessible.name: (win.flow && win.flow.inputPrompt) ? win.flow.inputPrompt : "Password"
-                                    onAccepted: win.submit()
-                                    Keys.onPressed: (ev) => {
-                                        if (ev.key === Qt.Key_CapsLock) capsDelayTimer.restart();
-                                    }
-
-                                    Component.onCompleted: Qt.callLater(() => forceActiveFocus())
-
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        visible: pwIn.text.length === 0
-                                        text: root.isBusy ? "Authenticating…" : ((win.flow && win.flow.inputPrompt) ? win.flow.inputPrompt : "Password")
-                                        color: Theme.on_surface_variant
-                                        font: pwIn.font
-                                    }
-                                }
-
-                                Rectangle {
-                                    width: 28; height: 28; radius: Config.cornerRadius
-                                    color: eyeM.containsMouse ? Theme.alpha(Theme.foreground, 0.1) : "transparent"
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: "Reveal password"
-                                    Text { anchors.centerIn: parent; text: root.showPw ? "󰈉" : "󰈈"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
-                                    MouseArea {
-                                        id: eyeM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onPressed: root.showPw = true
-                                        onReleased: { root.showPw = false; pwIn.forceActiveFocus(); }
-                                        onCanceled: root.showPw = false
-                                    }
-                                }
-                            }
-                        }
-
-                        Text {
-                            visible: ShellState.capsLockOn
-                            Layout.fillWidth: true
-                            text: "󰪛  Caps Lock is on"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                            font.bold: true
-                            color: Theme.warning
-                        }
-
-                        Text {
-                            visible: text.length > 0
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: {
+                            identityList: win.identityList
+                            authUser: win.authUser
+                            showPw: root.showPw
+                            isBusy: root.isBusy
+                            isError: win.isError
+                            responseVisible: !!(win.flow && win.flow.responseVisible)
+                            inputPrompt: (win.flow && win.flow.inputPrompt) ? win.flow.inputPrompt : "Password"
+                            statusText: {
                                 if (root.isBusy) return "Authenticating…";
                                 if (win.customMode) return ShellHealth.passwordPromptError;
                                 if (!win.flow) return "";
@@ -477,64 +335,13 @@ Scope {
                                 if (win.flow.failed) return "Authentication failed. Please try again.";
                                 return "";
                             }
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                            font.bold: true
-                            color: (!root.isBusy && win.isError) ? Theme.error : Theme.on_surface_variant
-                        }
+                            actionLabel: win.customMode ? (ShellHealth.passwordPromptActionLabel || "Authenticate") : "Authenticate"
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            Item { Layout.fillWidth: true }
-
-                            Rectangle {
-                                id: cancelBtn
-                                width: 92; height: 32; radius: Config.cornerRadius
-                                activeFocusOnTab: true
-                                KeyNavigation.tab: authBtn
-                                KeyNavigation.backtab: pwIn
-                                color: (cM.containsMouse || activeFocus) ? Theme.surface_variant : "transparent"
-                                border.width: activeFocus ? 1.5 : 1
-                                border.color: activeFocus ? Theme.primary : Theme.outline_variant
-                                Accessible.role: Accessible.Button
-                                Accessible.name: "Cancel authentication"
-                                Keys.onReturnPressed: win.cancel()
-                                Keys.onEnterPressed: win.cancel()
-                                Keys.onSpacePressed: win.cancel()
-                                Text { anchors.centerIn: parent; text: "Cancel"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-                                MouseArea { id: cM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.cancel() }
-                            }
-
-                            Rectangle {
-                                id: authBtn
-                                width: Math.max(128, authBtnTxt.implicitWidth + 28); height: 32; radius: Config.cornerRadius
-                                activeFocusOnTab: true
-                                KeyNavigation.tab: pwIn
-                                KeyNavigation.backtab: cancelBtn
-                                opacity: root.isBusy ? 0.72 : 1.0
-                                color: (aM.containsMouse || activeFocus) ? Qt.lighter(Theme.primary, 1.1) : Theme.primary
-                                border.width: activeFocus ? 1.5 : 0
-                                border.color: Theme.foreground
-                                Accessible.role: Accessible.Button
-                                Accessible.name: authBtnTxt.text
-                                Keys.onReturnPressed: win.submit()
-                                Keys.onEnterPressed: win.submit()
-                                Keys.onSpacePressed: win.submit()
-                                Text {
-                                    id: authBtnTxt
-                                    anchors.centerIn: parent
-                                    text: root.isBusy
-                                        ? "Authenticating…"
-                                        : (win.customMode ? (ShellHealth.passwordPromptActionLabel || "Authenticate") : "Authenticate")
-                                    color: Theme.on_primary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSizeSmall
-                                    font.bold: true
-                                }
-                                MouseArea { id: aM; anchors.fill: parent; enabled: !root.isBusy; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.submit() }
-                            }
+                            onIdentitySelected: (item) => win.selectIdentity(item)
+                            onSubmitRequested: win.submit()
+                            onCancelRequested: win.cancel()
+                            onCapsLockKeyPressed: capsDelayTimer.restart()
+                            onRevealChanged: (show) => { root.showPw = show; }
                         }
                     }
                 }

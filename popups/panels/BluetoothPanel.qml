@@ -92,8 +92,8 @@ ColumnLayout {
                 spacing: 8
 
                 Text {
-                    text: "󰂯"
-                    font.family: Theme.fontFamily
+                    text: Theme.icon("󰂯")
+                    font.family: Theme.iconFontFor("󰂯")
                     font.pixelSize: Theme.fontSizeLarge
                     color: Theme.primary
                 }
@@ -215,7 +215,7 @@ ColumnLayout {
                     readonly property bool armedForget: !!dev && root.confirmForgetAddr === dev.address
 
                     Layout.fillWidth: true
-                    implicitHeight: 50
+                    implicitHeight: 54
                     radius: Config.cornerRadius
                     color: dev && dev.connected
                            ? Theme.alpha(Theme.primary, 0.10)
@@ -241,15 +241,15 @@ ColumnLayout {
                         Text {
                             Layout.preferredWidth: 20
                             horizontalAlignment: Text.AlignHCenter
-                            text: (devRow.dev && devRow.dev.connected) ? "󰂱" : ""
-                            font.family: Theme.fontFamily
+                            text: Theme.icon((devRow.dev && devRow.dev.connected) ? "󰂱" : "")
+                            font.family: Theme.iconFontFor((devRow.dev && devRow.dev.connected) ? "󰂱" : "")
                             font.pixelSize: Theme.fontSizeLarge
                             color: (devRow.dev && devRow.dev.connected) ? Theme.primary : Theme.color7
                         }
 
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 2
+                            spacing: 4
 
                             Text {
                                 Layout.fillWidth: true
@@ -413,8 +413,8 @@ ColumnLayout {
                         Text {
                             Layout.preferredWidth: 20
                             horizontalAlignment: Text.AlignHCenter
-                            text: "󰂰"
-                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(14)
+                            text: Theme.icon("󰂰")
+                            font.family: Theme.iconFontFor("󰂰"); font.pixelSize: Theme.sf(14)
                             color: Theme.outline
                         }
 

@@ -137,7 +137,7 @@ Item {
 
                 width: slotList.width
                 height: 24
-                radius: 3
+                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                 color: hRow.st === 1 ? root.alpha(root.pal.primary, 0.24)
                      : (hRow.st === 2 ? root.alpha(root.pal.secondary, 0.22) : root.alpha(root.pal.surface_variant, 0.45))
                 border.width: 1
@@ -184,7 +184,7 @@ Item {
                         visible: hRow.isNow
                         Layout.preferredWidth: 6
                         Layout.preferredHeight: 6
-                        radius: 3
+                        radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                         color: root.pal.primary
                     }
                 }

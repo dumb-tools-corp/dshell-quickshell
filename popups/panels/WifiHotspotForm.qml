@@ -60,8 +60,8 @@ Rectangle {
                 spacing: 6
 
                 Text {
-                    text: "󰈀"
-                    font.family: Theme.fontFamily
+                    text: Theme.icon("󰈀")
+                    font.family: Theme.iconFontFor("󰈀")
                     font.pixelSize: Theme.fontSize
                     color: Theme.success
                 }
@@ -155,8 +155,8 @@ Rectangle {
                 spacing: 6
 
                 Text {
-                    text: "󰋼"
-                    font.family: Theme.fontFamily
+                    text: Theme.icon("󰋼")
+                    font.family: Theme.iconFontFor("󰋼")
                     font.pixelSize: Theme.fontSize
                     color: Theme.warning
                 }

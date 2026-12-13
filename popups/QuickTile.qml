@@ -24,14 +24,15 @@ Rectangle {
     Layout.fillWidth: true
     Layout.preferredWidth: 1            // equal column widths
     implicitHeight: 52
-    radius: Config.cornerRadius
+    radius: (active && Theme.isExpressive) ? Theme.shapeLarge : Theme.cardRadius
     color: active ? (bodyMouse.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary)
-                  : ((bodyMouse.containsMouse || focusHighlighted) ? Theme.alpha(Theme.foreground, 0.10) : Theme.surface_variant)
+                  : ((bodyMouse.containsMouse || focusHighlighted) ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
     border.color: focusHighlighted ? (active ? Theme.foreground : Theme.primary)
                 : (active ? "transparent" : Theme.outline_variant)
     border.width: focusHighlighted ? 2 : 1
 
-    Behavior on color { ColorAnimation { duration: 100 } }
+    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+    Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
 
     Keys.onReturnPressed: (ev) => { ev.accepted = true; root.clicked(); }
     Keys.onEnterPressed: (ev) => { ev.accepted = true; root.clicked(); }
@@ -57,12 +58,10 @@ Rectangle {
         anchors.rightMargin: root.hasDetail ? 4 : 10
         spacing: 10
 
-        Text {
+        M3Icon {
             Layout.preferredWidth: 20
-            horizontalAlignment: Text.AlignHCenter
-            text: root.glyph
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.sf(18)
+            icon: root.glyph
+            size: Theme.sf(17)
             color: root.active ? Theme.on_primary : Theme.foreground
         }
 
@@ -99,14 +98,13 @@ Rectangle {
                 anchors.centerIn: parent
                 width: 22
                 height: 30
-                radius: Config.cornerRadius
+                radius: Theme.controlRadius
                 color: detailMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.15) : "transparent"
             }
-            Text {
+            M3Icon {
                 anchors.centerIn: parent
-                text: "󰅂"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(14)
+                icon: "chevron_right"
+                size: Theme.sf(15)
                 color: root.active ? Theme.on_primary : Theme.on_surface_variant
             }
             MouseArea {

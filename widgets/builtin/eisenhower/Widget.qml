@@ -149,7 +149,7 @@ Item {
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: root.alpha(qBox.modelData.c, qBox.isDone ? 0.06 : 0.14)
                 border.width: qBox.isEditing ? 1.5 : 1
                 border.color: qBox.isEditing ? root.pal.primary : root.alpha(qBox.modelData.c, qBox.isDone ? 0.25 : 0.55)
@@ -228,7 +228,7 @@ Item {
                         visible: qBox.isEditing
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        radius: 3
+                        radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                         color: root.alpha(root.pal.surface, 0.9)
                         border.width: 1
                         border.color: root.pal.primary

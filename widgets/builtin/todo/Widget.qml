@@ -122,7 +122,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 26
-                radius: 3
+                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                 color: root.alpha(root.pal.surface_variant, 0.75)
                 border.width: 1
                 border.color: newTaskInput.activeFocus ? root.pal.primary : root.pal.outline_variant
@@ -154,7 +154,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 26
                 Layout.preferredHeight: 26
-                radius: 3
+                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                 color: addM.containsMouse ? root.pal.primary : root.pal.surface_variant
                 border.width: 1
                 border.color: root.pal.outline_variant
@@ -188,7 +188,7 @@ Item {
                 required property int index
                 width: taskList.width
                 height: 28
-                radius: 3
+                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                 color: root.alpha(root.pal.surface_variant, tRow.modelData.done ? 0.35 : 0.7)
                 border.width: 1
                 border.color: root.alpha(root.pal.outline_variant, 0.7)

@@ -2,9 +2,15 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Io
 import Quickshell.Hyprland
 import "LauncherHelpers.js" as Helpers
+import "LauncherConstants.js" as Constants
+import "LauncherFileItems.js" as FileItems
+import "LauncherItemsBuilder.js" as ItemsBuilder
+import "LauncherKeyHandler.js" as KeyHandler
+import "LauncherModeLogic.js" as ModeLogic
+import "LauncherResultLogic.js" as ResultLogic
+import "LauncherActionLogic.js" as ActionLogic
 import ".."
 
 // Launcher: keyboard-first search and actions, with mode switching via sigils, shortcuts, and IPC.
@@ -18,7 +24,7 @@ PanelWindow {
     id: root
 
     // ------------------------------------------------------------------ config
-    property string searchUrl: "https://duckduckgo.com/?q="
+    property string searchUrl: Config.launcherSearchUrl || "https://duckduckgo.com/?q="
     property string terminal: Config.terminalCmd || "ghostty"
 
     readonly property string homeDir: Quickshell.env("HOME")
@@ -28,70 +34,21 @@ PanelWindow {
     readonly property string fileCachePath: dsearchStateDir + "/file-index.txt"
     readonly property string bangConfigPath: homeDir + "/.config/quickshell/data/bangs.json"
     readonly property string dsearchBin: "dsearch"
-    // Open-at-match commands. Placeholders: {file} {page} {line} {find}. Empty pdfViewerCmd = auto-detect
-    // (zathura, okular, evince, mupdf, then xdg-open).
-    property var pdfViewerCmd: []
-    property var editorCmd: ["nvim", "+{line}", "{file}"]
-    property bool editorInTerminal: true
+    property var pdfViewerCmd: String(Config.launcherPdfViewerCmd || "").trim().length > 0 ? String(Config.launcherPdfViewerCmd).trim().split(/\s+/) : []
+    property var editorCmd: String(Config.launcherEditorCmd || "").trim().length > 0 ? String(Config.launcherEditorCmd).trim().split(/\s+/) : ["nvim", "+{line}", "{file}"]
+    property bool editorInTerminal: Config.launcherEditorInTerminal
 
-    readonly property var modeOrder: ["all", "files", "clipboard", "emoji", "wallpapers", "widgets"]
-    readonly property var modeMeta: ({
-        all:        { label: "All",         shortLabel: "All",     sigil: "",  glyph: "󰍉", hint: "Search Apps, Files, Commands…" },
-        files:      { label: "Files",       shortLabel: "Files",   sigil: "/", glyph: "󰈔", hint: "Search Files…" },
-        clipboard:  { label: "Clipboard",   shortLabel: "Clip",    sigil: ";", glyph: "󰅌", hint: "Search Clipboard…" },
-        emoji:      { label: "Emoji",       shortLabel: "Emoji",   sigil: "'", glyph: "󰞅", hint: "Search Emoji…" },
-        wallpapers: { label: "Wallpapers",  shortLabel: "Wall",    sigil: "",  glyph: "󰸉", hint: "Search Wallpapers…" },
-        widgets:    { label: "Widgets",     shortLabel: "Widgets", sigil: "",  glyph: "󰕮", hint: "Search Widgets…" },
-        widgetdata: { label: "Widget Data", shortLabel: "Data",    sigil: "",  glyph: "󰆼", hint: "Search Widget Data…" },
-        hidden:     { label: "Hidden",      shortLabel: "Hidden",  sigil: "",  glyph: "󰈉", hint: "Search Hidden Apps…" },
-        dmenu:      { label: "Select",      shortLabel: "Select",  sigil: "",  glyph: "󰘳", hint: "Filter options…" }
-    })
-    // typed as the very first character in "All" mode to jump to a mode
-    readonly property var sigils: ({ "/": "files", ";": "clipboard", "'": "emoji" })
+    readonly property var modeOrder: Constants.MODE_ORDER
+    readonly property var modeMeta: Constants.MODE_META
+    readonly property var sigils: Constants.SIGILS
     readonly property var bangConfig: bangCalc.bangConfig
-
-    readonly property var sysCommands: [
-        { id: "powermenu", title: "Power / Session Menu",              kw: "power session menu shutdown reboot sleep lock logout", glyph: "󰐥", cmd: ["quickshell", "ipc", "call", "powermenu", "toggle"] },
-        { id: "lock",      title: "Lock Screen",                       kw: "lock hyprlock screen",                        glyph: "󰌾", cmd: ["quickshell", "ipc", "call", "lockscreen", "lock"] },
-        { id: "sleep",     title: "Sleep",                             kw: "suspend sleep",                               glyph: "󰒲", cmd: ["systemctl", "suspend"] },
-        { id: "logout",    title: "Log Out",                           kw: "logout sign out exit",                        glyph: "󰍃", confirm: true, cmd: ["sh", "-c", "if [ -n \"$XDG_SESSION_ID\" ]; then loginctl terminate-session \"$XDG_SESSION_ID\"; else hyprctl dispatch exit; fi"] },
-        { id: "reboot",    title: "Restart",                           kw: "reboot restart",                              glyph: "󰜉", confirm: true, cmd: ["systemctl", "reboot"] },
-        { id: "poweroff",  title: "Shut Down",                         kw: "poweroff shutdown power off",                 glyph: "󰐥", confirm: true, cmd: ["systemctl", "poweroff"] },
-        { id: "theme",     title: "Toggle Theme",                      kw: "theme dark light mode",                       glyph: "󰏘", fn: () => Theme.toggleMode() },
-        { id: "wall",      title: "Choose Wallpaper",                  kw: "wallpaper background picker",                 glyph: "󰸉", mode: "wallpapers" },
-        { id: "widgets",   title: "Desktop Widgets",                   kw: "widgets desktop customize settings",          glyph: "󰕮", mode: "widgets" },
-        { id: "wdata",     title: "Widget Data",                       kw: "widget data inspector json notes todos habits", glyph: "󰆼", mode: "widgetdata" },
-        { id: "caf",       title: "Toggle Caffeine",                   kw: "caffeine awake idle inhibit",                 glyph: "󰅶", fn: () => Caffeine.toggle() },
-        { id: "shot",      title: "Capture Screenshot (Region / Window)", kw: "screenshot snip capture region window",    glyph: "󰄀", cmd: ["quickshell", "ipc", "call", "capture", "toggle", "smart"] },
-        { id: "fullshot",  title: "Capture Fullscreen (Ctrl+A)",          kw: "fullscreen screenshot capture monitor all", glyph: "󰍹", cmd: ["quickshell", "ipc", "call", "capture", "fullscreen"] },
-        { id: "scroll",    title: "Capture Scrolling Screenshot",         kw: "scroll screenshot long page stitch capture", glyph: "󰹑", cmd: ["quickshell", "ipc", "call", "capture", "scroll"] },
-        { id: "record",    title: "Record Screen (MP4)",                  kw: "record video screen mp4 wf-recorder",      glyph: "󰑋", cmd: ["quickshell", "ipc", "call", "capture", "record"] },
-        { id: "color",     title: "Screen Color Picker (Eyedropper)",     kw: "color picker eyedropper hex rgb oklch swatch", glyph: "󰈊", cmd: ["quickshell", "ipc", "call", "capture", "colorpicker"] },
-        { id: "mode-foc",  title: "Toggle Focus Mode",                    kw: "focus mode dnd pomodoro work",             glyph: "󰔟", fn: () => FocusModes.toggleMode("focus") },
-        { id: "mode-pre",  title: "Toggle Presentation Mode",             kw: "presentation screen share dnd caffeine",   glyph: "󰐨", fn: () => FocusModes.toggleMode("presentation") },
-        { id: "mode-ngt",  title: "Toggle Night Mode",                    kw: "night mode dark warm light dnd",           glyph: "󰖔", fn: () => FocusModes.toggleMode("night") },
-        { id: "wifi",      title: "Wi-Fi Panel",                          kw: "wifi wi-fi network internet",              glyph: "󰖩", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "wifi"] },
-        { id: "bluetooth", title: "Bluetooth Panel",                      kw: "bluetooth devices pair",                   glyph: "󰂯", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "bluetooth"] },
-        { id: "reidx",     title: "Refresh File & Vector Index",       kw: "reindex refresh files vector fts5 cache",       glyph: "󰑓", keepOpen: true, fn: () => root.rebuildFileCache(true) },
-        { id: "reidx-img", title: "Index Images (Rust OCR + Vision)", kw: "reindex images ocr vision captions photos", glyph: "󰋩", keepOpen: true, fn: () => root.rebuildImageIndex() },
-        { id: "semantic", title: "Build Semantic & Visual Index", kw: "semantic vector embeddings minilm clip visual search", glyph: "󰍉", keepOpen: true, fn: () => root.buildSemanticIndex() },
-        { id: "semantic-off", title: "Disable Semantic & Visual Search", kw: "disable semantic vector embeddings visual search", glyph: "󰍉", keepOpen: true, fn: () => root.disableSemanticSearch() },
-        { id: "m-hidden",  title: "Show Hidden Apps",                  kw: "hidden unhide apps invisible",                glyph: "󰈉", mode: "hidden" },
-        { id: "m-files",   title: "Search Files",                      kw: "files find search vector content",            glyph: "󰈔", mode: "files" },
-        { id: "m-clip",    title: "Clipboard History",                 kw: "clipboard history paste copy",             glyph: "󰅌", mode: "clipboard" },
-        { id: "m-emoji",   title: "Emoji Picker",                      kw: "emoji emoticon smiley",                       glyph: "󰞅", mode: "emoji" }
-    ]
+    readonly property var sysCommands: Constants.SYS_COMMANDS
 
     // ------------------------------------------------------------------ state
     property bool open: false
     property string mode: "all"
     property string query: ""
     property int selected: 0
-    property string previousWindowAddress: ""
-    property string previousWindowClass: ""
-    property var openWindows: []
-    property string pendingPasteText: ""
-    property int presentGeneration: 0
     property bool actionsOpen: false
     property string lastNonWidgetDataMode: "all"
     property bool widgetDataCtxOpen: false
@@ -102,27 +59,37 @@ PanelWindow {
     property string confirmKey: ""
     property int gridCols: 12
     property int wallGridCols: 3
-    property var wallpaperData: []
-    property string activeWallpaperPath: ""
-    property string wallpaperTargetMonitor: ""
-    property bool wallpaperLoading: false
     property bool wallpaperSearchActive: false
-
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
-    property var store: ({ apps: ({}), usage: ({}), emoji: [], hidden: [], pinned: [], pinnedClips: [] })
+    property int providerRevision: 0
+    property real _openedAtMs: 0
+    property bool navExpanded: false
+
+    // Universal dmenu state
+    property var dmenuLines: []
+    property string dmenuPrompt: "Select…"
+    property string dmenuOutPath: ""
+
+    // Forwarded provider state properties
+    readonly property var store: launcherStore.store
     readonly property var emojiData: emojiSnippet.emojiData
     readonly property var clipLines: clipboardProvider.lines
+    readonly property var cachedFiles: fileProvider.cachedFiles
+    readonly property bool fileIndexing: fileProvider.fileIndexing
+    readonly property bool imageIndexing: fileProvider.imageIndexing
+    readonly property bool semanticSearchEnabled: dsearch.semanticSearchEnabled
+    readonly property bool semanticSetupRunning: fileProvider.semanticSetupRunning
+    readonly property var openWindows: sysActions.openWindows
+    readonly property string previousWindowAddress: sysActions.previousWindowAddress
+    readonly property string previousWindowClass: sysActions.previousWindowClass
+    readonly property var wallpaperData: wallpaperProvider.wallpaperData
+    readonly property string activeWallpaperPath: wallpaperProvider.activeWallpaperPath
+    readonly property string wallpaperTargetMonitor: wallpaperProvider.wallpaperTargetMonitor
+    readonly property bool wallpaperLoading: wallpaperProvider.loading
+    readonly property var previewData: previewController.previewData
+    readonly property bool busy: fileProvider.busy || wallpaperProvider.loading || launcherStore.busy || sysActions.pasteBusy
 
-    // Cached file index + dsearch HTTP provider state
-    property var cachedFiles: []
-    property double fileCacheTime: 0
-    property bool fileIndexing: false
-    property bool imageIndexing: false
-    property bool semanticSearchEnabled: dsearch.semanticSearchEnabled
-    property bool semanticSetupRunning: false
-    readonly property bool busy: fileIndexing || imageIndexing || semanticSetupRunning || wallpaperLoading || storeWriter.busy || pasteTimer.running
-    property int providerRevision: 0
-
+    // ------------------------------------------------------------------ providers & controllers
     DsearchProvider {
         id: dsearch
         onSearchUpdated: root.providerRevision++
@@ -132,7 +99,7 @@ PanelWindow {
         id: clipboardProvider
         onUpdated: root.providerRevision++
         onCleared: {
-            root.previewData = ({ kind: "none", key: "" });
+            previewController.clear();
             root.selected = 0;
         }
     }
@@ -147,663 +114,141 @@ PanelWindow {
         onUpdated: root.providerRevision++
     }
 
-    // Universal dmenu state
-    property var dmenuLines: []
-    property string dmenuPrompt: "Select…"
-    property string dmenuOutPath: ""
+    LauncherSystemActions {
+        id: sysActions
+        terminal: root.terminal
+        homeDir: root.homeDir
+        dsearchBin: root.dsearchBin
+        pdfViewerCmd: root.pdfViewerCmd
+        editorCmd: root.editorCmd
+        editorInTerminal: root.editorInTerminal
+        onWindowsUpdated: root.providerRevision++
+    }
 
-    property var previewData: ({ kind: "none", key: "" })
-    property int previewSeq: 0
-    property string observedIndexRevision: ""
-    property bool indexRevisionCheckRunning: false
+    LauncherStore {
+        id: launcherStore
+        stateDir: root.stateDir
+        onLoaded: dsearch.loadConfig()
+        onClipboardPinToggled: root.providerRevision++
+    }
 
+    LauncherFileProvider {
+        id: fileProvider
+        dsearchStateDir: root.dsearchStateDir
+        fileCachePath: root.fileCachePath
+        dsearchBin: root.dsearchBin
+        watchIndexRev: root.open && (root.mode === "files" || root.mode === "all")
+        dsearch: dsearch
+        runCaptureFn: sysActions.runCapture
+        onUpdated: root.providerRevision++
+        onQueryRefreshRequested: {
+            if ((root.mode === "files" || root.mode === "all") && root.query.trim().length >= 2) {
+                root.dispatchDsearchForQuery(root.query);
+            }
+        }
+    }
+
+    LauncherWallpaperProvider {
+        id: wallpaperProvider
+        runCaptureFn: sysActions.runCapture
+        onUpdated: root.providerRevision++
+        onSelectIndexRequested: (idx) => { root.selected = idx; }
+        onDismissRequested: root.dismiss()
+    }
+
+    LauncherPreviewController {
+        id: previewController
+        showPreview: root.showPreview
+        currentItem: root.current
+        runCaptureFn: sysActions.runCapture
+        dsearch: dsearch
+        clipboardProvider: clipboardProvider
+        tildeFn: root.tilde
+    }
+
+    // ------------------------------------------------------------------ logic API
+    readonly property var _modeApi: ({ constants: Constants, shellState: ShellState, hyprland: Hyprland, quickshell: Quickshell })
+    readonly property var _resultApi: ({
+        helpers: Helpers, itemsBuilder: ItemsBuilder, fileItems: FileItems, constants: Constants,
+        config: Config, desktopEntries: DesktopEntries, notify: Notify, theme: Theme,
+        caffeine: Caffeine, focusModes: FocusModes, quickshell: Quickshell
+    })
+    readonly property var _actionApi: ({ keyHandler: KeyHandler, helpers: Helpers, theme: Theme, quickshell: Quickshell, notify: Notify })
+
+    // ------------------------------------------------------------------ window geometry
     screen: targetScreen
     visible: (open || card.opacity > 0.01) && !ShellState.nativePickerActive
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     implicitWidth: Math.min(760, screen ? Math.max(360, screen.width - 32) : 760)
-    implicitHeight: Math.min(520, screen ? Math.max(320, screen.height - 80) : 520)
+    readonly property int fullHeight: Math.min(520, screen ? Math.max(320, screen.height - 80) : 520)
+    readonly property int searchRowHeight: 50
+    readonly property bool collapsed: Config.launcherCollapsible && !navExpanded && mode !== "wallpapers" && mode !== "widgets" && mode !== "widgetdata"
+        && mode !== "emoji" && mode !== "clipboard" && mode !== "dmenu" && query.trim().length === 0
+        && !actionsOpen && confirmKey.length === 0
+    implicitHeight: collapsed ? searchRowHeight + 2 * card.border.width : fullHeight
     anchors { top: true }
-    margins.top: screen ? Math.min(Math.round(screen.height * 0.14), Math.max(24, Math.round((screen.height - implicitHeight) * 0.35))) : 120
+    margins.top: screen ? Math.max(24, Math.round((screen.height - fullHeight) / 2)) : 120
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-launcher"
     WlrLayershell.keyboardFocus: (open && !ShellState.nativePickerActive) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    // ------------------------------------------------------------------ process helper
-    Component {
-        id: capComp
-        Process {
-            id: cap
-            property var cb: null
-            property string outText: ""
-            property string errText: ""
-            property int exitCodeVal: 0
-            property bool outDone: false
-            property bool errDone: false
-            property bool exitedDone: false
-            property bool cbFired: false
-
-            function maybeFinish() {
-                if (cbFired || !exitedDone || !outDone || !errDone) return;
-                cbFired = true;
-                if (cap.cb) cap.cb(outText, exitCodeVal, errText);
-                cap.destroy(500);
-            }
-
-            property Timer finishFallbackTimer: Timer {
-                id: finishFallback
-                interval: 300
-                repeat: false
-                onTriggered: {
-                    cap.outDone = true;
-                    cap.errDone = true;
-                    cap.maybeFinish();
-                }
-            }
-
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    cap.outText = text;
-                    cap.outDone = true;
-                    cap.maybeFinish();
-                }
-            }
-            stderr: StdioCollector {
-                onStreamFinished: {
-                    cap.errText = text;
-                    if (text && text.trim().length > 0) {
-                        console.warn("launcher process stderr:", text.trim());
-                    }
-                    cap.errDone = true;
-                    cap.maybeFinish();
-                }
-            }
-            onExited: (code) => {
-                cap.exitCodeVal = code;
-                cap.exitedDone = true;
-                cap.maybeFinish();
-                if (!cap.cbFired) finishFallback.start();
-            }
-        }
-    }
-
-    function runCapture(cmd, cb) {
-        return capComp.createObject(root, { command: cmd, cb: cb, running: true });
-    }
-
-    function sh(script, args) {
-        Quickshell.execDetached(["sh", "-c", script, "_"].concat(args || []));
-    }
-
-    function terminalBaseName() {
-        const raw = String(root.terminal || "ghostty").trim();
-        const slash = raw.lastIndexOf("/");
-        return (slash >= 0 ? raw.slice(slash + 1) : raw).toLowerCase();
-    }
-
-    function terminalExecArgs(argv) {
-        const t = String(root.terminal || "ghostty").trim() || "ghostty";
-        const base = terminalBaseName();
-        if (base === "wezterm") return [t, "start", "--"].concat(argv);
-        if (base === "kitty") return [t, "--"].concat(argv);
-        return [t, "-e"].concat(argv);
-    }
-
-    function terminalDirArgs(dirPath) {
-        const t = String(root.terminal || "ghostty").trim() || "ghostty";
-        const base = terminalBaseName();
-        const d = String(dirPath || root.homeDir);
-        if (base === "ghostty") return [t, "--working-directory=" + d];
-        if (base === "kitty") return [t, "--directory", d];
-        if (base === "foot" || base === "alacritty") return [t, "--working-directory", d];
-        if (base === "wezterm") return [t, "start", "--cwd", d];
-        return ["sh", "-c", "cd \"$1\" && exec \"$2\"", "_", d, t];
-    }
-
-    // ------------------------------------------------------------------ persistence & file cache
-    AtomicFileWriter {
-        id: storeWriter
-        helperBin: Config.helperBin
-        targetPath: root.stateDir + "/state.json"
-        label: "Launcher (state.json)"
-    }
-
-    function loadStore() {
-        runCapture(["cat", stateDir + "/state.json"], function (t) {
-            try {
-                const s = JSON.parse(t);
-                root.store = {
-                    apps: (s.apps && typeof s.apps === "object") ? s.apps : ({}),
-                    usage: (s.usage && typeof s.usage === "object") ? s.usage : ({}),
-                    emoji: Array.isArray(s.emoji) ? s.emoji : [],
-                    hidden: Array.isArray(s.hidden) ? s.hidden : [],
-                    pinned: Array.isArray(s.pinned) ? s.pinned : [],
-                    pinnedClips: Array.isArray(s.pinnedClips) ? s.pinnedClips : []
-                };
-            } catch (e) { /* first run */ }
-            root.loadDsearchConfig();
-        });
-    }
-
-    // dsearch owns indexing and model preferences. Loaded via HTTP (/api/settings).
-    function loadDsearchConfig() {
-        dsearch.loadConfig();
-    }
-
-    function saveStore() {
-        storeWriter.write(JSON.stringify({
-            apps: store.apps || ({}),
-            usage: store.usage || ({}),
-            emoji: store.emoji || [],
-            hidden: store.hidden || [],
-            pinned: store.pinned || [],
-            pinnedClips: store.pinnedClips || []
-        }));
-    }
-
-    function _updateStore(patch) {
-        store = Object.assign({
-            apps: store.apps || ({}),
-            usage: store.usage || ({}),
-            emoji: store.emoji || [],
-            hidden: store.hidden || [],
-            pinned: store.pinned || [],
-            pinnedClips: store.pinnedClips || []
-        }, patch);
-        saveStore();
-    }
-
-    function frecencyBoost(key) {
-        const k = String(key || "");
-        if (!k) return 0;
-        const map = store.usage || ({});
-        const rec = map[k];
-        if (!rec) return 0;
-        let boost = Math.min(Number(rec.n) || 0, 30) * 12;
-        const days = (Date.now() - (Number(rec.t) || 0)) / 86400000;
-        if (days >= 0 && days < 7) boost += Math.round((7 - days) * 8);
-        return boost;
-    }
-
-    function bumpUsage(key) {
-        const k = String(key || "");
-        if (!k) return;
-        const usage = Object.assign({}, store.usage || ({}));
-        const r = usage[k] || { n: 0, t: 0 };
-        usage[k] = { n: (Number(r.n) || 0) + 1, t: Date.now() };
-        // Keep usage map bounded to the 400 most recent entries
-        const keys = Object.keys(usage);
-        if (keys.length > 400) {
-            keys.sort((a, b) => (usage[b].t || 0) - (usage[a].t || 0));
-            for (let i = 400; i < keys.length; i++) delete usage[keys[i]];
-        }
-        _updateStore({ usage: usage });
-    }
-
-    function bumpApp(id) {
-        const apps = Object.assign({}, store.apps || ({}));
-        const r = apps[id] || { n: 0, t: 0 };
-        apps[id] = { n: r.n + 1, t: Date.now() };
-        _updateStore({ apps: apps });
-    }
-
-    function bumpEmoji(g) {
-        const list = [g].concat((store.emoji || []).filter(x => x !== g)).slice(0, 32);
-        _updateStore({ emoji: list });
-    }
-
-    function isAppHidden(id) {
-        return (store.hidden || []).indexOf(id) >= 0;
-    }
-
-    function setAppHidden(id, hide) {
-        let list = (store.hidden || []).filter(x => x !== id);
-        if (hide) list.push(id);
-        _updateStore({ hidden: list });
-    }
-
-    function isPinned(key) {
-        const list = store.pinned || [];
-        return list.indexOf(String(key || "")) >= 0;
-    }
-
-    function togglePinned(key) {
-        const k = String(key || "");
-        if (!k) return;
-        const cur = Array.isArray(store.pinned) ? store.pinned : [];
-        const exists = cur.indexOf(k) >= 0;
-        const next = exists ? cur.filter(x => x !== k) : cur.concat([k]);
-        _updateStore({ pinned: next });
-        Notify.status(exists ? "Unpinned from Launcher" : "Pinned to Launcher top");
-    }
-
-    function toggleClipboardPin(info) {
-        if (!info) return;
-        const cur = Array.isArray(store.pinnedClips) ? store.pinnedClips : [];
-        if (info.isPinnedClip) {
-            const pid = String(info.pinnedClipId || "");
-            const next = cur.filter(p => p && String(p.id) !== pid);
-            if (info.imagePath) {
-                sh("rm -f \"$1\"", [String(info.imagePath)]);
-            }
-            _updateStore({ pinnedClips: next });
-            root.providerRevision++;
-            Notify.status("Unpinned clipboard entry");
-            return;
-        }
-        if (info.entry) {
-            clipboardProvider.captureForPin(info.entry, root.stateDir, function (pinObj) {
-                const latest = Array.isArray(root.store.pinnedClips) ? root.store.pinnedClips : [];
-                const deduped = latest.filter(p => p && p.title !== pinObj.title);
-                root._updateStore({ pinnedClips: [pinObj].concat(deduped).slice(0, 50) });
-                root.providerRevision++;
-                Notify.status("Pinned clipboard entry");
-            });
-        }
-    }
-
-    function copyDesktopPath(id) {
-        const file = id.endsWith(".desktop") ? id : (id + ".desktop");
-        const script =
-            "for d in \"$HOME/.local/share/applications\" " +
-            "\"$HOME/.local/share/flatpak/exports/share/applications\" " +
-            "\"/var/lib/flatpak/exports/share/applications\" " +
-            "\"/usr/local/share/applications\" " +
-            "\"/usr/share/applications\"; do " +
-            "  if [ -f \"$d/$1\" ]; then printf '%s' \"$d/$1\" | wl-copy; exit 0; fi; " +
-            "done; " +
-            "found=$(find /usr/share/applications \"$HOME/.local/share/applications\" -name \"$1\" 2>/dev/null | head -n1); " +
-            "[ -n \"$found\" ] && printf '%s' \"$found\" | wl-copy || printf '%s' \"$1\" | wl-copy";
-        sh(script, [file]);
-    }
-
-    // dsearch updates index.rev after every successful sync. Keep the local filename
-    // cache coherent with the daemon (zero subprocesses via FileView).
-    FileView {
-        id: indexRevFile
-        path: root.dsearchStateDir + "/index.rev"
-        watchChanges: root.open && (root.mode === "files" || root.mode === "all")
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            const rev = String(text() || "").trim();
-            if (!rev || rev === root.observedIndexRevision) return;
-            root.observedIndexRevision = rev;
-            fileCacheView.reload();
-        }
-    }
-
-    FileView {
-        id: fileCacheView
-        path: root.fileCachePath
-        printErrors: false
-        onLoaded: {
-            root.cachedFiles = String(text() || "").split("\n").filter(l => l.length > 0 && l.charAt(l.length - 1) !== "/");
-            root.fileCacheTime = Date.now();
-            if ((root.mode === "files" || root.mode === "all") && root.query.trim().length >= 2) {
-                root.dispatchDsearchForQuery(root.query);
-            }
-        }
-    }
-
-    function ensureFileCache() {
-        const now = Date.now();
-        if (fileCacheTime > 0 && (now - fileCacheTime) < 600000) return;
-        fileCacheView.reload();
-    }
-
-    function clearFileCache() {
-        cachedFiles = [];
-        fileCacheTime = 0;
-        dsearch.clearSearch();
-    }
-
-    function _firstErrLine(errText, fallback) {
-        const s = String(errText || "").trim();
-        if (!s) return fallback;
-        const ln = s.split("\n")[0].trim();
-        return ln.length > 90 ? (ln.slice(0, 90) + "…") : ln;
-    }
-
-    function rebuildFileCache(force) {
-        if (fileIndexing) return;
-        const now = Date.now();
-        if (!force && cachedFiles.length > 0 && (now - fileCacheTime) < 600000) return;
-
-        fileIndexing = true;
-        runCapture([dsearchBin, "index", "sync"], function (syncOut, exitCode, errText) {
-            root.fileIndexing = false;
-            if (exitCode !== 0) {
-                Notify.status("Reindex failed: " + root._firstErrLine(errText, "dsearch unavailable"));
-                return;
-            }
-            try {
-                const info = JSON.parse(syncOut);
-                if (info && info.image_worker_started) root.imageIndexing = true;
-            } catch (e) {}
-            fileCacheView.reload();
-            if (force) Notify.status("File index refreshed");
-        });
-    }
-
-    function rebuildImageIndex() {
-        if (imageIndexing) return;
-        imageIndexing = true;
-        runCapture([dsearchBin, "index", "sync-images"], function (_out, exitCode, errText) {
-            root.imageIndexing = false;
-            if (exitCode !== 0) {
-                Notify.status("Image index failed: " + root._firstErrLine(errText, "dsearch unavailable"));
-                return;
-            }
-            Notify.status("Image index refreshed");
-            if ((root.mode === "files" || root.mode === "all") && root.query.trim().length >= 2) {
-                root.dispatchDsearchForQuery(root.query);
-            }
-        });
-    }
-
-    function buildSemanticIndex() {
-        if (semanticSetupRunning) return;
-        semanticSetupRunning = true;
-        fileIndexing = true;
-        const script = "\"$1\" config set indexing.embeddings_enabled true && \"$1\" index sync && \"$1\" index embed";
-        runCapture(["sh", "-c", script, "_", dsearchBin], function (_raw, exitCode, errText) {
-            root.semanticSetupRunning = false;
-            root.fileIndexing = false;
-            if (exitCode !== 0) {
-                Notify.status("Semantic index failed: " + root._firstErrLine(errText, "dsearch unavailable"));
-                return;
-            }
-            Notify.status("Semantic & visual index ready");
-            dsearch.loadConfig();
-            fileCacheView.reload();
-        });
-    }
-
-    function disableSemanticSearch() {
-        runCapture([dsearchBin, "config", "set", "indexing.embeddings_enabled", "false"], function (_raw, exitCode, errText) {
-            if (exitCode !== 0) {
-                Notify.status("Failed to disable semantic search: " + root._firstErrLine(errText, "dsearch unavailable"));
-                return;
-            }
-            Notify.status("Semantic search disabled");
-            dsearch.loadConfig();
-            if (root.query.trim().length >= 2) root.dispatchDsearchForQuery(root.query);
-        });
-    }
-
-    function startDsearchDaemon() {
-        runCapture(["systemctl", "--user", "start", "dsearch-serve.service"], function (_out, exitCode, errText) {
-            if (exitCode === 0) {
-                Notify.status("Started dsearch-serve.service");
-                dsearch.loadConfig();
-                if (root.query.trim().length >= 2) root.dispatchDsearchForQuery(root.query);
-            } else {
-                Notify.status("Failed to start dsearch daemon: " + root._firstErrLine(errText, "check systemd unit"));
-            }
-        });
-    }
-
-    function requestImageSearch(imagePath) {
-        if (!semanticSearchEnabled || !imagePath) return;
-        runCapture([dsearchBin, "query", "--image", String(imagePath)], function (raw) {
-            try {
-                const parsed = JSON.parse(raw);
-                dsearch.results = Array.isArray(parsed)
-                    ? parsed.map(h => ({ title: h.name, path: h.path, kind: h.source || "image", snippet: h.snippet || "", score: h.score || 0 }))
-                    : [];
-                dsearch.activeQuery = root.query.trim();
-                dsearch.activeFilter = "";
-                root.providerRevision++;
-            } catch (e) {
-                console.warn("launcher: visual search returned invalid JSON:", e);
-            }
-        });
-    }
-
-    function parseDsearchBang(rawQuery) {
-        return bangCalc.parseDsearchBang(rawQuery);
-    }
-
-    function dispatchDsearchForQuery(rawQuery) {
-        const q = String(rawQuery || "").trim();
-        const bangInfo = parseDsearchBang(q);
-        if (bangInfo) {
-            if (bangInfo.bang.type === "dsearch-filter") {
-                dsearch.scheduleSearch(bangInfo.body, String(bangInfo.bang.filter || ""), 20);
-            }
-            return;
-        }
-
-        if ((mode !== "files" && mode !== "all") || q.length < 2 || q.charAt(0) === "!" || q.charAt(0) === ">" || q.charAt(0) === "=") {
-            dsearch.clearSearch();
-            return;
-        }
-        dsearch.scheduleSearch(q, "", mode === "files" ? 24 : 12);
-    }
-
-    function loadBangConfig() {
-        bangCalc.loadBangConfig();
-    }
-
-    function findBang(name) {
-        return bangCalc.findBang(name);
-    }
-
-    function currentBangType() {
-        return bangCalc.currentBangType(query);
-    }
-
     Component.onCompleted: {
-        loadStore();
-        ensureFileCache();
+        launcherStore.load(sysActions.runCapture);
+        fileProvider.ensureFileCache();
     }
 
-    // ------------------------------------------------------------------ open / close
-    function normalizeMode(m) {
-        if (m === "hidden" || m === "dmenu" || m === "widgetdata") return m;
-        return (m && modeOrder.indexOf(m) >= 0) ? m : "all";
-    }
+    onOpenChanged: if (!open) navExpanded = false
 
-    function enterMode(m) {
-        wallpaperSearchActive = false;
-        if (m === "clipboard") loadClipboard();
-        else if (m === "files" || m === "all") ensureFileCache();
-        else if (m === "emoji") loadEmoji();
-        else if (m === "wallpapers") loadWallpapers();
-    }
+    // ------------------------------------------------------------------ public API & lifecycle
+    function normalizeMode(m) { return ModeLogic.normalizeMode(root, m, _modeApi); }
 
-    function setMode(m) {
-        const nextMode = normalizeMode(m);
-        if (mode === "dmenu" && nextMode !== "dmenu" && dmenuOutPath) finishDmenu("");
-        const changed = nextMode !== mode;
-        mode = nextMode;
-        if (changed) {
-            query = "";
-            if (searchInput.text.length > 0) searchInput.text = "";
-            previewData = ({ kind: "none", key: "" });
-        }
-        selected = 0;
-        actionsOpen = false;
-        widgetDataCtxOpen = false;
-        confirmKey = "";
-        enterMode(mode);
-        if (mode === "clipboard") clipboardRefreshTimer.restart();
-        focusTimer.restart();
-    }
+    function enterMode(m) { ModeLogic.enterMode(root, m); }
 
-    function cycleMode(dir) {
-        if (mode === "dmenu") return;
-        const idx = modeOrder.indexOf(mode);
-        if (idx < 0) {
-            setMode("all");
-            return;
-        }
-        setMode(modeOrder[(idx + dir + modeOrder.length) % modeOrder.length]);
-    }
+    function setMode(m) { ModeLogic.setMode(root, m, _modeApi); }
 
-    function refreshOpenWindows() {
-        runCapture(["hyprctl", "clients", "-j"], function (raw, code) {
-            if (code !== 0) return;
-            try {
-                const arr = JSON.parse(raw);
-                if (!Array.isArray(arr)) return;
-                const list = [];
-                for (let i = 0; i < arr.length; i++) {
-                    const c = arr[i];
-                    if (!c || !c.mapped || !c.address || c.address === "0x0") continue;
-                    const wsName = c.workspace ? String(c.workspace.name || c.workspace.id || "") : "";
-                    const isMin = wsName === "special:minimized";
-                    if (c.hidden && !isMin) continue;
-                    list.push({
-                        address: String(c.address),
-                        title: String(c.title || c.initialTitle || c.class || "Window"),
-                        className: String(c.class || ""),
-                        initialClass: String(c.initialClass || ""),
-                        wsId: c.workspace ? (Number(c.workspace.id) || 0) : 0,
-                        wsName: wsName,
-                        minimized: isMin,
-                        focusHistoryID: (c.focusHistoryID !== undefined && c.focusHistoryID !== null) ? Number(c.focusHistoryID) : 999
-                    });
-                }
-                list.sort((a, b) => a.focusHistoryID - b.focusHistoryID);
-                root.openWindows = list;
-                if (!root.previousWindowAddress && list.length > 0) {
-                    root.previousWindowAddress = list[0].address;
-                    root.previousWindowClass = list[0].className || list[0].initialClass || "";
-                }
-                root.providerRevision++;
-            } catch (e) {}
-        });
-    }
+    function cycleMode(dir) { ModeLogic.cycleMode(root, dir, _modeApi); }
 
-    function focusWindow(address, minimized) {
-        const addr = String(address || "").replace(/[^0-9a-fxA-FX]/g, "");
-        if (!addr) return;
-        if (minimized) {
-            sh(
-                "hyprctl eval \"if hypr_floating_layout and hypr_floating_layout.restore_minimized then hypr_floating_layout.restore_minimized('$1') end\" >/dev/null 2>&1 || " +
-                "hyprctl dispatch focuswindow \"address:$1\" >/dev/null 2>&1 || true",
-                [addr]
-            );
-        } else {
-            sh(
-                "hyprctl dispatch focuswindow \"address:$1\" >/dev/null 2>&1 || " +
-                "hyprctl eval \"hl.dispatch(hl.dsp.focus({ window = 'address:$1' }))\" >/dev/null 2>&1 || true",
-                [addr]
-            );
-        }
-    }
+    function present(m) { ModeLogic.present(root, m, _modeApi); }
 
-    function closeWindow(address) {
-        const addr = String(address || "").replace(/[^0-9a-fxA-FX]/g, "");
-        if (!addr) return;
-        sh(
-            "hyprctl dispatch closewindow \"address:$1\" >/dev/null 2>&1 || " +
-            "hyprctl eval \"hl.dispatch(hl.dsp.window.close({ window = 'address:$1' }))\" >/dev/null 2>&1 || true",
-            [addr]
-        );
-        root.openWindows = (root.openWindows || []).filter(w => w.address !== address);
-        root.providerRevision++;
-    }
+    function presentDmenu(prompt, inPath, outPath) { ModeLogic.presentDmenu(root, prompt, inPath, outPath, _modeApi); }
 
-    function present(m) {
-        if (mode === "dmenu" && dmenuOutPath) finishDmenu("");
-        const wasOpen = open;
-        const focused = ShellState.focusedScreen;
-        if (focused) targetScreen = focused;
-        searchInput.text = "";
-        query = "";
-        mode = normalizeMode(m);
-        selected = 0;
-        actionsOpen = false;
-        widgetDataCtxOpen = false;
-        confirmKey = "";
-        enterMode(mode);
+    function dmenu(prompt, inPath, outPath) { presentDmenu(prompt, inPath, outPath); }
 
-        // Open immediately without blocking on hyprctl; capture active window & open clients in parallel.
-        root._openedAtMs = Date.now();
-        root.open = true;
-        focusTimer.restart();
-        if (wasOpen) return;
+    function finishDmenu(value) { ModeLogic.finishDmenu(root, value); }
 
-        const request = ++presentGeneration;
-        runCapture(["hyprctl", "-j", "activewindow"], function (raw, code) {
-            if (request !== root.presentGeneration) return;
-            if (code !== 0) return;
-            try {
-                const active = JSON.parse(raw);
-                root.previousWindowAddress = active && active.address ? String(active.address) : "";
-                root.previousWindowClass = active ? String(active.class || active.initialClass || "") : "";
-            } catch (e) {
-                root.previousWindowAddress = "";
-                root.previousWindowClass = "";
-            }
-        });
-        refreshOpenWindows();
-    }
+    function dismiss() { ModeLogic.dismiss(root); }
 
-    function presentDmenu(prompt, inPath, outPath) {
-        if (dmenuOutPath) finishDmenu("");
-        const focused = ShellState.focusedScreen;
-        if (focused) targetScreen = focused;
-        dmenuPrompt = (prompt && prompt.trim().length > 0) ? prompt.trim() : "Select…";
-        dmenuOutPath = String(outPath || "");
-        dmenuLines = [];
-        searchInput.text = "";
-        query = "";
-        mode = "dmenu";
-        selected = 0;
-        actionsOpen = false;
-        widgetDataCtxOpen = false;
-        confirmKey = "";
+    function toggle(m) { ModeLogic.toggle(root, m, _modeApi); }
 
-        runCapture(["cat", String(inPath || "")], function (raw) {
-            root.dmenuLines = String(raw || "").split("\n").filter(l => l.length > 0);
-            root.open = true;
-            focusTimer.restart();
-        });
-    }
+    function rebuildFileCache(force) { fileProvider.rebuildFileCache(force); }
+    function reindex() { fileProvider.rebuildFileCache(true); }
+    function loadBangConfig() { bangCalc.loadBangConfig(); }
+    function reloadConfig() { bangCalc.loadBangConfig(); }
+    function applyRandomWallpaper(closeAfter) { wallpaperProvider.applyRandom(mode, results, closeAfter); }
+    function randomWallpaper() { wallpaperProvider.applyRandom(mode, results, true); }
 
-    function finishDmenu(value) {
-        const out = dmenuOutPath;
-        dmenuOutPath = "";
-        dmenuLines = [];
-        if (out) {
-            sh("mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$2\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"", [out, String(value || "")]);
-        }
-        open = false;
-        actionsOpen = false;
-        widgetDataCtxOpen = false;
-        confirmKey = "";
-        mode = "all";
-    }
+    function pasteIntoPreviousApp(text, skipHistory) { ModeLogic.pasteIntoPreviousApp(root, text, skipHistory); }
 
-    function pasteIntoPreviousApp(text) {
-        const content = String(text || "");
-        if (!content.length) return;
-        pendingPasteText = content;
-        dismiss();
-        pasteTimer.restart();
-    }
+    function dispatchDsearchForQuery(rawQuery) { fileProvider.dispatchDsearchForQuery(rawQuery, mode, bangCalc); }
+    function currentBangType() { return bangCalc.currentBangType(query); }
+    function loadPreview() { previewController.load(); }
+    function tilde(p) { return p.indexOf(homeDir) === 0 ? "~" + p.slice(homeDir.length) : p; }
+    function highlight(text, hits, color) { return Helpers.highlight(text, hits, color); }
 
-    property real _openedAtMs: 0
-    function _maybeDismissOutside() {
-        if (!root.open || root._closing || ShellState.nativePickerActive) return;
-        if ((Date.now() - root._openedAtMs) < 180) return;
-        const fw = Hyprland.focusedWindow;
-        const ns = fw ? String(fw.namespace || fw.class || "") : "";
-        if (ns.indexOf("quickshell-launcher") !== 0) {
-            root.dismiss();
-        }
-    }
+    function iconSrc(name, fallback) { return ModeLogic.iconSrc(root, name, fallback, _modeApi); }
+
+    function _maybeDismissOutside() { ModeLogic.maybeDismissOutside(root, _modeApi); }
+
+    Timer { id: outsideDismissTimer; interval: 60; repeat: false; onTriggered: root._maybeDismissOutside() }
+    Timer { id: focusTimer; interval: 30; onTriggered: searchHeader.focusInput() }
+    Timer { id: confirmTimer; interval: 12000; onTriggered: root.confirmKey = "" }
     Timer {
-        id: outsideDismissTimer
-        interval: 60
-        repeat: false
-        onTriggered: root._maybeDismissOutside()
+        id: clipboardRefreshTimer; interval: 180; repeat: false
+        onTriggered: if (root.open && root.mode === "clipboard") clipboardProvider.refresh()
     }
+
     Connections {
         target: Hyprland
         function onRawEvent(event) {
@@ -814,961 +259,17 @@ PanelWindow {
     }
     Connections {
         target: Qt.application
-        function onActiveChanged() {
-            if (root.open && !Qt.application.active) outsideDismissTimer.restart();
-        }
+        function onActiveChanged() { if (root.open && !Qt.application.active) outsideDismissTimer.restart(); }
     }
 
-    function dismiss() {
-        dsearch.abortAll();
-        if (mode === "dmenu" && dmenuOutPath) {
-            finishDmenu("");
-            return;
-        }
-        open = false;
-        actionsOpen = false;
-        widgetDataCtxOpen = false;
-        confirmKey = "";
-    }
+    // ------------------------------------------------------------------ result computation
+    function launchApp(e) { ActionLogic.launchApp(root, e); }
 
-    function toggle(m) {
-        const nm = normalizeMode(m);
-        if (open && mode === nm) dismiss();
-        else present(nm);
-    }
+    function _fileCtx() { return ResultLogic.fileCtx(root, _resultApi); }
 
-    Timer { id: focusTimer; interval: 30; onTriggered: searchInput.forceActiveFocus() }
-    Timer {
-        id: pasteTimer
-        interval: 220
-        repeat: false
-        onTriggered: {
-            const text = root.pendingPasteText;
-            const address = String(root.previousWindowAddress || "").replace(/[^0-9a-fxA-FX]/g, "");
-            const isTerm = Helpers.isTerminalClass(root.previousWindowClass);
-            const pasteCmd = isTerm ? "wtype -M ctrl -M shift v -m shift -m ctrl" : "wtype -M ctrl v -m ctrl";
-            root.pendingPasteText = "";
-            if (!text.length) return;
-            root.sh(
-                "printf '%s' \"$2\" | wl-copy --type text/plain;charset=utf-8; " +
-                "if [ -n \"$1\" ]; then " +
-                "  hyprctl dispatch focuswindow \"address:$1\" >/dev/null 2>&1 || " +
-                "  hyprctl eval \"hl.dispatch(hl.dsp.focus({ window = 'address:$1' }))\" >/dev/null 2>&1 || true; " +
-                "fi; " +
-                "sleep 0.18; " + pasteCmd,
-                [address, text]
-            );
-        }
-    }
-    Timer { id: confirmTimer; interval: 12000; onTriggered: root.confirmKey = "" }
-    Timer { id: previewDebounce; interval: 90; onTriggered: root.loadPreview() }
-    Timer {
-        id: clipboardRefreshTimer
-        interval: 180
-        repeat: false
-        onTriggered: if (root.open && root.mode === "clipboard") root.loadClipboard()
-    }
+    function _itemCtx() { return ResultLogic.itemCtx(root, _resultApi); }
 
-    // ------------------------------------------------------------------ text scoring / highlight / math (delegated to LauncherHelpers.js)
-    function scoreText(text, terms, fuzzy) { return Helpers.scoreText(text, terms, fuzzy); }
-    function esc(s) { return Helpers.esc(s); }
-    function highlight(text, hits, color) { return Helpers.highlight(text, hits, color); }
-
-    function iconSrc(name, fallback) {
-        if (name && name.charAt(0) === "/") return "file://" + name;
-        if (name) {
-            const p = Quickshell.iconPath(name, true);
-            if (p !== "") return p;
-        }
-        if (fallback) {
-            if (fallback.charAt(0) === "/") return "file://" + fallback;
-            const fp = Quickshell.iconPath(fallback, true);
-            if (fp !== "") return fp;
-        }
-        return "";
-    }
-
-    function fmtNum(v) { return Helpers.fmtNum(v); }
-    function humanSize(b) { return Helpers.humanSize(b); }
-    function tilde(p) { return p.indexOf(homeDir) === 0 ? "~" + p.slice(homeDir.length) : p; }
-    function calcEval(src) { return bangCalc.calcEval(src); }
-    function calcItem(q) { return bangCalc.calcItem(q); }
-    function baseItem(q) { return bangCalc.baseItem(q); }
-    function unitItem(q) { return bangCalc.unitItem(q); }
-
-    // ------------------------------------------------------------------ item builders
-    function spawnScoped(args, workDir) {
-        if (!args || args.length === 0) return;
-        const cmd = ["systemd-run", "--user", "--scope", "--slice=app.slice", "--collect"];
-        if (workDir && String(workDir).length > 0) cmd.push("--working-directory=" + String(workDir));
-        cmd.push("--");
-        for (let i = 0; i < args.length; i++) cmd.push(String(args[i]));
-        Quickshell.execDetached(cmd);
-    }
-
-    function openUrl(u) { root.openFile(u); }
-
-    function openFile(p) {
-        if (!p) return;
-        root.spawnScoped([
-            "sh", "-c",
-            'if command -v gio >/dev/null 2>&1; then exec gio open "$1"; else exec xdg-open "$1"; fi',
-            "_", String(p)
-        ]);
-    }
-
-    function urlItem(q) {
-        const t = q.trim();
-        if (/\s/.test(t)) return null;
-        if (!/^(https?:\/\/\S+|www\.\S+|[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|org|net|io|dev|app|co|ai|me|edu|gov|xyz|tv|sh|bw|za|uk|de|fr|info|wiki|gg|ly|to)(\/\S*)?)$/i.test(t)) return null;
-        const url = /^https?:\/\//i.test(t) ? t : "https://" + t;
-        return {
-            key: "url", section: "Web", title: "Open " + t, subtitle: url, glyph: "󰌷", badge: "URL", hits: [],
-            actions: [{ label: "Open in Browser", run: () => root.openUrl(url) },
-                      { label: "Copy URL", run: () => Quickshell.execDetached(["wl-copy", url]) }]
-        };
-    }
-
-    function webItems(q) {
-        const url = searchUrl + encodeURIComponent(q.trim());
-        return [{ key: "web", section: "Web", title: "Search the web for “" + q.trim() + "”", subtitle: "", glyph: "󰖟",
-                  badge: "Web", hits: [], actions: [{ label: "Search", run: () => root.openUrl(url) }] }];
-    }
-
-    function bangItems(q) {
-        return bangCalc.bangItems(q, {
-            dsearch: dsearch,
-            dsearchBin: root.dsearchBin,
-            frecencyBoost: root.frecencyBoost,
-            setSearchText: (txt) => {
-                searchInput.text = txt;
-                searchInput.cursorPosition = searchInput.text.length;
-                searchInput.forceActiveFocus();
-            },
-            openUrl: root.openUrl,
-            openInNeovim: root.openInNeovim,
-            dsearchHitToItem: root.dsearchHitToItem,
-            terminalExecArgs: root.terminalExecArgs
-        });
-    }
-
-    function runItem(q) {
-        return bangCalc.runItem(q, root.terminalExecArgs);
-    }
-
-    function launchApp(e) {
-        bumpApp(e.id);
-        const cmd = (e && e.command && e.command.length > 0) ? Array.from(e.command) : null;
-        if (cmd) {
-            root.spawnScoped(e.runInTerminal ? root.terminalExecArgs(cmd) : cmd, e.workingDirectory || "");
-        } else {
-            e.execute();
-        }
-    }
-
-    function buildAppActions(e, hiddenState) {
-        const key = "app:" + e.id;
-        const pinnedState = isPinned(key);
-        const acts = [{ label: "Open", run: () => root.launchApp(e) }];
-        if (!hiddenState) {
-            acts.push({
-                label: pinnedState ? "Unpin Favorite (Alt+P)" : "Pin Favorite (Alt+P)",
-                keepOpen: true,
-                run: () => root.togglePinned(key)
-            });
-        }
-        const da = e.actions || [];
-        for (let k = 0; k < da.length; k++) {
-            const a = da[k];
-            acts.push({
-                label: a.name,
-                run: () => {
-                    root.bumpApp(e.id);
-                    const cmd = (a && a.command && a.command.length > 0) ? Array.from(a.command) : null;
-                    if (cmd) root.spawnScoped(e.runInTerminal ? root.terminalExecArgs(cmd) : cmd, e.workingDirectory || "");
-                    else a.execute();
-                }
-            });
-        }
-        acts.push({
-            label: "Copy .desktop Path",
-            run: () => root.copyDesktopPath(e.id)
-        });
-        acts.push({
-            label: "Copy Desktop ID",
-            run: () => Quickshell.execDetached(["wl-copy", e.id])
-        });
-        if (e.execString) {
-            acts.push({
-                label: "Copy Exec Command",
-                run: () => Quickshell.execDetached(["wl-copy", e.execString])
-            });
-        }
-        acts.push({
-            label: hiddenState ? "Unhide from Launcher" : "Hide from Launcher",
-            keepOpen: true,
-            run: () => root.setAppHidden(e.id, !hiddenState)
-        });
-        return acts;
-    }
-
-    function appItems(terms, onlyHidden) {
-        const entries = DesktopEntries.applications.values;
-        const out = [];
-        const now = Date.now();
-        for (let i = 0; i < entries.length; i++) {
-            const e = entries[i];
-            if (e.noDisplay) continue;
-            const hidden = isAppHidden(e.id);
-            if (onlyHidden ? !hidden : hidden) continue;
-
-            const rec = store.apps[e.id];
-            let boost = 0;
-            if (rec) {
-                boost = Math.min(rec.n, 30) * 12;
-                const days = (now - rec.t) / 86400000;
-                if (days < 7) boost += Math.round((7 - days) * 8);
-            }
-            let s = 0;
-            let hits = [];
-            if (terms.length > 0) {
-                const m = scoreText(e.name, terms, true);
-                if (m) { s = m.s; hits = m.hits; }
-                else {
-                    const extra = ((e.genericName || "") + " " + (e.keywords ? e.keywords.join(" ") : "") + " " + (e.comment || "") + " " + e.id).toLowerCase();
-                    let ok = true;
-                    for (let t = 0; t < terms.length; t++) if (extra.indexOf(terms[t]) < 0) { ok = false; break; }
-                    if (!ok) continue;
-                    s = 60;
-                }
-            }
-            out.push({
-                key: "app:" + e.id,
-                section: onlyHidden ? "Hidden Applications" : "Applications",
-                title: e.name,
-                subtitle: e.genericName || e.comment || e.id,
-                icon: e.icon,
-                iconFb: "application-x-executable",
-                glyph: "󰣆",
-                badge: onlyHidden ? "Hidden" : "Application",
-                pinned: !onlyHidden && isPinned("app:" + e.id),
-                hits: hits,
-                score: s + boost,
-                boost: boost,
-                actions: buildAppActions(e, hidden)
-            });
-        }
-        out.sort((a, b) => (b.score - a.score) || a.title.localeCompare(b.title));
-        return out;
-    }
-
-    function buildCommandEntry(c, s, hits) {
-        const key = "cmd:" + c.id;
-        const pinnedState = isPinned(key);
-        const act = c.fn
-            ? { label: c.title, keepOpen: !!c.keepOpen, run: c.fn }
-            : (c.mode
-                ? { label: "Open", keepOpen: true, run: () => root.setMode(c.mode) }
-                : { label: c.title, confirm: !!c.confirm, run: () => Quickshell.execDetached(c.cmd) });
-        return {
-            key: key,
-            section: "Commands",
-            title: c.title,
-            subtitle: c.confirm ? "Asks for confirmation" : "",
-            glyph: c.glyph,
-            badge: "Command",
-            pinned: pinnedState,
-            hits: hits || [],
-            score: s || 0,
-            actions: [
-                act,
-                {
-                    label: pinnedState ? "Unpin Favorite (Alt+P)" : "Pin Favorite (Alt+P)",
-                    keepOpen: true,
-                    run: () => root.togglePinned(key)
-                }
-            ]
-        };
-    }
-
-    function windowItems(terms, limit) {
-        const list = root.openWindows || [];
-        if (!terms || terms.length === 0 || list.length === 0) return [];
-        const out = [];
-        for (let i = 0; i < list.length; i++) {
-            const w = list[i];
-            const mt = scoreText(w.title, terms, true);
-            const mc = scoreText(w.className || w.initialClass, terms, true);
-            let s = 0;
-            let hits = [];
-            if (mt && (!mc || mt.s >= mc.s)) {
-                s = mt.s;
-                hits = mt.hits;
-            } else if (mc) {
-                s = mc.s * 0.95;
-            } else {
-                const hay = (w.title + " " + w.className + " " + w.initialClass + " " + w.wsName).toLowerCase();
-                let ok = true;
-                for (let t = 0; t < terms.length; t++) {
-                    if (hay.indexOf(terms[t]) < 0) { ok = false; break; }
-                }
-                if (!ok) continue;
-                s = 70;
-            }
-            const recency = Math.max(0, 40 - (w.focusHistoryID || 0) * 5);
-            const cls = w.className || w.initialClass || "";
-            const wsTxt = w.wsName ? ("Workspace " + w.wsName) : "";
-            const sub = cls && wsTxt ? (cls + " · " + wsTxt) : (cls || wsTxt);
-            const addr = w.address;
-            const isMin = !!w.minimized;
-            out.push({
-                key: "win:" + addr,
-                section: "Open Windows",
-                title: w.title,
-                subtitle: sub,
-                icon: cls.toLowerCase(),
-                iconFb: "preferences-system-windows",
-                glyph: "󰖯",
-                badge: isMin ? "Minimized" : "Window",
-                hits: hits,
-                score: s + recency,
-                actions: [
-                    { label: "Switch to Window", run: () => root.focusWindow(addr, isMin) },
-                    { label: "Close Window", confirm: true, run: () => root.closeWindow(addr) }
-                ]
-            });
-        }
-        out.sort((a, b) => b.score - a.score);
-        return out.slice(0, limit || 4);
-    }
-
-    function commandItems(terms, limit) {
-        const out = [];
-        for (let i = 0; i < sysCommands.length; i++) {
-            const c = sysCommands[i];
-            const m = scoreText(c.title, terms, true);
-            let s;
-            let hits = [];
-            if (m) { s = m.s; hits = m.hits; }
-            else {
-                let ok = true;
-                for (let t = 0; t < terms.length; t++) if (c.kw.indexOf(terms[t]) < 0) { ok = false; break; }
-                if (!ok) continue;
-                s = 80;
-            }
-            const boost = frecencyBoost("cmd:" + c.id);
-            out.push(buildCommandEntry(c, s + boost, hits));
-        }
-        out.sort((a, b) => b.score - a.score);
-        return out.slice(0, limit);
-    }
-
-    // ---- file format visuals (delegated to LauncherHelpers.js)
-    function isImageName(name) { return Helpers.isImageName(name); }
-    function fileFormatInfo(name, isDir, fullPath) { return Helpers.fileFormatInfo(name, isDir, fullPath); }
-
-    function ocrImageFile(filePath, math) {
-        if (!filePath) return;
-        const args = [dsearchBin, "ocr", "file", String(filePath)];
-        if (root.previousWindowAddress) args.push("--window", root.previousWindowAddress);
-        if (math) args.push("--math");
-        Quickshell.execDetached(args);
-    }
-
-    function openInNeovim(filePath, line) {
-        if (!filePath) return;
-        const ln = Number(line) > 0 ? Number(line) : 1;
-        const cmd = ln > 1 ? ["nvim", "+" + ln, String(filePath)] : ["nvim", String(filePath)];
-        root.spawnScoped(editorInTerminal ? root.terminalExecArgs(cmd) : cmd);
-    }
-
-    function fillCmd(tpl, vars) {
-        return tpl.map(a => String(a).replace(/\{(file|page|line|find)\}/g, (_m, k) => String(vars[k])));
-    }
-
-    // Search string handed to the viewer: the whole query for a phrase hit, else the longest word.
-    function matchNeedle(cr) {
-        const q = query.trim();
-        if (cr && cr.phrase) return q;
-        const words = q.split(/\s+/).filter(w => w.length > 0).sort((a, b) => b.length - a.length);
-        return words.length > 0 ? words[0] : q;
-    }
-
-    function openAtMatch(p, jump) {
-        const pathStr = String(p || "");
-        const low = pathStr.toLowerCase();
-        if (jump && jump.page && low.endsWith(".pdf")) {
-            const vars = { file: pathStr, page: jump.page, line: jump.line || 1, find: jump.needle };
-            if (pdfViewerCmd.length > 0) { root.spawnScoped(fillCmd(pdfViewerCmd, vars)); return; }
-            root.spawnScoped([
-                "sh", "-c",
-                'f="$1"; pg="$2"; n="$3"; ' +
-                'if command -v zathura >/dev/null 2>&1; then zathura -P "$pg" -f "$n" "$f" 2>/dev/null || zathura -P "$pg" "$f"; ' +
-                'elif command -v okular >/dev/null 2>&1; then okular --page "$pg" --find "$n" "$f" 2>/dev/null || okular --page "$pg" "$f"; ' +
-                'elif command -v evince >/dev/null 2>&1; then evince --page-index="$pg" --find="$n" "$f" 2>/dev/null || evince --page-index="$pg" "$f"; ' +
-                'elif command -v mupdf >/dev/null 2>&1; then mupdf "$f" "$pg"; ' +
-                'elif command -v gio >/dev/null 2>&1; then gio open "$f"; ' +
-                'else xdg-open "$f"; fi',
-                "_", pathStr, String(jump.page), jump.needle]);
-        } else if (jump && jump.page && low.endsWith(".xopp")) {
-            root.spawnScoped([
-                "sh", "-c",
-                'if command -v xournalpp >/dev/null 2>&1; then exec xournalpp --page="$2" "$1"; ' +
-                'elif command -v gio >/dev/null 2>&1; then exec gio open "$1"; ' +
-                'else exec xdg-open "$1"; fi',
-                "_", pathStr, String(jump.page)]);
-        } else if (jump && jump.line) {
-            const cmd = fillCmd(editorCmd, { file: pathStr, page: 1, line: jump.line, find: jump.needle });
-            root.spawnScoped(editorInTerminal ? root.terminalExecArgs(cmd) : cmd);
-        } else {
-            root.openFile(pathStr);
-        }
-    }
-
-    function showInFolder(filePath) {
-        if (!filePath) return;
-        Quickshell.execDetached([Config.helperBin, "show-in-folder", String(filePath)]);
-    }
-
-    function buildFileActions(p, dir, isDir, name, jump) {
-        const low = String(p || "").toLowerCase();
-        const canPageJump = !!(jump && jump.page && (low.endsWith(".pdf") || low.endsWith(".xopp")));
-        const canLineJump = !!(jump && jump.line);
-        const acts = [
-            (canPageJump || canLineJump)
-                ? { label: canPageJump ? ("Open at page " + jump.page) : ("Open at line " + jump.line), run: () => root.openAtMatch(p, jump) }
-                : { label: (jump && jump.page) ? ("Open (page " + jump.page + ")") : "Open", run: () => root.openFile(p) },
-            { label: "Show in Folder", run: () => root.showInFolder(p) }
-        ];
-        if (canPageJump || canLineJump) {
-            acts.push({ label: "Open (no jump)", run: () => root.openFile(p) });
-        }
-        if (!isDir && isImageName(name)) {
-            acts.push(
-                { label: "Extract Printed Text (Rust OCR)", run: () => root.ocrImageFile(p, false) },
-                { label: "Recognise Formula as LaTeX", run: () => root.ocrImageFile(p, true) }
-            );
-            if (semanticSearchEnabled) {
-                acts.push({ label: "Find Visually Similar Images", run: () => root.requestImageSearch(p) });
-            }
-        }
-        acts.push(
-            { label: "Open in Neovim (Ctrl+E)", run: () => root.openInNeovim(p, jump ? jump.line : 0) },
-            { label: "Copy Path (Ctrl+C)", run: () => { Quickshell.execDetached(["wl-copy", p]); Notify.status("Copied path"); } },
-            { label: "Open Terminal Here", run: () => root.spawnScoped(root.terminalDirArgs(isDir ? p : dir)) }
-        );
-        return acts;
-    }
-
-    function dsearchHitToItem(cr, terms, sectionOverride) {
-        if (!cr) return null;
-        const kind = String(cr.kind || "file");
-        const p = String(cr.path || "");
-        const snip = String(cr.snippet || "").trim();
-        const score = Number(cr.score) || 0;
-
-        if (kind === "calendar") {
-            const title = String(cr.title || "Calendar event");
-            const dateOnly = p.length >= 10 ? p.slice(0, 10) : "";
-            return {
-                key: "cal:" + p + ":" + title,
-                section: sectionOverride || "dsearch · Calendar",
-                title: title,
-                subtitle: snip || p,
-                glyph: "󰃭",
-                badge: "Calendar",
-                hits: [],
-                score: 9000 + score,
-                copyPath: p,
-                copySnippet: title + (snip ? (" · " + snip) : ""),
-                preview: { type: "dsearch", kind: "calendar", id: p, path: p, title: title, snippet: snip },
-                actions: [
-                    { label: "Open in Calendar", run: () => Quickshell.execDetached(dateOnly ? [root.dsearchBin, "calendar", "open", dateOnly] : [root.dsearchBin, "calendar", "open"]) },
-                    { label: "Copy Event", run: () => { Quickshell.execDetached(["wl-copy", title + " · " + snip]); Notify.status("Copied event"); } }
-                ]
-            };
-        }
-
-        if (kind === "conversation" || kind === "answer" || kind === "web_page" || kind === "article") {
-            const isConv = kind === "conversation" || kind === "answer";
-            const id = String(cr.id || p || "").trim();
-            const url = isConv ? "" : (p.indexOf("http") === 0 ? p : String(cr.url || ""));
-            const title = String(cr.title || (isConv ? "Saved conversation" : "Saved article")).trim();
-            const targetFlag = isConv ? "--conversation" : "--page";
-            return {
-                key: (isConv ? "conv:" : "web:") + id + ":" + title,
-                section: sectionOverride || (isConv ? "dsearch · Conversations" : "dsearch · Web Captures"),
-                title: title,
-                subtitle: snip || (url || "Saved in dsearch"),
-                glyph: isConv ? "󰭻" : "󰖟",
-                badge: isConv ? (kind === "answer" ? "Answer" : "Chat") : "Web",
-                hits: [],
-                score: 8000 + score,
-                copyPath: url || id,
-                copySnippet: snip || title,
-                preview: { type: "dsearch", kind: kind, id: id, path: p, title: title, snippet: snip },
-                actions: [
-                    url
-                        ? { label: "Open URL in Browser", run: () => root.openUrl(url) }
-                        : { label: "Open in dsearch Web UI", run: () => Quickshell.execDetached([root.dsearchBin, "--frontend", targetFlag, id]) },
-                    { label: "Copy URL / ID", run: () => { Quickshell.execDetached(["wl-copy", url || id]); Notify.status("Copied"); } },
-                    { label: "Copy Snippet", run: () => { Quickshell.execDetached(["wl-copy", snip || title]); Notify.status("Copied snippet"); } }
-                ]
-            };
-        }
-
-        if (kind === "dir" || kind === "directory" || kind === "folder") return null;
-        if (p.length > 1 && p.charAt(p.length - 1) === "/") return null;
-        if (!p) return null;
-        const slash = p.lastIndexOf("/");
-        const name = String(cr.title || (slash >= 0 ? p.slice(slash + 1) : p));
-        const dir = slash > 0 ? p.slice(0, slash) : "/";
-        const m = scoreText(name, terms, false);
-        const hh = m ? m.hits : [];
-        const fmt = fileFormatInfo(name, false, p);
-        const sub = snip ? (snip + " · " + tilde(dir)) : tilde(dir);
-        const dsBoost = Math.min(550, Math.round(Math.log1p(Math.max(0, score)) * 120));
-        const freq = frecencyBoost("file:" + p);
-        const finalScore = (m ? (m.s * 2.2 + dsBoost) : (400 + dsBoost)) + freq;
-        return {
-            key: "file:" + p,
-            section: sectionOverride || "dsearch · Files & Content",
-            title: name,
-            subtitle: sub,
-            icon: fmt.icon,
-            iconFb: fmt.iconFb,
-            glyph: fmt.glyph,
-            badge: kind === "image" ? "OCR" : (fmt.fmtBadge || "File"),
-            hits: hh,
-            score: finalScore,
-            filePath: p,
-            fileLine: 0,
-            copyPath: p,
-            copySnippet: snip || name,
-            preview: { type: "dsearch", kind: kind, id: p, path: p, title: name, snippet: snip, isDir: false },
-            actions: buildFileActions(p, dir, false, name, null)
-        };
-    }
-
-    function isFilePathAllowed(filePath) {
-        return Helpers.isFilePathAllowed(filePath, Config.launcherExcludedExtensions, Config.launcherAllowedExtensions);
-    }
-
-    function _matchesTypeToken(path, tok) {
-        const dot = path.lastIndexOf(".");
-        const ext = dot >= 0 ? path.slice(dot + 1).toLowerCase() : "";
-        if (tok === "file") return true;
-        if (tok === "notes" || tok === "note" || tok === "handwriting") return ["scrvn", "xopp", "rnote", "svgz"].indexOf(ext) >= 0;
-        if (tok === "doc" || tok === "docs" || tok === "document") return ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "rnote", "svgz"].indexOf(ext) >= 0;
-        if (tok === "office") return ["docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf"].indexOf(ext) >= 0;
-        if (tok === "ebook" || tok === "book" || tok === "books") return ext === "epub";
-        if (tok === "slides" || tok === "slide" || tok === "presentation") return ["pptx", "odp"].indexOf(ext) >= 0;
-        if (tok === "image" || tok === "img" || tok === "images") return ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "tiff", "tif"].indexOf(ext) >= 0;
-        if (tok === "code") return ["rs", "py", "js", "mjs", "cjs", "ts", "tsx", "jsx", "c", "h", "cc", "cpp", "hpp", "go", "java", "kt", "rb", "php", "sh", "bash", "zsh", "fish", "toml", "yaml", "yml", "json", "html", "css", "scss", "sql", "nix", "lua", "zig", "swift"].indexOf(ext) >= 0;
-        return ext === tok;
-    }
-
-    // ---- fast lexical dsearch (`dsearch query`) + local filename cache
-    function fileItemsFromCache(terms, limit) {
-        const _excl = Config.launcherExcludedExtensions;
-        const _allow = Config.launcherAllowedExtensions;
-        const out = [];
-        const seen = {};
-
-        // Parse inline `type:<ext>`, `filetype:<ext>`, `ext:<ext>` filters so general
-        // search filters both dsearch results and the local filename cache seamlessly.
-        const typeFilters = [];
-        const textTerms = [];
-        for (let i = 0; i < terms.length; i++) {
-            const raw = String(terms[i] || "");
-            const m = /^(?:type|filetype|ext):(.+)$/i.exec(raw);
-            if (m) {
-                const parts = m[1].split(",");
-                for (let j = 0; j < parts.length; j++) {
-                    const clean = parts[j].trim().replace(/^\.+/, "").toLowerCase();
-                    if (clean.length > 0 && typeFilters.indexOf(clean) < 0) typeFilters.push(clean);
-                }
-            } else if (!/^(?:source|in|after):/i.test(raw)) {
-                textTerms.push(raw);
-            }
-        }
-
-        // 1. dsearch lexical/BM25/trigram results
-        if (terms.length > 0 && dsearch.activeFilter === "" && dsearch.results.length > 0) {
-            for (let i = 0; i < dsearch.results.length; i++) {
-                const cr = dsearch.results[i];
-                const idKey = String(cr.path || cr.title || i);
-                if (seen[idKey]) continue;
-                if (cr.path && !isFilePathAllowed(cr.path)) continue;
-                seen[idKey] = true;
-                const mapped = dsearchHitToItem(cr, textTerms.length > 0 ? textTerms : terms, "");
-                if (mapped) out.push(mapped);
-            }
-        }
-
-        // 2. Filename / path cache (deduplicated against dsearch hits; folders excluded)
-        const src = cachedFiles;
-        for (let i = 0; i < src.length; i++) {
-            let p = src[i];
-            if (p.length > 1 && p.charAt(p.length - 1) === "/") continue;
-            if (!isFilePathAllowed(p)) continue;
-            const isDir = false;
-            if (seen[p]) continue;
-            if (typeFilters.length > 0) {
-                let matchedType = false;
-                for (let f = 0; f < typeFilters.length; f++) {
-                    if (_matchesTypeToken(p, typeFilters[f])) { matchedType = true; break; }
-                }
-                if (!matchedType) continue;
-            }
-
-            const slash = p.lastIndexOf("/");
-            const name = p.slice(slash + 1) || p;
-            const dir = slash > 0 ? p.slice(0, slash) : "/";
-
-            const freq = frecencyBoost("file:" + p);
-            let s = (1000 - i) + freq;
-            let hh = [];
-            if (textTerms.length > 0) {
-                const m = scoreText(name, textTerms, false);
-                if (m) {
-                    s = m.s * 2.2 + freq;
-                    hh = m.hits;
-                } else {
-                    const lp = p.toLowerCase();
-                    let ok = true;
-                    for (let t = 0; t < textTerms.length; t++) if (lp.indexOf(textTerms[t]) < 0) { ok = false; break; }
-                    if (!ok) continue;
-                    s = 120 + freq;
-                }
-                if (isDir) s += 10;
-            }
-            seen[p] = true;
-            const fmt = fileFormatInfo(name, isDir, p);
-            out.push({
-                key: "file:" + p,
-                section: "Files",
-                title: name,
-                subtitle: tilde(dir),
-                icon: fmt.icon,
-                iconFb: fmt.iconFb,
-                glyph: fmt.glyph,
-                badge: fmt.fmtBadge,
-                hits: hh,
-                score: s,
-                filePath: isDir ? "" : p,
-                fileLine: 0,
-                copyPath: p,
-                copySnippet: name,
-                preview: { type: "dsearch", kind: isDir ? "dir" : "file", id: p, path: p, title: name, snippet: "", isDir: isDir },
-                actions: buildFileActions(p, dir, isDir, name, null)
-            });
-            if (textTerms.length === 0 && out.length >= limit) break;
-        }
-        if (terms.length > 0) out.sort((a, b) => b.score - a.score);
-        return out.slice(0, limit);
-    }
-
-    // ---- universal dmenu
-    function dmenuItems(terms) {
-        const out = [];
-        for (let i = 0; i < dmenuLines.length; i++) {
-            const line = dmenuLines[i];
-            let s = 10000 - i;
-            let hits = [];
-            if (terms.length > 0) {
-                const m = scoreText(line, terms, true);
-                if (!m) continue;
-                s = m.s;
-                hits = m.hits;
-            }
-            out.push({
-                key: "dmenu:" + i + ":" + line,
-                section: dmenuPrompt,
-                title: line,
-                subtitle: "",
-                glyph: "󰘳",
-                badge: "",
-                hits: hits,
-                score: s,
-                actions: [
-                    { label: "Select", run: () => root.finishDmenu(line) },
-                    { label: "Copy & Select", run: () => { Quickshell.execDetached(["wl-copy", line]); root.finishDmenu(line); } }
-                ]
-            });
-        }
-        if (terms.length > 0) out.sort((a, b) => b.score - a.score);
-        return out.slice(0, 250);
-    }
-
-    // ---- clipboard (delegated to ClipboardProvider.qml)
-    function loadClipboard() {
-        clipboardProvider.refresh();
-    }
-
-    function deleteClipboardEntry(rawLine) {
-        if (!rawLine) return;
-        root.previewData = ({ kind: "none", key: "" });
-        clipboardProvider.deleteEntry(rawLine);
-    }
-
-    function clearClipboardHistory() {
-        clipboardProvider.wipe();
-    }
-
-    function clipboardItems(terms) {
-        return clipboardProvider.buildItems(terms, {
-            pinnedClips: store.pinnedClips || [],
-            openUrl: root.openUrl,
-            onDelete: root.deleteClipboardEntry,
-            onWipe: root.clearClipboardHistory,
-            onTogglePin: root.toggleClipboardPin,
-            getPasteTarget: () => ({ address: root.previousWindowAddress, className: root.previousWindowClass })
-        });
-    }
-
-    // ---- emoji & snippets (delegated to EmojiSnippetProvider.qml)
-    function loadEmoji() {
-        emojiSnippet.loadEmoji();
-    }
-
-    function emojiItems(terms) {
-        return emojiSnippet.emojiItems(terms, store.emoji, root.bumpEmoji, root.pasteIntoPreviousApp);
-    }
-
-    // ---- wallpapers
-    function loadWallpapers() {
-        wallpaperLoading = true;
-        const dir = Config.expandHome(Config.wallpaperDir || "~/Pictures/Wallpapers");
-        runCapture([Config.helperBin, "list-wallpapers", dir], function (raw) {
-            root.wallpaperLoading = false;
-            try {
-                const parsed = JSON.parse(raw);
-                const isArr = Array.isArray(parsed);
-                if (!isArr && parsed && parsed.active !== undefined) {
-                    root.activeWallpaperPath = String(parsed.active || "");
-                }
-                root.wallpaperData = isArr ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : []);
-                if (root.mode === "wallpapers" && root.query.trim().length === 0 && root.activeWallpaperPath.length > 0) {
-                    for (let i = 0; i < root.wallpaperData.length; i++) {
-                        if (root.wallpaperData[i].path === root.activeWallpaperPath) {
-                            root.selected = i;
-                            break;
-                        }
-                    }
-                }
-            } catch (e) {
-                root.wallpaperData = [];
-            }
-        });
-    }
-
-    function applyRandomWallpaper(closeAfter) {
-        const list = (mode === "wallpapers" && results.length > 0) ? results : wallpaperData;
-        if (list.length > 0) {
-            const idx = Math.floor(Math.random() * list.length);
-            const target = list[idx];
-            const path = target.wallPath || target.path;
-            if (mode === "wallpapers") root.selected = idx;
-            root.activeWallpaperPath = path;
-            Theme.applyWallpaper(path, root.wallpaperTargetMonitor);
-            if (closeAfter) dismiss();
-            return;
-        }
-        const dir = Config.expandHome(Config.wallpaperDir || "~/Pictures/Wallpapers");
-        runCapture([Config.helperBin, "list-wallpapers", dir, "random"], function (raw) {
-            const p = String(raw || "").trim();
-            if (p.length > 0) {
-                root.activeWallpaperPath = p;
-                Theme.applyWallpaper(p, root.wallpaperTargetMonitor);
-            }
-        });
-    }
-
-    function wallpaperItems(terms) {
-        const out = [];
-        const screens = Quickshell.screens || [];
-        const ssMins = Number(Config.wallpaperSlideshowMinutes) || 0;
-        const ssLabel = ssMins > 0
-            ? ("Slideshow: Every " + (ssMins >= 60 ? (Math.round(ssMins / 60) + "h") : (ssMins + "m")))
-            : "Slideshow: Off";
-        for (let i = 0; i < wallpaperData.length; i++) {
-            const w = wallpaperData[i];
-            if (terms.length > 0) {
-                const hay = String(w.name || "").toLowerCase();
-                let ok = true;
-                for (let t = 0; t < terms.length; t++) {
-                    if (hay.indexOf(terms[t]) < 0) { ok = false; break; }
-                }
-                if (!ok) continue;
-            }
-            const wpPath = w.path;
-            const curTarget = root.wallpaperTargetMonitor || "";
-            const actions = [
-                {
-                    label: curTarget ? ("Apply (" + curTarget + ")") : "Apply (All Monitors)",
-                    keepOpen: true,
-                    run: () => {
-                        if (!root.wallpaperTargetMonitor) root.activeWallpaperPath = wpPath;
-                        Theme.applyWallpaper(wpPath, root.wallpaperTargetMonitor);
-                    }
-                },
-                {
-                    label: "Apply & Close",
-                    run: () => {
-                        if (!root.wallpaperTargetMonitor) root.activeWallpaperPath = wpPath;
-                        Theme.applyWallpaper(wpPath, root.wallpaperTargetMonitor);
-                    }
-                },
-                {
-                    label: (curTarget === "" ? "● " : "") + "Target: All Monitors",
-                    keepOpen: true,
-                    run: () => {
-                        root.wallpaperTargetMonitor = "";
-                        root.activeWallpaperPath = wpPath;
-                        Theme.applyWallpaper(wpPath, "");
-                        Notify.status("Wallpaper target: All monitors");
-                    }
-                }
-            ];
-            for (let s = 0; s < screens.length; s++) {
-                const monName = String(screens[s] && screens[s].name || "");
-                if (!monName) continue;
-                actions.push({
-                    label: (curTarget === monName ? "● " : "") + "Target: " + monName,
-                    keepOpen: true,
-                    run: () => {
-                        root.wallpaperTargetMonitor = monName;
-                        Theme.applyWallpaper(wpPath, monName);
-                        Notify.status("Applied to monitor " + monName);
-                    }
-                });
-            }
-            actions.push({
-                label: ssLabel,
-                keepOpen: true,
-                run: () => {
-                    const steps = [0, 15, 30, 60, 180];
-                    const cur = Number(Config.wallpaperSlideshowMinutes) || 0;
-                    const idx = steps.indexOf(cur);
-                    const next = steps[(idx + 1) % steps.length];
-                    Config.set("wallpaperSlideshowMinutes", next);
-                    root.providerRevision++;
-                    Notify.status(next > 0 ? ("Wallpaper slideshow: every " + (next >= 60 ? (next / 60 + "h") : (next + "m"))) : "Wallpaper slideshow: Off");
-                }
-            });
-            actions.push({
-                label: "Copy Path",
-                keepOpen: true,
-                run: () => { Quickshell.execDetached(["wl-copy", wpPath]); Notify.status("Copied wallpaper path"); }
-            });
-            out.push({
-                key: "wall:" + wpPath,
-                section: "Wallpapers",
-                title: w.name,
-                subtitle: tilde(wpPath),
-                glyph: "󰸉",
-                isWallpaper: true,
-                wallPath: wpPath,
-                thumbPath: String(w.thumb || wpPath),
-                isActive: root.activeWallpaperPath.length > 0 && wpPath === root.activeWallpaperPath,
-                copyPath: wpPath,
-                actions: actions
-            });
-        }
-        return out;
-    }
-
-    // ------------------------------------------------------------------ root search
-    function rootItems(q, terms) {
-        if (q.charAt(0) === "!") return bangItems(q);
-        if (q.charAt(0) === ">") return runItem(q);
-        if (q.charAt(0) === "=") { const c = calcItem(q); return c ? [c] : []; }
-
-        // Inline dsearch file filters (`type:docx`, `filetype:scrvn`, `ext:pdf`, `after:YYYY-MM`)
-        // route directly to file + dsearch results without URL/app/web-search clutter.
-        const hasFileFilter = terms.some(t => /^(?:type|filetype|ext|after):/i.test(t));
-        if (hasFileFilter) {
-            return fileItemsFromCache(terms, 40);
-        }
-
-        const pinned = [];
-        const calc = calcItem(q); if (calc) pinned.push(calc);
-        const base = baseItem(q); if (base) pinned.push(base);
-        const unit = unitItem(q); if (unit) pinned.push(unit);
-        const url = urlItem(q); if (url) pinned.push(url);
-
-        const apps = appItems(terms, false);
-        if (terms.length === 0) {
-            const out = pinned.slice();
-            const pinKeys = Array.isArray(store.pinned) ? store.pinned : [];
-            const pinnedAppSet = {};
-            if (pinKeys.length > 0) {
-                const appByKey = {};
-                for (let i = 0; i < apps.length; i++) appByKey[apps[i].key] = apps[i];
-                const cmdByKey = {};
-                for (let i = 0; i < sysCommands.length; i++) cmdByKey["cmd:" + sysCommands[i].id] = sysCommands[i];
-                for (let i = 0; i < pinKeys.length; i++) {
-                    const k = pinKeys[i];
-                    if (appByKey[k]) {
-                        const copy = Object.assign({}, appByKey[k], { section: "Pinned", pinned: true });
-                        out.push(copy);
-                        pinnedAppSet[k] = true;
-                    } else if (cmdByKey[k]) {
-                        const entry = buildCommandEntry(cmdByKey[k], 1000, []);
-                        entry.section = "Pinned";
-                        entry.pinned = true;
-                        out.push(entry);
-                    }
-                }
-            }
-            let fr = 0;
-            for (let i = 0; i < apps.length; i++) {
-                const a = apps[i];
-                if (pinnedAppSet[a.key]) continue;
-                if (a.boost > 0 && fr < 6) { a.section = "Frequently Used"; fr++; }
-                out.push(a);
-            }
-            return out;
-        }
-
-        const topApps = apps.slice(0, 6);
-        const wins = windowItems(terms, 4);
-        const cmds = commandItems(terms, 4);
-        // Include dsearch fast lexical/BM25 matches in All mode.
-        const files = q.length >= 2 ? fileItemsFromCache(terms, 24) : [];
-
-        // Score-aware ranking: strong app/window/command matches come first, while exact/prefix
-        // filename matches rank ahead of weak fuzzy app/command hits so exact files aren't buried.
-        const strongApps = topApps.filter(a => (a.score - (a.boost || 0)) >= 250);
-        const weakApps = topApps.filter(a => (a.score - (a.boost || 0)) < 250);
-        const strongWins = wins.filter(w => w.score >= 250);
-        const weakWins = wins.filter(w => w.score < 250);
-        const strongCmds = cmds.filter(c => c.score >= 250);
-        const weakCmds = cmds.filter(c => c.score < 250);
-        const exactFiles = files.filter(f => f.score >= 1400);
-        const otherFiles = files.filter(f => f.score < 1400);
-
-        let out = pinned.slice();
-        out = out.concat(strongApps, strongWins, strongCmds, exactFiles, weakApps, weakWins, weakCmds, otherFiles);
-        if (!url) out = out.concat(webItems(q));
-        return out;
-    }
-
-    function computeResults() {
-        const _rev = root.providerRevision;
-        if (!root.visible) return [];
-        const q = query.trim();
-        const terms = q.toLowerCase().split(/\s+/).filter(t => t.length > 0);
-        if (mode === "dmenu") return dmenuItems(terms);
-        if (mode === "hidden") return appItems(terms, true);
-        if (mode === "clipboard") return clipboardItems(terms);
-        if (mode === "files") return fileItemsFromCache(terms, 80);
-        if (mode === "emoji") return emojiItems(terms);
-        if (mode === "wallpapers") return wallpaperItems(terms);
-        if (mode === "widgets" || mode === "widgetdata") return [];
-        return rootItems(q, terms);
-    }
+    function computeResults() { return ResultLogic.computeResults(root, _resultApi); }
 
     readonly property var results: computeResults()
     readonly property var current: results.length > 0 ? results[Math.max(0, Math.min(selected, results.length - 1))] : null
@@ -1776,491 +277,46 @@ PanelWindow {
     readonly property bool wallpaperGrid: mode === "wallpapers"
     readonly property bool widgetsMode: mode === "widgets"
     readonly property bool widgetDataMode: mode === "widgetdata"
-    readonly property bool showPreview: !wallpaperGrid && !widgetsMode && !widgetDataMode && ((mode === "clipboard" || mode === "files") || (mode === "all" && current !== null && current.preview !== undefined)) && results.length > 0
+    readonly property bool showPreview: !wallpaperGrid && !widgetsMode && !widgetDataMode
+        && ((mode === "clipboard" || mode === "files") || (mode === "all" && current !== null && current.preview !== undefined)) && results.length > 0
 
     onResultsChanged: {
         if (selected >= results.length) selected = Math.max(0, results.length - 1);
         Qt.callLater(ensureVisible);
     }
-    onCurrentChanged: previewDebounce.restart()
-
-    function ensureVisible() {
-        if (wallpaperGrid) { if (wallGridLoader.item) wallGridLoader.item.ensureVisible(selected); }
-        else if (grid) gridView.positionViewAtIndex(selected, GridView.Contain);
-        else if (selected === 0) listView.positionViewAtBeginning();
-        else listView.positionViewAtIndex(selected, ListView.Contain);
-    }
-
+    onCurrentChanged: previewController.schedule()
     onSelectedChanged: ensureVisible()
+    function ensureVisible() { launcherBody.ensureVisible(selected); }
 
-    function emptyText() {
-        if (mode === "dmenu") return "No matching options";
-        if (mode === "hidden") return "No hidden apps";
-        if (mode === "clipboard") return clipboardProvider.paused
-            ? "Clipboard recording is paused (Incognito).\nClick Resume or press Ctrl+I to resume recording."
-            : "No clipboard history yet.\nEnable the cliphist watcher: wl-paste --type text --watch cliphist store";
-        if (mode === "files") {
-            if (dsearch.lastError.length > 0) return dsearch.lastError;
-            return fileIndexing ? "Indexing files, vectors & FTS5…" : "No matching files, images, or contents";
-        }
-        if (mode === "emoji") return emojiData.length === 0 ? "Loading emoji…" : "No emoji found";
-        if (mode === "wallpapers") return wallpaperLoading ? "Scanning wallpapers…" : "No matching wallpapers in " + tilde(Config.wallpaperDir || "~/Pictures/Wallpapers");
-        return "No results";
-    }
+    function emptyText() { return ResultLogic.emptyText(root, _resultApi); }
 
-    // ------------------------------------------------------------------ actions
-    function _recordActionUsage(item, action) {
-        if (!item || !item.key) return;
-        const k = String(item.key);
-        if (k.indexOf("cmd:") === 0 || k.indexOf("file:") === 0) {
-            if (!action.keepOpen) bumpUsage(k);
-        } else if (k.indexOf("bang-cmd:") === 0 || k.indexOf("bang-url:") === 0 || k.indexOf("bang-sh:") === 0) {
-            const parts = k.split(":");
-            if (parts.length >= 2 && parts[1]) bumpUsage("bang:" + parts[1].toLowerCase());
-        } else if (k.indexOf("bang-hint:") === 0) {
-            const name = k.slice("bang-hint:".length).toLowerCase();
-            if (name) bumpUsage("bang:" + name);
-        }
-    }
+    // ------------------------------------------------------------------ actions & keyboard
+    function _recordActionUsage(item, action) { ActionLogic.recordActionUsage(root, item, action); }
 
-    function runAction(item, action) {
-        if (!item || !action) return;
-        const ck = item.key + "|" + action.label;
-        if (action.confirm && confirmKey !== ck) {
-            confirmKey = ck;
-            confirmTimer.restart();
-            return;
-        }
-        confirmKey = "";
-        _recordActionUsage(item, action);
-        action.run();
-        if (!action.keepOpen) dismiss();
-    }
+    function runAction(item, action) { ActionLogic.runAction(root, item, action); }
 
-    function confirmPendingAction() {
-        if (!confirmKey) return;
-        const split = confirmKey.indexOf("|");
-        const itemKey = split >= 0 ? confirmKey.slice(0, split) : confirmKey;
-        const actionLabel = split >= 0 ? confirmKey.slice(split + 1) : "";
-        if (actionLabel.indexOf("Clear All History") === 0) {
-            confirmKey = "";
-            if (confirmTimer.running) confirmTimer.stop();
-            clearClipboardHistory();
-            return;
-        }
-        let item = null;
-        for (let i = 0; i < results.length; i++) if (results[i].key === itemKey) { item = results[i]; break; }
-        if (!item) { confirmKey = ""; return; }
-        const actions = item.actions || [];
-        for (let i = 0; i < actions.length; i++) {
-            if (actions[i].label !== actionLabel) continue;
-            const action = actions[i];
-            confirmKey = "";
-            if (confirmTimer.running) confirmTimer.stop();
-            action.run();
-            if (!action.keepOpen) dismiss();
-            return;
-        }
-        confirmKey = "";
-    }
+    function confirmPendingAction() { ActionLogic.confirmPendingAction(root); }
 
-    function move(delta) {
-        if (actionsOpen) {
-            const n = current ? current.actions.length : 0;
-            if (n > 0) actionIndex = (actionIndex + delta + n) % n;
-            return;
-        }
-        const n = results.length;
-        if (n === 0) return;
-        if (grid || wallpaperGrid) selected = Math.max(0, Math.min(n - 1, selected + delta));
-        else selected = (selected + delta + n) % n;
-    }
+    function move(delta) { ActionLogic.move(root, delta); }
 
-    function handleKey(ev) {
-        const ctrl = (ev.modifiers & Qt.ControlModifier) !== 0;
-        const alt = (ev.modifiers & Qt.AltModifier) !== 0;
-        const shift = (ev.modifiers & Qt.ShiftModifier) !== 0;
-        ev.accepted = true;
-        if (confirmKey.length > 0) {
-            if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Y) confirmPendingAction();
-            else if (ev.key === Qt.Key_Escape || ev.key === Qt.Key_N) confirmKey = "";
-            return;
-        }
-        // Mode shortcuts & global switching stay active even inside Widgets / Widget Data views
-        if (ev.key === Qt.Key_Tab) { cycleMode(1); return; }
-        if (ev.key === Qt.Key_Backtab) { cycleMode(-1); return; }
-        if (alt && mode !== "dmenu" && ev.key >= Qt.Key_1 && ev.key <= Qt.Key_7 && (ev.key - Qt.Key_1) < modeOrder.length) {
-            setMode(modeOrder[ev.key - Qt.Key_1]);
-            return;
-        }
-        // Delegate keyboard navigation inside Widgets view
-        if (widgetsMode && widgetsViewLoader.item) {
-            if (widgetsViewLoader.item.handleKey(ev)) return;
-            if (ev.key === Qt.Key_Escape) { dismiss(); return; }
-            if (ev.key === Qt.Key_Backspace && searchInput.text.length === 0) { setMode("all"); return; }
-            ev.accepted = false;
-            return;
-        }
-        // Delegate keyboard navigation inside Widget Data view (and its context menu)
-        if (widgetDataMode) {
-            if (widgetDataCtxOpen) {
-                const cn = widgetDataCtxActions.length;
-                if (ev.key === Qt.Key_Escape) { widgetDataCtxOpen = false; return; }
-                if ((ev.key === Qt.Key_Down || (ctrl && ev.key === Qt.Key_N)) && cn > 0) {
-                    widgetDataCtxIndex = (widgetDataCtxIndex + 1) % cn;
-                    return;
-                }
-                if ((ev.key === Qt.Key_Up || (ctrl && ev.key === Qt.Key_P)) && cn > 0) {
-                    widgetDataCtxIndex = (widgetDataCtxIndex - 1 + cn) % cn;
-                    return;
-                }
-                if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && cn > 0) {
-                    const act = widgetDataCtxActions[Math.max(0, Math.min(widgetDataCtxIndex, cn - 1))];
-                    widgetDataCtxOpen = false;
-                    if (act && typeof act.run === "function") act.run();
-                    return;
-                }
-                return;
-            }
-            if (widgetDataPane.viewItem && widgetDataPane.viewItem.handleKey(ev)) return;
-            if (ev.key === Qt.Key_Escape) { dismiss(); return; }
-            if (ev.key === Qt.Key_Backspace && searchInput.text.length === 0) { setMode("all"); return; }
-            ev.accepted = false;
-            return;
-        }
-        // Dedicated keyboard-first bindings for integrated Wallpaper mode
-        if (wallpaperGrid && !actionsOpen) {
-            if (ctrl && ev.key === Qt.Key_T) {
-                Theme.toggleMode();
-                return;
-            }
-            if (ctrl && ev.key === Qt.Key_F) {
-                wallpaperSearchActive = true;
-                return;
-            }
-            if (!wallpaperSearchActive) {
-                if (ev.key === Qt.Key_Slash) {
-                    wallpaperSearchActive = true;
-                    return;
-                }
-                if (ev.key === Qt.Key_Q) {
-                    dismiss();
-                    return;
-                }
-                if (ev.key === Qt.Key_H) { move(-1); return; }
-                if (ev.key === Qt.Key_L) { move(1); return; }
-                if (ev.key === Qt.Key_J) { move(wallGridCols); return; }
-                if (ev.key === Qt.Key_K) { move(-wallGridCols); return; }
-                if (ev.key === Qt.Key_R && !ctrl && !alt) { applyRandomWallpaper(false); return; }
-                if (ev.key === Qt.Key_Space && current) {
-                    runAction(current, current.actions[shift ? 1 : 0]);
-                    return;
-                }
-                // Typing any other printable character immediately enters filter mode
-                if (!ctrl && !alt && ev.text && ev.text.length === 1 && ev.text.charCodeAt(0) >= 33) {
-                    wallpaperSearchActive = true;
-                    searchInput.text = searchInput.text + ev.text;
-                    searchInput.cursorPosition = searchInput.text.length;
-                    return;
-                }
-            } else {
-                if (ev.key === Qt.Key_Escape) {
-                    dismiss();
-                    return;
-                }
-                if (ev.key === Qt.Key_Down && searchInput.text.length === 0) {
-                    wallpaperSearchActive = false;
-                    move(wallGridCols);
-                    return;
-                }
-            }
-            if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
-                if (current) {
-                    wallpaperSearchActive = false;
-                    runAction(current, current.actions[shift ? 1 : 0]);
-                }
-                return;
-            }
-            if (ev.key === Qt.Key_Down) { move(wallGridCols); return; }
-            if (ev.key === Qt.Key_Up) { move(-wallGridCols); return; }
-            if (ev.key === Qt.Key_Left && (!wallpaperSearchActive || searchInput.text.length === 0)) { move(-1); return; }
-            if (ev.key === Qt.Key_Right && (!wallpaperSearchActive || searchInput.text.length === 0)) { move(1); return; }
-            if (ev.key === Qt.Key_Home && !wallpaperSearchActive) { selected = 0; return; }
-            if (ev.key === Qt.Key_End && !wallpaperSearchActive && results.length > 0) { selected = results.length - 1; return; }
-            if (ev.key === Qt.Key_PageDown) { move(wallGridCols * 2); return; }
-            if (ev.key === Qt.Key_PageUp) { move(-wallGridCols * 2); return; }
-        }
-        // Global nvim-style navigation: NAV mode by default (h/j/k/l), press / to search
-        if (!wallpaperGrid && !actionsOpen && mode !== "dmenu") {
-            if (!wallpaperSearchActive) {
-                if (ev.key === Qt.Key_Slash && !ctrl && !alt) {
-                    wallpaperSearchActive = true;
-                    searchInput.forceActiveFocus();
-                    return;
-                }
-                if (!ctrl && !alt) {
-                    if (ev.key === Qt.Key_J) { move(grid ? gridCols : 1); return; }
-                    if (ev.key === Qt.Key_K) { move(grid ? -gridCols : -1); return; }
-                    if (ev.key === Qt.Key_H && grid) { move(-1); return; }
-                    if (ev.key === Qt.Key_L && grid) { move(1); return; }
-                }
-            }
-        }
-        switch (ev.key) {
-        case Qt.Key_Delete:
-            if (!actionsOpen && mode === "clipboard" && current && current.rawLine) {
-                deleteClipboardEntry(current.rawLine);
-                return;
-            }
-            break;
-        case Qt.Key_I:
-            if (ctrl && mode === "clipboard") {
-                clipboardProvider.togglePaused();
-                return;
-            }
-            break;
-        case Qt.Key_D:
-            if (ctrl && mode === "clipboard" && clipLines.length > 0) {
-                actionsOpen = false;
-                runAction(current || { key: "clip:all" }, {
-                    label: "Clear All History (Ctrl+D)",
-                    confirm: true,
-                    keepOpen: true,
-                    run: () => root.clearClipboardHistory()
-                });
-                return;
-            }
-            break;
-        case Qt.Key_Escape:
-            dismiss();
-            return;
-        case Qt.Key_Return:
-        case Qt.Key_Enter:
-            if (current) {
-                if (actionsOpen) {
-                    const a = current.actions[actionIndex];
-                    actionsOpen = false;
-                    runAction(current, a);
-                } else {
-                    const idx = ctrl ? 1 : (alt ? 2 : 0);
-                    runAction(current, current.actions[idx] || current.actions[0]);
-                }
-            }
-            return;
-        case Qt.Key_Down:
-            move(grid ? gridCols : 1);
-            return;
-        case Qt.Key_Up:
-            move(grid ? -gridCols : -1);
-            return;
-        case Qt.Key_PageDown: move(8); return;
-        case Qt.Key_PageUp: move(-8); return;
-        case Qt.Key_Left: if (grid && !actionsOpen) { move(-1); return; } break;
-        case Qt.Key_Right: if (grid && !actionsOpen) { move(1); return; } break;
-        case Qt.Key_E:
-            if (ctrl && current) {
-                const targetPath = current.filePath || (current.preview && current.preview.path) || "";
-                if (targetPath && targetPath.charAt(0) === "/") {
-                    actionsOpen = false;
-                    openInNeovim(targetPath, current.fileLine || 0);
-                    dismiss();
-                    return;
-                }
-            }
-            break;
-        case Qt.Key_C:
-            if (ctrl && searchInput.selectedText.length === 0 && current) {
-                const pathToCopy = current.copyPath || current.filePath || (current.preview && current.preview.path) || current.title || "";
-                if (pathToCopy) {
-                    Quickshell.execDetached(["wl-copy", String(pathToCopy)]);
-                    Notify.status("Copied path: " + String(pathToCopy).slice(0, 60));
-                    return;
-                }
-            }
-            break;
-        case Qt.Key_Y:
-            if (ctrl && current) {
-                const snippetToCopy = current.copySnippet || current.subtitle || current.title || "";
-                if (snippetToCopy) {
-                    Quickshell.execDetached(["wl-copy", String(snippetToCopy)]);
-                    Notify.status("Copied snippet");
-                    return;
-                }
-            }
-            break;
-        case Qt.Key_O:
-            if (ctrl && current && current.preview) {
-                const imgPath = current.preview.path || current.filePath || "";
-                if (imgPath && !current.preview.isDir && isImageName(imgPath)) {
-                    actionsOpen = false;
-                    ocrImageFile(imgPath);
-                    dismiss();
-                    return;
-                }
-            }
-            break;
-        case Qt.Key_B:
-        case Qt.Key_K:
-            if (ctrl) { actionsOpen = !actionsOpen; actionIndex = 0; return; }
-            break;
-        case Qt.Key_N:
-            if (ctrl) { move(1); return; }
-            break;
-        case Qt.Key_P:
-            // Ctrl+P ALWAYS navigates up (matching Ctrl+N down); Alt+P or Ctrl+Shift+P toggles pin.
-            if (ctrl && !shift && !alt) {
-                move(-1);
-                return;
-            }
-            if ((alt || (ctrl && shift)) && !actionsOpen && current) {
-                if (mode === "all" && current.key && (current.key.indexOf("app:") === 0 || current.key.indexOf("cmd:") === 0)) {
-                    togglePinned(current.key);
-                    return;
-                }
-                if (mode === "clipboard") {
-                    if (current.isPinnedClip) {
-                        toggleClipboardPin({ isPinnedClip: true, pinnedClipId: current.pinnedClipId, imagePath: current.pinnedClipImagePath || "" });
-                    } else if (current.clipEntryMeta) {
-                        toggleClipboardPin({ isPinnedClip: false, entry: current.clipEntryMeta });
-                    }
-                    return;
-                }
-            }
-            break;
-        case Qt.Key_Backspace:
-            if (searchInput.text.length === 0 && mode !== "all" && mode !== "dmenu") { setMode("all"); return; }
-            break;
-        }
-        ev.accepted = false;
-    }
-
-    function isRichDocName(p) { return Helpers.isRichDocName(p); }
-
-    function loadRichDocPreview(path, pageNum, itKey, fallbackSnippet, extraMeta, setFn) {
-        const pg = Math.max(1, Number(pageNum) || 1);
-        runCapture([Config.helperBin, "doc-preview", "file", String(path), "--page", String(pg), "--scale", "600"], function (raw) {
-            try {
-                const doc = JSON.parse(raw);
-                if (!doc || doc.kind === "missing") return;
-                const meta = [
-                    ["Kind", String(doc.format || doc.kind || "Document")],
-                    ["Size", String(doc.sizeText || "—")]
-                ];
-                if (doc.pageCount > 0) {
-                    const unit = (doc.format === "PPTX" || doc.format === "ODP") ? "Slides"
-                        : ((doc.format === "XLSX" || doc.format === "ODS") ? "Sheets" : "Pages");
-                    meta.push([unit, String(doc.pageCount)]);
-                }
-                if (doc.mtime > 0) {
-                    meta.push(["Modified", new Date(Number(doc.mtime) * 1000).toLocaleString()]);
-                }
-                if (Array.isArray(extraMeta)) {
-                    for (let i = 0; i < extraMeta.length; i++) meta.push(extraMeta[i]);
-                }
-                meta.push(["Path", tilde(String(path))]);
-
-                const body = String(doc.excerpt || fallbackSnippet || "");
-                if (doc.thumbPath && doc.thumbPath.length > 0) {
-                    setFn({
-                        kind: "image",
-                        isPage: doc.kind === "pdf" || doc.kind === "note",
-                        key: itKey,
-                        source: "file://" + doc.thumbPath,
-                        ocrText: body,
-                        meta: meta
-                    });
-                } else if (body.length > 0) {
-                    setFn({
-                        kind: "text",
-                        key: itKey,
-                        text: body,
-                        meta: meta
-                    });
-                } else {
-                    setFn({ kind: "info", key: itKey, meta: meta });
-                }
-            } catch (e) {}
-        });
-    }
-
-    // ------------------------------------------------------------------ richer preview
-    function loadPreview() {
-        const it = current;
-        if (!showPreview || !it || !it.preview) return;
-        if (previewData.key === it.key) return;
-        const pv = it.preview;
-        const my = ++previewSeq;
-        const set = (d) => { if (my === root.previewSeq) root.previewData = d; };
-
-        if (pv.type === "dsearch") {
-            if (pv.kind === "calendar") {
-                set({
-                    kind: "text",
-                    key: it.key,
-                    text: String(pv.title || "") + "\n\n" + String(pv.snippet || pv.path || ""),
-                    meta: [["Kind", "Calendar Event"], ["When", String(pv.path || "")]]
-                });
-                return;
-            }
-            const immediateMeta = [
-                ["Kind", String(pv.kind || "file")],
-                ["Path", tilde(String(pv.path || pv.id || ""))]
-            ];
-            const pvPath = String(pv.path || "");
-            if (!pv.isDir && isImageName(pvPath)) {
-                set({ kind: "image", key: it.key, source: "file://" + pvPath, ocrText: String(pv.snippet || ""), meta: immediateMeta });
-            } else if (!pv.isDir && isRichDocName(pvPath)) {
-                set({ kind: "text", key: it.key, text: String(pv.snippet || "Rendering document preview…"), meta: immediateMeta });
-                loadRichDocPreview(pvPath, pv.page || 1, it.key, String(pv.snippet || ""), pv.page ? [["Match", "Page " + pv.page]] : [], set);
-                return;
-            } else {
-                set({ kind: "text", key: it.key, text: String(pv.snippet || "Loading preview…"), meta: immediateMeta });
-            }
-            dsearch.fetchPreview(pv, function (data) {
-                if (!data) return;
-                const resolvedPath = String(data.path || data.url || pv.path || "");
-                if (!data.isDir && isRichDocName(resolvedPath)) {
-                    loadRichDocPreview(resolvedPath, pv.page || 1, it.key, String(data.excerpt || pv.snippet || ""), [], set);
-                    return;
-                }
-                const meta = [["Kind", String(data.kind || pv.kind || "file")]];
-                if (data.size) meta.push(["Size", humanSize(Number(data.size))]);
-                if (data.mtime || data.updated_at) {
-                    meta.push(["Updated", new Date(Number(data.mtime || data.updated_at) * 1000).toLocaleString()]);
-                }
-                if (data.site_name) meta.push(["Site", String(data.site_name)]);
-                if (data.author) meta.push(["Author", String(data.author)]);
-                meta.push(["Path", tilde(resolvedPath)]);
-
-                const ocrCombined = [data.caption_text ? ("[Caption] " + data.caption_text) : "", data.ocr_text || ""].filter(s => s.length > 0).join("\n\n");
-                if (!data.isDir && isImageName(resolvedPath)) {
-                    set({ kind: "image", key: it.key, source: "file://" + resolvedPath, ocrText: ocrCombined || String(pv.snippet || ""), meta: meta });
-                } else {
-                    const body = String(data.excerpt || ocrCombined || pv.snippet || "");
-                    set({ kind: body.length > 0 ? "text" : "info", key: it.key, text: body, meta: meta });
-                }
-            });
-        } else if (pv.type === "clip") {
-            clipboardProvider.fetchPreview(pv, it.key, set);
-        }
-    }
+    function handleKey(ev) { ActionLogic.handleKey(root, ev, _actionApi, Qt); }
 
     // ------------------------------------------------------------------ UI
-    // Constant 760x520 frame across all modes using Theme.popupRadius
     Rectangle {
         id: card
         anchors.fill: parent
-        radius: Theme.popupRadius
+        radius: root.collapsed ? Theme.shapeLarge : Theme.dialogRadius
         color: Theme.surface
         border.width: 1
         border.color: Theme.outline_variant
         clip: true
 
         opacity: root.open ? 1 : 0
-        scale: root.open ? 1 : 0.98
+        scale: root.open ? 1 : 0.965
         transformOrigin: Item.Top
-        Behavior on opacity { NumberAnimation { duration: 130 } }
-        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+        Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration } }
+        Behavior on scale { NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot } }
 
         MouseArea { anchors.fill: parent }
 
@@ -2268,143 +324,31 @@ PanelWindow {
             anchors.fill: parent
             spacing: 0
 
-            // ---- search row
-            Item {
+            LauncherSearchHeader {
+                id: searchHeader
                 Layout.fillWidth: true
-                Layout.preferredHeight: 50
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 16
-                    spacing: 10
-
-                    Text {
-                        text: root.mode === "dmenu" ? "󰘳"
-                            : (root.mode === "wallpapers" ? "󰸉"
-                            : (root.mode === "widgets" ? "󰕮"
-                            : (root.mode === "widgetdata" ? "󰆼"
-                            : (root.mode === "clipboard" ? "󰅌"
-                            : (root.mode === "emoji" ? "󰞅"
-                            : (root.mode === "files" ? "󰈔"
-                            : (root.query.charAt(0) === "!"
-                                ? (root.currentBangType() === "dsearch-filter" ? "󰍉"
-                                : ((["cmd", "command", "sh", "shell"].indexOf(root.currentBangType()) >= 0) ? "󰆍" : "󰖟"))
-                                : "󰍉")))))))
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Math.max(15, Math.round(18 * Config.fontScale))
-                        color: Theme.primary
-                    }
-
-                    TextInput {
-                        id: searchInput
-                        Layout.fillWidth: true
-                        readOnly: root.wallpaperGrid && !root.wallpaperSearchActive
-                        color: Theme.on_surface
-                        selectionColor: Theme.primary
-                        selectedTextColor: Theme.on_primary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Math.max(13, Math.round(15 * Config.fontScale))
-                        clip: true
-                        Accessible.role: Accessible.EditableText
-                        Accessible.name: root.mode === "dmenu" ? root.dmenuPrompt : ("Launcher search (" + (root.modeMeta[root.mode] ? root.modeMeta[root.mode].label : root.mode) + ")")
-
-                        MouseArea {
-                            anchors.fill: parent
-                            visible: root.wallpaperGrid && !root.wallpaperSearchActive
-                            cursorShape: Qt.IBeamCursor
-                            onClicked: {
-                                root.wallpaperSearchActive = true;
-                                searchInput.forceActiveFocus();
-                            }
-                        }
-
-                        onTextChanged: {
-                            if (root.mode === "all" && text.length === 1 && root.sigils[text] !== undefined) {
-                                const m = root.sigils[text];
-                                text = "";
-                                root.setMode(m);
-                                return;
-                            }
-                            root.query = text;
-                            root.selected = 0;
-                            root.actionsOpen = false;
-                            root.dispatchDsearchForQuery(text);
-                        }
-                        Keys.onPressed: (ev) => root.handleKey(ev)
-
-                        Text {
-                            visible: searchInput.text.length === 0
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.mode === "dmenu" ? root.dmenuPrompt : (root.modeMeta[root.mode] ? root.modeMeta[root.mode].hint : "Search…")
-                            color: Theme.on_surface_variant
-                            font: searchInput.font
-                            elide: Text.ElideRight
-                            width: parent.width
-                        }
-                    }
-
-                    // Wallpaper navigation / search mode indicator pill
-                    Rectangle {
-                        visible: root.wallpaperGrid
-                        Layout.preferredWidth: wpModeLbl.implicitWidth + 14
-                        Layout.preferredHeight: 22
-                        radius: Config.cornerRadius
-                        color: root.wallpaperSearchActive ? Theme.alpha(Theme.primary, 0.20) : Theme.surface_variant
-                        border.width: 1
-                        border.color: root.wallpaperSearchActive ? Theme.primary : Theme.outline_variant
-                        Accessible.role: Accessible.Button
-                        Accessible.name: root.wallpaperSearchActive ? "Exit wallpaper filter mode" : "Filter wallpapers"
-                        Text {
-                            id: wpModeLbl
-                            anchors.centerIn: parent
-                            text: root.wallpaperSearchActive ? "FILTER · Esc nav" : "NAV · / filter"
-                            color: root.wallpaperSearchActive ? Theme.primary : Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-                            font.bold: root.wallpaperSearchActive
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.wallpaperSearchActive = !root.wallpaperSearchActive;
-                                if (!root.wallpaperSearchActive && searchInput.text.length > 0) searchInput.text = "";
-                                searchInput.forceActiveFocus();
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        visible: searchInput.text.length > 0
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 22
-                        radius: Config.cornerRadius
-                        color: clearMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.14) : Theme.surface_variant
-                        border.width: 1
-                        border.color: Theme.outline_variant
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Clear search query"
-                        Text {
-                            anchors.centerIn: parent
-                            text: "✕"
-                            font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                            color: Theme.on_surface_variant
-                        }
-                        MouseArea {
-                            id: clearMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: { searchInput.text = ""; searchInput.forceActiveFocus(); }
-                        }
-                    }
+                Layout.preferredHeight: root.searchRowHeight
+                mode: root.mode
+                query: root.query
+                modeMeta: root.modeMeta
+                sigils: root.sigils
+                dmenuPrompt: root.dmenuPrompt
+                wallpaperGrid: root.wallpaperGrid
+                wallpaperSearchActive: root.wallpaperSearchActive
+                currentBangType: root.currentBangType()
+                onModeRequested: (m) => root.setMode(m)
+                onQueryEdited: (txt) => {
+                    root.query = txt;
+                    root.selected = 0;
+                    root.actionsOpen = false;
+                    root.dispatchDsearchForQuery(txt);
                 }
+                onKeyPressed: (ev) => root.handleKey(ev)
+                onWallpaperSearchToggled: (active) => { root.wallpaperSearchActive = active; }
             }
 
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outline_variant }
 
-            // ---- status banners (dsearch daemon warning + clipboard incognito strip)
             LauncherStatusBanners {
                 showDsearchError: dsearch.lastError.length > 0 && (
                     root.mode === "files"
@@ -2412,165 +356,54 @@ PanelWindow {
                 )
                 dsearchErrorText: dsearch.lastError
                 showClipboardStrip: root.mode === "clipboard"
-                clipboardPaused: clipboardProvider.paused
-                clipboardPauseBusy: clipboardProvider.pauseBusy
-                pinnedClipsCount: (root.store.pinnedClips || []).length
-                onStartDsearchDaemonRequested: root.startDsearchDaemon()
-                onRetryDsearchRequested: {
-                    dsearch.loadConfig();
-                    root.dispatchDsearchForQuery(root.query);
-                }
-                onToggleClipboardPauseRequested: clipboardProvider.togglePaused()
+                pinnedClipsCount: (launcherStore.store.pinnedClips || []).length
+                onStartDsearchDaemonRequested: fileProvider.startDsearchDaemon()
+                onRetryDsearchRequested: { dsearch.loadConfig(); root.dispatchDsearchForQuery(root.query); }
             }
 
-            // ---- body
-            RowLayout {
+            LauncherBody {
+                id: launcherBody
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 0
-
-                Item {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    ListView {
-                        id: listView
-                        anchors.fill: parent
-                        anchors.margins: 6
-                        visible: !root.grid && !root.wallpaperGrid && !root.widgetsMode && !root.widgetDataMode && root.results.length > 0
-                        clip: true
-                        model: root.results
-                        boundsBehavior: Flickable.StopAtBounds
-                        reuseItems: false
-
-                        delegate: ResultDelegate {
-                            width: listView.width
-                            selectedIndex: root.selected
-                            showSectionHeader: index === 0 || root.results[index - 1].section !== modelData.section
-                            highlightFn: root.highlight
-                            iconSrcFn: root.iconSrc
-                            onHovered: (rowIndex) => root.selected = rowIndex
-                            onActivated: (item) => root.runAction(item, item.actions[0])
-                            onContextRequested: (rowIndex) => {
-                                root.selected = rowIndex;
-                                root.actionsOpen = true;
-                                root.actionIndex = 0;
-                            }
-                        }
-                    }
-
-                    LauncherEmojiGrid {
-                        id: gridView
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        visible: root.grid && !root.wallpaperGrid && root.results.length > 0
-                        model: root.results
-                        selectedIndex: root.selected
-                        onColsChanged: (cols) => { root.gridCols = cols; }
-                        onItemHovered: (idx) => { root.selected = idx; }
-                        onItemActivated: (item) => root.runAction(item, item.actions[0])
-                        onItemContextRequested: (idx) => {
-                            root.selected = idx;
-                            root.actionsOpen = true;
-                            root.actionIndex = 0;
-                        }
-                    }
-
-                    // ---- Integrated Wallpaper Picker Grid (lazy-loaded)
-                    Loader {
-                        id: wallGridLoader
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        active: root.wallpaperGrid
-                        visible: root.wallpaperGrid && root.results.length > 0
-                        sourceComponent: WallpaperPickerView {
-                            anchors.fill: parent
-                            items: root.wallpaperGrid ? root.results : []
-                            selectedIndex: root.selected
-                            onWidthChanged: root.wallGridCols = cols
-                            onItemHovered: (idx) => { root.selected = idx; }
-                            onItemActivated: (item, actIdx) => {
-                                if (item && item.actions && item.actions[actIdx]) {
-                                    root.runAction(item, item.actions[actIdx]);
-                                }
-                            }
-                            onItemContextRequested: (idx) => {
-                                root.selected = idx;
-                                root.actionsOpen = true;
-                                root.actionIndex = 0;
-                            }
-                        }
-                    }
-
-                    // ---- Integrated Desktop Widgets View (same 760x520 Launcher frame; lazy-loaded)
-                    Loader {
-                        id: widgetsViewLoader
-                        anchors.fill: parent
-                        active: root.widgetsMode
-                        visible: root.widgetsMode
-                        sourceComponent: WidgetsView {
-                            anchors.fill: parent
-                            searchQuery: root.widgetsMode ? root.query : ""
-                        }
-                    }
-
-                    // ---- Integrated Agnostic Widget Data Inspector View (extracted to LauncherWidgetDataPane.qml)
-                    LauncherWidgetDataPane {
-                        id: widgetDataPane
-                        anchors.fill: parent
-                        visible: root.widgetDataMode
-                        active: root.widgetDataMode
-                        searchQuery: root.query
-                        ctxOpen: root.widgetDataCtxOpen
-                        ctxTitle: root.widgetDataCtxTitle
-                        ctxActions: root.widgetDataCtxActions
-                        ctxIndex: root.widgetDataCtxIndex
-                        onContextRequested: (title, actions) => {
-                            root.widgetDataCtxTitle = title;
-                            root.widgetDataCtxActions = actions;
-                            root.widgetDataCtxIndex = 0;
-                            root.widgetDataCtxOpen = true;
-                        }
-                        onContextClosed: root.widgetDataCtxOpen = false
-                        onContextIndexHovered: (idx) => { root.widgetDataCtxIndex = idx; }
-                        onContextActionTriggered: (act) => {
-                            const fn = act ? act.run : null;
-                            root.widgetDataCtxOpen = false;
-                            if (typeof fn === "function") fn();
-                        }
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        visible: !root.widgetsMode && !root.widgetDataMode && root.results.length === 0
-                        horizontalAlignment: Text.AlignHCenter
-                        text: root.emptyText()
-                        color: Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
-                    }
+                results: root.results
+                selected: root.selected
+                query: root.query
+                grid: root.grid
+                wallpaperGrid: root.wallpaperGrid
+                widgetsMode: root.widgetsMode
+                widgetDataMode: root.widgetDataMode
+                showPreview: root.showPreview
+                previewData: previewController.previewData
+                emptyText: root.emptyText()
+                highlightFn: root.highlight
+                iconSrcFn: root.iconSrc
+                widgetDataCtxOpen: root.widgetDataCtxOpen
+                widgetDataCtxTitle: root.widgetDataCtxTitle
+                widgetDataCtxActions: root.widgetDataCtxActions
+                widgetDataCtxIndex: root.widgetDataCtxIndex
+                onItemHovered: (idx) => { root.selected = idx; }
+                onItemActivated: (item, actIdx) => {
+                    if (item && item.actions && item.actions[actIdx]) root.runAction(item, item.actions[actIdx]);
                 }
-
-                // ---- modular preview pane (lazy-loaded: file/image/note/OCR/web)
-                Loader {
-                    id: previewPaneLoader
-                    active: root.showPreview
-                    visible: root.showPreview
-                    Layout.preferredWidth: 295
-                    Layout.fillHeight: true
-                    sourceComponent: PreviewPane {
-                        anchors.fill: parent
-                        previewData: root.previewData
-                    }
+                onItemContextRequested: (idx) => { root.selected = idx; root.actionsOpen = true; root.actionIndex = 0; }
+                onGridColsChanged: (cols) => { root.gridCols = cols; }
+                onWallGridColsChanged: (cols) => { root.wallGridCols = cols; }
+                onWidgetDataContextRequested: (title, actions) => {
+                    root.widgetDataCtxTitle = title; root.widgetDataCtxActions = actions;
+                    root.widgetDataCtxIndex = 0; root.widgetDataCtxOpen = true;
+                }
+                onWidgetDataContextClosed: root.widgetDataCtxOpen = false
+                onWidgetDataContextIndexHovered: (idx) => { root.widgetDataCtxIndex = idx; }
+                onWidgetDataContextActionTriggered: (act) => {
+                    const fn = act ? act.run : null;
+                    root.widgetDataCtxOpen = false;
+                    if (typeof fn === "function") fn();
                 }
             }
 
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outline_variant }
-
-            // ---- footer
         }
 
-        // ---- actions panel (Ctrl+B / Ctrl+K / right click)
         LauncherActionsSheet {
             open: root.actionsOpen && root.current !== null
             actions: root.current ? root.current.actions : []

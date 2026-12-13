@@ -29,9 +29,9 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 6
         Text {
-            text: "󰕮"
+            text: Theme.icon("󰕮")
             color: Theme.primary
-            font.family: Theme.fontFamily
+            font.family: Theme.iconFontFor("󰕮")
             font.pixelSize: Theme.fontSize
         }
         Text {

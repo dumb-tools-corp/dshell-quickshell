@@ -72,7 +72,7 @@ Item {
                             readonly property bool lit: ((bCol.val >> modelData) & 1) === 1
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            radius: 4
+                            radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                             color: lit
                                 ? (bCol.index < 2 ? root.pal.primary : (bCol.index < 4 ? root.pal.color6 : root.pal.secondary))
                                 : root.alpha(root.pal.surface_variant, 0.55)

@@ -88,7 +88,7 @@ Item {
                     required property var modelData
                     width: dLbl.implicitWidth + 14
                     height: 24
-                    radius: 3
+                    radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                     color: dM.containsMouse ? root.pal.primary : root.alpha(root.pal.surface_variant, 0.75)
                     border.width: 1
                     border.color: dM.containsMouse ? root.pal.primary : root.pal.outline_variant

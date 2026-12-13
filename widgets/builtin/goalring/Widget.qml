@@ -169,7 +169,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 24
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: mBtn.containsMouse ? root.pal.surface_variant : "transparent"
                 border.width: 1
                 border.color: root.pal.outline_variant
@@ -195,7 +195,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 24
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: pBtn.containsMouse ? root.pal.primary : root.alpha(root.pal.primary, 0.2)
                 border.width: 1
                 border.color: root.pal.primary
@@ -221,7 +221,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: 24
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: rBtn.containsMouse ? root.pal.surface_variant : "transparent"
                 border.width: 1
                 border.color: root.pal.outline_variant

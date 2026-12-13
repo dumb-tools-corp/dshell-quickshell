@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../widgets/WidgetCatalog.js" as Catalog
+import "WidgetRegistryHelper.js" as RegistryHelper
 import ".."
 
 // Single source of truth merging built-in desktop widgets (WidgetCatalog.js) with
@@ -29,51 +30,9 @@ Singleton {
     signal pendingReviewChanged(int count)
     signal actionCompleted(bool ok, string message)
 
-    function permissionLabel(permId) {
-        const k = String(permId || "").toLowerCase();
-        const map = {
-            "storage": "Isolated Storage",
-            "network": "Network Access",
-            "notifications": "Desktop Notifications",
-            "clipboard": "Clipboard",
-            "filesystem": "Filesystem Access",
-            "exec": "Run Sandboxed Scripts",
-            "host_exec": "Run Host Tool Scripts",
-            "open_url": "Open Links in Browser",
-            "launch": "Launch Apps & Shell Actions",
-            "setup": "Post-Approval Setup Hook",
-            "system.cpu": "CPU & System Metrics",
-            "system.battery": "Battery & Power Profiles",
-            "system.network": "Network & Wi-Fi Info",
-            "system.media": "Media Playback & Controls",
-            "system.audio": "Audio Volume & Mute",
-            "system.bluetooth": "Bluetooth Status & Toggle",
-            "system.brightness": "Display Brightness",
-            "system.display": "Monitor Layout Info",
-            "system.workspaces": "Hyprland Workspaces",
-            "system.caffeine": "Caffeine Awake Mode",
-            "unrestricted_qml": "Privileged Direct QML I/O"
-        };
-        return map[k] || String(permId || "Permission");
-    }
-
-    function permissionGlyph(permId) {
-        const k = String(permId || "").toLowerCase();
-        if (k === "storage") return "󰆼";
-        if (k === "network" || k === "open_url") return "󰖟";
-        if (k === "notifications") return "󰂚";
-        if (k === "clipboard") return "󰅌";
-        if (k === "filesystem") return "󰉋";
-        if (k === "exec" || k === "host_exec" || k === "setup" || k === "launch") return "󰆍";
-        if (k.indexOf("system.") === 0) return "󰍛";
-        if (k === "unrestricted_qml") return "󰀪";
-        return "󰌾";
-    }
-
-    function isHighRiskPermission(permId) {
-        const k = String(permId || "").toLowerCase();
-        return k === "unrestricted_qml" || k === "host_exec" || k === "exec" || k === "filesystem" || k === "setup";
-    }
+    function permissionLabel(permId) { return RegistryHelper.permissionLabel(permId); }
+    function permissionGlyph(permId) { return RegistryHelper.permissionGlyph(permId); }
+    function isHighRiskPermission(permId) { return RegistryHelper.isHighRiskPermission(permId); }
 
     function requestReview(id) {
         const target = String(id || "").trim().toLowerCase();
@@ -92,181 +51,38 @@ Singleton {
         root._queuedReviewId = "";
     }
 
-    function _normalizeBuiltin(b) {
-        return {
-            id: String(b.id),
-            name: String(b.name || b.id),
-            desc: String(b.desc || ""),
-            category: String(b.category || "Utilities"),
-            icon: String(b.icon || "󰕮"),
-            file: String(b.file || ""),
-            sourceUrl: "",
-            settingsUrl: "",
-            cw: Number(b.cw || 280),
-            ch: Number(b.ch || 160),
-            ew: Number(b.ew || 380),
-            eh: Number(b.eh || 280),
-            x: Number(b.x || 350),
-            y: Number(b.y || 200),
-            defOn: !!b.defOn,
-            hasSettings: !!b.hasSettings || (Array.isArray(b.settingsSchema) && b.settingsSchema.length > 0),
-            settingsSchema: Array.isArray(b.settingsSchema) ? b.settingsSchema : [],
-            source: "builtin",
-            version: "builtin",
-            path: "",
-            status: "approved",
-            permissions: [],
-            auditFlags: [],
-            manifestSha256: "",
-            qmlSha256: ""
-        };
-    }
+    function _normalizeBuiltin(b) { return RegistryHelper.normalizeBuiltin(b); }
+    function _normalizeExternal(w) { return RegistryHelper.normalizeExternal(w); }
 
-    function _normalizeExternal(w) {
-        const g = (w && typeof w.geometry === "object" && w.geometry) ? w.geometry : ({});
-        const schema = (w && Array.isArray(w.settingsSchema)) ? w.settingsSchema : [];
-        const perms = (w && Array.isArray(w.permissions)) ? w.permissions : [];
-        const flags = (w && Array.isArray(w.auditFlags)) ? w.auditFlags : [];
-        const settingsUrl = String(w.settingsUrl || "");
-        return {
-            id: String(w.id || ""),
-            name: String(w.name || w.id || "Widget"),
-            desc: String(w.description || w.desc || ""),
-            category: String(w.category || "Utilities"),
-            icon: String(w.icon || "󰕮"),
-            file: String(w.entry || "Widget.qml"),
-            sourceUrl: String(w.sourceUrl || ""),
-            settingsUrl: settingsUrl,
-            cw: Number(g.cw || 280),
-            ch: Number(g.ch || 160),
-            ew: Number(g.ew || 380),
-            eh: Number(g.eh || 280),
-            x: Number(g.x || 350),
-            y: Number(g.y || 200),
-            defOn: false,
-            hasSettings: settingsUrl.length > 0 || schema.length > 0 || perms.length > 0,
-            settingsSchema: schema,
-            source: String(w.source || "user"),
-            version: String(w.version || "1.0.0"),
-            path: String(w.path || ""),
-            status: String(w.status || "pending"),
-            permissions: perms,
-            auditFlags: flags,
-            manifestSha256: String(w.manifestSha256 || ""),
-            qmlSha256: String(w.qmlSha256 || "")
-        };
-    }
-
-    readonly property var _builtinList: {
-        const out = [];
-        for (let i = 0; i < Catalog.WIDGETS.length; i++) {
-            out.push(_normalizeBuiltin(Catalog.WIDGETS[i]));
-        }
-        return out;
-    }
+    readonly property var _builtinList: RegistryHelper.buildBuiltinList(Catalog.WIDGETS)
 
     readonly property var approvedWidgets: {
         const _r = root.revision;
-        const out = [];
-        const seen = ({});
-        const builtinOverrides = ({});
-
-        // Index SQLite-backed builtin packages so they replace legacy WidgetCatalog.js entries in-place
-        for (let i = 0; i < externalWidgets.length; i++) {
-            const w = externalWidgets[i];
-            if (w && w.status === "approved" && w.id) {
-                if (w.source === "builtin") {
-                    builtinOverrides[w.id] = w;
-                } else if (!seen[w.id]) {
-                    out.push(w);
-                    seen[w.id] = true;
-                }
-            }
-        }
-        // Emit built-in catalog in canonical order, substituting migrated SQLite packages seamlessly
-        for (let i = 0; i < _builtinList.length; i++) {
-            const b = _builtinList[i];
-            if (!b || !b.id || seen[b.id]) continue;
-            out.push(builtinOverrides[b.id] || b);
-            seen[b.id] = true;
-        }
-        // Any new builtin package not listed in legacy WidgetCatalog.js
-        for (const k in builtinOverrides) {
-            if (!seen[k]) {
-                out.push(builtinOverrides[k]);
-                seen[k] = true;
-            }
-        }
-        return out;
+        return RegistryHelper.buildApprovedWidgets(_builtinList, externalWidgets);
     }
 
     readonly property var approvedExternalWidgets: {
         const _r = root.revision;
-        const out = [];
-        for (let i = 0; i < externalWidgets.length; i++) {
-            const w = externalWidgets[i];
-            if (w && w.source !== "builtin" && w.status === "approved" && w.id) out.push(w);
-        }
-        return out;
+        return RegistryHelper.buildApprovedExternalWidgets(externalWidgets);
     }
 
     readonly property var pendingWidgets: {
         const _r = root.revision;
-        const out = [];
-        for (let i = 0; i < externalWidgets.length; i++) {
-            const w = externalWidgets[i];
-            if (w && (w.status === "pending" || w.status === "needs_review")) {
-                out.push(w);
-            }
-        }
-        return out;
+        return RegistryHelper.buildPendingWidgets(externalWidgets);
     }
 
     readonly property var allWidgets: {
         const _r = root.revision;
-        const out = _builtinList.slice();
-        const seen = ({});
-        for (let i = 0; i < out.length; i++) seen[out[i].id] = true;
-        for (let i = 0; i < externalWidgets.length; i++) {
-            const w = externalWidgets[i];
-            if (w && w.id && !seen[w.id]) {
-                out.push(w);
-                seen[w.id] = true;
-            }
-        }
-        return out;
+        return RegistryHelper.buildAllWidgets(_builtinList, externalWidgets);
     }
 
     readonly property var categories: {
         const _r = root.revision;
-        const base = Catalog.CATEGORIES.slice();
-        // Insert "External" right after "Active" so installed external packages have a dedicated tab
-        const activeIdx = base.indexOf("Active");
-        if (activeIdx >= 0) base.splice(activeIdx + 1, 0, "External");
-        else base.unshift("External");
-
-        const seen = ({});
-        for (let i = 0; i < base.length; i++) seen[base[i]] = true;
-        for (let i = 0; i < approvedWidgets.length; i++) {
-            const c = String(approvedWidgets[i].category || "").trim();
-            if (c.length > 0 && !seen[c]) {
-                base.push(c);
-                seen[c] = true;
-            }
-        }
-        return base;
+        return RegistryHelper.buildCategories(Catalog.CATEGORIES, approvedWidgets);
     }
 
     function byId(id) {
-        const key = String(id || "");
-        if (!key) return null;
-        for (let i = 0; i < externalWidgets.length; i++) {
-            if (externalWidgets[i].id === key) return externalWidgets[i];
-        }
-        for (let i = 0; i < _builtinList.length; i++) {
-            if (_builtinList[i].id === key) return _builtinList[i];
-        }
-        return null;
+        return RegistryHelper.findById(externalWidgets, _builtinList, id);
     }
 
     function isApproved(id) {
@@ -275,19 +91,7 @@ Singleton {
     }
 
     function hasPermission(widgetId, permId) {
-        const w = byId(widgetId);
-        if (!w) return false;
-        // Legacy unmigrated built-ins (no manifest/sourceUrl) remain unrestricted
-        if (w.source === "builtin" && (!w.sourceUrl || w.sourceUrl.length === 0)) return true;
-        if (w.status !== "approved") return false;
-        const target = String(permId || "").toLowerCase();
-        for (let i = 0; i < w.permissions.length; i++) {
-            const p = w.permissions[i];
-            if (String(p.id || "").toLowerCase() === target) {
-                return p.state === "granted";
-            }
-        }
-        return false;
+        return RegistryHelper.checkHasPermission(byId(widgetId), permId);
     }
 
     function refresh() {
@@ -418,17 +222,9 @@ Singleton {
     function saveExternalSettings(id, settingsObj) {
         const wid = String(id || "").trim();
         if (!wid || !settingsObj || typeof settingsObj !== "object") return false;
-        const keys = Object.keys(settingsObj);
-        if (keys.length === 0) return false;
-        const cmds = [];
-        for (let i = 0; i < keys.length; i++) {
-            const k = keys[i];
-            const valJson = JSON.stringify(settingsObj[k]);
-            cmds.push("\"$BIN\" widget kv-set \"$WID\" settings "
-                + "'" + String(k).replace(/'/g, "'\\''") + "' "
-                + "'" + String(valJson).replace(/'/g, "'\\''") + "' >/dev/null");
-        }
-        _enqueueKvWrite(["sh", "-c", cmds.join(" && ")], { BIN: Config.helperBin, WID: wid });
+        const shellCmd = RegistryHelper.buildSaveSettingsShell(settingsObj);
+        if (shellCmd.length === 0) return false;
+        _enqueueKvWrite(["sh", "-c", shellCmd], { BIN: Config.helperBin, WID: wid });
         return true;
     }
 
@@ -493,22 +289,8 @@ Singleton {
                 try {
                     const obj = JSON.parse(String(text || "{}"));
                     if (obj && obj.ok && obj.widgets && typeof obj.widgets === "object") {
-                        const prev = root.kvDump || ({});
-                        const next = obj.widgets;
-                        const seen = ({});
-                        const changedIds = [];
-                        const prevKeys = Object.keys(prev);
-                        const nextKeys = Object.keys(next);
-                        for (let i = 0; i < prevKeys.length; i++) seen[prevKeys[i]] = true;
-                        for (let i = 0; i < nextKeys.length; i++) seen[nextKeys[i]] = true;
-                        const allKeys = Object.keys(seen);
-                        for (let i = 0; i < allKeys.length; i++) {
-                            const k = allKeys[i];
-                            if (JSON.stringify(prev[k] || null) !== JSON.stringify(next[k] || null)) {
-                                changedIds.push(k);
-                            }
-                        }
-                        root.kvDump = next;
+                        const changedIds = RegistryHelper.diffKvDump(root.kvDump, obj.widgets);
+                        root.kvDump = obj.widgets;
                         root.kvRevision = root.kvRevision + 1;
                         for (let i = 0; i < changedIds.length; i++) {
                             root.widgetKvChanged(changedIds[i]);

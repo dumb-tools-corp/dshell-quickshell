@@ -118,13 +118,13 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 10
-            radius: 5
+            radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
             color: root.pal.surface_variant
             clip: true
             Rectangle {
                 width: parent.width * Math.min(1, root.glasses / Math.max(1, root.goal))
                 height: parent.height
-                radius: 5
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: root.glasses >= root.goal ? root.pal.success : root.accentColor
                 Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
             }
@@ -137,7 +137,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 34
                 Layout.preferredHeight: 26
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: mM.containsMouse ? root.pal.surface_variant : root.alpha(root.pal.surface_variant, 0.55)
                 border.width: 1
                 border.color: root.pal.outline_variant
@@ -160,7 +160,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 26
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: pM.containsMouse ? root.accentColor : root.alpha(root.accentColor, 0.22)
                 border.width: 1
                 border.color: root.accentColor
@@ -184,7 +184,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 32
                 Layout.preferredHeight: 26
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: rM.containsMouse ? root.alpha(root.pal.error, 0.2) : "transparent"
                 border.width: 1
                 border.color: root.pal.outline_variant

@@ -17,11 +17,10 @@ Item {
         anchors.centerIn: parent
         spacing: 6
 
-        Text {
+        M3Icon {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.glyph
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.sf(30)
+            icon: root.glyph
+            size: Theme.sf(28)
             color: Theme.color7
         }
 

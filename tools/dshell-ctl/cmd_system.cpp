@@ -78,11 +78,49 @@ size_t scan_toml_value_end(const std::string& body, size_t start) {
     return i;
 }
 
-void update_toml_key(const std::string& section, const std::string& key, const std::string& raw_toml_value) {
-    fs::path cfg_path = expand_home("~/.config/dsearch/config.toml");
+fs::path dsearch_config_path() {
+    std::string xdg_cfg = get_env_str("XDG_CONFIG_HOME");
+    return xdg_cfg.empty()
+        ? fs::path(expand_home("~/.config/dsearch/config.toml"))
+        : (fs::path(xdg_cfg) / "dsearch" / "config.toml");
+}
+
+std::string format_json_scalar_toml(const JsonVal& v) {
+    if (v.is_bool()) return v.b ? "true" : "false";
+    if (v.is_number()) {
+        char buf[64];
+        if (std::floor(v.num) == v.num && std::abs(v.num) < 1e15) {
+            std::snprintf(buf, sizeof(buf), "%.0f", v.num);
+        } else {
+            std::snprintf(buf, sizeof(buf), "%.6f", v.num);
+            std::string s(buf);
+            while (s.size() > 1 && s.back() == '0' && s[s.size() - 2] != '.') s.pop_back();
+            return s;
+        }
+        return buf;
+    }
+    if (v.is_string()) return "\"" + json_escape(v.str) + "\"";
+    return "\"\"";
+}
+
+std::string format_json_toml(const JsonVal& v) {
+    if (v.is_array()) {
+        if (v.arr.empty()) return "[]";
+        std::string out = "[\n";
+        for (const auto& item : v.arr) {
+            out += "    " + format_json_scalar_toml(item) + ",\n";
+        }
+        out += "]";
+        return out;
+    }
+    return format_json_scalar_toml(v);
+}
+
+bool update_toml_key(const std::string& section, const std::string& key, const std::string& raw_toml_value) {
+    fs::path cfg_path = dsearch_config_path();
     std::error_code ec;
     fs::create_directories(cfg_path.parent_path(), ec);
-    if (!fs::exists(cfg_path, ec)) {
+    if (!fs::exists(cfg_path, ec) && get_env_str("XDG_CONFIG_HOME").empty()) {
         (void)run_sync({"dsearch", "config", "init"}, true);
     }
 
@@ -133,7 +171,7 @@ void update_toml_key(const std::string& section, const std::string& key, const s
         text = text.substr(0, sec_start) + new_body + text.substr(sec_end);
     }
 
-    (void)atomic_write_bytes(cfg_path, text);
+    return atomic_write_bytes(cfg_path, text);
 }
 
 void print_dsearch_effective() {
@@ -203,6 +241,28 @@ void print_dsearch_effective() {
 int cmd_dsearch_settings(int argc, char** argv) {
     if (argc < 1 || std::string_view(argv[0]) == "get") {
         print_dsearch_effective();
+        return 0;
+    }
+    if (std::string_view(argv[0]) == "toml-set" && argc >= 3) {
+        std::string dotted = argv[1];
+        size_t dot = dotted.rfind('.');
+        if (dot == std::string::npos || dot == 0 || dot + 1 >= dotted.size()) {
+            std::cerr << "Invalid dotted key: " << dotted << "\n";
+            return 1;
+        }
+        JsonVal jv;
+        JsonParser jp(argv[2]);
+        if (!jp.parse(jv)) {
+            std::cerr << "Invalid JSON value\n";
+            return 1;
+        }
+        std::string sec = dotted.substr(0, dot);
+        std::string key = dotted.substr(dot + 1);
+        if (!update_toml_key(sec, key, format_json_toml(jv))) {
+            std::cerr << "Failed to write " << dsearch_config_path() << "\n";
+            return 1;
+        }
+        std::cout << "{\"ok\":true}\n";
         return 0;
     }
     if (std::string_view(argv[0]) == "set" && argc >= 3) {

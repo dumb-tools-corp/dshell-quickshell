@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "ShellHealthHelper.js" as HealthHelper
 
 // Deferred startup dependency probe (3s after boot for zero startup cost)
 // and centralized runtime health / daemon crash issue tracker.
@@ -14,33 +15,11 @@ Singleton {
     property string pendingSettingsView: ""
     readonly property bool hasIssues: issues.length > 0
     readonly property int issueCount: issues.length
-    readonly property int alertCount: {
-        let c = 0;
-        for (let i = 0; i < issues.length; i++) {
-            const it = issues[i];
-            if (it && (it.severity === "error" || it.severity === "warning")) c++;
-        }
-        return c;
-    }
+    readonly property int alertCount: HealthHelper.countAlerts(issues)
     readonly property bool hasAlert: alertCount > 0
-    readonly property string alertSeverity: {
-        let sev = "";
-        for (let i = 0; i < issues.length; i++) {
-            const it = issues[i];
-            if (!it) continue;
-            if (it.severity === "error") return "error";
-            if (it.severity === "warning") sev = "warning";
-        }
-        return sev;
-    }
+    readonly property string alertSeverity: HealthHelper.computeAlertSeverity(issues)
 
-    readonly property var watchedUnits: [
-        "dshell-screensaver.service",
-        "cliphist.service",
-        "dtheme-watch.service",
-        "hypridle.service",
-        "awww-daemon.service"
-    ]
+    readonly property var watchedUnits: HealthHelper.WATCHED_UNITS
     property var unitStates: ({})
 
     // Live self-memory telemetry (zero-fork FileView on /proc/self/status, refreshed every 60s + on demand)
@@ -82,32 +61,13 @@ Singleton {
     property bool _upgradeDoneReceived: false
 
     function reportIssue(id, msg, severity) {
-        const key = String(id || "").trim();
-        const message = String(msg || "").trim();
-        if (!key || !message) return;
-        const sev = (severity === "error" || severity === "info") ? severity : "warning";
-        const next = Array.isArray(root.issues) ? root.issues.slice() : [];
-        let found = false;
-        for (let i = 0; i < next.length; i++) {
-            if (next[i] && next[i].id === key) {
-                next[i] = { id: key, message: message, severity: sev, ts: Date.now() };
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            next.push({ id: key, message: message, severity: sev, ts: Date.now() });
-        }
-        root.issues = next;
+        const next = HealthHelper.upsertIssue(root.issues, id, msg, severity, Date.now());
+        if (next) root.issues = next;
     }
 
     function clearIssue(id) {
-        const key = String(id || "").trim();
-        if (!key || !Array.isArray(root.issues) || root.issues.length === 0) return;
-        const next = root.issues.filter(it => it && it.id !== key);
-        if (next.length !== root.issues.length) {
-            root.issues = next;
-        }
+        const next = HealthHelper.removeIssue(root.issues, id);
+        if (next) root.issues = next;
     }
 
     function clearAllIssues() {
@@ -141,32 +101,20 @@ Singleton {
 
     function requestInstallUpdates() {
         if (root.updatesInstalling || root.totalUpdates <= 0) return;
-        const flags = [];
-        const parts = [];
-        const needPacman = root.pacmanUpdates > 0 && root.hasPacman;
-        const needYay = root.yayUpdates > 0 && root.hasYay;
-        const needFlatpak = root.flatpakUpdates > 0 && root.hasFlatpak;
-        if (needPacman) {
-            flags.push("--pacman");
-            parts.push(root.pacmanUpdates + " Pacman");
-        }
-        if (needYay) {
-            flags.push("--yay");
-            parts.push(root.yayUpdates + " AUR");
-        }
-        if (needFlatpak) {
-            flags.push("--flatpak");
-            parts.push(root.flatpakUpdates + " Flatpak");
-        }
-        if (flags.length === 0) return;
+        const plan = HealthHelper.buildUpgradePlan(
+            root.pacmanUpdates, root.hasPacman,
+            root.yayUpdates, root.hasYay,
+            root.flatpakUpdates, root.hasFlatpak
+        );
+        if (plan.flags.length === 0) return;
 
         root.updatesLastError = "";
         root.updatesProgressLine = "";
-        root._pendingUpgradeFlags = flags;
+        root._pendingUpgradeFlags = plan.flags;
 
         // Flatpak-only upgrades do not need a sudo password (Flatpak uses Polkit natively if system-scoped).
-        if (!needPacman && !needYay && needFlatpak) {
-            root._launchUpgradeProc(flags.concat(["--no-sudo"]), "");
+        if (plan.flatpakOnly) {
+            root._launchUpgradeProc(plan.flags.concat(["--no-sudo"]), "");
             return;
         }
 
@@ -176,7 +124,7 @@ Singleton {
         root.passwordPromptSubtitle = "System Upgrade";
         root.passwordPromptMessage = "Enter your password to install "
             + total + (total === 1 ? " update" : " updates")
-            + " (" + parts.join(", ") + ").";
+            + " (" + plan.parts.join(", ") + ").";
         root.passwordPromptActionLabel = "Install Updates";
         root.passwordPromptError = "";
         root.passwordPromptBusy = false;
@@ -229,48 +177,36 @@ Singleton {
     }
 
     function _handleUpgradeLine(rawLine) {
-        const line = String(rawLine || "").trim();
-        if (!line) return;
-        if (line === "AUTH_OK") {
+        const ev = HealthHelper.parseUpgradeLine(rawLine);
+        if (!ev) return;
+        if (ev.kind === "auth_ok") {
             root.passwordPromptActive = false;
             root.passwordPromptBusy = false;
             root.passwordPromptError = "";
             root.updatesInstalling = true;
             root.updatesStage = "Starting system upgrade…";
             root.updatesProgressLine = "";
-            return;
-        }
-        if (line === "AUTH_FAIL") {
+        } else if (ev.kind === "auth_fail") {
             root.passwordPromptBusy = false;
             root.passwordPromptError = "Incorrect password. Please try again.";
             root.passwordPromptShakeNonce++;
-            return;
-        }
-        if (line.indexOf("STAGE|") === 0) {
-            root.updatesStage = line.slice(6);
-            return;
-        }
-        if (line.indexOf("LOG|") === 0) {
-            root.updatesProgressLine = line.slice(4);
-            return;
-        }
-        if (line.indexOf("DONE|") === 0) {
+        } else if (ev.kind === "stage") {
+            root.updatesStage = ev.text;
+        } else if (ev.kind === "log") {
+            root.updatesProgressLine = ev.text;
+        } else if (ev.kind === "done") {
             root._upgradeDoneReceived = true;
-            const rest = line.slice(5);
-            const sep = rest.indexOf("|");
-            const rc = sep >= 0 ? (parseInt(rest.slice(0, sep)) || 0) : (parseInt(rest) || 0);
-            const msg = sep >= 0 ? rest.slice(sep + 1).trim() : "";
             root.updatesInstalling = false;
             root.updatesStage = "";
             root.updatesProgressLine = "";
-            if (rc === 0) {
+            if (ev.rc === 0) {
                 root.updatesLastError = "";
-                Notify.send("System Updated", msg || "All updates installed successfully.", {
+                Notify.send("System Updated", ev.msg || "All updates installed successfully.", {
                     glyph: "󰚰",
                     key: "dshell-updates"
                 });
             } else {
-                root.updatesLastError = msg || ("Upgrade failed (exit " + rc + ")");
+                root.updatesLastError = ev.msg || ("Upgrade failed (exit " + ev.rc + ")");
                 Notify.send("Update Failed", root.updatesLastError, {
                     glyph: "󰅙",
                     urgency: "critical",
@@ -282,17 +218,9 @@ Singleton {
     }
 
     function _parseProcStatus(raw) {
-        const lines = String(raw || "").split(/\r?\n/);
-        for (let i = 0; i < lines.length; i++) {
-            const ln = lines[i];
-            if (ln.indexOf("VmRSS:") === 0) {
-                const kb = parseFloat(ln.slice(6).trim()) || 0;
-                root.rssMb = kb / 1024.0;
-            } else if (ln.indexOf("RssAnon:") === 0) {
-                const kb = parseFloat(ln.slice(8).trim()) || 0;
-                root.anonMb = kb / 1024.0;
-            }
-        }
+        const st = HealthHelper.parseProcStatus(raw);
+        if (st.hasRss) root.rssMb = st.rssMb;
+        if (st.hasAnon) root.anonMb = st.anonMb;
     }
 
     function restartUnit(unitName) {
@@ -345,32 +273,13 @@ Singleton {
 
     Process {
         id: updatesProbeProc
-        command: [
-            "sh", "-c",
-            "if command -v checkupdates >/dev/null 2>&1; then " +
-            "  c=$(timeout 15 checkupdates 2>/dev/null | wc -l); echo \"PACMAN|1|${c:-0}\"; " +
-            "elif command -v pacman >/dev/null 2>&1; then " +
-            "  c=$(timeout 10 pacman -Qu 2>/dev/null | wc -l); echo \"PACMAN|1|${c:-0}\"; " +
-            "else echo 'PACMAN|0|0'; fi; " +
-            "if command -v yay >/dev/null 2>&1; then " +
-            "  c=$(timeout 15 yay -Qua 2>/dev/null | wc -l); echo \"YAY|1|${c:-0}\"; " +
-            "else echo 'YAY|0|0'; fi; " +
-            "if command -v flatpak >/dev/null 2>&1; then " +
-            "  c=$(timeout 15 flatpak remote-ls --updates --columns=application 2>/dev/null | grep -c '\\S' || true); echo \"FLATPAK|1|${c:-0}\"; " +
-            "else echo 'FLATPAK|0|0'; fi"
-        ]
+        command: ["sh", "-c", HealthHelper.UPDATES_PROBE_SCRIPT]
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = String(text || "").split(/\r?\n/);
-                for (let i = 0; i < lines.length; i++) {
-                    const p = lines[i].trim().split("|");
-                    if (p.length < 3) continue;
-                    const avail = p[1] === "1";
-                    const cnt = Math.max(0, parseInt(p[2]) || 0);
-                    if (p[0] === "PACMAN") { root.hasPacman = avail; root.pacmanUpdates = cnt; }
-                    else if (p[0] === "YAY") { root.hasYay = avail; root.yayUpdates = cnt; }
-                    else if (p[0] === "FLATPAK") { root.hasFlatpak = avail; root.flatpakUpdates = cnt; }
-                }
+                const res = HealthHelper.parseUpdatesProbe(text);
+                if (res.hasPacman !== undefined) { root.hasPacman = res.hasPacman; root.pacmanUpdates = res.pacmanUpdates; }
+                if (res.hasYay !== undefined) { root.hasYay = res.hasYay; root.yayUpdates = res.yayUpdates; }
+                if (res.hasFlatpak !== undefined) { root.hasFlatpak = res.hasFlatpak; root.flatpakUpdates = res.flatpakUpdates; }
                 root._lastUpdatesCheckMs = Date.now();
                 root.updatesChecked = true;
                 root.updatesChecking = false;
@@ -411,100 +320,49 @@ Singleton {
 
     Process {
         id: serviceWatchdogProc
-        command: [
-            "sh", "-c",
-            "command -v systemctl >/dev/null 2>&1 || exit 0; " +
-            "raw=$(systemctl --user show --property=Id,LoadState,ActiveState --value " +
-            "dsearch.service dsearch-daemon.service dshell-screensaver.service cliphist.service dtheme-watch.service hypridle.service awww-daemon.service 2>/dev/null); " +
-            "dunit=''; dst=''; " +
-            "printf '%s\\n\\n' \"$raw\" | awk -v RS='' -v FS='\\n' '{" +
-            "  id=$1; load=$2; act=$3; " +
-            "  if (load != \"loaded\") next; " +
-            "  if (id == \"dsearch.service\" || id == \"dsearch-daemon.service\") { " +
-            "    if (!dseen) { dseen=1; print \"DSEARCH_CAND|\" id \"|\" act; } " +
-            "  } else { " +
-            "    print \"UNIT|\" id \"|\" (act != \"\" ? act : \"unknown\"); " +
-            "  }" +
-            "}' | while IFS='|' read -r kind a b; do " +
-            "  if [ \"$kind\" = DSEARCH_CAND ]; then " +
-            "    if [ \"$b\" = active ]; then echo 'DSEARCH|active'; " +
-            "    elif systemctl --user start \"$a\" >/dev/null 2>&1; then echo 'DSEARCH|restarted'; " +
-            "    else echo 'DSEARCH|failed'; fi; " +
-            "  else printf '%s|%s|%s\\n' \"$kind\" \"$a\" \"$b\"; fi; " +
-            "done; " +
-            "if [ -f \"$HOME/.config/quickshell/sddm/quickshell-lock/Main.qml\" ] && [ -f /usr/share/sddm/themes/quickshell-lock/Main.qml ]; then " +
-            "  if cmp -s \"$HOME/.config/quickshell/sddm/quickshell-lock/Main.qml\" /usr/share/sddm/themes/quickshell-lock/Main.qml; then echo 'SDDM|synced'; else echo 'SDDM|drifted'; fi; " +
-            "fi"
-        ]
+        command: ["sh", "-c", HealthHelper.SERVICE_WATCHDOG_SCRIPT]
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = String(text || "").split(/\r?\n/);
-                const map = {};
-                let sawDsearch = false;
-                for (let i = 0; i < lines.length; i++) {
-                    const ln = lines[i].trim();
-                    if (!ln) continue;
-                    const parts = ln.split("|");
-                    if (parts[0] === "DSEARCH" && parts.length >= 2) {
-                        sawDsearch = true;
-                        const state = parts[1].trim();
-                        if (state === "failed") {
-                            root.reportIssue("dsearch-daemon", "The dsearch user service is not running and could not be restarted", "warning");
-                        } else {
-                            root.clearIssue("dsearch-daemon");
-                        }
-                    } else if (parts[0] === "SDDM" && parts.length >= 2) {
-                        if (parts[1].trim() === "drifted") {
-                            root.reportIssue("sddm-drift", "SDDM lockscreen theme differs from repo (run: sudo make install-sddm)", "info");
-                        } else {
-                            root.clearIssue("sddm-drift");
-                        }
-                    } else if (parts[0] === "UNIT" && parts.length >= 3) {
-                        const u = parts[1].trim();
-                        const st = parts[2].trim();
-                        map[u] = st;
-                        if (st === "active") {
-                            root.clearIssue("unit:" + u);
-                        } else {
-                            const sev = (st === "failed") ? "error" : "warning";
-                            root.reportIssue("unit:" + u, u.replace(/\.service$/, "") + " service is " + st, sev);
-                        }
+                const res = HealthHelper.parseServiceWatchdog(text);
+                if (res.sawDsearch && res.dsearchFailed) {
+                    root.reportIssue("dsearch-daemon", "The dsearch user service is not running and could not be restarted", "warning");
+                } else {
+                    root.clearIssue("dsearch-daemon");
+                }
+                if (res.sddmState === "drifted") {
+                    root.reportIssue("sddm-drift", "SDDM lockscreen theme differs from repo (run: sudo make install-sddm)", "info");
+                } else if (res.sddmState.length > 0) {
+                    root.clearIssue("sddm-drift");
+                }
+                for (let i = 0; i < res.unitIssues.length; i++) {
+                    const entry = res.unitIssues[i];
+                    if (entry.state === "active") {
+                        root.clearIssue("unit:" + entry.unit);
+                    } else {
+                        const sev = (entry.state === "failed") ? "error" : "warning";
+                        root.reportIssue("unit:" + entry.unit, entry.unit.replace(/\.service$/, "") + " service is " + entry.state, sev);
                     }
                 }
-                if (!sawDsearch) root.clearIssue("dsearch-daemon");
-                root.unitStates = map;
+                root.unitStates = res.unitStates;
             }
         }
     }
 
     Process {
         id: probeProc
-        command: [
-            "sh", "-c",
-            "for bin in hyprctl python3 pactl nmcli bluetoothctl powerprofilesctl brightnessctl grim slurp wl-copy cliphist awww dsearch; do " +
-            "  command -v \"$bin\" >/dev/null 2>&1 || printf '%s\\n' \"$bin\"; " +
-            "done"
-        ]
+        command: ["sh", "-c", HealthHelper.DEPENDENCY_PROBE_SCRIPT]
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = String(text || "").split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 0);
-                root.missingTools = lines;
+                const res = HealthHelper.parseMissingTools(text);
+                root.missingTools = res.missingTools;
                 root.checked = true;
-
-                const coreTools = ["hyprctl", "python3", "pactl"];
-                const missingCore = [];
-                for (let i = 0; i < coreTools.length; i++) {
-                    if (lines.indexOf(coreTools[i]) >= 0) missingCore.push(coreTools[i]);
-                }
-                if (missingCore.length > 0) {
-                    root.reportIssue("missing-core-deps", "Missing core dependencies: " + missingCore.join(", "), "error");
+                if (res.missingCore.length > 0) {
+                    root.reportIssue("missing-core-deps", "Missing core dependencies: " + res.missingCore.join(", "), "error");
                 } else {
                     root.clearIssue("missing-core-deps");
                 }
-
-                const optionalMissing = lines.filter(t => coreTools.indexOf(t) < 0);
-                if (optionalMissing.length > 0) {
-                    root.reportIssue("missing-optional-deps", "Optional tools unavailable: " + optionalMissing.join(", "), "info");
+                if (res.optionalMissing.length > 0) {
+                    root.reportIssue("missing-optional-deps", "Optional tools unavailable: " + res.optionalMissing.join(", "), "info");
                 } else {
                     root.clearIssue("missing-optional-deps");
                 }

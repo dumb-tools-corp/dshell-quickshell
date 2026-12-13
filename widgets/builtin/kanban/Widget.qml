@@ -121,7 +121,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 24
-                radius: 3
+                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                 color: root.alpha(root.pal.surface_variant, 0.75)
                 border.width: 1
                 border.color: cardIn.activeFocus ? root.pal.primary : root.pal.outline_variant
@@ -153,7 +153,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 24
                 Layout.preferredHeight: 24
-                radius: 3
+                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                 color: addM.containsMouse ? root.pal.primary : root.pal.surface_variant
                 border.width: 1
                 border.color: root.pal.outline_variant
@@ -187,7 +187,7 @@ Item {
                     readonly property var items: root.cardsIn(colBox.index)
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: 4
+                    radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                     color: root.alpha(root.pal.surface_variant, 0.45)
                     border.width: 1
                     border.color: root.pal.outline_variant
@@ -228,7 +228,7 @@ Item {
                                 required property var modelData
                                 width: colList.width
                                 height: 26
-                                radius: 3
+                                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                                 color: cM.containsMouse ? root.alpha(root.pal.primary, 0.16) : root.pal.surface
                                 border.width: 1
                                 border.color: root.pal.outline_variant

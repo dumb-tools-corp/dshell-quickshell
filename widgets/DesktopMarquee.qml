@@ -239,7 +239,7 @@ Item {
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
                 color: alTM.containsMouse ? Theme.surface_variant : "transparent"
                 border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: "󰘡"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12) }
+                Text { anchors.centerIn: parent; text: Theme.icon("󰘡"); color: Theme.foreground; font.family: Theme.iconFontFor("󰘡"); font.pixelSize: Theme.sf(12) }
                 MouseArea { id: alTM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.alignRequested("top") }
             }
 
@@ -248,7 +248,7 @@ Item {
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
                 color: alLM.containsMouse ? Theme.surface_variant : "transparent"
                 border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: "󰘠"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12) }
+                Text { anchors.centerIn: parent; text: Theme.icon("󰘠"); color: Theme.foreground; font.family: Theme.iconFontFor("󰘠"); font.pixelSize: Theme.sf(12) }
                 MouseArea { id: alLM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.alignRequested("left") }
             }
 
@@ -257,7 +257,7 @@ Item {
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
                 color: grdM.containsMouse ? Theme.surface_variant : "transparent"
                 border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: "󰕰"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12) }
+                Text { anchors.centerIn: parent; text: Theme.icon("󰕰"); color: Theme.foreground; font.family: Theme.iconFontFor("󰕰"); font.pixelSize: Theme.sf(12) }
                 MouseArea { id: grdM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.alignRequested("grid") }
             }
 
@@ -266,7 +266,7 @@ Item {
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
                 color: delSelM.containsMouse ? Theme.error : Theme.alpha(Theme.error, 0.14)
                 border.width: 1; border.color: delSelM.containsMouse ? Theme.error : Theme.alpha(Theme.error, 0.45)
-                Text { anchors.centerIn: parent; text: "󰆴"; color: delSelM.containsMouse ? Theme.on_primary : Theme.error; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12) }
+                Text { anchors.centerIn: parent; text: Theme.icon("󰆴"); color: delSelM.containsMouse ? Theme.on_primary : Theme.error; font.family: Theme.iconFontFor("󰆴"); font.pixelSize: Theme.sf(12) }
                 MouseArea { id: delSelM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.removeSelectedRequested() }
             }
 

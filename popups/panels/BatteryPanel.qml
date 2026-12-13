@@ -19,7 +19,7 @@ ColumnLayout {
     readonly property bool limit80Active: Battery.healthModeEnabled && !Battery.topUpOnce
     readonly property bool saverPolicyOn: Battery.healthModeEnabled || Battery.topUpOnce
 
-    property int hoveredBarIdx: -1
+    property alias hoveredBarIdx: historyChart.hoveredBarIdx
 
     readonly property var profiles: [
         { id: "power-saver", label: "Power-saver", glyph: "󰌪" },
@@ -84,14 +84,7 @@ ColumnLayout {
         return "0.0W";
     }
 
-    readonly property string historyHoverText: {
-        const bars = Battery.historyBars;
-        if (hoveredBarIdx < 0 || !bars || hoveredBarIdx >= bars.length) return "";
-        const b = bars[hoveredBarIdx];
-        if (!b || !b.hasData) return b ? (b.hour + " · No data") : "";
-        const stateTag = b.charging ? " · Charging" : (!b.active ? " · Idle" : "");
-        return b.hour + " · " + b.level + "%" + stateTag;
-    }
+    readonly property string historyHoverText: historyChart.historyHoverText
 
     // 1. Header
     PanelHeader {
@@ -230,8 +223,8 @@ ColumnLayout {
             spacing: 8
 
             Text {
-                text: "󰋼"
-                font.family: Theme.fontFamily
+                text: Theme.icon("󰋼")
+                font.family: Theme.iconFontFor("󰋼")
                 font.pixelSize: Theme.fontSize
                 color: Theme.warning
                 Layout.alignment: Qt.AlignTop
@@ -254,8 +247,8 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignTop
                 Text {
                     anchors.centerIn: parent
-                    text: "󰅖"
-                    font.family: Theme.fontFamily
+                    text: Theme.icon("󰅖")
+                    font.family: Theme.iconFontFor("󰅖")
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.on_surface_variant
                 }
@@ -273,108 +266,8 @@ ColumnLayout {
     Divider { visible: Battery.hasBattery }
 
     // 4. 24-Hour Battery History Bar Chart
-    ColumnLayout {
-        visible: Battery.hasBattery
-        Layout.fillWidth: true
-        spacing: 8
-
-        SectionLabel {
-            title: "BATTERY HISTORY"
-            detail: root.historyHoverText.length > 0 ? root.historyHoverText : "24h"
-            detailColor: root.historyHoverText.length > 0 ? Theme.primary : Theme.outline
-        }
-
-        Item {
-            Layout.fillWidth: true
-            implicitHeight: 54
-
-            RowLayout {
-                anchors.fill: parent
-                spacing: 3
-
-                Repeater {
-                    model: Battery.historyBars.length === 24 ? Battery.historyBars : 24
-                    delegate: Item {
-                        id: barSlot
-                        required property int index
-                        readonly property var entry: (Battery.historyBars && Battery.historyBars.length === 24)
-                                                     ? Battery.historyBars[index]
-                                                     : ({ hour: "", level: 0, active: false, charging: false, hasData: false })
-                        readonly property bool hovered: root.hoveredBarIdx === index
-
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-
-                        Item {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.bottom: chargeStrip.top
-                            anchors.bottomMargin: 4
-
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                height: barSlot.entry.hasData
-                                        ? Math.max(3, Math.round(parent.height * (barSlot.entry.level / 100.0)))
-                                        : 3
-                                radius: Theme.isBrutalist ? 0 : Math.min(2, Theme.shapeExtraSmall)
-                                color: {
-                                    if (!barSlot.entry.hasData) return Theme.alpha(Theme.outline_variant, 0.35);
-                                    if (barSlot.hovered) return Qt.lighter(Theme.primary, 1.15);
-                                    return barSlot.entry.active
-                                           ? Theme.primary
-                                           : Theme.alpha(Theme.on_surface_variant, 0.30);
-                                }
-                                Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                                Behavior on color { ColorAnimation { duration: 120 } }
-                            }
-                        }
-
-                        Rectangle {
-                            id: chargeStrip
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: 3
-                            radius: Theme.isBrutalist ? 0 : Math.min(Math.floor(height / 2), Theme.toggleRadius)
-                            color: barSlot.entry.charging
-                                   ? Theme.primary
-                                   : Theme.alpha(Theme.outline_variant, 0.55)
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onEntered: root.hoveredBarIdx = barSlot.index
-                            onExited: {
-                                if (root.hoveredBarIdx === barSlot.index) root.hoveredBarIdx = -1;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 12
-
-            RowLayout {
-                Layout.fillWidth: true
-                Text { text: "Screen on (24h)"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
-                Item { Layout.fillWidth: true }
-                Text { text: Battery.detailsLoaded ? Battery.formatDuration(Battery.screenOnSeconds) : "—"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Text { text: "Used (24h)"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
-                Item { Layout.fillWidth: true }
-                Text { text: Battery.detailsLoaded ? (Battery.usedPercent + "%") : "—"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground }
-            }
-        }
+    BatteryHistoryChart {
+        id: historyChart
     }
 
     // 5. Battery Saver (Hardware Charge Limit + One-Shot Top-Up)
@@ -437,40 +330,59 @@ ColumnLayout {
                 readonly property int pct: Math.max(0, Math.min(100, Math.round(Number(modelData.percent !== undefined ? modelData.percent : modelData.percentage) || 0)))
                 readonly property bool isLow: pct <= 20 && !modelData.charging
                 Layout.fillWidth: true
-                implicitHeight: 34
+                implicitHeight: periphRowLayout.implicitHeight + 18
                 radius: Theme.controlRadius
                 color: Theme.alpha(Theme.surface_variant, 0.6)
                 border.width: 1
                 border.color: isLow ? Theme.alpha(Theme.error, 0.5) : Theme.outline_variant
 
                 RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    spacing: 8
+                    id: periphRowLayout
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    spacing: 10
 
                     Text {
-                        text: String(periphRow.modelData.icon || "󰂯")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
+                        Layout.alignment: Qt.AlignVCenter
+                        text: Theme.icon(String(periphRow.modelData.icon || "󰂯"))
+                        font.family: Theme.iconFontFor(String(periphRow.modelData.icon || "󰂯"))
+                        font.pixelSize: Theme.fontSizeLarge
                         color: periphRow.isLow ? Theme.error : (periphRow.modelData.charging ? Theme.primary : Theme.on_surface_variant)
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 1
-                        Text {
+                        spacing: 6
+
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: String(periphRow.modelData.name || "Device")
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: true
-                            color: Theme.foreground
+                            spacing: 8
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: String(periphRow.modelData.name || "Device")
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.bold: true
+                                color: Theme.foreground
+                            }
+
+                            Text {
+                                text: (periphRow.modelData.charging ? "󱐋 " : "") + periphRow.pct + "%"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.bold: true
+                                color: periphRow.isLow ? Theme.error : (periphRow.modelData.charging ? Theme.primary : Theme.foreground)
+                            }
                         }
+
                         Rectangle {
                             Layout.fillWidth: true
-                            height: 3
+                            height: 4
                             radius: Theme.isBrutalist ? 0 : Math.min(Math.floor(height / 2), Theme.toggleRadius)
                             color: Theme.outline_variant
                             Rectangle {
@@ -480,14 +392,6 @@ ColumnLayout {
                                 color: periphRow.isLow ? Theme.error : Theme.primary
                             }
                         }
-                    }
-
-                    Text {
-                        text: (periphRow.modelData.charging ? "󱐋 " : "") + periphRow.pct + "%"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.bold: true
-                        color: periphRow.isLow ? Theme.error : (periphRow.modelData.charging ? Theme.primary : Theme.foreground)
                     }
                 }
             }

@@ -321,7 +321,7 @@ Item {
                     required property var modelData
                     Layout.fillWidth: true
                     implicitHeight: 24
-                    radius: 3
+                    radius: (root.th.controlRadius !== undefined ? root.th.controlRadius : (root.th.cornerRadius || 0))
                     color: root.alpha(root.th.surface_variant, 0.72)
                     border.width: 1
                     border.color: root.alpha(root.th.outline_variant, 0.7)
@@ -370,7 +370,7 @@ Item {
                         required property var modelData
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        radius: 4
+                        radius: (root.th.cardRadius !== undefined ? root.th.cardRadius : (root.th.cornerRadius || 0))
                         color: root.alpha(root.th.surface_variant, 0.65)
                         border.width: 1
                         border.color: root.alpha(root.th.outline_variant, 0.75)

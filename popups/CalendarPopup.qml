@@ -128,15 +128,15 @@ PopupBase {
 
     // ---- default-calendar integration ---------------------------------------
     function scheduleEvent() {
-        const title = titleField.text.trim().length > 0 ? titleField.text.trim() : "New event";
-        const tm = timeField.text.trim();
+        const title = rightCol.titleText.trim().length > 0 ? rightCol.titleText.trim() : "New event";
+        const tm = rightCol.timeText.trim();
         if (tm.length > 0 && !/^\d{1,2}:\d{2}$/.test(tm)) {
             root.statusText = "Time looks like 14:30 (leave empty for all-day)";
             return;
         }
         Quickshell.execDetached([dsearchBin, "calendar", "add",
                                  isoDate(viewYear, viewMonth, selectedDay), tm.length > 0 ? tm : "allday", title]);
-        titleField.text = "";
+        rightCol.clearTitle();
         root.dismiss();
     }
 
@@ -207,185 +207,30 @@ PopupBase {
             spacing: 14
 
             // ---------------- LEFT: month grid ----------------
-            ColumnLayout {
+            CalendarGrid {
                 id: calLayout
                 Layout.alignment: Qt.AlignTop
                 Layout.preferredWidth: 264
-                spacing: 10
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-
-                Text {
-                    text: root.monthNames[root.viewMonth] + " " + root.viewYear
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLarge
-                    font.bold: true
-                    color: Theme.foreground
+                today: root.today
+                viewYear: root.viewYear
+                viewMonth: root.viewMonth
+                selectedDay: root.selectedDay
+                events: root.events
+                monthNames: root.monthNames
+                dayHeaders: root.dayHeaders
+                onTodayClicked: {
+                    root.today = new Date();
+                    root.viewYear = root.today.getFullYear();
+                    root.viewMonth = root.today.getMonth();
+                    root.selectedDay = -1;
+                    root.ensureRange();
                 }
-
-                Item { Layout.fillWidth: true }
-
-                Rectangle {
-                    implicitWidth: 48
-                    implicitHeight: 24
-                    radius: Config.cornerRadius
-                    color: todayMouse.containsMouse ? Theme.surface_variant : "transparent"
-                    border.color: Theme.outline_variant
-                    border.width: 1
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Today"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        font.bold: true
-                        color: Theme.primary
-                    }
-
-                    MouseArea {
-                        id: todayMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.today = new Date();
-                            root.viewYear = root.today.getFullYear();
-                            root.viewMonth = root.today.getMonth();
-                            root.selectedDay = -1;
-                            root.ensureRange();
-                        }
-                    }
+                onShiftMonthRequested: (delta) => root.shiftMonth(delta)
+                onDayToggled: (day) => {
+                    root.selectedDay = (root.selectedDay === day) ? -1 : day;
+                    root.statusText = "";
                 }
-
-                IconButton {
-                    implicitWidth: 24
-                    implicitHeight: 24
-                    glyph: "󰅁"
-                    onClicked: root.shiftMonth(-1)
-                }
-
-                IconButton {
-                    implicitWidth: 24
-                    implicitHeight: 24
-                    glyph: "󰅂"
-                    onClicked: root.shiftMonth(1)
-                }
-            }
-
-            // Weekday headers
-            Grid {
-                columns: 7
-                columnSpacing: 2
-                rowSpacing: 2
-                Layout.alignment: Qt.AlignHCenter
-
-                Repeater {
-                    model: root.dayHeaders
-
-                    delegate: Item {
-                        required property string modelData
-                        width: 36
-                        height: 18
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: parent.modelData
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
-                            color: Theme.on_surface_variant
-                        }
-                    }
-                }
-            }
-
-            // Day grid: 6 rows x 7 columns
-            Grid {
-                id: daysGrid
-                columns: 7
-                columnSpacing: 2
-                rowSpacing: 2
-                Layout.alignment: Qt.AlignHCenter
-
-                readonly property int firstDayOfWeek: {
-                    const d = new Date(root.viewYear, root.viewMonth, 1).getDay();
-                    return d === 0 ? 6 : d - 1;      // 0 = Monday
-                }
-                readonly property int daysInMonth: new Date(root.viewYear, root.viewMonth + 1, 0).getDate()
-                readonly property int daysInPrevMonth: new Date(root.viewYear, root.viewMonth, 0).getDate()
-
-                Repeater {
-                    model: 42
-
-                    delegate: Rectangle {
-                        id: cell
-                        required property int index
-
-                        readonly property int dayOffset: index - daysGrid.firstDayOfWeek + 1
-                        readonly property bool isCurrentMonth: dayOffset >= 1 && dayOffset <= daysGrid.daysInMonth
-                        readonly property int displayDay: {
-                            if (isCurrentMonth) return dayOffset;
-                            if (dayOffset < 1) return daysGrid.daysInPrevMonth + dayOffset;
-                            return dayOffset - daysGrid.daysInMonth;
-                        }
-                        readonly property bool isToday: isCurrentMonth
-                            && displayDay === root.today.getDate()
-                            && root.viewMonth === root.today.getMonth()
-                            && root.viewYear === root.today.getFullYear()
-                        readonly property bool isSelected: isCurrentMonth && displayDay === root.selectedDay
-                        readonly property bool hasEvents: isCurrentMonth && root.eventsOn(root.viewYear, root.viewMonth, displayDay).length > 0
-
-                        width: 36
-                        height: 32
-                        radius: Config.cornerRadius
-                        color: isToday ? Theme.primary
-                             : (isSelected ? Theme.alpha(Theme.primary, 0.3)
-                             : (dayMouse.containsMouse && isCurrentMonth ? Theme.surface_variant : "transparent"))
-                        border.color: (isSelected && isToday) ? Theme.on_primary : "transparent"
-                        border.width: 1
-
-                        Text {
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: cell.hasEvents ? -2 : 0
-                            text: cell.displayDay
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: cell.isToday || cell.isSelected
-                            color: cell.isToday ? Theme.on_primary
-                                 : (cell.isCurrentMonth ? Theme.foreground : Theme.alpha(Theme.foreground, 0.3))
-                        }
-
-                        // Event dot
-                        Rectangle {
-                            visible: cell.hasEvents
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 4
-                            width: 4
-                            height: 4
-                            radius: Config.cornerRadius
-                            color: cell.isToday ? Theme.on_primary : Theme.secondary
-                        }
-
-                        MouseArea {
-                            id: dayMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: cell.isCurrentMonth ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: {
-                                if (!cell.isCurrentMonth) return;
-                                root.selectedDay = (root.selectedDay === cell.displayDay) ? -1 : cell.displayDay;
-                                root.statusText = "";
-                            }
-                            onDoubleClicked: {
-                                if (cell.isCurrentMonth) root.openCalendar(cell.displayDay);
-                            }
-                        }
-                    }
-                }
-            }
+                onOpenCalendarRequested: (day) => root.openCalendar(day)
             }
 
             // vertical divider
@@ -396,213 +241,20 @@ PopupBase {
             }
 
             // ---------------- RIGHT: agenda ----------------
-            ColumnLayout {
+            CalendarEventsSection {
                 id: rightCol
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: 270
-                spacing: 8
-
-            RowLayout {
-                Layout.fillWidth: true
-
-                Text {
-                    text: root.selectedDay > 0
-                          ? root.fmtDay(new Date(root.viewYear, root.viewMonth, root.selectedDay)).toUpperCase()
-                          : "UPCOMING"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    font.bold: true
-                    color: Theme.on_surface_variant
-                }
-                Item { Layout.fillWidth: true }
-                Text {
-                    visible: root.selectedDay < 0
-                    text: "next 14 days"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    color: Theme.outline
-                }
-            }
-
-                // Scrollable event list; the popup keeps the calendar's height
-                Flickable {
-                    id: evFlick
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 110
-                    clip: true
-                    contentWidth: width
-                    contentHeight: evCol.implicitHeight
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    ColumnLayout {
-                        id: evCol
-                        width: evFlick.width
-                        spacing: 4
-
-                Repeater {
-                    model: root.listEvents
-
-                    delegate: Rectangle {
-                        id: evRow
-                        required property var modelData
-                        Layout.fillWidth: true
-                        implicitHeight: 36
-                        radius: Config.cornerRadius
-                        color: Theme.surface_variant
-
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            anchors.margins: 6
-                            width: 3
-                            radius: Config.cornerRadius
-                            color: Theme.secondary
-                        }
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 18
-                            anchors.rightMargin: 10
-                            spacing: 1
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: evRow.modelData.title
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.bold: true
-                                color: Theme.foreground
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: {
-                                    const e = evRow.modelData;
-                                    const when = e.allDay ? "All day" : root.fmtTime(e.start) + " - " + root.fmtTime(e.end);
-                                    return root.selectedDay > 0 ? when : root.fmtDay(e.start) + "  ·  " + when;
-                                }
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(10)
-                                color: Theme.on_surface_variant
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    visible: root.listEvents.length === 0
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.selectedDay > 0 ? "Nothing scheduled on this day" : "No upcoming events"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.on_surface_variant
-                }
-                    }
-                }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: root.selectedDay > 0
-                spacing: 6
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 30
-                        radius: Config.cornerRadius
-                        color: Theme.surface
-                        border.color: titleField.activeFocus ? Theme.primary : Theme.outline_variant
-                        border.width: 1
-
-                        TextInput {
-                            id: titleField
-                            anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
-                            verticalAlignment: TextInput.AlignVCenter
-                            clip: true
-                            selectByMouse: true
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(12)
-                            color: Theme.foreground
-                            selectionColor: Theme.primary
-                            selectedTextColor: Theme.on_primary
-                            onAccepted: root.scheduleEvent()
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: parent.left
-                            anchors.leftMargin: 8
-                            visible: titleField.text.length === 0
-                            text: "New event title"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(12)
-                            color: Theme.outline
-                        }
-                    }
-
-                    Rectangle {
-                        implicitWidth: 60
-                        implicitHeight: 30
-                        radius: Config.cornerRadius
-                        color: Theme.surface
-                        border.color: timeField.activeFocus ? Theme.primary : Theme.outline_variant
-                        border.width: 1
-
-                        TextInput {
-                            id: timeField
-                            anchors.fill: parent
-                            anchors.leftMargin: 6
-                            anchors.rightMargin: 6
-                            verticalAlignment: TextInput.AlignVCenter
-                            horizontalAlignment: TextInput.AlignHCenter
-                            text: "09:00"
-                            maximumLength: 5
-                            selectByMouse: true
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(12)
-                            color: Theme.foreground
-                            selectionColor: Theme.primary
-                            selectedTextColor: Theme.on_primary
-                            onAccepted: root.scheduleEvent()
-                        }
-                    }
-
-                    IconButton {
-                        implicitWidth: 30
-                        implicitHeight: 30
-                        glyph: "󰐕"
-                        active: true
-                        onClicked: root.scheduleEvent()
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: root.statusText.length > 0 ? root.statusText
-                          : "Opens your default calendar with the event filled in. Double-click a date to open it there."
-                    wrapMode: Text.WordWrap
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(9)
-                    color: root.statusText.length > 0 ? Theme.error : Theme.outline
-                }
-            }
-
-                FooterButton {
-                    Layout.fillWidth: true
-                    glyph: "󰃭"
-                    label: "Open Calendar"
-                    onClicked: root.openCalendar(root.selectedDay)
-                }
+                viewYear: root.viewYear
+                viewMonth: root.viewMonth
+                selectedDay: root.selectedDay
+                listEvents: root.listEvents
+                statusText: root.statusText
+                monthNames: root.monthNames
+                dayNames: root.dayNames
+                onScheduleRequested: root.scheduleEvent()
+                onOpenCalendarRequested: (day) => root.openCalendar(day)
             }
         }
     }

@@ -28,7 +28,9 @@ install-helper: build/dshell-ctl
 	install -Dm755 build/dshell-ctl "$(PREFIX)/bin/dshell-ctl"
 
 install-sddm:
-	install -Dm644 sddm/quickshell-lock/Main.qml /usr/share/sddm/themes/quickshell-lock/Main.qml
+	install -d /usr/share/sddm/themes/quickshell-lock
+	install -m644 sddm/quickshell-lock/*.qml /usr/share/sddm/themes/quickshell-lock/
+	install -m644 sddm/quickshell-lock/*.js /usr/share/sddm/themes/quickshell-lock/
 
 all: build/dshell-ctl
 	@if [ -d "$(DTHEME_DIR)" ] && [ -f "$(DTHEME_DIR)/Makefile" ]; then $(MAKE) -C "$(DTHEME_DIR)" all; else echo "Note: dtheme not found at '$(DTHEME_DIR)'; built dshell-ctl only." >&2; fi
@@ -82,6 +84,12 @@ test-ctl: build/dshell-ctl
 		assert r.returncode == 0 and isinstance(json.loads(r.stdout), dict), r.stdout + r.stderr; \
 		r = subprocess.run([binp, "dsearch-settings", "get"], text=True, capture_output=True, env=env); \
 		assert r.returncode == 0 and isinstance(json.loads(r.stdout), dict), r.stdout + r.stderr; \
+		r = subprocess.run([binp, "dsearch-settings", "toml-set", "paths.roots", json.dumps(["/tmp/a", "/tmp/b"])], text=True, capture_output=True, env=env); \
+		assert r.returncode == 0 and json.loads(r.stdout).get("ok"), r.stdout + r.stderr; \
+		r = subprocess.run([binp, "dsearch-settings", "toml-set", "resources.max_cpu_load_per_core", "0.75"], text=True, capture_output=True, env=env); \
+		assert r.returncode == 0 and json.loads(r.stdout).get("ok"), r.stdout + r.stderr; \
+		toml_txt = open(os.path.join(env["XDG_CONFIG_HOME"], "dsearch", "config.toml")).read(); \
+		assert "\"/tmp/a\"" in toml_txt and "max_cpu_load_per_core = 0.75" in toml_txt, toml_txt; \
 		fp = os.path.join(td, "peekdir"); os.makedirs(os.path.join(fp, "sub")); open(os.path.join(fp, "a.txt"), "w").write("hi"); open(os.path.join(fp, ".hidden"), "w").write("x"); \
 		r = subprocess.run([binp, "folder-peek", fp, "10"], text=True, capture_output=True, env=env); \
 		pd = json.loads(r.stdout); assert r.returncode == 0 and pd.get("ok") and pd.get("total") == 2 and any(it["name"] == "sub" and it["isDir"] is True for it in pd["items"]) and all(not it["name"].startswith(".") for it in pd["items"]), r.stdout + r.stderr; \
@@ -121,9 +129,14 @@ check: build/dshell-ctl test-ctl
 	@set -e; for p in scripts/*.py; do if [ -f "$$p" ]; then python3 -B -m py_compile "$$p"; fi; done
 	@echo "==> Verifying SQLite widget registry..."
 	@./build/dshell-ctl widget list | python3 -c 'import sys, json; d = json.load(sys.stdin); ws = d.get("widgets", []); bad = [w["id"] for w in ws if w.get("auditFlags")]; assert d.get("ok") and not bad, f"Audit flags: {bad}"; print(f"Registry OK: {len(ws)} widgets, 0 audit flags.")'
-	@if [ -f sddm/quickshell-lock/Main.qml ] && [ -f /usr/share/sddm/themes/quickshell-lock/Main.qml ]; then \
-		cmp -s sddm/quickshell-lock/Main.qml /usr/share/sddm/themes/quickshell-lock/Main.qml \
-			&& echo "SDDM theme OK (in sync)." \
+	@if [ -d sddm/quickshell-lock ] && [ -d /usr/share/sddm/themes/quickshell-lock ]; then \
+		ok=1; \
+		for f in sddm/quickshell-lock/*.qml sddm/quickshell-lock/*.js; do \
+			[ -f "$$f" ] || continue; \
+			t="/usr/share/sddm/themes/quickshell-lock/$$(basename "$$f")"; \
+			cmp -s "$$f" "$$t" || ok=0; \
+		done; \
+		[ "$$ok" = 1 ] && echo "SDDM theme OK (in sync)." \
 			|| echo "NOTE: SDDM theme differs from repo; run '\''sudo make install-sddm'\'' to sync."; \
 	fi
 	@echo "==> All checks passed!"

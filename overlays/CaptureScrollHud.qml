@@ -137,7 +137,7 @@ PanelWindow {
                     border.width: 1; border.color: Theme.outline_variant
                     Accessible.role: Accessible.Button
                     Accessible.name: "Cancel scrolling capture"
-                    Text { anchors.centerIn: parent; text: "󰅖"; color: Theme.error; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
+                    Text { anchors.centerIn: parent; text: Theme.icon("󰅖"); color: Theme.error; font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall }
                     MouseArea { id: cnlM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: scrollHud.cancelRequested() }
                 }
             }

@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "ShellStateHelper.js" as StateHelper
 
 // Lightweight shared reactive bus for live desktop activities
 // (screen recording, scrolling capture, focus/pomodoro timers, context modes,
@@ -99,43 +100,7 @@ Singleton {
     // ---- XKB Keyboard Layout & LED Sync ----
 
     function abbreviateKeymap(fullName) {
-        const s = String(fullName || "").trim();
-        if (!s) return "";
-        const paren = s.match(/\(([^)]+)\)/);
-        if (paren && paren[1]) {
-            const inner = paren[1].trim();
-            if (/^[A-Za-z]{2,3}$/.test(inner)) return inner.toUpperCase();
-        }
-        const low = s.toLowerCase();
-        if (low.indexOf("english") === 0) {
-            if (low.indexOf("uk") >= 0 || low.indexOf("british") >= 0) return "GB";
-            if (low.indexOf("dvorak") >= 0) return "DV";
-            if (low.indexOf("colemak") >= 0) return "CM";
-            return "US";
-        }
-        if (low.indexOf("german") === 0) return "DE";
-        if (low.indexOf("french") === 0) return "FR";
-        if (low.indexOf("spanish") === 0) return "ES";
-        if (low.indexOf("italian") === 0) return "IT";
-        if (low.indexOf("portuguese") === 0) return "PT";
-        if (low.indexOf("russian") === 0) return "RU";
-        if (low.indexOf("ukrainian") === 0) return "UA";
-        if (low.indexOf("polish") === 0) return "PL";
-        if (low.indexOf("swedish") === 0) return "SE";
-        if (low.indexOf("norwegian") === 0) return "NO";
-        if (low.indexOf("danish") === 0) return "DK";
-        if (low.indexOf("finnish") === 0) return "FI";
-        if (low.indexOf("dutch") === 0) return "NL";
-        if (low.indexOf("japanese") === 0) return "JP";
-        if (low.indexOf("korean") === 0) return "KR";
-        if (low.indexOf("chinese") === 0) return "ZH";
-        if (low.indexOf("arabic") === 0) return "AR";
-        if (low.indexOf("hebrew") === 0) return "HE";
-        if (low.indexOf("greek") === 0) return "GR";
-        if (low.indexOf("turkish") === 0) return "TR";
-        if (low.indexOf("czech") === 0) return "CZ";
-        const letters = s.replace(/[^A-Za-z]/g, "");
-        return letters.slice(0, 2).toUpperCase() || s.slice(0, 2).toUpperCase();
+        return StateHelper.abbreviateKeymap(fullName);
     }
 
     function _applyKeymap(fullName) {
@@ -172,25 +137,14 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    const parsed = JSON.parse(String(text || "{}"));
-                    const kbs = Array.isArray(parsed.keyboards) ? parsed.keyboards : [];
-                    let chosen = null;
-                    let anyCaps = false;
-                    let anyNum = false;
-                    for (let i = 0; i < kbs.length; i++) {
-                        if (!kbs[i]) continue;
-                        if (kbs[i].capsLock) anyCaps = true;
-                        if (kbs[i].numLock) anyNum = true;
-                        if (!chosen && kbs[i].main) chosen = kbs[i];
+                    const info = StateHelper.parseKeyboardsJson(text);
+                    if (info.hasChosen) {
+                        root._mainKeyboardName = info.mainName;
+                        if (info.activeKeymap) root._applyKeymap(info.activeKeymap);
                     }
-                    if (!chosen && kbs.length > 0) chosen = kbs[0];
-                    if (chosen) {
-                        root._mainKeyboardName = String(chosen.name || "");
-                        if (chosen.active_keymap) root._applyKeymap(chosen.active_keymap);
-                    }
-                    if (kbs.length > 0) {
-                        root.capsLockOn = anyCaps;
-                        root.numLockOn = anyNum;
+                    if (info.hasKeyboards) {
+                        root.capsLockOn = info.anyCaps;
+                        root.numLockOn = info.anyNum;
                     }
                 } catch (e) {}
                 if (root._ledsFallbackPending) {
@@ -239,134 +193,18 @@ Singleton {
     }
 
     function _splitJsonSequence(raw) {
-        const s = String(raw || "");
-        const items = [];
-        let depth = 0;
-        let inStr = false;
-        let esc = false;
-        let start = -1;
-        for (let i = 0; i < s.length; i++) {
-            const ch = s[i];
-            if (inStr) {
-                if (esc) { esc = false; continue; }
-                if (ch === "\\") { esc = true; continue; }
-                if (ch === "\"") inStr = false;
-                continue;
-            }
-            if (ch === "\"") { inStr = true; continue; }
-            if (ch === "{" || ch === "[") {
-                if (depth === 0) start = i;
-                depth++;
-            } else if (ch === "}" || ch === "]") {
-                depth--;
-                if (depth === 0 && start >= 0) {
-                    items.push(s.slice(start, i + 1));
-                    start = -1;
-                }
-            }
-        }
-        return items;
+        return StateHelper.splitJsonSequence(raw);
     }
 
     function _parseOcclusionBatch(raw) {
-        const chunks = _splitJsonSequence(raw);
-        if (chunks.length < 2) return;
         try {
-            const monitors = JSON.parse(chunks[0]);
-            const clients = JSON.parse(chunks[1]);
-            const activeWin = chunks.length >= 3 ? JSON.parse(chunks[2]) : ({});
-
-            let actFs = false;
-            if (activeWin && typeof activeWin === "object") {
-                const fsVal = Number(activeWin.fullscreen);
-                const fsClient = Number(activeWin.fullscreenClient);
-                actFs = (fsVal > 0) || (fsClient > 0);
-            }
-
-            const monByWs = {};
-            const nextOccluded = {};
-            const tiledAreaByMon = {};
-            if (Array.isArray(monitors)) {
-                for (let i = 0; i < monitors.length; i++) {
-                    const m = monitors[i];
-                    if (!m || !m.name) continue;
-                    const name = String(m.name);
-                    nextOccluded[name] = false;
-                    tiledAreaByMon[name] = 0;
-                    const scale = Math.max(0.25, Number(m.scale) || 1.0);
-                    const tr = Number(m.transform) || 0;
-                    const rot = (tr % 2 === 1);
-                    const rawW = Number(m.width) || 1920;
-                    const rawH = Number(m.height) || 1080;
-                    const logW = (rot ? rawH : rawW) / scale;
-                    const logH = (rot ? rawW : rawH) / scale;
-                    const res = Array.isArray(m.reserved) ? m.reserved : [0, 0, 0, 0];
-                    const workW = Math.max(1, logW - (Number(res[0]) || 0) - (Number(res[2]) || 0));
-                    const workH = Math.max(1, logH - (Number(res[1]) || 0) - (Number(res[3]) || 0));
-                    const wsId = (m.activeWorkspace && m.activeWorkspace.id !== undefined)
-                        ? Number(m.activeWorkspace.id)
-                        : -999999;
-                    monByWs[wsId] = {
-                        name: name,
-                        workArea: workW * workH,
-                        focused: !!m.focused
-                    };
-                }
-            }
-
-            const mappedClients = [];
-            let spCount = 0;
-            let spName = "";
-            if (Array.isArray(clients)) {
-                for (let j = 0; j < clients.length; j++) {
-                    const c = clients[j];
-                    if (!c || c.mapped === false || c.hidden === true) continue;
-                    const wsId = (c.workspace && c.workspace.id !== undefined) ? Number(c.workspace.id) : -999998;
-                    const wname = c.workspace ? String(c.workspace.name || "") : "";
-                    if (c.address && c.address !== "0x0") {
-                        if (wsId < 0 || wname.indexOf("special:") === 0) {
-                            spCount++;
-                            if (!spName && wname.indexOf("special:") === 0) {
-                                spName = wname.slice("special:".length);
-                            }
-                        } else if (wsId > 0) {
-                            mappedClients.push({
-                                address: String(c.address),
-                                title: String(c.title || c.initialTitle || c.class || "Window"),
-                                className: String(c.class || ""),
-                                wsId: wsId,
-                                focusHistoryID: (c.focusHistoryID !== undefined) ? Number(c.focusHistoryID) : 999
-                            });
-                        }
-                    }
-
-                    const mon = monByWs[wsId];
-                    if (!mon) continue;
-
-                    const fsVal = Number(c.fullscreen) || 0;
-                    const fsClient = Number(c.fullscreenClient) || 0;
-                    if (fsVal > 0 || fsClient > 0) {
-                        nextOccluded[mon.name] = true;
-                        if (mon.focused) actFs = true;
-                        continue;
-                    }
-                    if (!c.floating && Array.isArray(c.size) && c.size.length >= 2) {
-                        const cw = Math.max(0, Number(c.size[0]) || 0);
-                        const ch = Math.max(0, Number(c.size[1]) || 0);
-                        tiledAreaByMon[mon.name] = (tiledAreaByMon[mon.name] || 0) + (cw * ch);
-                        if (tiledAreaByMon[mon.name] >= (mon.workArea * 0.85)) {
-                            nextOccluded[mon.name] = true;
-                        }
-                    }
-                }
-            }
-            mappedClients.sort((a, b) => a.focusHistoryID - b.focusHistoryID);
-
-            root.hyprClients = mappedClients;
-            root.specialWindowCount = spCount;
-            root.specialWorkspaceName = spName;
-            root.activeWindowFullscreen = actFs;
-            root.occludedMonitors = nextOccluded;
+            const parsed = StateHelper.parseOcclusionBatch(raw);
+            if (!parsed) return;
+            root.hyprClients = parsed.hyprClients;
+            root.specialWindowCount = parsed.specialWindowCount;
+            root.specialWorkspaceName = parsed.specialWorkspaceName;
+            root.activeWindowFullscreen = parsed.activeWindowFullscreen;
+            root.occludedMonitors = parsed.occludedMonitors;
         } catch (e) {
             console.warn("ShellState: failed to parse occlusion batch:", e);
         }
@@ -415,12 +253,7 @@ Singleton {
                 }
                 return;
             }
-            if (name === "activewindowv2" || name === "workspace" || name === "workspacev2"
-                    || name === "activespecial"
-                    || name === "focusedmon" || name === "focusedmonv2" || name === "fullscreen"
-                    || name === "closewindow" || name === "openwindow" || name === "movewindow"
-                    || name === "movewindowv2" || name === "changefloatingmode"
-                    || name === "monitoradded" || name === "monitorremoved") {
+            if (StateHelper.isOcclusionEvent(name)) {
                 root.scheduleOcclusionRefresh();
             }
         }
@@ -523,10 +356,7 @@ Singleton {
     }
 
     function formatMMSS(secs) {
-        const s = Math.max(0, Math.floor(Number(secs) || 0));
-        const m = Math.floor(s / 60);
-        const r = s % 60;
-        return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+        return StateHelper.formatMMSS(secs);
     }
 
     readonly property bool hasActivity: recording || recordCountdownActive || scrollCapturing || timerRunning || activeMode.length > 0 || micInUse || cameraInUse || screenShareActive

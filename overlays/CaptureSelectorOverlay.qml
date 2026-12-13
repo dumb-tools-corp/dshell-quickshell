@@ -298,7 +298,7 @@ Variants {
                             id: snapRow
                             anchors.centerIn: parent
                             spacing: 5
-                            Text { text: "󰄀"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12); color: parent.parent.sel ? Theme.on_primary : Theme.foreground }
+                            Text { text: Theme.icon("󰄀"); font.family: Theme.iconFontFor("󰄀"); font.pixelSize: Theme.sf(12); color: parent.parent.sel ? Theme.on_primary : Theme.foreground }
                             Text { text: "Snap"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: parent.parent.sel; color: parent.parent.sel ? Theme.on_primary : Theme.foreground }
                         }
                         MouseArea {
@@ -319,7 +319,7 @@ Variants {
                             id: fullRow
                             anchors.centerIn: parent
                             spacing: 5
-                            Text { text: "󰍹"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12); color: Theme.foreground }
+                            Text { text: Theme.icon("󰍹"); font.family: Theme.iconFontFor("󰍹"); font.pixelSize: Theme.sf(12); color: Theme.foreground }
                             Text { text: "Fullscreen"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
                         }
                         MouseArea {
@@ -341,7 +341,7 @@ Variants {
                             id: scrollRow
                             anchors.centerIn: parent
                             spacing: 5
-                            Text { text: "󰹑"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12); color: parent.parent.sel ? Theme.on_primary : Theme.foreground }
+                            Text { text: Theme.icon("󰹑"); font.family: Theme.iconFontFor("󰹑"); font.pixelSize: Theme.sf(12); color: parent.parent.sel ? Theme.on_primary : Theme.foreground }
                             Text { text: "Scroll"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: parent.parent.sel; color: parent.parent.sel ? Theme.on_primary : Theme.foreground }
                         }
                         MouseArea {
@@ -364,7 +364,7 @@ Variants {
                             id: recRow
                             anchors.centerIn: parent
                             spacing: 5
-                            Text { text: "󰑋"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12); color: Theme.error }
+                            Text { text: Theme.icon("󰑋"); font.family: Theme.iconFontFor("󰑋"); font.pixelSize: Theme.sf(12); color: Theme.error }
                             Text { text: "Record"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: recM.containsMouse; color: Theme.foreground }
                         }
                         MouseArea {
@@ -388,7 +388,7 @@ Variants {
                             id: clrRow
                             anchors.centerIn: parent
                             spacing: 5
-                            Text { text: "󰈊"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1; color: colorModeBtn.sel ? colorModeBtn.onSecColor : Theme.foreground }
+                            Text { text: Theme.icon("󰈊"); font.family: Theme.iconFontFor("󰈊"); font.pixelSize: Theme.fontSizeSmall + 1; color: colorModeBtn.sel ? colorModeBtn.onSecColor : Theme.foreground }
                             Text { text: "Color"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: colorModeBtn.sel; color: colorModeBtn.sel ? colorModeBtn.onSecColor : Theme.foreground }
                         }
                         MouseArea {
@@ -405,7 +405,7 @@ Variants {
                         color: escM.containsMouse ? Theme.alpha(Theme.error, 0.22) : "transparent"
                         Accessible.role: Accessible.Button
                         Accessible.name: "Cancel capture"
-                        Text { anchors.centerIn: parent; text: "󰅖"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(12); color: Theme.on_surface_variant }
+                        Text { anchors.centerIn: parent; text: Theme.icon("󰅖"); font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.sf(12); color: Theme.on_surface_variant }
                         MouseArea {
                             id: escM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: if (selectorRoot.studio) selectorRoot.studio.overlayOpen = false

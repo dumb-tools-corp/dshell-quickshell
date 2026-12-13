@@ -80,7 +80,7 @@ PanelWindow {
                     Accessible.name: "Pick another color"
                     Row {
                         id: paRow; anchors.centerIn: parent; spacing: 4
-                        Text { text: "󰈊"; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); color: paM.containsMouse ? Theme.on_primary : Theme.foreground }
+                        Text { text: Theme.icon("󰈊"); font.family: Theme.iconFontFor("󰈊"); font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); color: paM.containsMouse ? Theme.on_primary : Theme.foreground }
                         Text { text: "Pick"; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true; color: paM.containsMouse ? Theme.on_primary : Theme.foreground }
                     }
                     MouseArea {
@@ -93,7 +93,7 @@ PanelWindow {
                     color: clM.containsMouse ? Theme.surface_variant : "transparent"
                     Accessible.role: Accessible.Button
                     Accessible.name: "Dismiss color picker toast"
-                    Text { anchors.centerIn: parent; text: "󰅖"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
+                    Text { anchors.centerIn: parent; text: Theme.icon("󰅖"); font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
                     MouseArea { id: clM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: colorWin.dismissed() }
                 }
             }
@@ -151,9 +151,9 @@ PanelWindow {
                                     font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true
                                 }
                                 Text {
-                                    text: "󰆏"
+                                    text: Theme.icon("󰆏")
                                     color: fM.containsMouse ? Theme.primary : Theme.outline
-                                    font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                                    font.family: Theme.iconFontFor("󰆏"); font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
                                 }
                             }
 

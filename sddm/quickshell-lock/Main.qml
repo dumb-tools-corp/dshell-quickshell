@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
+import "SddmThemeLogic.js" as SddmThemeLogic
 
 // SDDM Qt6 Theme matching ~/.config/quickshell/overlays/LockScreen.qml:
 //   Stage 1 (Curtain): Full crisp wallpaper, upper-center bold clock & date,
@@ -139,85 +140,27 @@ FocusScope {
     property date now: new Date()
 
     function refreshKeyboardLeds() {
-        if (typeof keyboard !== "undefined" && keyboard) {
-            root.capsLockOn = !!keyboard.capsLock;
-            root.numLockOn = !!keyboard.numLock;
-        }
+        SddmThemeLogic.refreshKeyboardLeds(root, (typeof keyboard !== "undefined") ? keyboard : null);
     }
 
     function syncFocus() {
-        if (root.signInOpen) {
-            if (root.powerMenuOpen) powerMenuBox.forceActiveFocus();
-            else passInput.forceActiveFocus();
-        } else {
-            curtainKeys.forceActiveFocus();
-        }
+        SddmThemeLogic.syncFocus(root, bottomBar, authPanel, headerBar);
     }
 
     function openSignIn(initialChar) {
-        if (!root.signInOpen) {
-            root.signInOpen = true;
-            root.powerMenuOpen = false;
-            root.sessionMenuOpen = false;
-            root.userMenuOpen = false;
-            root.confirmPowerAction = "";
-        }
-        if (initialChar && initialChar.length > 0) {
-            root.passwordText = root.passwordText + initialChar;
-            root.statusIsError = false;
-            root.statusMessage = "";
-        }
-        Qt.callLater(root.syncFocus);
-        curtainIdleTimer.restart();
+        SddmThemeLogic.openSignIn(root, initialChar, curtainIdleTimer);
     }
 
     function returnToCurtain() {
-        if (root.authenticating) return;
-        root.signInOpen = false;
-        root.showPassword = false;
-        root.powerMenuOpen = false;
-        root.sessionMenuOpen = false;
-        root.userMenuOpen = false;
-        root.confirmPowerAction = "";
-        root.passwordText = "";
-        root.statusMessage = "";
-        root.statusIsError = false;
-        curtainIdleTimer.stop();
-        Qt.callLater(root.syncFocus);
+        SddmThemeLogic.returnToCurtain(root, curtainIdleTimer);
     }
 
     function submitPassword() {
-        if (root.authenticating) return;
-        if (root.passwordText.length === 0) return;
-
-        curtainIdleTimer.stop();
-        root.powerMenuOpen = false;
-        root.sessionMenuOpen = false;
-        root.userMenuOpen = false;
-        root.authenticating = true;
-        root.statusMessage = "Authenticating…";
-        root.statusIsError = false;
-
-        if (typeof sddm !== "undefined" && sddm) {
-            sddm.login(root.userName, root.passwordText, root.currentSessionIdx);
-        }
+        SddmThemeLogic.submitPassword(root, curtainIdleTimer, (typeof sddm !== "undefined") ? sddm : null);
     }
 
     function triggerPowerAction(action) {
-        if (!root.allowPowerActions) return;
-        if (root.confirmPowerAction !== action) {
-            root.confirmPowerAction = action;
-            powerConfirmReset.restart();
-            return;
-        }
-        root.powerMenuOpen = false;
-        root.confirmPowerAction = "";
-        powerConfirmReset.stop();
-        if (typeof sddm !== "undefined" && sddm) {
-            if (action === "sleep") sddm.suspend();
-            else if (action === "reboot") sddm.reboot();
-            else if (action === "poweroff") sddm.powerOff();
-        }
+        SddmThemeLogic.triggerPowerAction(root, action, powerConfirmReset, (typeof sddm !== "undefined") ? sddm : null);
     }
 
     // Hidden collectors to safely read SDDM's C++ QAbstractListModels into JS arrays
@@ -382,788 +325,167 @@ FocusScope {
             }
         }
 
-        // =============================================================
-        // STAGE 1: WINDOWS 11 CURTAIN (Crisp wallpaper + Upper Clock)
-        // =============================================================
-        Item {
-            id: curtainLayer
+        // Stage 1: Windows 11 Curtain (Crisp wallpaper + Upper Clock)
+        SddmHeaderBar {
+            id: headerBar
             anchors.fill: parent
-            y: root.signInOpen ? -height * 0.22 : 0
-            opacity: root.signInOpen ? 0.0 : 1.0
-            visible: opacity > 0.01
-
-            Behavior on y { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-
-            Item {
-                id: curtainKeys
-                focus: !root.signInOpen
-                Keys.onPressed: (ev) => {
-                    if (ev.key === Qt.Key_CapsLock || ev.key === Qt.Key_NumLock || ev.key === Qt.Key_Shift
-                        || ev.key === Qt.Key_Control || ev.key === Qt.Key_Alt || ev.key === Qt.Key_Meta) {
-                        Qt.callLater(root.refreshKeyboardLeds);
-                        return;
-                    }
-                    const ch = ev.text || "";
-                    const isPrintable = ch.length === 1 && ch.charCodeAt(0) >= 0x20
-                                        && ev.key !== Qt.Key_Return && ev.key !== Qt.Key_Enter
-                                        && ev.key !== Qt.Key_Escape && ev.key !== Qt.Key_Tab
-                                        && ev.key !== Qt.Key_Backspace;
-                    root.openSignIn(isPrintable ? ch : "");
-                    ev.accepted = true;
-                }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                property real pressY: 0
-                onPressed: (m) => { pressY = m.y; }
-                onReleased: (m) => {
-                    if ((pressY - m.y) > 24 || Math.abs(pressY - m.y) < 12) {
-                        root.openSignIn("");
-                    }
-                }
-            }
-
-            // Iconic Upper-Center Clock & Date (exact match to LockScreen.qml)
-            Column {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.round(parent.height * 0.14)
-                spacing: 6
-
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatTime(root.now, "HH:mm")
-                    font.family: root.fontFamily
-                    font.pixelSize: Math.round(108 * root.fontScale)
-                    font.bold: true
-                    font.letterSpacing: -3
-                    color: "#ffffff"
-                    style: Text.Raised
-                    styleColor: Qt.rgba(0, 0, 0, 0.45)
-                }
-
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatDate(root.now, "dddd, d MMMM")
-                    font.family: root.fontFamily
-                    font.pixelSize: Math.round(21 * root.fontScale)
-                    font.weight: Font.Medium
-                    color: Qt.rgba(1, 1, 1, 0.92)
-                    style: Text.Raised
-                    styleColor: Qt.rgba(0, 0, 0, 0.45)
-                }
-            }
-
-            // Bottom-center subtle cue
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 32
-                text: "Click or press any key to unlock"
-                font.family: root.fontFamily
-                font.pixelSize: Math.max(10, Math.round(12 * root.fontScale))
-                color: Qt.rgba(1, 1, 1, 0.72)
-                style: Text.Raised
-                styleColor: Qt.rgba(0, 0, 0, 0.45)
-            }
+            signInOpen: root.signInOpen
+            fontFamily: root.fontFamily
+            fontScale: root.fontScale
+            now: root.now
+            onOpenSignInRequested: (ch) => root.openSignIn(ch)
+            onRefreshLedsRequested: Qt.callLater(root.refreshKeyboardLeds)
         }
 
-        // =============================================================
-        // STAGE 2: SIGN-IN SCREEN (Circular Avatar + Fluent Input Box)
-        // =============================================================
-        Item {
-            id: signInLayer
+        // Stage 2: Sign-In Screen (Circular Avatar + Fluent Input Box)
+        SddmAuthPanel {
+            id: authPanel
             anchors.fill: parent
-            opacity: root.signInOpen ? 1.0 : 0.0
-            scale: root.signInOpen ? 1.0 : 0.96
-            visible: opacity > 0.01
+            signInOpen: root.signInOpen
+            powerMenuOpen: root.powerMenuOpen
+            allowPowerActions: root.allowPowerActions
+            avatarUrl: root.avatarUrl
+            syncedAvatarUrl: root.syncedAvatarUrl
+            displayName: root.displayName
+            usersCount: root.usersList.length
+            passwordText: root.passwordText
+            showPassword: root.showPassword
+            authenticating: root.authenticating
+            statusMessage: root.statusMessage
+            statusIsError: root.statusIsError
+            capsLockOn: root.capsLockOn
+            numLockOn: root.numLockOn
+            shakeNonce: root.shakeNonce
+            fontFamily: root.fontFamily
+            fontScale: root.fontScale
+            fontSize: root.fontSize
+            fontSizeSmall: root.fontSizeSmall
+            cornerRadius: root.cornerRadius
+            cSurface: root.cSurface
+            cForeground: root.cForeground
+            cOnSurfaceVariant: root.cOnSurfaceVariant
+            cPrimary: root.cPrimary
+            cOnPrimary: root.cOnPrimary
+            cOutline: root.cOutline
+            cError: root.cError
+            cWarning: root.cWarning
+            popupBorderColor: root.popupBorderColor
 
-            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: {
+            onBackdropClicked: {
+                root.powerMenuOpen = false;
+                root.sessionMenuOpen = false;
+                root.userMenuOpen = false;
+                root.confirmPowerAction = "";
+                curtainIdleTimer.restart();
+            }
+            onCycleUserRequested: {
+                root.currentUserIdx = (root.currentUserIdx + 1) % root.usersList.length;
+                root.passwordText = "";
+                root.statusMessage = "";
+                root.statusIsError = false;
+            }
+            onPasswordEdited: (val) => {
+                root.passwordText = val;
+                curtainIdleTimer.restart();
+                if (root.statusIsError) {
+                    root.statusIsError = false;
+                    root.statusMessage = "";
+                }
+            }
+            onSubmitRequested: root.submitPassword()
+            onShowPasswordRequested: (show) => { root.showPassword = show; }
+            onOpenPowerMenuRequested: {
+                root.powerMenuOpen = true;
+                root.sessionMenuOpen = false;
+                root.powerFocusIndex = 0;
+                root.confirmPowerAction = "";
+                Qt.callLater(() => bottomBar.focusPowerMenu());
+            }
+            onEscapePressed: {
+                if (root.powerMenuOpen || root.sessionMenuOpen || root.userMenuOpen) {
                     root.powerMenuOpen = false;
                     root.sessionMenuOpen = false;
                     root.userMenuOpen = false;
                     root.confirmPowerAction = "";
-                    passInput.forceActiveFocus();
-                    curtainIdleTimer.restart();
+                } else if (root.passwordText.length > 0) {
+                    root.passwordText = "";
+                    root.statusMessage = "";
+                    root.statusIsError = false;
+                } else {
+                    root.returnToCurtain();
                 }
             }
-
-            Column {
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: -18
-                spacing: 16
-                width: 320
-
-                // Circular Windows 11 User Avatar (exact match to LockScreen.qml)
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: 128
-                    height: 128
-                    radius: width / 2
-                    color: root.alpha(root.cSurface, 0.72)
-                    border.width: 2
-                    border.color: root.popupBorderColor
-                    clip: true
-
-                    Image {
-                        id: avatarImg
-                        anchors.fill: parent
-                        source: root.avatarUrl
-                        sourceSize: Qt.size(128, 128)
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: false
-                        visible: status === Image.Ready
-                        onStatusChanged: {
-                            if (status === Image.Error && source !== root.syncedAvatarUrl && root.syncedAvatarUrl.length > 0) {
-                                source = root.syncedAvatarUrl;
-                            }
-                        }
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        visible: avatarImg.status !== Image.Ready
-                        text: "󰀄"
-                        font.family: root.fontFamily
-                        font.pixelSize: Math.round(58 * root.fontScale)
-                        color: root.alpha(root.cForeground, 0.85)
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: root.usersList.length > 1
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: {
-                            root.currentUserIdx = (root.currentUserIdx + 1) % root.usersList.length;
-                            root.passwordText = "";
-                            root.statusMessage = "";
-                            root.statusIsError = false;
-                            passInput.forceActiveFocus();
-                        }
-                    }
-                }
-
-                // Display Name
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.displayName
-                    font.family: root.fontFamily
-                    font.pixelSize: Math.round(28 * root.fontScale)
-                    font.weight: Font.DemiBold
-                    color: "#ffffff"
-                    style: Text.Raised
-                    styleColor: Qt.rgba(0, 0, 0, 0.45)
-                }
-
-                Item { width: 1; height: 4 }
-
-                // Fluent Password Input Box (bottom accent bar + peek + submit)
-                Item {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: 304
-                    height: 42
-
-                    Rectangle {
-                        id: inputBox
-                        width: parent.width
-                        height: parent.height
-                        x: 0
-                        radius: root.cornerRadius
-                        color: root.alpha(root.cSurface, 0.88)
-                        border.width: 1
-                        border.color: root.popupBorderColor
-                        clip: true
-
-                        SequentialAnimation {
-                            id: shakeAnim
-                            NumberAnimation { target: inputBox; property: "x"; to: -10; duration: 45; easing.type: Easing.InOutQuad }
-                            NumberAnimation { target: inputBox; property: "x"; to: 10;  duration: 60; easing.type: Easing.InOutQuad }
-                            NumberAnimation { target: inputBox; property: "x"; to: -7;  duration: 55; easing.type: Easing.InOutQuad }
-                            NumberAnimation { target: inputBox; property: "x"; to: 5;   duration: 50; easing.type: Easing.InOutQuad }
-                            NumberAnimation { target: inputBox; property: "x"; to: 0;   duration: 45; easing.type: Easing.OutQuad }
-                        }
-
-                        Connections {
-                            target: root
-                            function onShakeNonceChanged() {
-                                shakeAnim.restart();
-                                passInput.forceActiveFocus();
-                            }
-                        }
-
-                        // Fluent bottom accent line
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: 2
-                            color: root.statusIsError ? root.cError
-                                 : (passInput.activeFocus ? root.cPrimary : root.cOutline)
-                            Behavior on color { ColorAnimation { duration: 120 } }
-                        }
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 4
-                            anchors.bottomMargin: 2
-                            spacing: 4
-
-                            Item {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    visible: passInput.text.length === 0
-                                    text: root.authenticating ? "Authenticating…" : "Password"
-                                    font.family: root.fontFamily
-                                    font.pixelSize: root.fontSize
-                                    color: root.cOnSurfaceVariant
-                                    elide: Text.ElideRight
-                                }
-
-                                TextInput {
-                                    id: passInput
-                                    anchors.fill: parent
-                                    verticalAlignment: Text.AlignVCenter
-                                    focus: root.signInOpen && !root.powerMenuOpen
-                                    enabled: !root.authenticating
-                                    echoMode: root.showPassword ? TextInput.Normal : TextInput.Password
-                                    passwordCharacter: "•"
-                                    passwordMaskDelay: 0
-                                    color: root.cForeground
-                                    selectionColor: root.cPrimary
-                                    selectedTextColor: root.cOnPrimary
-                                    font.family: root.fontFamily
-                                    font.pixelSize: root.fontSize + 1
-                                    clip: true
-
-                                    Component.onCompleted: {
-                                        if (text !== root.passwordText) {
-                                            text = root.passwordText;
-                                            cursorPosition = text.length;
-                                        }
-                                    }
-
-                                    Connections {
-                                        target: root
-                                        function onPasswordTextChanged() {
-                                            if (passInput.text !== root.passwordText) {
-                                                passInput.text = root.passwordText;
-                                                passInput.cursorPosition = passInput.text.length;
-                                            }
-                                        }
-                                    }
-
-                                    onTextEdited: {
-                                        root.passwordText = text;
-                                        curtainIdleTimer.restart();
-                                        if (root.statusIsError) {
-                                            root.statusIsError = false;
-                                            root.statusMessage = "";
-                                        }
-                                    }
-
-                                    onAccepted: root.submitPassword()
-
-                                    Keys.onPressed: (ev) => {
-                                        curtainIdleTimer.restart();
-                                        if (ev.key === Qt.Key_CapsLock || ev.key === Qt.Key_NumLock) {
-                                            Qt.callLater(root.refreshKeyboardLeds);
-                                            return;
-                                        }
-                                        if (ev.key === Qt.Key_Tab && root.allowPowerActions) {
-                                            root.powerMenuOpen = true;
-                                            root.sessionMenuOpen = false;
-                                            root.powerFocusIndex = 0;
-                                            root.confirmPowerAction = "";
-                                            Qt.callLater(() => powerMenuBox.forceActiveFocus());
-                                            ev.accepted = true;
-                                        } else if (ev.key === Qt.Key_Escape) {
-                                            if (root.powerMenuOpen || root.sessionMenuOpen || root.userMenuOpen) {
-                                                root.powerMenuOpen = false;
-                                                root.sessionMenuOpen = false;
-                                                root.userMenuOpen = false;
-                                                root.confirmPowerAction = "";
-                                            } else if (root.passwordText.length > 0) {
-                                                root.passwordText = "";
-                                                root.statusMessage = "";
-                                                root.statusIsError = false;
-                                            } else {
-                                                root.returnToCurtain();
-                                            }
-                                            ev.accepted = true;
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Show/Hide password peek button
-                            Rectangle {
-                                visible: root.passwordText.length > 0 && !root.authenticating
-                                Layout.preferredWidth: 30
-                                Layout.preferredHeight: 30
-                                radius: root.cornerRadius
-                                color: eyeM.containsMouse ? root.alpha(root.cForeground, 0.10) : "transparent"
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: root.showPassword ? "󰈉" : "󰈈"
-                                    font.family: root.fontFamily
-                                    font.pixelSize: 14
-                                    color: root.cOnSurfaceVariant
-                                }
-                                MouseArea {
-                                    id: eyeM
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onPressed: root.showPassword = true
-                                    onReleased: { root.showPassword = false; passInput.forceActiveFocus(); }
-                                    onCanceled: root.showPassword = false
-                                }
-                            }
-
-                            // Submit arrow button
-                            Rectangle {
-                                Layout.preferredWidth: 32
-                                Layout.preferredHeight: 32
-                                radius: root.cornerRadius
-                                color: (root.passwordText.length > 0 && !root.authenticating)
-                                       ? (subM.containsMouse ? Qt.lighter(root.cPrimary, 1.12) : root.cPrimary)
-                                       : (subM.containsMouse ? root.alpha(root.cForeground, 0.10) : "transparent")
-                                Behavior on color { ColorAnimation { duration: 120 } }
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: root.authenticating ? "󰔟" : "󰁔"
-                                    font.family: root.fontFamily
-                                    font.pixelSize: 15
-                                    font.bold: true
-                                    color: (root.passwordText.length > 0 && !root.authenticating)
-                                           ? root.cOnPrimary
-                                           : root.cOnSurfaceVariant
-                                }
-                                MouseArea {
-                                    id: subM
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.submitPassword()
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Styled Caps Lock / Num Lock + Status Feedback Pills (matches LockScreen.qml)
-                Column {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 6
-                    width: 304
-
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        visible: root.capsLockOn || root.numLockOn
-                        spacing: 6
-
-                        Rectangle {
-                            visible: root.capsLockOn
-                            height: 24
-                            width: capsRow.implicitWidth + 16
-                            radius: root.cornerRadius
-                            color: root.alpha(root.cSurface, 0.88)
-                            border.width: 1
-                            border.color: root.alpha(root.cWarning, 0.65)
-                            Row {
-                                id: capsRow
-                                anchors.centerIn: parent
-                                spacing: 6
-                                Text { text: "󰪛"; font.family: root.fontFamily; font.pixelSize: root.fontSizeSmall; color: root.cWarning }
-                                Text { text: "Caps Lock is on"; font.family: root.fontFamily; font.pixelSize: root.fontSizeSmall; font.bold: true; color: root.cWarning }
-                            }
-                        }
-
-                        Rectangle {
-                            visible: root.numLockOn
-                            height: 24
-                            width: numRow.implicitWidth + 14
-                            radius: root.cornerRadius
-                            color: root.alpha(root.cSurface, 0.88)
-                            border.width: 1
-                            border.color: root.popupBorderColor
-                            Row {
-                                id: numRow
-                                anchors.centerIn: parent
-                                spacing: 5
-                                Text { text: "󰎠"; font.family: root.fontFamily; font.pixelSize: root.fontSizeSmall; color: root.cOnSurfaceVariant }
-                                Text { text: "Num"; font.family: root.fontFamily; font.pixelSize: root.fontSizeSmall; font.bold: true; color: root.cForeground }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        visible: root.statusMessage.length > 0
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: Math.min(parent.width, statusTxt.implicitWidth + 20)
-                        height: statusTxt.implicitHeight + 10
-                        radius: root.cornerRadius
-                        color: root.alpha(root.cSurface, 0.88)
-                        border.width: 1
-                        border.color: root.statusIsError ? root.alpha(root.cError, 0.68) : root.popupBorderColor
-
-                        Text {
-                            id: statusTxt
-                            anchors.centerIn: parent
-                            width: Math.min(284, implicitWidth)
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.Wrap
-                            text: root.statusMessage
-                            font.family: root.fontFamily
-                            font.pixelSize: root.fontSizeSmall
-                            font.bold: root.statusIsError
-                            color: root.statusIsError ? root.cError : root.cForeground
-                        }
-                    }
-                }
-            }
+            onRefreshLedsRequested: Qt.callLater(root.refreshKeyboardLeds)
+            onUserActivity: curtainIdleTimer.restart()
         }
 
-        // =============================================================
-        // BOTTOM-LEFT SESSION PICKER (Visible on Sign-In)
-        // =============================================================
-        Item {
-            visible: root.signInOpen && root.sessionsList.length > 0
-            anchors.left: parent.left
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: 28
-            anchors.bottomMargin: 24
-            width: sessBtn.width
-            height: sessBtn.height
+        // Bottom-left Session Picker + Bottom-right Utility & Power Strip
+        SddmBottomBar {
+            id: bottomBar
+            anchors.fill: parent
+            signInOpen: root.signInOpen
+            allowPowerActions: root.allowPowerActions
+            sessionsList: root.sessionsList
+            currentSessionIdx: root.currentSessionIdx
+            activeSessionName: root.activeSessionName
+            sessionMenuOpen: root.sessionMenuOpen
+            powerActions: root.powerActions
+            powerMenuOpen: root.powerMenuOpen
+            confirmPowerAction: root.confirmPowerAction
+            powerFocusIndex: root.powerFocusIndex
+            hasMultipleKbLayouts: typeof keyboard !== "undefined" && keyboard && keyboard.layouts && keyboard.layouts.length > 1
+            currentKbShortName: (typeof keyboard !== "undefined" && keyboard && keyboard.layouts && keyboard.layouts[keyboard.currentLayout])
+                                ? keyboard.layouts[keyboard.currentLayout].shortName.toUpperCase()
+                                : "US"
+            fontFamily: root.fontFamily
+            fontSizeSmall: root.fontSizeSmall
+            cornerRadius: root.cornerRadius
+            cSurface: root.cSurface
+            cSurfaceVariant: root.cSurfaceVariant
+            cForeground: root.cForeground
+            cOnSurfaceVariant: root.cOnSurfaceVariant
+            cPrimary: root.cPrimary
+            cError: root.cError
+            cOnError: root.cOnError
+            cWarning: root.cWarning
+            cOnWarning: root.cOnWarning
+            popupBorderColor: root.popupBorderColor
 
-            Rectangle {
-                visible: root.sessionMenuOpen
-                anchors.left: parent.left
-                anchors.bottom: sessBtn.top
-                anchors.bottomMargin: 8
-                width: 220
-                implicitHeight: smCol.implicitHeight + 12
-                radius: root.cornerRadius
-                color: root.alpha(root.cSurface, 0.94)
-                border.width: 1
-                border.color: root.popupBorderColor
-
-                ColumnLayout {
-                    id: smCol
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 6
-                    spacing: 2
-
-                    Repeater {
-                        model: root.sessionsList
-                        delegate: Rectangle {
-                            id: smItem
-                            required property int index
-                            required property var modelData
-                            readonly property bool selected: root.currentSessionIdx === index
-                            Layout.fillWidth: true
-                            height: 32
-                            radius: root.cornerRadius
-                            color: selected ? root.alpha(root.cPrimary, 0.22)
-                                 : (smM.containsMouse ? root.cSurfaceVariant : "transparent")
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                spacing: 8
-                                Text {
-                                    text: smItem.selected ? "󰄬" : "󰖲"
-                                    font.family: root.fontFamily
-                                    font.pixelSize: 13
-                                    color: smItem.selected ? root.cPrimary : root.cOnSurfaceVariant
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: smItem.modelData ? smItem.modelData.name : ""
-                                    elide: Text.ElideRight
-                                    font.family: root.fontFamily
-                                    font.pixelSize: root.fontSizeSmall
-                                    font.bold: smItem.selected
-                                    color: root.cForeground
-                                }
-                            }
-
-                            MouseArea {
-                                id: smM
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.currentSessionIdx = smItem.index;
-                                    root.sessionMenuOpen = false;
-                                    passInput.forceActiveFocus();
-                                    curtainIdleTimer.restart();
-                                }
-                            }
-                        }
-                    }
-                }
+            onSessionSelected: (idx) => {
+                root.currentSessionIdx = idx;
+                root.sessionMenuOpen = false;
+                authPanel.focusInput();
+                curtainIdleTimer.restart();
             }
-
-            Rectangle {
-                id: sessBtn
-                height: 36
-                width: sessRow.implicitWidth + 20
-                radius: root.cornerRadius
-                color: root.sessionMenuOpen || sessBtnM.containsMouse
-                       ? Qt.rgba(1, 1, 1, 0.18)
-                       : Qt.rgba(0, 0, 0, 0.34)
-                border.width: root.sessionMenuOpen ? 1 : 0
-                border.color: Qt.rgba(1, 1, 1, 0.28)
-
-                Row {
-                    id: sessRow
-                    anchors.centerIn: parent
-                    spacing: 8
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "󰖲"
-                        font.family: root.fontFamily
-                        font.pixelSize: 14
-                        color: "#ffffff"
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.activeSessionName
-                        font.family: root.fontFamily
-                        font.pixelSize: root.fontSizeSmall
-                        color: Qt.rgba(1, 1, 1, 0.90)
-                    }
-                }
-
-                MouseArea {
-                    id: sessBtnM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        root.sessionMenuOpen = !root.sessionMenuOpen;
-                        root.powerMenuOpen = false;
-                        root.confirmPowerAction = "";
-                        curtainIdleTimer.restart();
-                    }
-                }
+            onSessionMenuToggled: {
+                root.sessionMenuOpen = !root.sessionMenuOpen;
+                root.powerMenuOpen = false;
+                root.confirmPowerAction = "";
+                curtainIdleTimer.restart();
             }
-        }
-
-        // =============================================================
-        // SHARED BOTTOM-RIGHT UTILITY STRIP (Mirrors LockScreen.qml)
-        // =============================================================
-        Item {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.rightMargin: 28
-            anchors.bottomMargin: 24
-            width: utilRow.implicitWidth
-            height: utilRow.implicitHeight
-
-            // Upward Power Menu Popover (keyboard-navigable, exact match to LockScreen.qml)
-            Rectangle {
-                id: powerMenuBox
-                visible: root.signInOpen && root.powerMenuOpen && root.allowPowerActions
-                anchors.right: parent.right
-                anchors.bottom: utilRow.top
-                anchors.bottomMargin: 8
-                width: 184
-                implicitHeight: pmCol.implicitHeight + 12
-                radius: root.cornerRadius
-                color: root.alpha(root.cSurface, 0.94)
-                border.width: 1
-                border.color: root.popupBorderColor
-
-                Keys.onPressed: (ev) => {
-                    curtainIdleTimer.restart();
-                    const n = root.powerActions.length;
-                    if (ev.key === Qt.Key_Up) {
-                        root.powerFocusIndex = (root.powerFocusIndex - 1 + n) % n;
-                        ev.accepted = true;
-                    } else if (ev.key === Qt.Key_Down) {
-                        root.powerFocusIndex = (root.powerFocusIndex + 1) % n;
-                        ev.accepted = true;
-                    } else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) {
-                        const act = root.powerActions[root.powerFocusIndex];
-                        if (act) root.triggerPowerAction(act.id);
-                        ev.accepted = true;
-                    } else if (ev.key === Qt.Key_Escape || ev.key === Qt.Key_Tab) {
-                        root.powerMenuOpen = false;
-                        root.confirmPowerAction = "";
-                        Qt.callLater(() => passInput.forceActiveFocus());
-                        ev.accepted = true;
-                    }
-                }
-
-                ColumnLayout {
-                    id: pmCol
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 6
-                    spacing: 2
-
-                    Repeater {
-                        model: root.powerActions
-                        delegate: Rectangle {
-                            id: pmItem
-                            required property int index
-                            required property var modelData
-                            readonly property bool armed: root.confirmPowerAction === modelData.id
-                            readonly property bool kbFocused: powerMenuBox.activeFocus && root.powerFocusIndex === index
-                            Layout.fillWidth: true
-                            height: 34
-                            radius: root.cornerRadius
-                            color: armed
-                                   ? (modelData.danger ? root.cError : root.cWarning)
-                                   : ((pmM.containsMouse || kbFocused) ? root.cSurfaceVariant : "transparent")
-                            border.width: kbFocused && !armed ? 1 : 0
-                            border.color: root.cPrimary
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                spacing: 10
-                                Text {
-                                    text: pmItem.modelData.glyph
-                                    font.family: root.fontFamily
-                                    font.pixelSize: 14
-                                    color: pmItem.armed
-                                           ? (pmItem.modelData.danger ? root.cOnError : root.cOnWarning)
-                                           : (pmItem.modelData.danger && (pmM.containsMouse || pmItem.kbFocused) ? root.cError : root.cForeground)
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: pmItem.armed ? ("Confirm " + pmItem.modelData.label) : pmItem.modelData.label
-                                    font.family: root.fontFamily
-                                    font.pixelSize: root.fontSizeSmall
-                                    font.bold: pmItem.armed
-                                    color: pmItem.armed
-                                           ? (pmItem.modelData.danger ? root.cOnError : root.cOnWarning)
-                                           : root.cForeground
-                                }
-                            }
-
-                            MouseArea {
-                                id: pmM
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onEntered: root.powerFocusIndex = pmItem.index
-                                onClicked: root.triggerPowerAction(pmItem.modelData.id)
-                            }
-                        }
-                    }
-                }
+            onPowerFocusChanged: (idx) => { root.powerFocusIndex = idx; }
+            onPowerActionTriggered: (actionId) => root.triggerPowerAction(actionId)
+            onPowerMenuClosed: {
+                root.powerMenuOpen = false;
+                root.confirmPowerAction = "";
+                Qt.callLater(() => authPanel.focusInput());
             }
-
-            Row {
-                id: utilRow
-                spacing: 10
-
-                // Keyboard layout pill (if multiple layouts exist)
-                Rectangle {
-                    visible: root.signInOpen && typeof keyboard !== "undefined" && keyboard && keyboard.layouts && keyboard.layouts.length > 1
-                    height: 36
-                    width: kbRow.implicitWidth + 18
-                    radius: root.cornerRadius
-                    color: kbM.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.34)
-
-                    Row {
-                        id: kbRow
-                        anchors.centerIn: parent
-                        spacing: 6
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "󰌌"
-                            font.family: root.fontFamily
-                            font.pixelSize: 14
-                            color: "#ffffff"
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: (typeof keyboard !== "undefined" && keyboard && keyboard.layouts && keyboard.layouts[keyboard.currentLayout])
-                                  ? keyboard.layouts[keyboard.currentLayout].shortName.toUpperCase()
-                                  : "US"
-                            font.family: root.fontFamily
-                            font.pixelSize: root.fontSizeSmall
-                            font.bold: true
-                            color: "#ffffff"
-                        }
-                    }
-
-                    MouseArea {
-                        id: kbM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (typeof keyboard !== "undefined" && keyboard && keyboard.layouts.length > 1) {
-                                keyboard.currentLayout = (keyboard.currentLayout + 1) % keyboard.layouts.length;
-                            }
-                            curtainIdleTimer.restart();
-                        }
-                    }
-                }
-
-                // Power Menu Icon Button (shown on Sign-In screen, mirrors LockScreen.qml)
-                Rectangle {
-                    visible: root.signInOpen && root.allowPowerActions
-                    width: 36
-                    height: 36
-                    radius: root.cornerRadius
-                    color: root.powerMenuOpen || pwrBtnM.containsMouse
-                           ? Qt.rgba(1, 1, 1, 0.18)
-                           : Qt.rgba(0, 0, 0, 0.34)
-                    border.width: root.powerMenuOpen ? 1 : 0
-                    border.color: Qt.rgba(1, 1, 1, 0.28)
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "󰐥"
-                        font.family: root.fontFamily
-                        font.pixelSize: 16
-                        color: "#ffffff"
-                    }
-
-                    MouseArea {
-                        id: pwrBtnM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.powerMenuOpen = !root.powerMenuOpen;
-                            root.sessionMenuOpen = false;
-                            root.confirmPowerAction = "";
-                            root.powerFocusIndex = 0;
-                            if (root.powerMenuOpen) Qt.callLater(() => powerMenuBox.forceActiveFocus());
-                            else Qt.callLater(() => passInput.forceActiveFocus());
-                            curtainIdleTimer.restart();
-                        }
-                    }
-                }
+            onPowerMenuToggled: {
+                root.powerMenuOpen = !root.powerMenuOpen;
+                root.sessionMenuOpen = false;
+                root.confirmPowerAction = "";
+                root.powerFocusIndex = 0;
+                if (root.powerMenuOpen) Qt.callLater(() => bottomBar.focusPowerMenu());
+                else Qt.callLater(() => authPanel.focusInput());
+                curtainIdleTimer.restart();
             }
+            onKeyboardLayoutCycled: {
+                if (typeof keyboard !== "undefined" && keyboard && keyboard.layouts.length > 1) {
+                    keyboard.currentLayout = (keyboard.currentLayout + 1) % keyboard.layouts.length;
+                }
+                curtainIdleTimer.restart();
+            }
+            onUserActivity: curtainIdleTimer.restart()
         }
     }
 }

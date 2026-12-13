@@ -95,7 +95,7 @@ Item {
                 required property int index
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: root.alpha(root.pal.surface_variant, 0.58)
                 border.width: 1
                 border.color: root.pal.outline_variant
@@ -119,7 +119,7 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 24
-                        radius: 4
+                        radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                         color: mM.containsMouse ? root.pal.surface_variant : root.pal.surface
                         border.width: 1
                         border.color: root.pal.outline_variant
@@ -152,7 +152,7 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 24
-                        radius: 4
+                        radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                         color: pM.containsMouse ? root.pal.primary : root.alpha(root.pal.primary, 0.22)
                         border.width: 1
                         border.color: root.pal.primary

@@ -68,7 +68,7 @@ Item {
                 required property var modelData
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: tM.containsMouse ? root.alpha(root.pal.primary, 0.2) : root.alpha(root.pal.surface_variant, 0.6)
                 border.width: 1
                 border.color: tM.containsMouse ? root.pal.primary : root.pal.outline_variant

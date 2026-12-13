@@ -26,8 +26,8 @@ GridView {
         Rectangle {
             anchors.fill: parent
             anchors.margins: 2
-            radius: 0
-            color: cell.index === gridView.selectedIndex ? Theme.alpha(Theme.primary, 0.20) : "transparent"
+            radius: Theme.controlRadius
+            color: cell.index === gridView.selectedIndex ? Theme.primaryContainer : "transparent"
             border.width: cell.index === gridView.selectedIndex ? 1 : 0
             border.color: Theme.alpha(Theme.primary, 0.6)
             Accessible.role: Accessible.Button

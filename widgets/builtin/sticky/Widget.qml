@@ -114,7 +114,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         anchors.margins: 8
-        radius: 4
+        radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
         color: root.alpha(root.tintColor, 0.14)
         border.width: 1
         border.color: edit.activeFocus ? root.tintColor : root.alpha(root.tintColor, 0.45)

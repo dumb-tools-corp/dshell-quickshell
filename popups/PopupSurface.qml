@@ -20,8 +20,9 @@ Rectangle {
     Behavior on height {
         enabled: root.animateHeight
         NumberAnimation {
-            duration: 210
-            easing.type: Easing.OutQuint
+            duration: Theme.motionDefaultSpatialDuration
+            easing.type: Theme.motionSpatialEasing
+            easing.overshoot: Theme.motionDefaultOvershoot * 0.6
         }
     }
 
@@ -29,8 +30,9 @@ Rectangle {
     opacity: animProgress
     scale: minScale + (1.0 - minScale) * animProgress
     transformOrigin: origin
-    color: Theme.surface
+    color: Theme.surfaceContainer
     border.color: Theme.popupBorderColor
     border.width: Theme.popupBorderWidth
     radius: Theme.popupRadius
+    Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
 }

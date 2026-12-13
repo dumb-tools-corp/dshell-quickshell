@@ -91,6 +91,23 @@ Item {
         if (label) Notify.status("Copied " + label);
     }
 
+    // Copies an emoji to the active Wayland clipboard while removing only the transient
+    // matching entry from cliphist so emoji picker copies never pollute clipboard history.
+    function copyEmojiSilent(txt, label) {
+        const s = String(txt || "");
+        if (!s.length) return;
+        const script =
+            "printf '%s' \"$1\" | wl-copy --type 'text/plain;charset=utf-8'; " +
+            "sleep 0.18; " +
+            "first=$(cliphist list 2>/dev/null | head -n 1); " +
+            "tab=$(printf '\\t'); " +
+            "if [ -n \"$first\" ] && [ \"${first#*\"$tab\"}\" = \"$1\" ]; then " +
+            "  printf '%s\\n' \"$first\" | cliphist delete >/dev/null 2>&1 || true; " +
+            "fi";
+        Quickshell.execDetached(["sh", "-c", script, "_", s]);
+        if (label) Notify.status("Copied " + label);
+    }
+
     function loadEmoji() {
         if (emojiData.length > 0) return;
         if (!_emojiRequested) _emojiRequested = true;
@@ -142,7 +159,7 @@ Item {
                     label: "Copy Emoji Only",
                     run: () => {
                         if (bumpFn) bumpFn(e[0]);
-                        provider.copyText(e[0], "emoji");
+                        provider.copyEmojiSilent(e[0], "emoji");
                     }
                 }
             ]

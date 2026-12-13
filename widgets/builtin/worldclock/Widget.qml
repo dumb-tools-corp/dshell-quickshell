@@ -113,7 +113,7 @@ Item {
                 readonly property var info: root.timeInZone(root.now, modelData)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 3
+                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                 color: root.alpha(root.pal.surface_variant, 0.58)
                 border.width: 1
                 border.color: root.alpha(root.pal.outline_variant, 0.7)

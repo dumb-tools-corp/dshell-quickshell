@@ -300,7 +300,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: 28
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: skipM.containsMouse ? root.pal.surface_variant : "transparent"
                 Text {
                     anchors.centerIn: parent
@@ -321,7 +321,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: 28
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: rstM.containsMouse ? root.pal.surface_variant : "transparent"
                 Text {
                     anchors.centerIn: parent
@@ -365,7 +365,7 @@ Item {
                     required property int index
                     Layout.fillWidth: true
                     Layout.preferredHeight: 24
-                    radius: 3
+                    radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                     color: root.modeIdx === pBtn.index ? root.alpha(root.pal.primary, 0.22) : root.alpha(root.pal.surface_variant, 0.6)
                     border.width: 1
                     border.color: root.modeIdx === pBtn.index ? root.pal.primary : root.pal.outline_variant

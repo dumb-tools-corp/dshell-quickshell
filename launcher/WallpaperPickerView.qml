@@ -1,12 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import ".."
 
-// Modular Wallpaper Picker Grid extracted from Launcher.qml.
-// Crisp 3-column 16:9 thumbnail grid with ACTIVE badge, hover selection,
-// right-click options menu & keyboard scroll sync.
-// Monitor target & slideshow controls live inside the options menu (right-click / Ctrl+B).
+// Modular Wallpaper Picker Grid with true rounded thumbnail clipping (ClippingRectangle),
+// M3 Expressive card styling, ACTIVE pill badge, and keyboard scroll sync.
 ColumnLayout {
     id: root
 
@@ -19,9 +18,7 @@ ColumnLayout {
     signal itemContextRequested(int index)
 
     function ensureVisible(idx) {
-        if (idx >= 0 && idx < grid.count) {
-            grid.positionViewAtIndex(idx, GridView.Contain);
-        }
+        if (idx >= 0 && idx < grid.count) grid.positionViewAtIndex(idx, GridView.Contain);
     }
 
     spacing: 0
@@ -34,7 +31,7 @@ ColumnLayout {
         model: root.items
         boundsBehavior: Flickable.StopAtBounds
         cellWidth: Math.floor(width / root.cols)
-        cellHeight: Math.round((cellWidth - 12) * (9.0 / 16.0)) + 30
+        cellHeight: Math.round((cellWidth - 12) * (9.0 / 16.0)) + 32
 
         delegate: Item {
             id: wCell
@@ -47,22 +44,25 @@ ColumnLayout {
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 4
-                radius: 0
-                color: wCell.isSel ? Theme.alpha(Theme.primary, 0.16) : Theme.alpha(Theme.surface_variant, 0.55)
+                radius: Theme.cardRadius
+                color: wCell.isSel ? Theme.primaryContainer : Theme.surfaceContainer
                 border.width: wCell.isSel ? 2 : 1
                 border.color: wCell.isSel ? Theme.primary : Theme.outline_variant
                 clip: true
 
+                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 3
+                    anchors.margins: 4
                     spacing: 4
 
-                    Rectangle {
+                    ClippingRectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        radius: Math.max(0, Theme.cardRadius - 3)
                         color: Theme.background
-                        clip: true
 
                         Image {
                             id: thumbImg
@@ -78,13 +78,12 @@ ColumnLayout {
                             sourceSize.height: 180
                         }
 
-                        Text {
+                        M3Icon {
                             visible: thumbImg.status !== Image.Ready
                             anchors.centerIn: parent
-                            text: "󰸉"
+                            icon: "wallpaper"
                             color: Theme.outline
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(18, Math.round(22 * Config.fontScale))
+                            size: Math.max(18, Math.round(22 * Config.fontScale))
                         }
 
                         Rectangle {
@@ -92,8 +91,9 @@ ColumnLayout {
                             anchors.top: parent.top
                             anchors.right: parent.right
                             anchors.margins: 5
-                            width: activeTag.implicitWidth + 10
-                            height: 16
+                            width: activeTag.implicitWidth + 12
+                            height: 18
+                            radius: Theme.isExpressive ? 9 : Theme.radiusSm
                             color: Theme.primary
 
                             Text {
@@ -114,7 +114,7 @@ ColumnLayout {
                         Layout.rightMargin: 4
                         text: String(wCell.modelData.title || "")
                         elide: Text.ElideRight
-                        color: wCell.isSel ? Theme.foreground : Theme.on_surface_variant
+                        color: wCell.isSel && Theme.isExpressive ? Theme.onPrimaryContainer : (wCell.isSel ? Theme.foreground : Theme.on_surface_variant)
                         font.family: Theme.fontFamily
                         font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
                         font.bold: wCell.isSel
@@ -132,10 +132,7 @@ ColumnLayout {
                     onEntered: root.itemHovered(wCell.index)
                     onClicked: (ev) => {
                         root.itemHovered(wCell.index);
-                        if (ev.button === Qt.RightButton) {
-                            root.itemContextRequested(wCell.index);
-                            return;
-                        }
+                        if (ev.button === Qt.RightButton) { root.itemContextRequested(wCell.index); return; }
                         const shift = (ev.modifiers & Qt.ShiftModifier) !== 0;
                         root.itemActivated(wCell.modelData, shift ? 1 : 0);
                     }

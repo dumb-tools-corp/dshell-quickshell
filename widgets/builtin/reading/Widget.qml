@@ -108,12 +108,12 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 7
-            radius: 3
+            radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
             color: root.pal.surface_variant
             Rectangle {
                 width: parent.width * root.pct
                 height: parent.height
-                radius: 3
+                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                 color: root.pct >= 1 ? root.pal.success : root.pal.primary
                 Behavior on width { NumberAnimation { duration: 180 } }
             }
@@ -129,7 +129,7 @@ Item {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 24
-                    radius: 4
+                    radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                     color: pgM.containsMouse ? root.pal.primary : root.alpha(root.pal.surface_variant, 0.72)
                     border.width: 1
                     border.color: root.pal.outline_variant

@@ -222,57 +222,21 @@ Item {
         spacing: 7
 
         // CPU meter row
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 3
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                Text {
-                    text: "󰻠"
-                    color: root.usageColor(root.cpuPercent)
-                    font.family: root.th.fontFamily
-                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
-                }
-                Text {
-                    text: "CPU"
-                    color: root.th.foreground
-                    font.family: root.th.fontFamily
-                    font.pixelSize: root.th.fontSizeSmall
-                    font.bold: true
-                }
-                Item { Layout.fillWidth: true }
-                Text {
-                    visible: root.isWide && root.loadText !== "—"
-                    text: "load " + root.loadText
-                    color: root.th.outline
-                    font.family: root.th.fontFamily
-                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
-                }
-                Text {
-                    text: Math.round(root.cpuPercent) + "%"
-                    color: root.usageColor(root.cpuPercent)
-                    font.family: root.th.fontFamily
-                    font.pixelSize: root.th.fontSizeSmall
-                    font.bold: true
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                height: 5
-                radius: 2
-                color: root.th.surface_variant
-
-                Rectangle {
-                    width: Math.max(2, parent.width * Math.min(1, root.cpuPercent / 100))
-                    height: parent.height
-                    radius: 2
-                    color: root.usageColor(root.cpuPercent)
-                    Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-                }
-            }
+        SystemMetricCard {
+            th: root.th
+            widgetApi: root.widgetApi
+            icon: "󰻠"
+            iconColor: root.usageColor(root.cpuPercent)
+            label: "CPU"
+            showSecondary: root.isWide && root.loadText !== "—"
+            secondaryText: "load " + root.loadText
+            valueText: Math.round(root.cpuPercent) + "%"
+            valueColor: root.usageColor(root.cpuPercent)
+            valueBold: true
+            valuePixelSize: root.th.fontSizeSmall
+            percent: root.cpuPercent
+            barColor: root.usageColor(root.cpuPercent)
+            barHeight: 5
         }
 
         // Live CPU history sparkline
@@ -280,7 +244,7 @@ Item {
             visible: root.showSparkline
             Layout.fillWidth: true
             Layout.preferredHeight: root.showDetails ? 46 : 30
-            radius: 3
+            radius: (root.th.controlRadius !== undefined ? root.th.controlRadius : (root.th.cornerRadius || 0))
             color: root.alpha(root.th.surface_variant, 0.7)
             border.width: 1
             border.color: root.alpha(root.th.outline_variant, 0.7)
@@ -327,95 +291,29 @@ Item {
         }
 
         // Memory meter row
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 3
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                Text {
-                    text: "󰍛"
-                    color: root.th.secondary
-                    font.family: root.th.fontFamily
-                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
-                }
-                Text {
-                    text: "RAM"
-                    color: root.th.foreground
-                    font.family: root.th.fontFamily
-                    font.pixelSize: root.th.fontSizeSmall
-                    font.bold: true
-                }
-                Item { Layout.fillWidth: true }
-                Text {
-                    text: root.memText + " (" + Math.round(root.memPercent) + "%)"
-                    color: root.th.on_surface_variant
-                    font.family: root.th.fontFamily
-                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                height: 5
-                radius: 2
-                color: root.th.surface_variant
-
-                Rectangle {
-                    width: Math.max(2, parent.width * Math.min(1, root.memPercent / 100))
-                    height: parent.height
-                    radius: 2
-                    color: root.memPercent >= 85 ? root.th.error : root.th.secondary
-                    Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-                }
-            }
+        SystemMetricCard {
+            th: root.th
+            widgetApi: root.widgetApi
+            icon: "󰍛"
+            iconColor: root.th.secondary
+            label: "RAM"
+            valueText: root.memText + " (" + Math.round(root.memPercent) + "%)"
+            percent: root.memPercent
+            barColor: root.memPercent >= 85 ? root.th.error : root.th.secondary
+            barHeight: 5
         }
 
         // Disk / meter row
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 3
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                Text {
-                    text: "󰋊"
-                    color: root.th.color6
-                    font.family: root.th.fontFamily
-                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
-                }
-                Text {
-                    text: "Disk /"
-                    color: root.th.foreground
-                    font.family: root.th.fontFamily
-                    font.pixelSize: root.th.fontSizeSmall
-                    font.bold: true
-                }
-                Item { Layout.fillWidth: true }
-                Text {
-                    text: root.diskText + " (" + Math.round(root.diskPercent) + "%)"
-                    color: root.th.on_surface_variant
-                    font.family: root.th.fontFamily
-                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                height: 4
-                radius: 2
-                color: root.th.surface_variant
-
-                Rectangle {
-                    width: Math.max(2, parent.width * Math.min(1, root.diskPercent / 100))
-                    height: parent.height
-                    radius: 2
-                    color: root.diskPercent >= 90 ? root.th.error : root.th.color6
-                    Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-                }
-            }
+        SystemMetricCard {
+            th: root.th
+            widgetApi: root.widgetApi
+            icon: "󰋊"
+            iconColor: root.th.color6
+            label: "Disk /"
+            valueText: root.diskText + " (" + Math.round(root.diskPercent) + "%)"
+            percent: root.diskPercent
+            barColor: root.diskPercent >= 90 ? root.th.error : root.th.color6
+            barHeight: 4
         }
 
         // Expanded details: Per-core utilization grid + uptime + top processes

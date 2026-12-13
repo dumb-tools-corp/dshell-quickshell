@@ -388,9 +388,9 @@ Rectangle {
 
                                     Text {
                                         visible: layOpt.active
-                                        text: "󰄬"
+                                        text: Theme.icon("󰄬")
                                         color: Theme.primary
-                                        font.family: Theme.fontFamily
+                                        font.family: Theme.iconFontFor("󰄬")
                                         font.pixelSize: Theme.fontSize
                                         font.bold: true
                                     }

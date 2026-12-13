@@ -125,7 +125,7 @@ Item {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 46
-                    radius: 4
+                    radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                     color: root.alpha(root.pal.surface_variant, 0.72)
                     border.width: 1
                     border.color: root.pal.outline_variant
@@ -170,7 +170,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 24
-                    radius: 3
+                    radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                     color: root.pal.surface_variant
                     border.width: 1
                     border.color: lblIn.activeFocus ? root.pal.primary : root.pal.outline_variant
@@ -193,7 +193,7 @@ Item {
                 Rectangle {
                     Layout.preferredWidth: 88
                     Layout.preferredHeight: 24
-                    radius: 3
+                    radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                     color: root.pal.surface_variant
                     border.width: 1
                     border.color: dateIn.activeFocus ? root.pal.primary : root.pal.outline_variant
@@ -216,7 +216,7 @@ Item {
                 Rectangle {
                     Layout.preferredWidth: 40
                     Layout.preferredHeight: 24
-                    radius: 3
+                    radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                     color: svM.containsMouse ? root.pal.primary : root.pal.surface_variant
                     border.width: 1
                     border.color: root.pal.outline_variant

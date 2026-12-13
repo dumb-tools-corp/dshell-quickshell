@@ -1,0 +1,209 @@
+.pragma library
+
+// Pure JS item builders for dsearch hits, local file index cache, and file actions.
+
+function buildFileActions(p, dir, isDir, name, jump, ctx) {
+    const low = String(p || "").toLowerCase();
+    const canPageJump = !!(jump && jump.page && (low.endsWith(".pdf") || low.endsWith(".xopp")));
+    const canLineJump = !!(jump && jump.line);
+    const acts = [
+        (canPageJump || canLineJump)
+            ? { label: canPageJump ? ("Open at page " + jump.page) : ("Open at line " + jump.line), run: () => ctx.openAtMatch(p, jump) }
+            : { label: (jump && jump.page) ? ("Open (page " + jump.page + ")") : "Open", run: () => ctx.openFile(p) }
+    ];
+    if (canPageJump || canLineJump) {
+        acts.push({ label: "Open (no jump)", run: () => ctx.openFile(p) });
+    }
+    if (!isDir && ctx.helpers.isImageName(name)) {
+        acts.push(
+            { label: "Extract Printed Text (Rust OCR)", run: () => ctx.ocrImageFile(p, false) },
+            { label: "Recognise Formula as LaTeX", run: () => ctx.ocrImageFile(p, true) }
+        );
+        if (ctx.semanticSearchEnabled) {
+            acts.push({ label: "Find Visually Similar Images", run: () => ctx.requestImageSearch(p) });
+        }
+    }
+    acts.push(
+        { label: "Copy Path (Ctrl+C)", run: () => { ctx.execDetached(["wl-copy", p]); ctx.notify("Copied path"); } },
+        { label: "Show in Folder", run: () => ctx.showInFolder(p) },
+        { label: "Open Terminal Here", run: () => ctx.spawnScoped(ctx.terminalDirArgs(isDir ? p : dir)) }
+    );
+    return acts;
+}
+
+function dsearchHitToItem(cr, terms, sectionOverride, ctx) {
+    if (!cr) return null;
+    const kind = String(cr.kind || "file");
+    const p = String(cr.path || "");
+    const snip = String(cr.snippet || "").trim();
+    const score = Number(cr.score) || 0;
+
+    if (kind === "calendar") {
+        const title = String(cr.title || "Calendar event");
+        const dateOnly = p.length >= 10 ? p.slice(0, 10) : "";
+        return {
+            key: "cal:" + p + ":" + title,
+            section: sectionOverride || "dsearch · Calendar",
+            title: title,
+            subtitle: snip || p,
+            glyph: "󰃭",
+            badge: "Calendar",
+            hits: [],
+            score: 9000 + score,
+            copyPath: p,
+            copySnippet: title + (snip ? (" · " + snip) : ""),
+            preview: { type: "dsearch", kind: "calendar", id: p, path: p, title: title, snippet: snip },
+            actions: [
+                { label: "Open in Calendar", run: () => ctx.execDetached(dateOnly ? [ctx.dsearchBin, "calendar", "open", dateOnly] : [ctx.dsearchBin, "calendar", "open"]) },
+                { label: "Copy Event", run: () => { ctx.execDetached(["wl-copy", title + " · " + snip]); ctx.notify("Copied event"); } }
+            ]
+        };
+    }
+
+    if (kind === "conversation" || kind === "answer" || kind === "web_page" || kind === "article") {
+        const isConv = kind === "conversation" || kind === "answer";
+        const id = String(cr.id || p || "").trim();
+        const url = isConv ? "" : (p.indexOf("http") === 0 ? p : String(cr.url || ""));
+        const title = String(cr.title || (isConv ? "Saved conversation" : "Saved article")).trim();
+        const targetFlag = isConv ? "--conversation" : "--page";
+        return {
+            key: (isConv ? "conv:" : "web:") + id + ":" + title,
+            section: sectionOverride || (isConv ? "dsearch · Conversations" : "dsearch · Web Captures"),
+            title: title,
+            subtitle: snip || (url || "Saved in dsearch"),
+            glyph: isConv ? "󰭻" : "󰖟",
+            badge: isConv ? (kind === "answer" ? "Answer" : "Chat") : "Web",
+            hits: [],
+            score: 8000 + score,
+            copyPath: url || id,
+            copySnippet: snip || title,
+            preview: { type: "dsearch", kind: kind, id: id, path: p, title: title, snippet: snip },
+            actions: [
+                url
+                    ? { label: "Open URL in Browser", run: () => ctx.openUrl(url) }
+                    : { label: "Open in dsearch Web UI", run: () => ctx.execDetached([ctx.dsearchBin, "--frontend", targetFlag, id]) },
+                { label: "Copy URL / ID", run: () => { ctx.execDetached(["wl-copy", url || id]); ctx.notify("Copied"); } },
+                { label: "Copy Snippet", run: () => { ctx.execDetached(["wl-copy", snip || title]); ctx.notify("Copied snippet"); } }
+            ]
+        };
+    }
+
+    if (kind === "dir" || kind === "directory" || kind === "folder") return null;
+    if (p.length > 1 && p.charAt(p.length - 1) === "/") return null;
+    if (!p) return null;
+    const slash = p.lastIndexOf("/");
+    const name = String(cr.title || (slash >= 0 ? p.slice(slash + 1) : p));
+    const dir = slash > 0 ? p.slice(0, slash) : "/";
+    const m = ctx.helpers.scoreText(name, terms, false);
+    const hh = m ? m.hits : [];
+    const fmt = ctx.helpers.fileFormatInfo(name, false, p);
+    const sub = snip ? (snip + " · " + ctx.tilde(dir)) : ctx.tilde(dir);
+    const dsBoost = Math.min(550, Math.round(Math.log1p(Math.max(0, score)) * 120));
+    const freq = ctx.frecencyBoost("file:" + p);
+    const finalScore = (m ? (m.s * 2.2 + dsBoost) : (400 + dsBoost)) + freq;
+    return {
+        key: "file:" + p,
+        section: sectionOverride || "dsearch · Files & Content",
+        title: name,
+        subtitle: sub,
+        icon: fmt.icon,
+        iconFb: fmt.iconFb,
+        glyph: fmt.glyph,
+        badge: kind === "image" ? "OCR" : (fmt.fmtBadge || "File"),
+        hits: hh,
+        score: finalScore,
+        filePath: p,
+        fileLine: 0,
+        copyPath: p,
+        copySnippet: snip || name,
+        preview: { type: "dsearch", kind: kind, id: p, path: p, title: name, snippet: snip, isDir: false },
+        actions: buildFileActions(p, dir, false, name, null, ctx)
+    };
+}
+
+function fileItemsFromCache(terms, limit, ctx) {
+    const out = [];
+    const seen = {};
+    const helpers = ctx.helpers;
+    const isAllowed = (fp) => helpers.isFilePathAllowed(fp, ctx.excludedExtensions, ctx.allowedExtensions);
+
+    // Parse inline `type:<ext>`, `filetype:<ext>`, `ext:<ext>` filters
+    const parsedFilters = helpers.parseSearchTypeFilters(terms);
+    const typeFilters = parsedFilters.typeFilters;
+    const textTerms = parsedFilters.textTerms;
+
+    // 1. dsearch lexical/BM25/trigram results
+    if (terms.length > 0 && ctx.dsearchActiveFilter === "" && ctx.dsearchResults.length > 0) {
+        for (let i = 0; i < ctx.dsearchResults.length; i++) {
+            const cr = ctx.dsearchResults[i];
+            const idKey = String(cr.path || cr.title || i);
+            if (seen[idKey]) continue;
+            if (cr.path && !isAllowed(cr.path)) continue;
+            seen[idKey] = true;
+            const mapped = dsearchHitToItem(cr, textTerms.length > 0 ? textTerms : terms, "", ctx);
+            if (mapped) out.push(mapped);
+        }
+    }
+
+    // 2. Filename / path cache (deduplicated against dsearch hits; folders excluded)
+    const src = ctx.cachedFiles || [];
+    for (let i = 0; i < src.length; i++) {
+        const p = src[i];
+        if (p.length > 1 && p.charAt(p.length - 1) === "/") continue;
+        if (!isAllowed(p)) continue;
+        const isDir = false;
+        if (seen[p]) continue;
+        if (typeFilters.length > 0) {
+            let matchedType = false;
+            for (let f = 0; f < typeFilters.length; f++) {
+                if (helpers.matchesTypeToken(p, typeFilters[f])) { matchedType = true; break; }
+            }
+            if (!matchedType) continue;
+        }
+
+        const slash = p.lastIndexOf("/");
+        const name = p.slice(slash + 1) || p;
+        const dir = slash > 0 ? p.slice(0, slash) : "/";
+
+        const freq = ctx.frecencyBoost("file:" + p);
+        let s = (1000 - i) + freq;
+        let hh = [];
+        if (textTerms.length > 0) {
+            const m = helpers.scoreText(name, textTerms, false);
+            if (m) {
+                s = m.s * 2.2 + freq;
+                hh = m.hits;
+            } else {
+                const lp = p.toLowerCase();
+                let ok = true;
+                for (let t = 0; t < textTerms.length; t++) if (lp.indexOf(textTerms[t]) < 0) { ok = false; break; }
+                if (!ok) continue;
+                s = 120 + freq;
+            }
+            if (isDir) s += 10;
+        }
+        seen[p] = true;
+        const fmt = helpers.fileFormatInfo(name, isDir, p);
+        out.push({
+            key: "file:" + p,
+            section: "Files",
+            title: name,
+            subtitle: ctx.tilde(dir),
+            icon: fmt.icon,
+            iconFb: fmt.iconFb,
+            glyph: fmt.glyph,
+            badge: fmt.fmtBadge,
+            hits: hh,
+            score: s,
+            filePath: isDir ? "" : p,
+            fileLine: 0,
+            copyPath: p,
+            copySnippet: name,
+            preview: { type: "dsearch", kind: isDir ? "dir" : "file", id: p, path: p, title: name, snippet: "", isDir: isDir },
+            actions: buildFileActions(p, dir, isDir, name, null, ctx)
+        });
+        if (textTerms.length === 0 && out.length >= limit) break;
+    }
+    if (terms.length > 0) out.sort((a, b) => b.score - a.score);
+    return out.slice(0, limit);
+}

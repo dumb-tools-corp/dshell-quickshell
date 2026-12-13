@@ -117,7 +117,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: 3
+            radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
             color: root.alpha(root.pal.surface_variant, 0.65)
             border.width: 1
             border.color: noteEdit.activeFocus ? root.pal.primary : root.pal.outline_variant

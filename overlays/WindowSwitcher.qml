@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import ".."
+import "WindowSwitcherHelpers.js" as Helpers
 
 // Minimal Alt+Tab / Super+Tab window switcher driven directly by Hyprland MRU
 // window history (focusHistoryID) and reliable hyprctl address focusing.
@@ -36,36 +37,13 @@ Scope {
         return idNum >= 0 ? ("M" + idNum) : "";
     }
 
-    readonly property var romanNumerals: ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+    readonly property var romanNumerals: Helpers.ROMAN_NUMERALS
 
     function romanWs(wsId, wsName) {
-        const s = String(wsName || "").trim();
-        if (s === "special:minimized") return "MIN";
-        const id = Number(wsId) || 0;
-        if (id >= 1 && id <= 10) return romanNumerals[id];
-        if (s.indexOf("special:") === 0) return "S";
-        return s.length > 0 ? s : (id > 0 ? String(id) : "");
+        return Helpers.romanWs(wsId, wsName);
     }
 
-    readonly property var filteredWindows: {
-        const list = root.windows || [];
-        const q = String(root.filterQuery || "").trim().toLowerCase();
-        if (q.length === 0) return list;
-        const out = [];
-        for (let i = 0; i < list.length; i++) {
-            const w = list[i];
-            if (!w) continue;
-            const hay = (
-                String(w.title || "") + " " +
-                String(w.className || "") + " " +
-                String(w.initialClass || "") + " " +
-                String(w.wsName || "") + " " +
-                root.romanWs(w.wsId, w.wsName)
-            ).toLowerCase();
-            if (hay.indexOf(q) !== -1) out.push(w);
-        }
-        return out;
-    }
+    readonly property var filteredWindows: Helpers.filterWindows(root.windows, root.filterQuery)
 
     onFilterQueryChanged: {
         root.selectedIndex = 0;
@@ -96,23 +74,7 @@ Scope {
     readonly property var targetScreen: ShellState.focusedScreen
 
     function iconFor(appClass, initialClass) {
-        const candidates = [];
-        const raw = String(appClass || "").trim();
-        const init = String(initialClass || "").trim();
-        if (raw.length > 0) {
-            candidates.push(raw);
-            candidates.push(raw.toLowerCase());
-            const parts = raw.split(".");
-            if (parts.length > 1) {
-                const last = parts[parts.length - 1];
-                candidates.push(last);
-                candidates.push(last.toLowerCase());
-            }
-        }
-        if (init.length > 0) {
-            candidates.push(init);
-            candidates.push(init.toLowerCase());
-        }
+        const candidates = Helpers.iconCandidates(appClass, initialClass);
         for (let i = 0; i < candidates.length; i++) {
             const p = Quickshell.iconPath(candidates[i], true);
             if (p && p.length > 0) return p;
@@ -120,26 +82,16 @@ Scope {
         return "";
     }
 
-    function shortAppName(win) {
-        if (!win) return "";
-        const raw = String(win.className || win.initialClass || "").trim();
-        if (!raw) return "Window";
-        const parts = raw.split(".");
-        const base = parts[parts.length - 1] || raw;
-        return base.charAt(0).toUpperCase() + base.slice(1);
-    }
-
-    function normAddr(a) {
-        return String(a || "").trim().replace(/^0x/i, "").toLowerCase();
-    }
+    function shortAppName(win) { return Helpers.shortAppName(win); }
+    function normAddr(a) { return Helpers.normAddr(a); }
 
     function findWaylandToplevel(addr) {
-        const key = normAddr(addr);
+        const key = Helpers.normAddr(addr);
         if (!key || !Hyprland.toplevels || !Hyprland.toplevels.values) return null;
         const vals = Hyprland.toplevels.values;
         for (let i = 0; i < vals.length; i++) {
             const tl = vals[i];
-            if (tl && normAddr(tl.address) === key) return tl.wayland;
+            if (tl && Helpers.normAddr(tl.address) === key) return tl.wayland;
         }
         return null;
     }
@@ -156,34 +108,11 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    const arr = JSON.parse(text);
-                    const out = [];
-                    if (Array.isArray(arr)) {
-                        for (let i = 0; i < arr.length; i++) {
-                            const c = arr[i];
-                            if (!c || !c.mapped) continue;
-                            if (!c.address || c.address === "0x0") continue;
-                            const wsId = c.workspace ? Number(c.workspace.id) : 0;
-                            const wsName = c.workspace ? String(c.workspace.name || c.workspace.id || "") : "";
-                            const isMinimized = (wsName === "special:minimized");
-                            if (c.hidden && !isMinimized) continue;
-                            out.push({
-                                address: String(c.address),
-                                title: String(c.title || c.initialTitle || c.class || "Window"),
-                                className: String(c.class || ""),
-                                initialClass: String(c.initialClass || ""),
-                                wsId: wsId,
-                                wsName: wsName,
-                                monitorName: root.monitorNameForId(c.monitor),
-                                minimized: isMinimized,
-                                focusHistoryID: (c.focusHistoryID !== undefined && c.focusHistoryID !== null) ? Number(c.focusHistoryID) : 999,
-                                floating: !!c.floating,
-                                icon: root.iconFor(c.class, c.initialClass)
-                            });
-                        }
-                    }
-                    // Sort by Hyprland MRU focus history: 0 = currently active, 1 = previous, ...
-                    out.sort((a, b) => a.focusHistoryID - b.focusHistoryID);
+                    const out = Helpers.parseClients(
+                        text,
+                        (monId) => root.monitorNameForId(monId),
+                        (cls, initCls) => root.iconFor(cls, initCls)
+                    );
                     root.windows = out;
 
                     if (root.pendingOpen) {
@@ -350,6 +279,15 @@ Scope {
     }
 
 
+    function doToggle() {
+        if (root.open) { root.open = false; root.cycleMode = false; }
+        else root.openWithStep(0, false);
+    }
+    function doOpen() { root.openWithStep(0, false); }
+    function doClose() { root.open = false; root.cycleMode = false; }
+    function doNext() { root.openWithStep(1, true); }
+    function doPrev() { root.openWithStep(-1, true); }
+
     LazyLoader {
         active: root.windowLoaded
         onActiveChanged: if (!active) Qt.callLater(gc)
@@ -470,354 +408,25 @@ Scope {
                 }
 
                 // Live thumbnail floating switcher capsule
-                Rectangle {
+                WindowSwitcherCapsule {
                     id: capsule
-                    visible: root.open
                     anchors.centerIn: parent
-                    readonly property int shownCount: root.filteredWindows.length
-                    readonly property int maxVisible: Math.max(1, Math.min(Math.max(1, shownCount), 6))
-                    readonly property int tileW: 184
-                    readonly property int tileH: 124
-                    readonly property int tileGap: 10
-                    readonly property int stripWidth: maxVisible * tileW + (maxVisible - 1) * tileGap
-                    width: Math.min(parent.width - 64, Math.max(280, stripWidth + 28))
-                    height: capsuleCol.implicitHeight + 24
-                    radius: Config.cornerRadius
-                    color: Theme.alpha(Theme.surface, 0.95)
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.outline_variant, 0.95)
-
-                    property bool entered: false
-                    opacity: entered ? 1.0 : 0.0
-                    scale: entered ? 1.0 : 0.96
-                    Behavior on opacity { NumberAnimation { duration: 145; easing.type: Easing.OutCubic } }
-                    Behavior on scale { NumberAnimation { duration: 165; easing.type: Easing.OutCubic } }
+                    open: root.open
+                    entered: false
+                    filterQuery: root.filterQuery
+                    windows: root.windows
+                    filteredWindows: root.filteredWindows
+                    selectedIndex: root.selectedIndex
+                    hoverArmed: root._hoverArmed
+                    containerWidth: parent.width
                     Component.onCompleted: Qt.callLater(() => capsule.entered = true)
-
-                    MouseArea { anchors.fill: parent }
-
-                    ColumnLayout {
-                        id: capsuleCol
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.margins: 12
-                        spacing: 10
-
-                        // Type-to-filter header bar (appears automatically as soon as you type)
-                        Rectangle {
-                            visible: root.filterQuery.length > 0
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 30
-                            radius: Config.cornerRadius
-                            color: Theme.alpha(Theme.surface_variant, 0.78)
-                            border.width: 1
-                            border.color: Theme.alpha(Theme.primary, 0.55)
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 8
-                                spacing: 8
-
-                                Text {
-                                    text: "󰍉"
-                                    color: Theme.primary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSize
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: root.filterQuery
-                                    elide: Text.ElideLeft
-                                    color: Theme.foreground
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSizeSmall
-                                    font.bold: true
-                                }
-                                Text {
-                                    text: root.filteredWindows.length + "/" + root.windows.length
-                                    color: Theme.on_surface_variant
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                                }
-                                Rectangle {
-                                    width: 18; height: 18; radius: Config.cornerRadius
-                                    color: clrFilterM.containsMouse ? Theme.surface : "transparent"
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: "Clear window filter"
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "󰅖"
-                                        color: Theme.on_surface_variant
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSizeSmall
-                                    }
-                                    MouseArea {
-                                        id: clrFilterM
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.filterQuery = ""
-                                    }
-                                }
-                            }
-                        }
-
-                        // Empty filter match message
-                        Text {
-                            visible: root.filteredWindows.length === 0
-                            Layout.fillWidth: true
-                            Layout.topMargin: 10
-                            Layout.bottomMargin: 10
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "No windows match \"" + root.filterQuery + "\""
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                        }
-
-                        // Horizontal strip of live ScreencopyView window previews
-                        ListView {
-                            id: strip
-                            visible: root.filteredWindows.length > 0
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.preferredWidth: Math.min(capsule.width - 24, Math.max(capsule.tileW, root.filteredWindows.length * (capsule.tileW + capsule.tileGap) - capsule.tileGap))
-                            Layout.preferredHeight: capsule.tileH
-                            orientation: ListView.Horizontal
-                            spacing: capsule.tileGap
-                            clip: true
-                            model: root.open ? root.filteredWindows : []
-                            currentIndex: root.selectedIndex
-                            highlightFollowsCurrentItem: true
-                            boundsBehavior: Flickable.StopAtBounds
-
-                            onCurrentIndexChanged: {
-                                if (currentIndex >= 0 && currentIndex < count) {
-                                    positionViewAtIndex(currentIndex, ListView.Contain);
-                                }
-                            }
-
-                            delegate: Rectangle {
-                                id: tile
-                                required property var modelData
-                                required property int index
-                                readonly property bool sel: root.selectedIndex === index
-                                readonly property var wlHandle: root.findWaylandToplevel(modelData.address)
-
-                                width: capsule.tileW
-                                height: capsule.tileH
-                                radius: Config.cornerRadius
-                                clip: true
-                                color: sel ? Theme.alpha(Theme.primary, 0.16)
-                                           : (tileM.containsMouse ? Theme.alpha(Theme.foreground, 0.08) : Theme.alpha(Theme.surface_variant, 0.65))
-                                border.width: sel ? 2 : 1
-                                border.color: sel ? Theme.primary : Theme.alpha(Theme.outline_variant, 0.55)
-                                Accessible.role: Accessible.ListItem
-                                Accessible.name: String(modelData.title || root.shortAppName(modelData))
-
-                                Behavior on color { ColorAnimation { duration: 100 } }
-                                Behavior on border.color { ColorAnimation { duration: 100 } }
-
-                                // Live Wayland window thumbnail
-                                ScreencopyView {
-                                    id: swThumb
-                                    anchors.fill: parent
-                                    anchors.margins: 2
-                                    anchors.bottomMargin: 24
-                                    captureSource: tile.wlHandle
-                                    live: root.open && tile.wlHandle !== null
-                                    paintCursor: false
-                                    constraintSize: Qt.size(capsule.tileW, capsule.tileH - 24)
-                                }
-
-                                // Fallback icon while frame loads or when unavailable
-                                Item {
-                                    visible: !swThumb.hasContent
-                                    anchors.fill: parent
-                                    anchors.bottomMargin: 24
-
-                                    Image {
-                                        id: appIc
-                                        visible: status === Image.Ready && tile.modelData.icon.length > 0
-                                        anchors.centerIn: parent
-                                        width: 34
-                                        height: 34
-                                        source: tile.modelData.icon
-                                        sourceSize: Qt.size(64, 64)
-                                        fillMode: Image.PreserveAspectFit
-                                        asynchronous: true
-                                        smooth: true
-                                        mipmap: true
-                                    }
-
-                                    Text {
-                                        visible: !appIc.visible
-                                        anchors.centerIn: parent
-                                        text: root.shortAppName(tile.modelData).charAt(0).toUpperCase()
-                                        color: tile.sel ? Theme.primary : Theme.foreground
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.sf(20)
-                                        font.bold: true
-                                    }
-                                }
-
-                                // Bottom strip with app icon, short name & workspace pill
-                                Rectangle {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    height: 24
-                                    color: tile.sel ? Theme.alpha(Theme.primary, 0.24) : Theme.alpha(Theme.surface, 0.92)
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 6
-                                        anchors.rightMargin: 5
-                                        spacing: 5
-
-                                        Image {
-                                            visible: status === Image.Ready && tile.modelData.icon.length > 0
-                                            Layout.preferredWidth: 13
-                                            Layout.preferredHeight: 13
-                                            source: tile.modelData.icon
-                                            sourceSize: Qt.size(24, 24)
-                                            fillMode: Image.PreserveAspectFit
-                                            asynchronous: true
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            elide: Text.ElideRight
-                                            text: root.shortAppName(tile.modelData)
-                                            color: tile.sel ? Theme.foreground : Theme.on_surface_variant
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.sf(10)
-                                            font.bold: tile.sel
-                                        }
-
-                                        Rectangle {
-                                            readonly property string monBadge: String(tile.modelData.monitorName || "")
-                                            visible: Quickshell.screens.length > 1 && monBadge.length > 0
-                                            Layout.preferredWidth: Math.max(18, monLbl.implicitWidth + 8)
-                                            Layout.preferredHeight: 14
-                                            radius: Config.cornerRadius
-                                            color: Theme.alpha(Theme.surface_variant, 0.95)
-                                            border.width: 1
-                                            border.color: Theme.alpha(Theme.outline_variant, 0.7)
-                                            Text {
-                                                id: monLbl
-                                                anchors.centerIn: parent
-                                                text: parent.monBadge
-                                                color: Theme.on_surface_variant
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.sf(8)
-                                                font.bold: true
-                                            }
-                                        }
-
-                                        Rectangle {
-                                            readonly property string wsBadge: root.romanWs(tile.modelData.wsId, tile.modelData.wsName)
-                                            visible: wsBadge.length > 0
-                                            Layout.preferredWidth: Math.max(16, wsLbl.implicitWidth + 8)
-                                            Layout.preferredHeight: 14
-                                            radius: Config.cornerRadius
-                                            color: tile.modelData.minimized
-                                                ? Theme.warning
-                                                : (tile.sel ? Theme.primary : Theme.alpha(Theme.surface_variant, 0.95))
-                                            Text {
-                                                id: wsLbl
-                                                anchors.centerIn: parent
-                                                text: parent.wsBadge
-                                                color: tile.modelData.minimized
-                                                    ? Theme.on_warning
-                                                    : (tile.sel ? Theme.on_primary : Theme.on_surface_variant)
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Math.max(8, Math.round(8 * Config.fontScale))
-                                                font.bold: true
-                                            }
-                                        }
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: tileM
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                                    cursorShape: Qt.PointingHandCursor
-                                    onPositionChanged: {
-                                        root._hoverArmed = true;
-                                        root.selectedIndex = tile.index;
-                                    }
-                                    onEntered: if (root._hoverArmed) root.selectedIndex = tile.index
-                                    onClicked: (mouse) => {
-                                        if (mouse.button === Qt.MiddleButton) {
-                                            root.closeByAddress(tile.modelData.address);
-                                        } else {
-                                            root.activateIndex(tile.index);
-                                        }
-                                    }
-                                }
-
-                                // Top-right hover close (×) button
-                                Rectangle {
-                                    visible: tileM.containsMouse || closeTileM.containsMouse || tile.sel
-                                    anchors.top: parent.top
-                                    anchors.right: parent.right
-                                    anchors.topMargin: 5
-                                    anchors.rightMargin: 5
-                                    width: 20
-                                    height: 20
-                                    radius: Config.cornerRadius
-                                    color: closeTileM.containsMouse ? Theme.error : Theme.alpha(Theme.surface, 0.85)
-                                    border.width: 1
-                                    border.color: closeTileM.containsMouse ? Theme.error : Theme.alpha(Theme.outline_variant, 0.8)
-                                    z: 4
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: "Close " + root.shortAppName(tile.modelData)
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "󰅖"
-                                        color: closeTileM.containsMouse ? Theme.on_error : Theme.foreground
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                                        font.bold: true
-                                    }
-
-                                    MouseArea {
-                                        id: closeTileM
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.closeByAddress(tile.modelData.address)
-                                    }
-                                }
-                            }
-                        }
-
-                        // Minimal single-line selected window label + hint
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 6
-                            readonly property var curWin: (root.selectedIndex >= 0 && root.selectedIndex < root.filteredWindows.length)
-                                ? root.filteredWindows[root.selectedIndex] : null
-
-                            Text {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                elide: Text.ElideRight
-                                text: parent.curWin
-                                      ? (parent.curWin.title + "  ·  " + (parent.curWin.minimized ? "Minimized (restore here)" : ("WS " + root.romanWs(parent.curWin.wsId, parent.curWin.wsName))))
-                                      : (root.filterQuery.length > 0 ? "Esc to clear filter" : "")
-                                color: Theme.foreground
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.bold: true
-                            }
-                        }
+                    onClearFilterRequested: root.filterQuery = ""
+                    onCardHovered: (idx, armHover) => {
+                        if (armHover) root._hoverArmed = true;
+                        root.selectedIndex = idx;
                     }
+                    onCardActivated: (idx) => root.activateIndex(idx)
+                    onCardCloseRequested: (addr) => root.closeByAddress(addr)
                 }
             }
         }

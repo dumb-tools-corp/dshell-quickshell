@@ -10,14 +10,14 @@ Rectangle {
     signal clicked()
 
     Layout.fillWidth: true
-    implicitHeight: 28
-    radius: Config.cornerRadius
+    implicitHeight: 30
+    radius: Theme.isExpressive ? 15 : Theme.controlRadius
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: root.label
-    color: (mouse.containsMouse || activeFocus) ? Theme.surface_variant : "transparent"
+    color: (mouse.containsMouse || activeFocus) ? Theme.surfaceContainerHigh : (Theme.isExpressive ? Theme.surfaceContainerLow : "transparent")
     border.color: activeFocus ? Theme.primary : Theme.outline_variant
-    border.width: activeFocus ? 2 : 1
+    border.width: activeFocus ? 2 : (Theme.isExpressive ? 0 : 1)
 
     Keys.onReturnPressed: root.clicked()
     Keys.onSpacePressed: root.clicked()
@@ -26,12 +26,11 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 6
 
-        Text {
+        M3Icon {
             visible: root.glyph.length > 0
             anchors.verticalCenter: parent.verticalCenter
-            text: root.glyph
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.sf(12)
+            icon: root.glyph
+            size: Theme.sf(13)
             color: Theme.primary
         }
 

@@ -327,7 +327,8 @@ Scope {
             id: osdWin
             screen: root.targetScreen
             anchors { bottom: true }
-            margins.bottom: 15 + (Config.barPosition === "bottom" && !Config.autoHideBar ? (Theme.barHeight + Theme.barMargin) : 0)
+            margins.bottom: 15
+                + (Config.barStyle !== "sidebar" && Config.barPosition === "bottom" && !Config.autoHideBar ? (Theme.barHeight + Theme.barMargin) : 0)
             implicitWidth: Math.max(210, Math.min(440, pillRow.implicitWidth + 32))
             implicitHeight: root.osdPercent >= 0 ? 52 : 40
             color: "transparent"
@@ -346,7 +347,7 @@ Scope {
 
             Rectangle {
                 anchors.fill: parent
-                radius: Theme.popupRadius
+                radius: Theme.osdRadius
                 color: Theme.alpha(Theme.surface, 0.96)
                 border.width: Theme.popupBorderWidth
                 border.color: Theme.popupBorderColor
@@ -368,12 +369,10 @@ Scope {
                         Layout.fillWidth: true
                         spacing: 10
 
-                        Text {
-                            text: root.osdIcon
+                        M3Icon {
+                            icon: root.osdIcon
                             color: root.osdAccent
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.round(16 * Config.fontScale)
-                            font.bold: true
+                            size: Math.round(16 * Config.fontScale)
                         }
 
                         Text {
@@ -391,7 +390,7 @@ Scope {
                         visible: root.osdPercent >= 0
                         Layout.fillWidth: true
                         Layout.preferredHeight: 5
-                        radius: Config.cornerRadius
+                        radius: Theme.osdRadius
                         color: Theme.surface_variant
 
                         Rectangle {

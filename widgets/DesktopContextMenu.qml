@@ -1,7 +1,8 @@
 import QtQuick
+import QtQuick.Layouts
 import ".."
 
-// Modular Right-Click Desktop Context Menu extracted from Desktop.qml.
+// Modular Right-Click Desktop Context Menu (chromeless, M3 Expressive + Brutalist).
 Rectangle {
     id: menu
 
@@ -19,10 +20,10 @@ Rectangle {
     signal editConfigFilesRequested()
 
     z: 100200
-    width: 264
-    height: menuColumn.implicitHeight + 18
+    width: 260
+    height: menuColumn.implicitHeight + 16
     radius: Theme.popupRadius
-    color: Theme.surface
+    color: Theme.isExpressive ? Theme.surfaceContainer : Theme.surface
     border.width: Theme.popupBorderWidth
     border.color: Theme.popupBorderColor
     Accessible.role: Accessible.PopupMenu
@@ -32,225 +33,135 @@ Rectangle {
         id: menuColumn
         anchors.fill: parent
         anchors.margins: 8
-        spacing: 3
+        spacing: 2
 
-        Text {
-            text: "DESKTOP"
-            leftPadding: 10
-            topPadding: 7
-            bottomPadding: 7
-            color: Theme.on_surface_variant
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.bold: true
+        MenuRow {
+            icon: "folder_open"
+            label: "Add folder to Desktop…"
+            accent: true
+            onClicked: menu.addFolderRequested()
         }
 
-        Rectangle {
-            width: parent.width
-            height: 36
-            radius: Config.cornerRadius
-            color: addFolderAction.containsMouse ? Theme.alpha(Theme.primary, 0.18) : "transparent"
-            Accessible.role: Accessible.MenuItem
-            Accessible.name: "Add folder to Desktop"
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                text: "󰉋  Add folder to Desktop…"
-                color: Theme.primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
-                font.bold: true
-            }
-            MouseArea {
-                id: addFolderAction
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: menu.addFolderRequested()
-            }
-        }
-
-        Rectangle {
-            width: parent.width
-            height: 36
-            radius: Config.cornerRadius
-            color: pickerAction.containsMouse ? Theme.alpha(Theme.primary, 0.18) : "transparent"
-            Accessible.role: Accessible.MenuItem
-            Accessible.name: "Customize widgets"
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                text: "󰕮  Customize widgets…"
-                color: Theme.primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
-                font.bold: true
-            }
-            MouseArea {
-                id: pickerAction
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: menu.pickerRequested()
-            }
+        MenuRow {
+            icon: "widgets"
+            label: "Customize widgets…"
+            accent: true
+            onClicked: menu.pickerRequested()
         }
 
         Rectangle {
             width: parent.width
             height: 1
-            color: Theme.outline_variant
+            color: Theme.alpha(Theme.outline_variant, 0.7)
         }
 
-        Rectangle {
+        MenuRow {
             visible: menu.undoCount > 0
-            width: parent.width
-            height: 36
-            radius: Config.cornerRadius
-            color: undoCtxAction.containsMouse ? Theme.surface_variant : "transparent"
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                text: "󰕌  Undo layout (" + menu.undoCount + ")"
-                color: Theme.warning
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
-                font.bold: true
-            }
-            MouseArea {
-                id: undoCtxAction
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: menu.undoRequested()
-            }
+            icon: "undo"
+            label: "Undo layout (" + menu.undoCount + ")"
+            toneColor: Theme.warning
+            onClicked: menu.undoRequested()
         }
 
-        Rectangle {
+        MenuRow {
             visible: menu.hasStacks
-            width: parent.width
-            height: 36
-            radius: Config.cornerRadius
-            color: eqStackAction.containsMouse ? Theme.surface_variant : "transparent"
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                text: "󰓩  Equalize stack sizes"
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
-            }
-            MouseArea {
-                id: eqStackAction
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: menu.equalizeStacksRequested()
-            }
+            icon: "auto_awesome"
+            label: "Equalize stack sizes"
+            onClicked: menu.equalizeStacksRequested()
         }
 
-        Rectangle {
+        MenuRow {
             visible: menu.hasStacks
-            width: parent.width
-            height: 36
-            radius: Config.cornerRadius
-            color: unstackAllAction.containsMouse ? Theme.surface_variant : "transparent"
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                text: "󰓪  Unstack all widgets"
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
-            }
-            MouseArea {
-                id: unstackAllAction
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: menu.unstackAllRequested()
-            }
+            icon: "layers_clear"
+            label: "Unstack all widgets"
+            onClicked: menu.unstackAllRequested()
         }
 
-        Rectangle {
-            width: parent.width
-            height: 36
-            radius: Config.cornerRadius
-            color: autoHideAction.containsMouse ? Theme.surface_variant : "transparent"
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                text: Config.autoHideBar ? "󰘕  Pin top bar" : "󰘔  Auto-hide top bar"
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
-            }
-            MouseArea {
-                id: autoHideAction
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: menu.toggleAutoHideRequested()
-            }
+        MenuRow {
+            icon: Config.autoHideBar ? "vertical_align_top" : "vertical_align_bottom"
+            label: Config.autoHideBar ? "Pin bar" : "Auto-hide bar"
+            onClicked: menu.toggleAutoHideRequested()
         }
 
         Rectangle {
             width: parent.width
             height: 1
-            color: Theme.outline_variant
+            color: Theme.alpha(Theme.outline_variant, 0.7)
         }
 
-        Rectangle {
-            width: parent.width
-            height: 36
-            radius: Config.cornerRadius
-            color: wallpaperAction.containsMouse ? Theme.surface_variant : "transparent"
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                text: "󰸉  Change wallpaper…"
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
+        MenuRow {
+            icon: "wallpaper"
+            label: "Change wallpaper…"
+            onClicked: menu.wallpaperRequested()
+        }
+
+        MenuRow {
+            icon: "settings"
+            label: "Settings Center…"
+            onClicked: menu.openConfigRequested()
+        }
+
+        MenuRow {
+            icon: "edit"
+            label: "Edit config files in editor"
+            muted: true
+            onClicked: menu.editConfigFilesRequested()
+        }
+    }
+
+    component MenuRow: Rectangle {
+        id: mRow
+        property string icon: ""
+        property string label: ""
+        property bool accent: false
+        property bool muted: false
+        property color toneColor: "transparent"
+        signal clicked()
+
+        width: menuColumn.width
+        height: 36
+        radius: Theme.controlRadius
+        color: rowMa.containsMouse
+            ? (mRow.accent ? Theme.primaryContainer : Theme.surfaceContainerHigh)
+            : "transparent"
+        Accessible.role: Accessible.MenuItem
+        Accessible.name: mRow.label
+
+        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            spacing: 10
+
+            M3Icon {
+                icon: mRow.icon
+                size: Theme.sf(15)
+                color: mRow.toneColor.a > 0 ? mRow.toneColor
+                     : (mRow.accent ? (rowMa.containsMouse && Theme.isExpressive ? Theme.onPrimaryContainer : Theme.primary)
+                     : (mRow.muted ? Theme.on_surface_variant : Theme.foreground))
             }
-            MouseArea {
-                id: wallpaperAction
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: menu.wallpaperRequested()
+
+            Text {
+                Layout.fillWidth: true
+                text: mRow.label
+                elide: Text.ElideRight
+                color: mRow.toneColor.a > 0 ? mRow.toneColor
+                     : (mRow.accent ? (rowMa.containsMouse && Theme.isExpressive ? Theme.onPrimaryContainer : Theme.primary)
+                     : (mRow.muted ? Theme.on_surface_variant : Theme.foreground))
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.bold: mRow.accent || mRow.toneColor.a > 0
             }
         }
 
-        Rectangle {
-            width: parent.width
-            height: 36
-            radius: Config.cornerRadius
-            color: editFilesAction.containsMouse ? Theme.surface_variant : "transparent"
-            Accessible.role: Accessible.MenuItem
-            Accessible.name: "Edit config files in editor"
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                text: "󰙏  Edit config files in editor"
-                color: Theme.on_surface_variant
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
-            }
-            MouseArea {
-                id: editFilesAction
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: menu.editConfigFilesRequested()
-            }
+        MouseArea {
+            id: rowMa
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mRow.clicked()
         }
     }
 }

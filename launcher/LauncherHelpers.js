@@ -565,3 +565,99 @@ function isFilePathAllowed(filePath, excl, allow) {
     }
     return true;
 }
+
+const SEARCH_TYPE_TOKENS = {
+    notes:       ["scrvn", "xopp", "rnote", "svgz"],
+    note:        ["scrvn", "xopp", "rnote", "svgz"],
+    handwriting: ["scrvn", "xopp", "rnote", "svgz"],
+    doc:         ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "rnote", "svgz"],
+    docs:        ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "rnote", "svgz"],
+    document:    ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "rnote", "svgz"],
+    office:      ["docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf"],
+    ebook:       ["epub"],
+    book:        ["epub"],
+    books:       ["epub"],
+    slides:      ["pptx", "odp"],
+    slide:       ["pptx", "odp"],
+    presentation:["pptx", "odp"],
+    image:       ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "tiff", "tif"],
+    img:         ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "tiff", "tif"],
+    images:      ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "tiff", "tif"],
+    code:        ["rs", "py", "js", "mjs", "cjs", "ts", "tsx", "jsx", "c", "h", "cc", "cpp", "hpp", "go", "java", "kt", "rb", "php", "sh", "bash", "zsh", "fish", "toml", "yaml", "yml", "json", "html", "css", "scss", "sql", "nix", "lua", "zig", "swift"]
+};
+
+function matchesTypeToken(path, tok) {
+    if (tok === "file") return true;
+    const dot = String(path || "").lastIndexOf(".");
+    const ext = dot >= 0 ? String(path).slice(dot + 1).toLowerCase() : "";
+    const group = SEARCH_TYPE_TOKENS[tok];
+    return group ? group.indexOf(ext) >= 0 : ext === tok;
+}
+
+function parseSearchTypeFilters(terms) {
+    const typeFilters = [];
+    const textTerms = [];
+    for (let i = 0; i < terms.length; i++) {
+        const raw = String(terms[i] || "");
+        const m = /^(?:type|filetype|ext):(.+)$/i.exec(raw);
+        if (m) {
+            const parts = m[1].split(",");
+            for (let j = 0; j < parts.length; j++) {
+                const clean = parts[j].trim().replace(/^\.+/, "").toLowerCase();
+                if (clean.length > 0 && typeFilters.indexOf(clean) < 0) typeFilters.push(clean);
+            }
+        } else if (!/^(?:source|in|after):/i.test(raw)) {
+            textTerms.push(raw);
+        }
+    }
+    return { typeFilters: typeFilters, textTerms: textTerms };
+}
+
+function fillCmd(tpl, vars) {
+    return tpl.map(a => String(a).replace(/\{(file|page|line|find)\}/g, (_m, k) => String(vars[k])));
+}
+
+function matchNeedle(query, cr) {
+    const q = String(query || "").trim();
+    if (cr && cr.phrase) return q;
+    const words = q.split(/\s+/).filter(w => w.length > 0).sort((a, b) => b.length - a.length);
+    return words.length > 0 ? words[0] : q;
+}
+
+function buildJumpSpawnCmd(pathStr, jump, pdfViewerCmd, editorCmd, editorInTerminal, wrapTerminalFn) {
+    const low = String(pathStr || "").toLowerCase();
+    if (jump && jump.page && low.endsWith(".pdf")) {
+        const vars = { file: pathStr, page: jump.page, line: jump.line || 1, find: jump.needle };
+        if (Array.isArray(pdfViewerCmd) && pdfViewerCmd.length > 0) return fillCmd(pdfViewerCmd, vars);
+        return [
+            "sh", "-c",
+            'f="$1"; pg="$2"; n="$3"; ' +
+            'd=$(xdg-mime query default application/pdf 2>/dev/null); ' +
+            'case "$d" in ' +
+            '*zathura*) exec zathura -P "$pg" -f "$n" "$f" ;; ' +
+            '*okular*) exec okular --page "$pg" --find "$n" "$f" ;; ' +
+            '*Evince*|*evince*) exec evince --page-index="$pg" --find="$n" "$f" ;; ' +
+            '*xournalpp*) exec xournalpp --page="$pg" "$f" ;; ' +
+            '*mupdf*) exec mupdf "$f" "$pg" ;; ' +
+            '*helium*|*firefox*|*chrom*|*brave*|*vivaldi*|*zen*|*librewolf*|*edge*) ' +
+            '  command -v gtk-launch >/dev/null 2>&1 && exec gtk-launch "$d" "file://$f#page=$pg" ;; ' +
+            'esac; ' +
+            'if command -v gio >/dev/null 2>&1; then exec gio open "$f"; else exec xdg-open "$f"; fi',
+            "_", pathStr, String(jump.page), jump.needle
+        ];
+    }
+    if (jump && jump.page && low.endsWith(".xopp")) {
+        return [
+            "sh", "-c",
+            'd=$(xdg-mime query default application/x-xopp 2>/dev/null); ' +
+            'case "$d" in *xournalpp*) exec xournalpp --page="$2" "$1" ;; esac; ' +
+            'if command -v gio >/dev/null 2>&1; then exec gio open "$1"; else exec xdg-open "$1"; fi',
+            "_", pathStr, String(jump.page)
+        ];
+    }
+    if (jump && jump.line) {
+        const cmd = fillCmd(editorCmd, { file: pathStr, page: 1, line: jump.line, find: jump.needle });
+        return editorInTerminal ? wrapTerminalFn(cmd) : cmd;
+    }
+    return null;
+}

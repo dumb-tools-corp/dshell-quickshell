@@ -3,43 +3,101 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "IconMap.js" as IconMap
 
 Singleton {
     id: root
 
+    FontLoader {
+        id: m3IconFontLoader
+        source: "file://" + Quickshell.env("HOME") + "/.local/share/fonts/MaterialSymbolsRounded.ttf"
+    }
+
     readonly property string fontFamily: Config.fontFamily
+    readonly property string iconFontFamily: (m3IconFontLoader.status === FontLoader.Ready && m3IconFontLoader.name.length > 0)
+        ? m3IconFontLoader.name
+        : "Material Symbols Rounded"
+
+    function icon(str) { return IconMap.resolve(str); }
+    function isM3Icon(str) { return IconMap.isMappedIcon(str); }
+    function iconFontFor(str) { return IconMap.isMappedIcon(str) ? iconFontFamily : fontFamily; }
+
     readonly property int fontSize: Math.max(10, Math.round(13 * Config.fontScale))
     readonly property int fontSizeSmall: Math.max(9, Math.round(11 * Config.fontScale))
     readonly property int fontSizeLarge: Math.max(12, Math.round(15 * Config.fontScale))
     function sf(px) { return Math.max(8, Math.round(Number(px) * Config.fontScale)); }
-    readonly property int barHeight: Config.barHeight
+    readonly property int barHeight: {
+        if (Config.barStyle === "classic") return Math.max(42, Config.barHeight + 12);
+        return Config.barHeight;
+    }
+    readonly property int sidebarWidth: sf(44)
     // Bar and popup geometry is driven by the user's persisted settings.
-    readonly property int barRadius: Config.cornerRadius
     readonly property int barMargin: Config.barMargin
     readonly property int barMarginLeft: Config.barMarginLeft
     readonly property int barMarginRight: Config.barMarginRight
     // Fixed width of every icon module on the right (like Waybar)
-    readonly property int moduleWidth: 31
-    readonly property bool isBrutalist: Config.cornerRadius === 0
+    readonly property int moduleWidth: Config.barStyle === "classic" ? 32 : 31
+
+    // ---- Material 3 Expressive & Brutalist Style Tokens ----
+    readonly property bool isBrutalist: Config.uiStyle === "brutalist" || Config.cornerRadius <= 0
+    readonly property bool isExpressive: !isBrutalist && (Config.uiStyle === "expressive" || Config.cornerRadius >= 10)
+
+    // Calibrated M3 Expressive Shape Scale (https://m3.material.io/styles/shape) — refined, never over-rounded
     readonly property int shapeNone: 0
-    readonly property int shapeExtraSmall: Math.min(4, Config.cornerRadius)
-    readonly property int shapeSmall: Math.min(8, Config.cornerRadius)
-    readonly property int shapeMedium: Config.cornerRadius
-    readonly property int shapeLarge: Config.cornerRadius
-    readonly property int shapeExtraLarge: Config.cornerRadius
-    readonly property int shapeFull: Config.cornerRadius > 0 ? 999 : 0
-    readonly property int popupRadius: Config.cornerRadius
-    readonly property int radiusLg: Config.cornerRadius
-    readonly property int cardRadius: Config.cornerRadius
-    readonly property int radiusMd: Config.cornerRadius
-    readonly property int controlRadius: Config.cornerRadius
-    readonly property int radiusSm: Math.min(6, Config.cornerRadius)
-    readonly property int navRadius: Config.cornerRadius
+    readonly property int shapeExtraSmall: isBrutalist ? 0 : (isExpressive ? 4 : Math.min(3, Config.cornerRadius))
+    readonly property int shapeSmall: isBrutalist ? 0 : (isExpressive ? 6 : Math.min(4, Config.cornerRadius))
+    readonly property int shapeMedium: isBrutalist ? 0 : (isExpressive ? 10 : Math.min(6, Config.cornerRadius))
+    readonly property int shapeLarge: isBrutalist ? 0 : (isExpressive ? 14 : Math.min(8, Config.cornerRadius))
+    readonly property int shapeExtraLarge: isBrutalist ? 0 : (isExpressive ? 18 : Math.min(12, Config.cornerRadius + 2))
+    readonly property int shapeFull: isBrutalist ? 0 : 999
+    // Safe micro-radius for icon silhouettes (desktop folders/files never warp into pills)
+    readonly property int iconMicroRadius: isBrutalist ? 0 : 3
+    // OSD and Notifications preserve their original unrounded / crisp silhouette
+    readonly property int notifRadius: 0
+    readonly property int osdRadius: 0
+
+    readonly property int barRadius: Config.barStyle === "classic" ? 0 : shapeSmall
+    readonly property int popupRadius: shapeLarge
+    readonly property int dialogRadius: shapeExtraLarge
+    readonly property int radiusLg: shapeLarge
+    readonly property int cardRadius: shapeMedium
+    readonly property int radiusMd: shapeMedium
+    readonly property int controlRadius: shapeSmall
+    readonly property int radiusSm: shapeExtraSmall
+    readonly property int navRadius: isExpressive ? shapeFull : shapeSmall
     readonly property bool navAccentBar: true
-    readonly property int trackRadius: Config.cornerRadius > 0 ? 999 : 0
-    readonly property int toggleRadius: Config.cornerRadius > 0 ? 999 : 0
-    readonly property int radiusPill: Config.cornerRadius > 0 ? 999 : 0
-    readonly property int moduleRadius: Config.cornerRadius
+    readonly property int trackRadius: shapeFull
+    readonly property int toggleRadius: shapeFull
+    readonly property int radiusPill: shapeFull
+    readonly property int moduleRadius: isExpressive ? shapeSmall : shapeExtraSmall
+
+    // M3 Expressive Motion Tokens (Spatial Springs vs Effects)
+    readonly property int motionFastSpatialDuration: isExpressive ? 240 : 140
+    readonly property int motionDefaultSpatialDuration: isExpressive ? 320 : 185
+    readonly property int motionSlowSpatialDuration: isExpressive ? 420 : 240
+    readonly property int motionFastEffectsDuration: isExpressive ? 150 : 100
+    readonly property int motionDefaultEffectsDuration: isExpressive ? 220 : 150
+    readonly property int motionSpatialEasing: isExpressive ? Easing.OutBack : Easing.OutCubic
+    readonly property real motionFastOvershoot: isExpressive ? 1.15 : 0.0
+    readonly property real motionDefaultOvershoot: isExpressive ? 0.65 : 0.0
+
+    // M3 Tonal Surface Containers
+    function mix(c1, c2, t) {
+        const k = Math.max(0.0, Math.min(1.0, Number(t) || 0.0));
+        return Qt.rgba(
+            c1.r * (1.0 - k) + c2.r * k,
+            c1.g * (1.0 - k) + c2.g * k,
+            c1.b * (1.0 - k) + c2.b * k,
+            c1.a * (1.0 - k) + c2.a * k
+        );
+    }
+    readonly property color surfaceContainerLowest: background
+    readonly property color surfaceContainerLow: mix(background, surface, 0.55)
+    readonly property color surfaceContainer: surface
+    readonly property color surfaceContainerHigh: surface_variant
+    readonly property color surfaceContainerHighest: mix(surface_variant, foreground, isDark ? 0.08 : 0.06)
+    readonly property color primaryContainer: mix(surface_variant, primary, isDark ? 0.24 : 0.16)
+    readonly property color onPrimaryContainer: isDark ? mix(foreground, primary, 0.20) : mix(foreground, primary, 0.35)
     readonly property color popupBorderColor: isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14)
     readonly property int popupBorderWidth: 1
     // Synced with Hyprland general:gaps_out & general:border_size so popups
@@ -59,6 +117,7 @@ Singleton {
     readonly property string themeModePath: Quickshell.env("HOME") + "/.config/theme/state/mode"
     property string mode: "dark"
     property string inspiration: "vercel-black"
+    property real accentStrength: 0.75
     readonly property bool isDark: mode !== "light"
 
     // Live smart-contrast telemetry updated by Bar when transparent mode is active
@@ -185,16 +244,25 @@ Singleton {
         _runDtheme([m]);
     }
 
-    function setPreset(name) {
+    function setPreset(name, matchWallpaper) {
         const p = String(name || "").trim();
         if (p.length === 0) return;
         root.inspiration = p;
-        _runDtheme(["preset", "set", p]);
+        if (root.accentStrength < 0.55) root.accentStrength = 0.75;
+        const doMatch = (matchWallpaper !== undefined) ? !!matchWallpaper : !!Config.themeMatchWallpaper;
+        const args = ["preset", "set", p];
+        if (doMatch) args.push("--match-wallpaper");
+        _runDtheme(args);
+        if (doMatch) wpPostApplyTimer.restart();
     }
 
     function setStrength(key, value) {
         const k = String(key || "").trim();
         if (k.length === 0) return;
+        if (k === "accents") {
+            const n = Number(value);
+            if (!isNaN(n)) root.accentStrength = Math.max(0.0, Math.min(1.0, n));
+        }
         _runDtheme(["strength", "set", k, String(value)]);
     }
 
@@ -247,6 +315,9 @@ Singleton {
             const p = JSON.parse(txt);
             if (typeof p.inspiration === "string" && p.inspiration.length > 0) {
                 root.inspiration = p.inspiration;
+            }
+            if (p.mode === "dark" || p.mode === "light") {
+                root.mode = p.mode;
             }
             for (const k of root.paletteKeys) {
                 if (typeof p[k] === "string" && p[k].trim().length > 0) {
@@ -370,161 +441,18 @@ Singleton {
         }
     }
 
-    // Single centralized per-output awww cache watcher shared by Theme, Bar, and DesktopFolderContrast.
-    Variants {
+    ThemeAwwwWatchers {
         id: awwwScreenWatchers
-        model: Quickshell.screens
-
-        Scope {
-            id: screenWatch
-            required property var modelData
-            readonly property string screenName: modelData ? String(modelData.name || "") : ""
-            property string cachePath: ""
-
-            Process {
-                id: finder
-                command: [
-                    Config.helperBin,
-                    "wallpaper-contrast",
-                    "--cache-file",
-                    screenWatch.screenName
-                ]
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        const p = String(text || "").trim();
-                        if (p.length > 0 && p !== screenWatch.cachePath) {
-                            screenWatch.cachePath = p;
-                            if (screenWatch.screenName === root.primaryScreenName) {
-                                root.awwwCachePath = p;
-                            }
-                        }
-                    }
-                }
-            }
-
-            FileView {
-                id: cacheFile
-                path: screenWatch.cachePath
-                watchChanges: screenWatch.cachePath.length > 0
-                printErrors: false
-                onFileChanged: {
-                    reload();
-                    root._recordOutputWallpaper(screenWatch.screenName, "", true);
-                }
-                onLoaded: {
-                    const raw = String(text() || "");
-                    const m = raw.match(/\/[^\x00-\x1f\x7f]+/);
-                    if (m && m[0]) {
-                        root._recordOutputWallpaper(screenWatch.screenName, m[0].trim(), false);
-                    }
-                }
-            }
-
-            Connections {
-                target: root
-                function onAwwwReloadRequested() {
-                    if (cacheFile.path.length > 0) cacheFile.reload();
-                    else if (screenWatch.screenName.length > 0 && !finder.running) finder.running = true;
-                }
-            }
-
-            Component.onCompleted: {
-                if (screenWatch.screenName.length > 0) finder.running = true;
-            }
-        }
+        theme: root
     }
 
-    // Automatic sync of theme tokens, settings, wallpaper, and avatar to /var/lib/sddm-quickshell
-    // (group-writable by wheel; no sudo needed) so the SDDM login screen always matches LockScreen.qml.
-    Timer {
-        id: sddmSyncTimer
-        interval: 450
-        repeat: false
-        onTriggered: root.syncSddmAssets()
+    ThemeSddmSync {
+        id: sddmSync
+        theme: root
     }
 
-    function scheduleSddmSync() {
-        sddmSyncTimer.restart();
-    }
-
-    function _hexColor(c, fallback) {
-        const s = String(c || "").trim();
-        if (/^#[0-9a-fA-F]{6}$/.test(s)) return s;
-        if (/^#[0-9a-fA-F]{8}$/.test(s)) return "#" + s.slice(3);
-        return fallback || "#000000";
-    }
-
-    property bool _pendingSddmSync: false
-
-    function syncSddmAssets() {
-        if (sddmSyncProc.running) {
-            root._pendingSddmSync = true;
-            return;
-        }
-        const confLines = [
-            "[General]",
-            "background=/var/lib/sddm-quickshell/wallpaper",
-            "avatar=/var/lib/sddm-quickshell/face",
-            "fontFamily=" + String(Config.fontFamily || "JetBrainsMono Nerd Font"),
-            "fontScale=" + String(Number(Config.fontScale || 1.0).toFixed(2)),
-            "cornerRadius=" + String(Math.round(Number(Config.cornerRadius || 0))),
-            "lockScreenAllowPowerActions=" + ((Config.lockScreenAllowPowerActions !== false) ? "true" : "false"),
-            "mode=" + String(root.mode || "dark"),
-            "inspiration=" + String(root.inspiration || "vercel-black"),
-            "colorBackground=" + _hexColor(root.background, "#050505"),
-            "colorForeground=" + _hexColor(root.foreground, "#ededed"),
-            "colorSurface=" + _hexColor(root.surface, "#0a0a0a"),
-            "colorOnSurface=" + _hexColor(root.on_surface, "#fafafa"),
-            "colorSurfaceVariant=" + _hexColor(root.surface_variant, "#141414"),
-            "colorOnSurfaceVariant=" + _hexColor(root.on_surface_variant, "#a1a1aa"),
-            "colorPrimary=" + _hexColor(root.primary, "#4688df"),
-            "colorOnPrimary=" + _hexColor(root.on_primary, "#fafafa"),
-            "colorSecondary=" + _hexColor(root.secondary, "#df8957"),
-            "colorOutline=" + _hexColor(root.outline, "#52525b"),
-            "colorOutlineVariant=" + _hexColor(root.outline_variant, "#262626"),
-            "colorError=" + _hexColor(root.error, "#eb413a"),
-            "colorOnError=" + _hexColor(root.on_error, "#fafafa"),
-            "colorWarning=" + _hexColor(root.warning, "#f2a420"),
-            "colorOnWarning=" + _hexColor(root.on_warning, "#050505"),
-            "colorSuccess=" + _hexColor(root.success, "#2ab94d")
-        ];
-        const confPayload = confLines.join("\n") + "\n";
-        const wpPath = String(root.activeWallpaperPath || "").trim();
-        const script =
-            "DIR=/var/lib/sddm-quickshell; " +
-            "if [ ! -d \"$DIR\" ] || [ ! -w \"$DIR\" ]; then exit 0; fi; " +
-            "printf '%s' \"$1\" > \"$DIR/theme.conf.tmp\" && chmod 664 \"$DIR/theme.conf.tmp\" && mv -f \"$DIR/theme.conf.tmp\" \"$DIR/theme.conf\"; " +
-            "if [ -n \"$2\" ] && [ -f \"$2\" ]; then " +
-            "  if [ ! -f \"$DIR/wallpaper\" ] || ! cmp -s \"$2\" \"$DIR/wallpaper\"; then " +
-            "    cp -f \"$2\" \"$DIR/wallpaper.tmp\" && chmod 664 \"$DIR/wallpaper.tmp\" && mv -f \"$DIR/wallpaper.tmp\" \"$DIR/wallpaper\"; " +
-            "  fi; " +
-            "fi; " +
-            "if [ -f \"$HOME/.face\" ]; then " +
-            "  if [ ! -f \"$DIR/face\" ] || ! cmp -s \"$HOME/.face\" \"$DIR/face\"; then " +
-            "    cp -f \"$HOME/.face\" \"$DIR/face.tmp\" && chmod 664 \"$DIR/face.tmp\" && mv -f \"$DIR/face.tmp\" \"$DIR/face\"; " +
-            "  fi; " +
-            "fi";
-        sddmSyncProc.command = ["sh", "-c", script, "_", confPayload, wpPath];
-        sddmSyncProc.running = true;
-    }
-
-    Process {
-        id: sddmSyncProc
-        onExited: {
-            if (root._pendingSddmSync) {
-                root._pendingSddmSync = false;
-                root.syncSddmAssets();
-            }
-        }
-    }
-
-    Connections {
-        target: Config
-        function onFontFamilyChanged() { root.scheduleSddmSync(); }
-        function onFontScaleChanged() { root.scheduleSddmSync(); }
-        function onCornerRadiusChanged() { root.scheduleSddmSync(); }
-        function onLockScreenAllowPowerActionsChanged() { root.scheduleSddmSync(); }
-    }
+    function scheduleSddmSync() { sddmSync.schedule(); }
+    function syncSddmAssets() { sddmSync.runSync(); }
 
     onModeChanged: scheduleSddmSync()
     onLastTextChanged: scheduleSddmSync()

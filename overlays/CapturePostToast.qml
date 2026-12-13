@@ -79,7 +79,7 @@ PanelWindow {
                     color: tcM.containsMouse ? Theme.surface_variant : "transparent"
                     Accessible.role: Accessible.Button
                     Accessible.name: "Dismiss capture preview"
-                    Text { anchors.centerIn: parent; text: "󰅖"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
+                    Text { anchors.centerIn: parent; text: Theme.icon("󰅖"); color: Theme.on_surface_variant; font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall }
                     MouseArea { id: tcM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: toastWin.dismissed() }
                 }
             }

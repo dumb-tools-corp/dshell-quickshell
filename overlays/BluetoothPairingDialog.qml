@@ -50,16 +50,16 @@ Scope {
 
             readonly property bool canAccept: {
                 if (isDisplay) return false;
-                if (isInputMode) return codeInput.text.trim().length > 0;
+                if (isInputMode) return body.codeText.trim().length > 0;
                 return true;
             }
 
             function accept() {
                 if (!win.req || win.isDisplay) return;
                 if (win.isInputMode) {
-                    const val = codeInput.text.trim();
+                    const val = body.codeText.trim();
                     if (val.length === 0) return;
-                    codeInput.text = "";
+                    body.clearInput();
                     BluetoothPower.respondPairing(true, val);
                 } else {
                     BluetoothPower.respondPairing(true, "");
@@ -67,14 +67,14 @@ Scope {
             }
 
             function reject() {
-                codeInput.text = "";
+                body.clearInput();
                 BluetoothPower.cancelPairing();
             }
 
             onReqChanged: {
                 if (win.req && win.isInputMode) {
-                    codeInput.text = "";
-                    Qt.callLater(() => codeInput.forceActiveFocus());
+                    body.clearInput();
+                    Qt.callLater(() => body.focusInput());
                 } else if (win.req) {
                     Qt.callLater(() => keyRoot.forceActiveFocus());
                 }
@@ -95,7 +95,7 @@ Scope {
                 Component.onCompleted: {
                     enterAnim.start();
                     Qt.callLater(() => {
-                        if (win.isInputMode) codeInput.forceActiveFocus();
+                        if (win.isInputMode) body.focusInput();
                         else if (!win.isDisplay) acceptBtn.forceActiveFocus();
                         else rejectBtn.forceActiveFocus();
                     });
@@ -121,7 +121,7 @@ Scope {
                     MouseArea {
                         anchors.fill: parent
                         onClicked: {
-                            if (win.isInputMode) codeInput.forceActiveFocus();
+                            if (win.isInputMode) body.focusInput();
                             else keyRoot.forceActiveFocus();
                         }
                     }
@@ -161,8 +161,8 @@ Scope {
 
                                     Text {
                                         anchors.centerIn: parent
-                                        text: "󰂯"
-                                        font.family: Theme.fontFamily
+                                        text: Theme.icon("󰂯")
+                                        font.family: Theme.iconFontFor("󰂯")
                                         font.pixelSize: Math.round(20 * Config.fontScale)
                                         color: Theme.primary
                                     }
@@ -206,204 +206,25 @@ Scope {
                                 }
                             }
 
-                            // Description text
-                            Text {
+                            BluetoothPairingBody {
+                                id: body
                                 Layout.fillWidth: true
-                                wrapMode: Text.Wrap
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.foreground
-                                text: {
-                                    if (win.isConfirm)
-                                        return "Confirm that the passkey below matches the one shown on " + win.deviceName + ":";
-                                    if (win.isPin)
-                                        return "Enter the PIN code required to pair with " + win.deviceName + ":";
-                                    if (win.isPasskeyInput)
-                                        return "Enter the 6-digit numeric passkey shown on " + win.deviceName + ":";
-                                    if (win.isDisplay)
-                                        return "Type this passkey on " + win.deviceName + ", then press Enter on the device:";
-                                    if (win.isAuthorize)
-                                        return "Allow " + win.deviceName + " to connect and access this Bluetooth service?";
-                                    return "";
-                                }
-                            }
-
-                            // Confirm Passkey display box
-                            Rectangle {
-                                visible: win.isConfirm
-                                Layout.fillWidth: true
-                                implicitHeight: 68
-                                radius: Config.cornerRadius
-                                color: Theme.surface_variant
-                                border.width: 1
-                                border.color: Theme.alpha(Theme.primary, 0.45)
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: win.formattedPasskey
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Math.round(32 * Config.fontScale)
-                                    font.bold: true
-                                    font.letterSpacing: 4
-                                    color: Theme.primary
-                                }
-                            }
-
-                            // Display Passkey (for Bluetooth keyboards) with entered-digit feedback
-                            Rectangle {
-                                visible: win.isDisplay
-                                Layout.fillWidth: true
-                                implicitHeight: dispCol.implicitHeight + 24
-                                radius: Config.cornerRadius
-                                color: Theme.surface_variant
-                                border.width: 1
-                                border.color: Theme.alpha(Theme.primary, 0.45)
-
-                                ColumnLayout {
-                                    id: dispCol
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.margins: 12
-                                    spacing: 8
-
-                                    Row {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        spacing: 8
-
-                                        Repeater {
-                                            model: win.passkeyStr.length
-                                            delegate: Rectangle {
-                                                id: digitSlot
-                                                required property int index
-                                                readonly property bool isTyped: index < win.enteredCount
-                                                width: 40
-                                                height: 48
-                                                radius: Config.cornerRadius
-                                                color: isTyped ? Theme.alpha(Theme.primary, 0.22) : Theme.surface
-                                                border.width: 1
-                                                border.color: isTyped ? Theme.primary : Theme.outline_variant
-
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: win.passkeyStr.charAt(digitSlot.index)
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Math.round(24 * Config.fontScale)
-                                                    font.bold: true
-                                                    color: digitSlot.isTyped ? Theme.primary : Theme.foreground
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Text {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: win.enteredCount > 0
-                                              ? (win.enteredCount + " of " + win.passkeyStr.length + " digits entered")
-                                              : "Waiting for keyboard input…"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                                        color: Theme.on_surface_variant
-                                    }
-                                }
-                            }
-
-                            // Service UUID badge for authorize mode
-                            Rectangle {
-                                visible: win.isAuthorize && win.serviceUuid.length > 0
-                                Layout.fillWidth: true
-                                implicitHeight: uuidCol.implicitHeight + 16
-                                radius: Config.cornerRadius
-                                color: Theme.surface_variant
-                                border.width: 1
-                                border.color: Theme.outline_variant
-
-                                ColumnLayout {
-                                    id: uuidCol
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.margins: 10
-                                    spacing: 2
-
-                                    Text {
-                                        text: "SERVICE UUID"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Math.max(9, Theme.fontSizeSmall - 2)
-                                        font.bold: true
-                                        color: Theme.on_surface_variant
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: win.serviceUuid
-                                        elide: Text.ElideMiddle
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSizeSmall
-                                        color: Theme.primary
-                                    }
-                                }
-                            }
-
-                            // PIN / Passkey input box
-                            Rectangle {
-                                visible: win.isInputMode
-                                Layout.fillWidth: true
-                                implicitHeight: 40
-                                radius: Config.cornerRadius
-                                color: Theme.surface_variant
-                                border.width: 1
-                                border.color: codeInput.activeFocus ? Theme.primary : Theme.outline_variant
-                                clip: true
-
-                                Rectangle {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    height: 2
-                                    color: Theme.primary
-                                }
-
-                                TextInput {
-                                    id: codeInput
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
-                                    anchors.bottomMargin: 2
-                                    verticalAlignment: Text.AlignVCenter
-                                    activeFocusOnTab: true
-                                    KeyNavigation.tab: rejectBtn
-                                    KeyNavigation.backtab: win.isDisplay ? rejectBtn : acceptBtn
-                                    selectByMouse: true
-                                    inputMethodHints: win.isPasskeyInput ? Qt.ImhDigitsOnly : Qt.ImhNone
-                                    maximumLength: win.isPasskeyInput ? 6 : 16
-                                    validator: win.isPasskeyInput ? digitsValidator : null
-                                    color: Theme.foreground
-                                    selectionColor: Theme.primary
-                                    selectedTextColor: Theme.on_primary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSize
-                                    clip: true
-                                    Accessible.role: Accessible.EditableText
-                                    Accessible.name: win.isPasskeyInput ? "6-digit Bluetooth passkey" : "Bluetooth PIN code"
-                                    onAccepted: if (win.canAccept) win.accept()
-                                    Keys.onEscapePressed: (ev) => {
-                                        win.reject();
-                                        ev.accepted = true;
-                                    }
-
-                                    RegularExpressionValidator {
-                                        id: digitsValidator
-                                        regularExpression: /^[0-9]{0,6}$/
-                                    }
-
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        visible: codeInput.text.length === 0
-                                        text: win.isPasskeyInput ? "6-digit passkey" : "PIN code"
-                                        color: Theme.on_surface_variant
-                                        font: codeInput.font
-                                    }
-                                }
+                                isConfirm: win.isConfirm
+                                isPin: win.isPin
+                                isPasskeyInput: win.isPasskeyInput
+                                isInputMode: win.isInputMode
+                                isDisplay: win.isDisplay
+                                isAuthorize: win.isAuthorize
+                                deviceName: win.deviceName
+                                passkeyStr: win.passkeyStr
+                                formattedPasskey: win.formattedPasskey
+                                enteredCount: win.enteredCount
+                                serviceUuid: win.serviceUuid
+                                canAccept: win.canAccept
+                                tabTarget: rejectBtn
+                                backtabTarget: win.isDisplay ? rejectBtn : acceptBtn
+                                onAcceptRequested: win.accept()
+                                onRejectRequested: win.reject()
                             }
 
                             // Action buttons
@@ -419,8 +240,8 @@ Scope {
                                     implicitHeight: 32
                                     radius: Config.cornerRadius
                                     activeFocusOnTab: true
-                                    KeyNavigation.tab: win.isDisplay ? (win.isInputMode ? codeInput : rejectBtn) : acceptBtn
-                                    KeyNavigation.backtab: win.isInputMode ? codeInput : (win.isDisplay ? rejectBtn : acceptBtn)
+                                    KeyNavigation.tab: win.isDisplay ? (win.isInputMode ? body.codeInputItem : rejectBtn) : acceptBtn
+                                    KeyNavigation.backtab: win.isInputMode ? body.codeInputItem : (win.isDisplay ? rejectBtn : acceptBtn)
                                     color: (rM.containsMouse || activeFocus) ? Theme.surface_variant : "transparent"
                                     border.width: activeFocus ? 2 : 1
                                     border.color: activeFocus ? Theme.primary : Theme.outline_variant
@@ -459,7 +280,7 @@ Scope {
                                     implicitHeight: 32
                                     radius: Config.cornerRadius
                                     activeFocusOnTab: true
-                                    KeyNavigation.tab: win.isInputMode ? codeInput : rejectBtn
+                                    KeyNavigation.tab: win.isInputMode ? body.codeInputItem : rejectBtn
                                     KeyNavigation.backtab: rejectBtn
                                     opacity: win.canAccept ? 1.0 : 0.55
                                     color: (aM.containsMouse || activeFocus) ? Qt.lighter(Theme.primary, 1.1) : Theme.primary

@@ -5,7 +5,7 @@ import Quickshell.Widgets
 import ".."
 
 // Right-click menu for system tray items with a "Never Show in Tray" option
-// (hidden apps can be restored from General Settings).
+// (hidden apps can be restored from Bar Settings).
 PopupBase {
     id: root
 
@@ -323,7 +323,7 @@ PopupBase {
                         color: Theme.outline_variant
                     }
 
-                    // Hide App from Tray permanently (restorable in General Settings)
+                    // Hide App from Tray permanently (restorable in Bar Settings)
                     Rectangle {
                         id: hideRow
                         readonly property bool isKeySelected: root.selectedKey === "hide"
@@ -344,8 +344,8 @@ PopupBase {
                             spacing: 8
 
                             Text {
-                                text: "󰈉"
-                                font.family: Theme.fontFamily
+                                text: Theme.icon("󰈉")
+                                font.family: Theme.iconFontFor("󰈉")
                                 font.pixelSize: Theme.fontSize
                                 color: Theme.error
                             }

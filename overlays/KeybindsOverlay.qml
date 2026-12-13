@@ -17,6 +17,8 @@ Scope {
     property string query: ""
     property string activeCategory: "All"
 
+    function doToggle() { root.open = !root.open; }
+    function doOpen() { root.open = true; }
     function close() {
         root.open = false;
     }
@@ -144,7 +146,7 @@ Scope {
                             Layout.fillWidth: true
                             spacing: 10
 
-                            Text { text: "󰌌"; color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: Math.round(18 * Config.fontScale) }
+                            Text { text: Theme.icon("󰌌"); color: Theme.primary; font.family: Theme.iconFontFor("󰌌"); font.pixelSize: Math.round(18 * Config.fontScale) }
                             Text {
                                 text: "Keybinds"
                                 color: Theme.foreground

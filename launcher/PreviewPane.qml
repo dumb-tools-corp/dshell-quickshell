@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Widgets
 import ".."
 
 // Modular preview pane for Launcher results:
@@ -26,21 +27,18 @@ Rectangle {
         anchors.margins: 12
         spacing: 8
 
-        // ---- Image / PDF / Note page preview
-        Rectangle {
+        // ---- Image / PDF / Note / Wallpaper page preview (true rounded clipping)
+        ClippingRectangle {
             visible: pane.previewData.kind === "image"
             Layout.fillWidth: true
             Layout.preferredHeight: pane.previewData.isPage
                 ? (pane.previewData.ocrText ? 210 : 270)
                 : (pane.previewData.ocrText ? 150 : 190)
-            radius: 0
-            color: pane.previewData.isPage ? "#f5f5f7" : Theme.surface_variant
-            border.width: 1
-            border.color: Theme.outline_variant
-            clip: true
+            radius: Theme.cardRadius
+            color: pane.previewData.isPage ? "#f5f5f7" : Theme.surfaceContainerHigh
             Image {
                 anchors.fill: parent
-                anchors.margins: 4
+                anchors.margins: 3
                 source: pane.previewData.kind === "image" ? String(pane.previewData.source || "") : ""
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
@@ -55,6 +53,7 @@ Rectangle {
             visible: pane.previewData.kind === "image" && !!pane.previewData.ocrText && pane.previewData.ocrText.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
+            radius: Theme.cardRadius
             color: Theme.surface_variant
             border.width: 1
             border.color: Theme.outline_variant
@@ -83,7 +82,7 @@ Rectangle {
             visible: pane.previewData.kind === "text"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: 0
+            radius: Theme.cardRadius
             color: Theme.surface_variant
             border.width: 1
             border.color: Theme.outline_variant

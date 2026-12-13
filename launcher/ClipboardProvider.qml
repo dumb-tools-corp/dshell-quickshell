@@ -6,16 +6,13 @@ import ".."
 
 // Clipboard history provider backed by `cliphist` + `wl-copy` + `wtype`.
 // Handles listing, preview decoding (text & binary images), pinned entries
-// (stored in launcher state and surviving Clear History), incognito pause/resume
-// via `cliphist.service`, refocus + terminal-aware paste, single-entry deletion,
-// and full history wipe.
+// (stored in launcher state and surviving Clear History), refocus + terminal-aware
+// paste, single-entry deletion, and full history wipe.
 Item {
     id: provider
 
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
     property var lines: []
-    property bool paused: false
-    property bool pauseBusy: false
 
     signal updated()
     signal cleared()
@@ -81,37 +78,7 @@ Item {
         Quickshell.execDetached(["sh", "-c", script, "_"].concat(args || []));
     }
 
-    function refreshPausedState() {
-        _runCapture(["systemctl", "--user", "is-active", "cliphist.service"], function (t, code) {
-            const state = String(t || "").trim();
-            const nextPaused = (code !== 0 || state !== "active");
-            if (provider.paused !== nextPaused) {
-                provider.paused = nextPaused;
-                provider.updated();
-            }
-        });
-    }
-
-    function togglePaused() {
-        if (provider.pauseBusy) return;
-        provider.pauseBusy = true;
-        const nextPaused = !provider.paused;
-        const action = nextPaused ? "stop" : "start";
-        _runCapture(["systemctl", "--user", action, "cliphist.service"], function (_t, code) {
-            provider.pauseBusy = false;
-            if (code === 0) {
-                provider.paused = nextPaused;
-                Notify.status(nextPaused ? "Clipboard recording paused (Incognito)" : "Clipboard recording resumed");
-            } else {
-                Notify.status("Failed to " + action + " cliphist.service");
-                provider.refreshPausedState();
-            }
-            provider.updated();
-        });
-    }
-
     function refresh() {
-        refreshPausedState();
         _runCapture(["cliphist", "list"], function (t) {
             provider.lines = String(t || "").split("\n").filter(l => l.length > 0).slice(0, 600);
             provider.updated();

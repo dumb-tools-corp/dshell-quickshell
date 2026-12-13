@@ -30,29 +30,40 @@ PanelWindow {
     property real animProgress: _animShown ? 1.0 : 0.0
     Behavior on animProgress {
         NumberAnimation {
-            duration: root._animShown ? 195 : 130
-            easing.type: root._animShown ? Easing.OutQuint : Easing.InCubic
+            duration: root._animShown ? Theme.motionDefaultSpatialDuration : Theme.motionFastEffectsDuration
+            easing.type: root._animShown ? Theme.motionSpatialEasing : Easing.InCubic
+            easing.overshoot: root._animShown ? Theme.motionDefaultOvershoot * 0.5 : 0.0
         }
     }
 
-    readonly property bool isBottomBar: Config.barPosition === "bottom"
+    readonly property bool isSidebar: Config.barStyle === "sidebar"
+    readonly property bool isRightSidebar: isSidebar && Config.sidebarPosition === "right"
+    readonly property bool isBottomBar: !isSidebar && Config.barPosition === "bottom"
 
     visible: root.open || root._closing
     screen: parentBar ? parentBar.screen : null
 
     anchors {
-        top: !root.isBottomBar
-        bottom: root.isBottomBar
-        left: true
+        top: isSidebar ? true : !root.isBottomBar
+        bottom: isSidebar ? false : root.isBottomBar
+        left: !root.isRightSidebar
+        right: root.isRightSidebar
     }
-    margins.top: root.isBottomBar ? 0
-                                  : (parentBar ? parentBar.margins.top + parentBar.height + Theme.popupGapTop
-                                               : Theme.barMargin + Theme.barHeight + Theme.popupGapTop)
-    margins.bottom: root.isBottomBar
-                    ? (parentBar ? parentBar.margins.bottom + parentBar.height + Theme.popupGapBottom
+    margins.top: isSidebar
+        ? Theme.popupGapTop
+        : (root.isBottomBar ? 0
+                            : (parentBar ? parentBar.margins.top + parentBar.height + Theme.popupGapTop
+                                         : Theme.barMargin + Theme.barHeight + Theme.popupGapTop))
+    margins.bottom: (isSidebar || !root.isBottomBar)
+                    ? 0
+                    : (parentBar ? parentBar.margins.bottom + parentBar.height + Theme.popupGapBottom
                                  : Theme.barMargin + Theme.barHeight + Theme.popupGapBottom)
-                    : 0
-    margins.left: Theme.popupGapLeft
+    margins.left: isSidebar
+        ? (root.isRightSidebar ? 0 : ((parentBar ? parentBar.margins.left + parentBar.width : Theme.sidebarWidth) + Theme.popupGapLeft))
+        : Theme.popupGapLeft
+    margins.right: root.isRightSidebar
+        ? ((parentBar ? parentBar.margins.right + parentBar.width : Theme.sidebarWidth) + Theme.popupGapRight)
+        : 0
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
 
@@ -68,6 +79,28 @@ PanelWindow {
     }
 
     function reposition() {
+        if (root.isSidebar) {
+            const sideGap = root.isRightSidebar ? Theme.popupGapRight : Theme.popupGapLeft;
+            const barEdge = parentBar
+                ? ((root.isRightSidebar ? parentBar.margins.right : parentBar.margins.left) + parentBar.width)
+                : Theme.sidebarWidth;
+            if (root.isRightSidebar) {
+                margins.right = Math.round(barEdge + sideGap);
+                margins.left = 0;
+            } else {
+                margins.left = Math.round(barEdge + sideGap);
+                margins.right = 0;
+            }
+            const screenH = parentBar ? (parentBar.height + parentBar.margins.top + parentBar.margins.bottom) : (screen ? screen.height : 1080);
+            let y = Theme.popupGapTop;
+            if (anchorItem && parentBar) {
+                const pt = anchorItem.mapToItem(null, 0, 0);
+                y = pt.y + parentBar.margins.top + anchorItem.height / 2 - implicitHeight / 2;
+            }
+            const maxY = Math.max(Theme.popupGapTop, screenH - implicitHeight - Theme.popupGapBottom);
+            margins.top = Math.round(Math.max(Theme.popupGapTop, Math.min(maxY, y)));
+            return;
+        }
         if (!anchorItem || !parentBar) {
             margins.left = Theme.popupGapLeft;
             return;

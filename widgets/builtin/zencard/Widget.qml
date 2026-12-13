@@ -65,7 +65,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: 6
+            radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
             color: root.alpha(root.pal.primary, root.pulseHigh ? 0.11 : 0.04)
             border.width: 1
             border.color: root.alpha(root.pal.primary, root.pulseHigh ? 0.55 : 0.22)

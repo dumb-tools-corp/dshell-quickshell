@@ -129,7 +129,7 @@ Item {
                 readonly property bool todayDone: root.isChecked(hRow.modelData, root.dayKey(0))
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 3
+                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                 color: hRow.todayDone ? root.alpha(root.pal.success, 0.14) : root.alpha(root.pal.surface_variant, 0.55)
                 border.width: 1
                 border.color: hRow.todayDone ? root.alpha(root.pal.success, 0.55) : root.pal.outline_variant

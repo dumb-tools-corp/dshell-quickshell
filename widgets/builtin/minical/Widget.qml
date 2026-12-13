@@ -110,7 +110,7 @@ Item {
             Rectangle {
                 implicitWidth: todayLbl.implicitWidth + 12
                 implicitHeight: 18
-                radius: 3
+                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                 color: todayM.containsMouse ? root.pal.primary : root.alpha(root.pal.primary, 0.18)
                 border.width: 1
                 border.color: root.pal.primary
@@ -168,7 +168,7 @@ Item {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: 3
+                    radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                     color: modelData.isToday ? root.pal.primary : "transparent"
 
                     Text {

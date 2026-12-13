@@ -32,7 +32,7 @@ Item {
         anchors.bottomMargin: 44
         width: 280
         height: actionCol.implicitHeight + 12
-        radius: 0
+        radius: Theme.popupRadius
         color: Theme.surface_variant
         border.width: 1
         border.color: Theme.outline
@@ -51,8 +51,8 @@ Item {
                     required property int index
                     width: actionCol.width
                     height: 30
-                    radius: 0
-                    color: index === sheet.actionIndex ? Theme.alpha(Theme.primary, 0.22) : "transparent"
+                    radius: Theme.controlRadius
+                    color: index === sheet.actionIndex ? Theme.primaryContainer : "transparent"
                     border.width: index === sheet.actionIndex ? 1 : 0
                     border.color: Theme.alpha(Theme.primary, 0.5)
                     Text {

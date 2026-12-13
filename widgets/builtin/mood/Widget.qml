@@ -115,7 +115,7 @@ Item {
                     readonly property bool sel: root.todayScore === modelData.score
                     Layout.fillWidth: true
                     height: 42
-                    radius: 6
+                    radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                     color: sel ? root.alpha(modelData.c, 0.25) : root.alpha(root.pal.surface_variant, 0.6)
                     border.width: 1
                     border.color: sel ? modelData.c : root.pal.outline_variant
@@ -172,7 +172,7 @@ Item {
                         readonly property int score: Number(root.logMap[root.dayKey(index - 13)]) || 0
                         Layout.fillWidth: true
                         height: 16
-                        radius: 3
+                        radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                         color: root.colorFor(score)
                     }
                 }

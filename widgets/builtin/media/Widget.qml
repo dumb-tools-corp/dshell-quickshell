@@ -162,7 +162,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: root.artSize
                 Layout.preferredHeight: root.artSize
-                radius: 4
+                radius: (root.th.cardRadius !== undefined ? root.th.cardRadius : (root.th.cornerRadius || 0))
                 color: root.th.surface_variant
                 border.width: 1
                 border.color: root.th.outline_variant

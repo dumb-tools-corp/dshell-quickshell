@@ -8,14 +8,14 @@ Rectangle {
     property bool interactive: true
     signal toggled()
 
-    implicitWidth: 44
-    implicitHeight: 22
-    radius: Config.cornerRadius
+    implicitWidth: Theme.isExpressive ? 48 : 44
+    implicitHeight: Theme.isExpressive ? 26 : 22
+    radius: Theme.toggleRadius
     activeFocusOnTab: root.interactive
     Accessible.role: Accessible.CheckBox
     Accessible.checkable: true
     Accessible.checked: root.checked
-    color: checked ? Theme.primary : Theme.outline_variant
+    color: checked ? Theme.primary : Theme.surfaceContainerHighest
     border.color: (checked || activeFocus) ? Theme.primary : Theme.outline
     border.width: activeFocus ? 2 : 1
     opacity: interactive ? 1.0 : 0.45
@@ -23,17 +23,20 @@ Rectangle {
     Keys.onReturnPressed: if (root.interactive) root.toggled()
     Keys.onSpacePressed: if (root.interactive) root.toggled()
 
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     Rectangle {
-        width: 16
-        height: 16
-        radius: Config.cornerRadius
+        readonly property int knobSz: Theme.isExpressive ? (root.checked ? 20 : 14) : 16
+        width: knobSz
+        height: knobSz
+        radius: Theme.toggleRadius
         anchors.verticalCenter: parent.verticalCenter
-        x: root.checked ? root.width - width - 3 : 3
+        x: root.checked ? (root.width - width - 3) : (Theme.isExpressive ? 5 : 3)
         color: root.checked ? Theme.on_primary : Theme.on_surface_variant
 
-        Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.InOutQuad } }
+        Behavior on x { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+        Behavior on width { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+        Behavior on height { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
     }
 
     MouseArea {

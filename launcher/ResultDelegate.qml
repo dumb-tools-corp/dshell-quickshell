@@ -42,10 +42,12 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 52
-        radius: 0
-        color: row.cur ? Theme.alpha(Theme.primary, 0.14) : "transparent"
+        radius: Theme.controlRadius
+        color: row.cur ? Theme.primaryContainer : "transparent"
         border.width: row.cur ? 1 : 0
-        border.color: Theme.alpha(Theme.primary, 0.50)
+        border.color: Theme.alpha(Theme.primary, 0.45)
+
+        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
         RowLayout {
             anchors.fill: parent
@@ -69,7 +71,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 2
                     visible: parent.swatchHex !== ""
-                    radius: Config.cornerRadius
+                    radius: Theme.shapeSmall
                     color: parent.swatchHex !== "" ? parent.swatchHex : "transparent"
                     border.width: 1
                     border.color: row.cur ? Theme.primary : Theme.outline
@@ -78,15 +80,14 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     visible: parent.swatchHex === "" && !parent.showImage
-                    radius: 0
+                    radius: Theme.shapeSmall
                     color: row.cur ? Theme.alpha(Theme.primary, 0.20) : Theme.surface_variant
                     border.width: 1
                     border.color: Theme.outline_variant
-                    Text {
+                    M3Icon {
                         anchors.centerIn: parent
-                        text: row.modelData.glyph && row.modelData.glyph !== "" ? row.modelData.glyph : "󰈔"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Math.max(13, Math.round(16 * Config.fontScale))
+                        icon: row.modelData.glyph && row.modelData.glyph !== "" ? row.modelData.glyph : "description"
+                        size: Math.max(14, Math.round(16 * Config.fontScale))
                         color: row.cur ? Theme.primary : Theme.on_surface_variant
                     }
                 }
@@ -137,9 +138,9 @@ Item {
 
             Text {
                 visible: !!row.modelData.pinned
-                text: "󰐃"
+                text: Theme.icon("󰐃")
                 color: Theme.primary
-                font.family: Theme.fontFamily
+                font.family: Theme.iconFontFor("󰐃")
                 font.pixelSize: Theme.fontSizeSmall
             }
 
@@ -159,7 +160,7 @@ Item {
                 visible: row.cur
                 Layout.preferredWidth: 22
                 Layout.preferredHeight: 20
-                radius: 0
+                radius: Theme.shapeExtraSmall
                 color: Theme.alpha(Theme.foreground, 0.10)
                 border.width: 1
                 border.color: Theme.outline_variant

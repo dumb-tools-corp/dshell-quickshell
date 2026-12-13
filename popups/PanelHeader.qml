@@ -23,17 +23,16 @@ RowLayout {
 
     IconButton {
         visible: root.showBack
-        glyph: "󰅁"
+        glyph: "chevron_left"
         Accessible.role: Accessible.Button
         Accessible.name: "Back"
         onClicked: root.backClicked()
     }
 
-    Text {
+    M3Icon {
         visible: root.glyph.length > 0
-        text: root.glyph
-        font.family: Theme.fontFamily
-        font.pixelSize: root.glyphSize
+        icon: root.glyph
+        size: root.glyphSize
         color: root.glyphColor
         Layout.alignment: Qt.AlignVCenter
     }

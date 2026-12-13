@@ -44,8 +44,8 @@ ColumnLayout {
             z: 1
 
             Text {
-                text: "󰦝"
-                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeLarge
+                text: Theme.icon("󰦝")
+                font.family: Theme.iconFontFor("󰦝"); font.pixelSize: Theme.fontSizeLarge
                 color: WifiState.tailscaleActive ? Theme.primary : Theme.on_surface_variant
             }
             ColumnLayout {
@@ -211,8 +211,8 @@ ColumnLayout {
                 z: 1
 
                 Text {
-                    text: "󰖂"
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeLarge
+                    text: Theme.icon("󰖂")
+                    font.family: Theme.iconFontFor("󰖂"); font.pixelSize: Theme.fontSizeLarge
                     color: vpnRow.isActive ? Theme.primary : Theme.on_surface_variant
                 }
                 ColumnLayout {

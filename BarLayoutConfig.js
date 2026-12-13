@@ -15,19 +15,20 @@ var BAR_MODULE_CATALOG = [
     { id: "vol",      label: "Volume",        shortLabel: "Vol",    icon: "󰕾", legacyKey: "",                      repeatable: false },
     { id: "bell",       label: "Notifications", shortLabel: "Bell",   icon: "󰂚", legacyKey: "showNotificationsBell", repeatable: false },
     { id: "bat",        label: "Battery",       shortLabel: "Bat",    icon: "󰁹", legacyKey: "showBattery",           repeatable: false },
-    { id: "appearance", label: "Appearance",    shortLabel: "Theme",  icon: "󰏘", legacyKey: "",                      repeatable: false },
-    { id: "sep",        label: "Separator",     shortLabel: "|",      icon: "|",  legacyKey: "",                      repeatable: true }
+    { id: "appearance", label: "Appearance",     shortLabel: "Theme",  icon: "󰏘", legacyKey: "",                      repeatable: false },
+    { id: "settings",   label: "Control Center", shortLabel: "Ctrl",   icon: "󰒓", legacyKey: "",                      repeatable: false },
+    { id: "sep",        label: "Separator",      shortLabel: "|",      icon: "|",  legacyKey: "",                      repeatable: true }
 ];
 
 var DEFAULT_BAR = {
-    left:   ["ws", "layout", "mpris", "activity"],
+    left:   ["ws", "layout", "activity", "mpris"],
     center: ["clock"],
     right:  ["tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"]
 };
 
-var DEFAULT_BAR_LEFT_ORDER = ["ws", "layout", "mpris", "activity"];
+var DEFAULT_BAR_LEFT_ORDER = ["ws", "layout", "activity", "mpris"];
 var DEFAULT_BAR_RIGHT_ORDER = ["tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"];
-var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "bt", "caffeine", "net", "vol", "bell", "bat", "appearance", "sep"];
+var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "bt", "caffeine", "net", "vol", "bell", "bat", "appearance", "settings", "sep"];
 
 function defaultBarCopy() {
     return {
@@ -45,16 +46,27 @@ function barMeta(id) {
     return { id: k, label: k, shortLabel: k, icon: "󰒓", legacyKey: "" };
 }
 
+function _toArr(src) {
+    if (!src) return [];
+    if (Array.isArray(src)) return src;
+    if (typeof src === "object" && typeof src.length === "number" && src.length >= 0) {
+        var out = [];
+        for (var i = 0; i < src.length; i++) out.push(src[i]);
+        return out;
+    }
+    return [];
+}
+
 function sanitizeBarZones(leftArr, centerArr, rightArr) {
     var allowed = {};
     for (var i = 0; i < ALL_BAR_MODULES.length; i++) allowed[ALL_BAR_MODULES[i]] = true;
 
     var seen = {};
     function clean(src) {
+        var list = _toArr(src);
         var out = [];
-        if (!Array.isArray(src)) return out;
-        for (var j = 0; j < src.length; j++) {
-            var k = String(src[j] || "");
+        for (var j = 0; j < list.length; j++) {
+            var k = String(list[j] || "");
             if (!allowed[k]) continue;
             if (k === "sep") {
                 out.push(k);
@@ -88,11 +100,11 @@ function sanitizeBarZones(leftArr, centerArr, rightArr) {
 
 function normalizeBarState(hadBarKey, barObj, barLeftOrder, barRightOrder, legacyValues) {
     if (hadBarKey && barObj && typeof barObj === "object") {
-        return sanitizeBarZones(
-            Array.isArray(barObj.left) ? barObj.left : [],
-            Array.isArray(barObj.center) ? barObj.center : [],
-            Array.isArray(barObj.right) ? barObj.right : []
-        );
+        var res = sanitizeBarZones(barObj.left, barObj.center, barObj.right);
+        if (res.bar.left.length > 0 || res.bar.center.length > 0 || res.bar.right.length > 0) {
+            return res;
+        }
+        return sanitizeBarZones(DEFAULT_BAR.left, DEFAULT_BAR.center, DEFAULT_BAR.right);
     }
 
     // Backward-compatible migration from legacy barLeftOrder / barRightOrder / show* slot flags.

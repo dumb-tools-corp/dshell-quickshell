@@ -105,7 +105,7 @@ ColumnLayout {
                         anchors.leftMargin: 8
                         anchors.rightMargin: 8
                         spacing: 6
-                        Text { text: sDev.isCur ? "󰄬" : "󰓃"; color: sDev.isCur ? Theme.primary : Theme.outline; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
+                        Text { text: Theme.icon(sDev.isCur ? "󰄬" : "󰓃"); color: sDev.isCur ? Theme.primary : Theme.outline; font.family: Theme.iconFontFor(sDev.isCur ? "󰄬" : "󰓃"); font.pixelSize: Theme.fontSizeSmall }
                         Text { Layout.fillWidth: true; text: Audio.nodeLabel(sDev.modelData, "Output"); elide: Text.ElideRight; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: sDev.isCur }
                     }
 
@@ -121,170 +121,9 @@ ColumnLayout {
         }
     }
 
-    // ---- PER-APP PLAYBACK MIXER + PER-APP SINK ROUTING
-    ColumnLayout {
-        visible: Audio.appStreams.length > 0
-        Layout.fillWidth: true
-        spacing: 6
-
-        Divider {}
-        SectionLabel { title: "APPLICATIONS" }
-
-        Repeater {
-            model: Audio.appStreams
-            delegate: ColumnLayout {
-                id: appRow
-                required property var modelData
-                property bool routeOpen: false
-                Layout.fillWidth: true
-                spacing: 4
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: Audio.nodeLabel(appRow.modelData, "App")
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                        font.bold: true
-                        color: Theme.foreground
-                    }
-
-                    Rectangle {
-                        visible: Audio.outputDevices.length > 1
-                        implicitWidth: routeLbl.implicitWidth + 12
-                        implicitHeight: 20
-                        radius: Config.cornerRadius
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Route output for " + Audio.nodeLabel(appRow.modelData, "App")
-                        color: appRow.routeOpen
-                               ? Theme.alpha(Theme.primary, 0.18)
-                               : (routeM.containsMouse ? Theme.surface_variant : "transparent")
-                        border.width: 1
-                        border.color: appRow.routeOpen ? Theme.primary : Theme.outline_variant
-
-                        Text {
-                            id: routeLbl
-                            anchors.centerIn: parent
-                            text: appRow.routeOpen ? "Output ▴" : "Output ▾"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
-                            color: appRow.routeOpen ? Theme.primary : Theme.on_surface_variant
-                        }
-
-                        MouseArea {
-                            id: routeM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: appRow.routeOpen = !appRow.routeOpen
-                        }
-                    }
-                }
-
-                // Compact per-app Output Sink selector
-                Flow {
-                    visible: appRow.routeOpen && Audio.outputDevices.length > 1
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    Repeater {
-                        model: Audio.outputDevices
-                        delegate: Rectangle {
-                            id: sinkPick
-                            required property var modelData
-                            width: Math.min(appRow.width, sinkPickLbl.implicitWidth + 14)
-                            height: 22
-                            radius: Config.cornerRadius
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Send to " + Audio.nodeLabel(sinkPick.modelData, "Output")
-                            color: sinkPickM.containsMouse ? Theme.primary : Theme.surface_variant
-                            border.width: 1
-                            border.color: sinkPickM.containsMouse ? Theme.primary : Theme.outline_variant
-
-                            Text {
-                                id: sinkPickLbl
-                                anchors.centerIn: parent
-                                width: Math.min(implicitWidth, parent.width - 10)
-                                elide: Text.ElideRight
-                                text: Audio.nodeLabel(sinkPick.modelData, "Output")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
-                                color: sinkPickM.containsMouse ? Theme.on_primary : Theme.foreground
-                            }
-
-                            MouseArea {
-                                id: sinkPickM
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (appRow.modelData && sinkPick.modelData && typeof Audio.moveStreamToSink === "function") {
-                                        Audio.moveStreamToSink(appRow.modelData.id, String(sinkPick.modelData.name || ""));
-                                    }
-                                    appRow.routeOpen = false;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                QsSlider {
-                    accessibleName: Audio.nodeLabel(appRow.modelData, "App") + " volume"
-                    glyph: (appRow.modelData && appRow.modelData.audio && appRow.modelData.audio.muted) ? "" : "󰝚"
-                    value: (appRow.modelData && appRow.modelData.audio) ? appRow.modelData.audio.volume : 1
-                    maxValue: Audio.maxVolume
-                    muted: !!(appRow.modelData && appRow.modelData.audio && appRow.modelData.audio.muted)
-                    onGlyphClicked: Audio.toggleNodeMute(appRow.modelData)
-                    onMoved: (v) => Audio.setNodeVolume(appRow.modelData, v)
-                }
-            }
-        }
-    }
-
-    // ---- RECORDING / INPUT APPS
-    ColumnLayout {
-        visible: root.captureStreams.length > 0
-        Layout.fillWidth: true
-        spacing: 6
-
-        Divider {}
-        SectionLabel {
-            title: "RECORDING APPS"
-            detail: String(root.captureStreams.length)
-        }
-
-        Repeater {
-            model: root.captureStreams
-            delegate: ColumnLayout {
-                id: inAppRow
-                required property var modelData
-                Layout.fillWidth: true
-                spacing: 2
-
-                Text {
-                    Layout.fillWidth: true
-                    text: Audio.nodeLabel(inAppRow.modelData, "Recording App")
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                    font.bold: true
-                    color: Theme.foreground
-                }
-
-                QsSlider {
-                    accessibleName: Audio.nodeLabel(inAppRow.modelData, "Recording App") + " input volume"
-                    glyph: (inAppRow.modelData && inAppRow.modelData.audio && inAppRow.modelData.audio.muted) ? "󰍭" : "󰍬"
-                    value: (inAppRow.modelData && inAppRow.modelData.audio) ? inAppRow.modelData.audio.volume : 1
-                    muted: !!(inAppRow.modelData && inAppRow.modelData.audio && inAppRow.modelData.audio.muted)
-                    onGlyphClicked: Audio.toggleNodeMute(inAppRow.modelData)
-                    onMoved: (v) => Audio.setNodeVolume(inAppRow.modelData, v)
-                }
-            }
-        }
+    // ---- PER-APP PLAYBACK MIXER + RECORDING APPS
+    AudioStreamsSection {
+        captureStreams: root.captureStreams
     }
 
     Divider { visible: !!Audio.source }
@@ -336,7 +175,7 @@ ColumnLayout {
                         anchors.leftMargin: 8
                         anchors.rightMargin: 8
                         spacing: 6
-                        Text { text: iDev.isCur ? "󰄬" : "󰍬"; color: iDev.isCur ? Theme.primary : Theme.outline; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
+                        Text { text: Theme.icon(iDev.isCur ? "󰄬" : "󰍬"); color: iDev.isCur ? Theme.primary : Theme.outline; font.family: Theme.iconFontFor(iDev.isCur ? "󰄬" : "󰍬"); font.pixelSize: Theme.fontSizeSmall }
                         Text { Layout.fillWidth: true; text: Audio.nodeLabel(iDev.modelData, "Input"); elide: Text.ElideRight; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: iDev.isCur }
                     }
 

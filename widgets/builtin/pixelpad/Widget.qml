@@ -131,7 +131,7 @@ Item {
                     required property int index
                     Layout.fillWidth: true
                     height: 18
-                    radius: 4
+                    radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                     color: root.swatches[index]
                     border.width: root.brushIdx === index ? 2 : 1
                     border.color: root.brushIdx === index ? root.pal.foreground : root.pal.outline_variant

@@ -39,8 +39,8 @@ Rectangle {
             }
 
             Text {
-                text: "󰈀"
-                font.family: Theme.fontFamily
+                text: Theme.icon("󰈀")
+                font.family: Theme.iconFontFor("󰈀")
                 font.pixelSize: Theme.fontSizeLarge
                 color: Theme.success
             }

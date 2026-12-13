@@ -2,10 +2,11 @@ import QtQuick
 import Quickshell
 import ".."
 
-// Contextual "Now Active" Pill in the Bar.
-// Appears dynamically when screen recording, scrolling capture, a Focus/Presentation/Night
-// context mode, Pomodoro/QuickTimer, privacy indicators (mic/camera/screen-share),
-// or XKB keyboard layout indicator are active.
+// Contextual "Now Active" Pill cluster in the Bar.
+// Ordered left-to-right by priority & role:
+//   1. Live Capture & Privacy cluster (Recording countdown/active, Scroll capture, Camera, Mic, Screen share)
+//   2. Session Mode & Timer cluster (Focus/Present/Night mode, Pomodoro/QuickTimer)
+//   3. System Status cluster (Shell Health alerts, In-shell updates)
 Row {
     id: root
 
@@ -15,18 +16,23 @@ Row {
     property bool textHalo: false
     property color haloColor: "transparent"
 
-    spacing: 2
+    readonly property bool privacyActive: ShellState.micInUse || !!ShellState.cameraInUse || !!ShellState.screenShareActive
+    readonly property int pillH: Math.max(18, Theme.barHeight - 4)
+
+    spacing: 4
     visible: Config.showActivityPill && (ShellState.hasActivity || !!ShellState.cameraInUse || !!ShellState.screenShareActive || ShellHealth.updatesInstalling || ShellHealth.hasAlert)
     height: Theme.barHeight
 
-    // 0. Pre-Record Countdown Bar Pill (replaces screen-center countdown overlay)
+    // 1a. Pre-Record Countdown Pill
     Rectangle {
         visible: ShellState.recordCountdownActive && !ShellState.recording
         anchors.verticalCenter: parent.verticalCenter
-        width: recCdRow.implicitWidth + 12
-        height: Theme.barHeight
+        width: recCdRow.implicitWidth + 14
+        height: root.pillH
         radius: Theme.moduleRadius
-        color: recCdM.containsMouse ? root.hoverColor : "transparent"
+        color: recCdM.containsMouse ? Theme.alpha(Theme.warning, 0.24) : Theme.alpha(Theme.warning, 0.14)
+        border.width: 1
+        border.color: Theme.alpha(Theme.warning, 0.45)
 
         Row {
             id: recCdRow
@@ -66,14 +72,16 @@ Row {
         }
     }
 
-    // 1. Active Screen Recording Pill
+    // 1b. Active Screen Recording Pill
     Rectangle {
         visible: ShellState.recording
         anchors.verticalCenter: parent.verticalCenter
-        width: recRow.implicitWidth + 12
-        height: Theme.barHeight
+        width: recRow.implicitWidth + 14
+        height: root.pillH
         radius: Theme.moduleRadius
-        color: recM.containsMouse ? root.hoverColor : "transparent"
+        color: recM.containsMouse ? Theme.alpha(Theme.error, 0.26) : Theme.alpha(Theme.error, 0.15)
+        border.width: 1
+        border.color: Theme.alpha(Theme.error, 0.5)
 
         Row {
             id: recRow
@@ -113,14 +121,16 @@ Row {
         }
     }
 
-    // 2. Active Scrolling Screenshot Pill
+    // 1c. Active Scrolling Screenshot Pill
     Rectangle {
         visible: ShellState.scrollCapturing
         anchors.verticalCenter: parent.verticalCenter
-        width: scrRow.implicitWidth + 12
-        height: Theme.barHeight
+        width: scrRow.implicitWidth + 14
+        height: root.pillH
         radius: Theme.moduleRadius
-        color: scrM.containsMouse ? root.hoverColor : "transparent"
+        color: scrM.containsMouse ? Theme.alpha(Theme.primary, 0.22) : Theme.alpha(Theme.primary, 0.12)
+        border.width: 1
+        border.color: Theme.alpha(Theme.primary, 0.35)
 
         Row {
             id: scrRow
@@ -128,9 +138,9 @@ Row {
             spacing: 5
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "󰹑"
+                text: Theme.icon("󰹑")
                 color: Theme.primary
-                font.family: Theme.fontFamily
+                font.family: Theme.iconFontFor("󰹑")
                 font.pixelSize: Theme.fontSizeSmall
                 style: root.textHalo ? Text.Outline : Text.Normal
                 styleColor: root.haloColor
@@ -160,470 +170,209 @@ Row {
         }
     }
 
-    // 3. Active Context Mode Pill (Focus / Present / Night)
+    // 1d. Unified Live Privacy Capsule (Camera · Microphone · Screen Share)
     Rectangle {
-        visible: ShellState.activeMode.length > 0
+        id: privacyCapsule
+        visible: root.privacyActive
         anchors.verticalCenter: parent.verticalCenter
-        width: modeRow.implicitWidth + 12
-        height: Theme.barHeight
+        width: privacyRow.implicitWidth + 8
+        height: root.pillH
         radius: Theme.moduleRadius
-        color: modeM.containsMouse ? root.hoverColor : "transparent"
+        color: Theme.alpha(!!ShellState.cameraInUse ? Theme.error : Theme.warning, 0.12)
+        border.width: 1
+        border.color: Theme.alpha(!!ShellState.cameraInUse ? Theme.error : Theme.warning, 0.38)
 
         Row {
-            id: modeRow
+            id: privacyRow
             anchors.centerIn: parent
-            spacing: 5
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: FocusModes.getMeta(ShellState.activeMode).icon
-                color: Theme.primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: FocusModes.getMeta(ShellState.activeMode).label
-                color: root.fgColor
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-        }
+            spacing: 2
 
-        MouseArea {
-            id: modeM
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: ShellState.exitModeRequested()
-        }
-    }
-
-    // 4. Active Pomodoro / QuickTimer / Focus Timer Pill
-    Rectangle {
-        visible: ShellState.timerRunning
-        anchors.verticalCenter: parent.verticalCenter
-        width: tmrRow.implicitWidth + 12
-        height: Theme.barHeight
-        radius: Theme.moduleRadius
-        color: tmrM.containsMouse ? root.hoverColor : "transparent"
-
-        Row {
-            id: tmrRow
-            anchors.centerIn: parent
-            spacing: 4
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "󰔟"
-                color: Theme.primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: ShellState.formatMMSS(ShellState.timerRemainingSecs)
-                color: root.fgColor
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-        }
-
-        MouseArea {
-            id: tmrM
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (ShellState.timerSource === "focus") {
-                    ShellState.clearTimerIfSource("focus");
-                } else {
-                    ShellState.toggleTimerRequested();
-                }
-            }
-        }
-    }
-
-    // 5. Live Microphone Privacy Indicator (PipeWire active input stream)
-    Rectangle {
-        id: micPill
-        visible: ShellState.micInUse
-        anchors.verticalCenter: parent.verticalCenter
-        width: micRow.implicitWidth + 10
-        height: Theme.barHeight
-        radius: Theme.moduleRadius
-        color: micHover.hovered ? root.hoverColor : "transparent"
-
-        readonly property string tooltipText: {
-            const base = ShellState.micStreams.length > 0
-                ? ("Microphone in use: " + ShellState.micStreams.join(", "))
-                : "Microphone in use";
-            return base + (Audio.sourceMuted ? " (Muted · click to unmute)" : " (Click to mute)");
-        }
-        readonly property bool isHovered: micHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
-
-        onIsHoveredChanged: {
-            if (!root.parentBar || !root.parentBar.showTooltip) return;
-            if (isHovered && visible && root.parentBar.activePopup === "") {
-                root.parentBar.showTooltip(micPill, tooltipText);
-            } else {
-                root.parentBar.hideTooltip(micPill);
-            }
-        }
-        onTooltipTextChanged: {
-            if (isHovered && root.parentBar && root.parentBar.updateTooltip) {
-                root.parentBar.updateTooltip(micPill, tooltipText);
-            }
-        }
-        onVisibleChanged: {
-            if (!visible && root.parentBar && root.parentBar.hideTooltip) {
-                root.parentBar.hideTooltip(micPill);
-            }
-        }
-
-        Row {
-            id: micRow
-            anchors.centerIn: parent
-            spacing: 4
+            // Camera Privacy Indicator
             Rectangle {
-                width: 5; height: 5; radius: 3
+                id: camPill
+                visible: !!ShellState.cameraInUse
                 anchors.verticalCenter: parent.verticalCenter
-                color: Audio.sourceMuted ? Theme.error : Theme.warning
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Audio.sourceMuted ? "󰍭" : "󰍬"
-                color: Audio.sourceMuted ? Theme.error : Theme.warning
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-        }
+                width: camRow.implicitWidth + 8
+                height: root.pillH - 2
+                radius: Math.max(0, Theme.moduleRadius - 1)
+                color: camHover.hovered ? root.hoverColor : "transparent"
+                Accessible.role: Accessible.Indicator
+                Accessible.name: camPill.tooltipText
 
-        HoverHandler {
-            id: micHover
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: false
-            cursorShape: Qt.PointingHandCursor
-            onClicked: Audio.toggleNodeMute(Audio.source)
-        }
-    }
-
-    // 6. Live Camera Privacy Indicator (PipeWire Video/Source)
-    Rectangle {
-        id: camPill
-        visible: !!ShellState.cameraInUse
-        anchors.verticalCenter: parent.verticalCenter
-        width: camRow.implicitWidth + 10
-        height: Theme.barHeight
-        radius: Theme.moduleRadius
-        color: camHover.hovered ? root.hoverColor : "transparent"
-        Accessible.role: Accessible.Indicator
-        Accessible.name: camPill.tooltipText
-
-        readonly property string tooltipText: {
-            const apps = Array.isArray(ShellState.cameraApps) ? ShellState.cameraApps : [];
-            return apps.length > 0 ? ("Camera in use: " + apps.join(", ")) : "Camera in use";
-        }
-        readonly property bool isHovered: camHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
-
-        onIsHoveredChanged: {
-            if (!root.parentBar || !root.parentBar.showTooltip) return;
-            if (isHovered && visible && root.parentBar.activePopup === "") {
-                root.parentBar.showTooltip(camPill, tooltipText);
-            } else {
-                root.parentBar.hideTooltip(camPill);
-            }
-        }
-        onTooltipTextChanged: {
-            if (isHovered && root.parentBar && root.parentBar.updateTooltip) {
-                root.parentBar.updateTooltip(camPill, tooltipText);
-            }
-        }
-        onVisibleChanged: {
-            if (!visible && root.parentBar && root.parentBar.hideTooltip) {
-                root.parentBar.hideTooltip(camPill);
-            }
-        }
-
-        Row {
-            id: camRow
-            anchors.centerIn: parent
-            spacing: 4
-            Rectangle {
-                width: 5; height: 5; radius: 3
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.error
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "󰄀"
-                color: Theme.error
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-        }
-
-        HoverHandler {
-            id: camHover
-        }
-    }
-
-    // 7. Live Screen-Sharing Privacy Indicator (xdg-desktop-portal / PipeWire screen cast)
-    Rectangle {
-        id: sharePill
-        visible: !!ShellState.screenShareActive
-        anchors.verticalCenter: parent.verticalCenter
-        width: shareRow.implicitWidth + 10
-        height: Theme.barHeight
-        radius: Theme.moduleRadius
-        color: shareHover.hovered ? root.hoverColor : "transparent"
-        Accessible.role: Accessible.Indicator
-        Accessible.name: sharePill.tooltipText
-
-        readonly property string tooltipText: {
-            const apps = Array.isArray(ShellState.screenShareApps) ? ShellState.screenShareApps : [];
-            return apps.length > 0 ? ("Screen sharing: " + apps.join(", ")) : "Screen sharing active";
-        }
-        readonly property bool isHovered: shareHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
-
-        onIsHoveredChanged: {
-            if (!root.parentBar || !root.parentBar.showTooltip) return;
-            if (isHovered && visible && root.parentBar.activePopup === "") {
-                root.parentBar.showTooltip(sharePill, tooltipText);
-            } else {
-                root.parentBar.hideTooltip(sharePill);
-            }
-        }
-        onTooltipTextChanged: {
-            if (isHovered && root.parentBar && root.parentBar.updateTooltip) {
-                root.parentBar.updateTooltip(sharePill, tooltipText);
-            }
-        }
-        onVisibleChanged: {
-            if (!visible && root.parentBar && root.parentBar.hideTooltip) {
-                root.parentBar.hideTooltip(sharePill);
-            }
-        }
-
-        Row {
-            id: shareRow
-            anchors.centerIn: parent
-            spacing: 4
-            Rectangle {
-                width: 5; height: 5; radius: 3
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.warning
-                SequentialAnimation on opacity {
-                    running: root.visible && !ShellState.screenLocked && !!ShellState.screenShareActive
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.25; duration: 600 }
-                    NumberAnimation { to: 1.0; duration: 600 }
+                readonly property string tooltipText: {
+                    const apps = Array.isArray(ShellState.cameraApps) ? ShellState.cameraApps : [];
+                    return apps.length > 0 ? ("Camera in use: " + apps.join(", ")) : "Camera in use";
                 }
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "󱒃"
-                color: Theme.warning
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-        }
+                readonly property bool isHovered: camHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
 
-        HoverHandler {
-            id: shareHover
-        }
-    }
-
-    // 8. In-Shell System Update Progress Indicator
-    Rectangle {
-        id: updatePill
-        visible: ShellHealth.updatesInstalling
-        anchors.verticalCenter: parent.verticalCenter
-        width: updateRow.implicitWidth + 12
-        height: Theme.barHeight
-        radius: Theme.moduleRadius
-        color: updateM.containsMouse ? root.hoverColor : "transparent"
-
-        readonly property bool isHovered: updateM.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
-        readonly property string tooltipText: {
-            const stage = ShellHealth.updatesStage || "Installing system updates…";
-            return ShellHealth.updatesProgressLine.length > 0
-                ? (stage + "\n" + ShellHealth.updatesProgressLine)
-                : stage;
-        }
-        onIsHoveredChanged: {
-            if (!root.parentBar || !root.parentBar.showTooltip) return;
-            if (isHovered && root.parentBar.activePopup === "") {
-                root.parentBar.showTooltip(updatePill, tooltipText);
-            } else {
-                root.parentBar.hideTooltip(updatePill);
-            }
-        }
-        onTooltipTextChanged: {
-            if (isHovered && root.parentBar && root.parentBar.updateTooltip) {
-                root.parentBar.updateTooltip(updatePill, tooltipText);
-            }
-        }
-        onVisibleChanged: {
-            if (!visible && root.parentBar && root.parentBar.hideTooltip) {
-                root.parentBar.hideTooltip(updatePill);
-            }
-        }
-
-        Row {
-            id: updateRow
-            anchors.centerIn: parent
-            spacing: 5
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "󰚰"
-                color: Theme.primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-                SequentialAnimation on opacity {
-                    running: root.visible && !ShellState.screenLocked && ShellHealth.updatesInstalling
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.35; duration: 600 }
-                    NumberAnimation { to: 1.0; duration: 600 }
+                onIsHoveredChanged: {
+                    if (!root.parentBar || !root.parentBar.showTooltip) return;
+                    if (isHovered && visible && root.parentBar.activePopup === "") root.parentBar.showTooltip(camPill, tooltipText);
+                    else root.parentBar.hideTooltip(camPill);
                 }
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Updating…"
-                color: root.fgColor
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-        }
+                onTooltipTextChanged: {
+                    if (isHovered && root.parentBar && root.parentBar.updateTooltip) root.parentBar.updateTooltip(camPill, tooltipText);
+                }
+                onVisibleChanged: {
+                    if (!visible && root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(camPill);
+                }
 
-        MouseArea {
-            id: updateM
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(updatePill);
-                ShellHealth.pendingSettingsView = "status";
-                if (root.parentBar) {
-                    if (root.parentBar.activePopup === "settings") {
-                        root.parentBar.activePopup = "";
-                        Qt.callLater(() => { if (root.parentBar) root.parentBar.activePopup = "settings"; });
-                    } else {
-                        root.parentBar.activePopup = "settings";
+                Row {
+                    id: camRow
+                    anchors.centerIn: parent
+                    spacing: 4
+                    Rectangle {
+                        width: 5; height: 5; radius: 3
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.error
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Theme.icon("󰄀")
+                        color: Theme.error
+                        font.family: Theme.iconFontFor("󰄀")
+                        font.pixelSize: Theme.fontSizeSmall
+                        style: root.textHalo ? Text.Outline : Text.Normal
+                        styleColor: root.haloColor
                     }
                 }
+
+                HoverHandler { id: camHover }
             }
-        }
-    }
 
-    // 9. Proactive Shell Health Alert Pill (appears only when a warning/error issue is active)
-    Rectangle {
-        id: healthPill
-        visible: ShellHealth.hasAlert
-        anchors.verticalCenter: parent.verticalCenter
-        width: healthRow.implicitWidth + 10
-        height: Theme.barHeight
-        radius: Theme.moduleRadius
-        readonly property color accentCol: ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning
-        color: healthM.containsMouse ? root.hoverColor : "transparent"
+            // Microphone Privacy Indicator (click to mute/unmute)
+            Rectangle {
+                id: micPill
+                visible: ShellState.micInUse
+                anchors.verticalCenter: parent.verticalCenter
+                width: micRow.implicitWidth + 8
+                height: root.pillH - 2
+                radius: Math.max(0, Theme.moduleRadius - 1)
+                color: micHover.hovered ? root.hoverColor : "transparent"
 
-        readonly property bool isHovered: healthM.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
-        readonly property string tooltipText: {
-            const list = Array.isArray(ShellHealth.issues) ? ShellHealth.issues : [];
-            for (let i = 0; i < list.length; i++) {
-                const it = list[i];
-                if (it && (it.severity === "error" || it.severity === "warning")) {
-                    const extra = ShellHealth.alertCount > 1 ? (" (+" + (ShellHealth.alertCount - 1) + " more)") : "";
-                    return "Health: " + String(it.message || "Issue detected") + extra + " · Click to inspect";
+                readonly property string tooltipText: {
+                    const base = ShellState.micStreams.length > 0
+                        ? ("Microphone in use: " + ShellState.micStreams.join(", "))
+                        : "Microphone in use";
+                    return base + (Audio.sourceMuted ? " (Muted · click to unmute)" : " (Click to mute)");
                 }
-            }
-            return "Shell Health alert · Click to inspect";
-        }
-        onIsHoveredChanged: {
-            if (!root.parentBar || !root.parentBar.showTooltip) return;
-            if (isHovered && root.parentBar.activePopup === "") {
-                root.parentBar.showTooltip(healthPill, tooltipText);
-            } else {
-                root.parentBar.hideTooltip(healthPill);
-            }
-        }
-        onTooltipTextChanged: {
-            if (isHovered && root.parentBar && root.parentBar.updateTooltip) {
-                root.parentBar.updateTooltip(healthPill, tooltipText);
-            }
-        }
-        onVisibleChanged: {
-            if (!visible && root.parentBar && root.parentBar.hideTooltip) {
-                root.parentBar.hideTooltip(healthPill);
-            }
-        }
+                readonly property bool isHovered: micHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
 
-        Row {
-            id: healthRow
-            anchors.centerIn: parent
-            spacing: 4
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "󰀦"
-                color: healthPill.accentCol
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: String(ShellHealth.alertCount)
-                color: healthPill.accentCol
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-                style: root.textHalo ? Text.Outline : Text.Normal
-                styleColor: root.haloColor
-            }
-        }
+                onIsHoveredChanged: {
+                    if (!root.parentBar || !root.parentBar.showTooltip) return;
+                    if (isHovered && visible && root.parentBar.activePopup === "") root.parentBar.showTooltip(micPill, tooltipText);
+                    else root.parentBar.hideTooltip(micPill);
+                }
+                onTooltipTextChanged: {
+                    if (isHovered && root.parentBar && root.parentBar.updateTooltip) root.parentBar.updateTooltip(micPill, tooltipText);
+                }
+                onVisibleChanged: {
+                    if (!visible && root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(micPill);
+                }
 
-        MouseArea {
-            id: healthM
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(healthPill);
-                ShellHealth.pendingSettingsView = "status";
-                if (root.parentBar) {
-                    if (root.parentBar.activePopup === "settings") {
-                        root.parentBar.activePopup = "";
-                        Qt.callLater(() => { if (root.parentBar) root.parentBar.activePopup = "settings"; });
-                    } else {
-                        root.parentBar.activePopup = "settings";
+                Row {
+                    id: micRow
+                    anchors.centerIn: parent
+                    spacing: 4
+                    Rectangle {
+                        width: 5; height: 5; radius: 3
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Audio.sourceMuted ? Theme.error : Theme.warning
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Theme.icon(Audio.sourceMuted ? "󰍭" : "󰍬")
+                        color: Audio.sourceMuted ? Theme.error : Theme.warning
+                        font.family: Theme.iconFontFor(Audio.sourceMuted ? "󰍭" : "󰍬")
+                        font.pixelSize: Theme.fontSizeSmall
+                        style: root.textHalo ? Text.Outline : Text.Normal
+                        styleColor: root.haloColor
                     }
                 }
+
+                HoverHandler {
+                    id: micHover
+                    cursorShape: Qt.PointingHandCursor
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: false
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Audio.toggleNodeMute(Audio.source)
+                }
+            }
+
+            // Screen-Sharing Privacy Indicator
+            Rectangle {
+                id: sharePill
+                visible: !!ShellState.screenShareActive
+                anchors.verticalCenter: parent.verticalCenter
+                width: shareRow.implicitWidth + 8
+                height: root.pillH - 2
+                radius: Math.max(0, Theme.moduleRadius - 1)
+                color: shareHover.hovered ? root.hoverColor : "transparent"
+                Accessible.role: Accessible.Indicator
+                Accessible.name: sharePill.tooltipText
+
+                readonly property string tooltipText: {
+                    const apps = Array.isArray(ShellState.screenShareApps) ? ShellState.screenShareApps : [];
+                    return apps.length > 0 ? ("Screen sharing: " + apps.join(", ")) : "Screen sharing active";
+                }
+                readonly property bool isHovered: shareHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
+
+                onIsHoveredChanged: {
+                    if (!root.parentBar || !root.parentBar.showTooltip) return;
+                    if (isHovered && visible && root.parentBar.activePopup === "") root.parentBar.showTooltip(sharePill, tooltipText);
+                    else root.parentBar.hideTooltip(sharePill);
+                }
+                onTooltipTextChanged: {
+                    if (isHovered && root.parentBar && root.parentBar.updateTooltip) root.parentBar.updateTooltip(sharePill, tooltipText);
+                }
+                onVisibleChanged: {
+                    if (!visible && root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(sharePill);
+                }
+
+                Row {
+                    id: shareRow
+                    anchors.centerIn: parent
+                    spacing: 4
+                    Rectangle {
+                        width: 5; height: 5; radius: 3
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.warning
+                        SequentialAnimation on opacity {
+                            running: root.visible && !ShellState.screenLocked && !!ShellState.screenShareActive
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 0.25; duration: 600 }
+                            NumberAnimation { to: 1.0; duration: 600 }
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Theme.icon("󱒃")
+                        color: Theme.warning
+                        font.family: Theme.iconFontFor("󱒃")
+                        font.pixelSize: Theme.fontSizeSmall
+                        style: root.textHalo ? Text.Outline : Text.Normal
+                        styleColor: root.haloColor
+                    }
+                }
+
+                HoverHandler { id: shareHover }
             }
         }
     }
 
+    // 2 & 3. Session Mode, Timer & System Status clusters
+    ActivityPillClusters {
+        anchors.verticalCenter: parent.verticalCenter
+        parentBar: root.parentBar
+        fgColor: root.fgColor
+        hoverColor: root.hoverColor
+        textHalo: root.textHalo
+        haloColor: root.haloColor
+        pillH: root.pillH
+        moduleVisible: root.visible
+    }
 }

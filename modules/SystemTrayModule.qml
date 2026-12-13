@@ -95,7 +95,7 @@ Row {
         height: Theme.barHeight
         clip: true
         color: (isHovered || isActive) ? (trayRoot ? trayRoot.hoverColor : Theme.alpha(Theme.foreground, 0.08)) : "transparent"
-        radius: 0
+        radius: Theme.moduleRadius
 
         Behavior on width {
             NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
@@ -165,7 +165,7 @@ Row {
         visible: Config.trayCollapsible
         width: Config.trayCollapsible ? root.expanderWidth : 0
         height: Theme.barHeight
-        radius: 0
+        radius: Theme.moduleRadius
         Accessible.role: Accessible.Button
         Accessible.name: root.expanded ? "Collapse system tray" : "Expand system tray"
         readonly property bool isHovered: expanderHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)

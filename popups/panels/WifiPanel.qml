@@ -32,14 +32,7 @@ ColumnLayout {
     property bool pendingHadPsk: false
     property string statusText: ""
     property bool statusIsError: false
-    property string confirmForgetSsid: ""
-
-    Timer {
-        id: forgetConfirmTimer
-        interval: 3200
-        repeat: false
-        onTriggered: root.confirmForgetSsid = ""
-    }
+    property alias confirmForgetSsid: netListSection.confirmForgetSsid
 
     // Pass Wi-Fi password via Process.environment (0400 /proc/<pid>/environ) rather than argv
     // so secrets are never exposed in world-readable /proc/<pid>/cmdline.
@@ -57,102 +50,26 @@ ColumnLayout {
         Notify.status(label || "Copied Wi-Fi password");
     }
 
-    // Inline Wi-Fi QR Code Share state
-    property bool qrOpen: false
-    property bool qrLoading: false
-    property string qrTargetConn: ""
-    property string qrSsid: ""
-    property string qrPassword: ""
-    property string qrSvgUri: ""
-    property string qrError: ""
-    property bool qrShowPass: false
-    property var qrCache: ({})
-    property real qrReveal: qrOpen ? 1.0 : 0.0
-
-    // Keep qrAnimating true briefly after qrRevealAnim completes so ColumnLayout finishes
-    // polishing panel.implicitHeight before PopupSurface re-enables its height Behavior.
-    Timer {
-        id: qrSettleTimer
-        interval: 64
-        repeat: false
+    // Inline Wi-Fi QR Code Share state (extracted to WifiQrState.qml)
+    WifiQrState {
+        id: qrState
+        active: root.active
     }
 
-    readonly property bool qrAnimating: qrRevealAnim.running || qrSettleTimer.running
-
-    Behavior on qrReveal {
-        enabled: root.active
-        NumberAnimation {
-            id: qrRevealAnim
-            duration: root.qrOpen ? 220 : 240
-            easing.type: root.qrOpen ? Easing.OutCubic : Easing.InOutCubic
-            onRunningChanged: {
-                if (running) qrSettleTimer.stop();
-                else if (root.active) qrSettleTimer.restart();
-            }
-        }
-    }
+    property alias qrOpen: qrState.qrOpen
+    property alias qrLoading: qrState.qrLoading
+    property alias qrTargetConn: qrState.qrTargetConn
+    property alias qrSsid: qrState.qrSsid
+    property alias qrPassword: qrState.qrPassword
+    property alias qrSvgUri: qrState.qrSvgUri
+    property alias qrError: qrState.qrError
+    property alias qrShowPass: qrState.qrShowPass
+    property alias qrCache: qrState.qrCache
+    property alias qrReveal: qrState.qrReveal
+    readonly property bool qrAnimating: qrState.qrAnimating
 
     function toggleQr(connName) {
-        const target = String(connName || "");
-        if (root.qrOpen && root.qrTargetConn === target) {
-            root.qrOpen = false;
-            return;
-        }
-        root.qrTargetConn = target;
-        root.qrShowPass = false;
-        root.qrError = "";
-
-        const cacheKey = target.length > 0 ? ("conn:" + target) : ("wifi:" + String(WifiState.ssid || ""));
-        const cached = root.qrCache && root.qrCache[cacheKey];
-        if (cached && cached.svgUri) {
-            root.qrSsid = cached.ssid;
-            root.qrPassword = cached.password;
-            root.qrSvgUri = cached.svgUri;
-            root.qrLoading = false;
-            root.qrOpen = true;
-            return;
-        }
-
-        root.qrLoading = true;
-        root.qrSvgUri = "";
-        root.qrOpen = true;
-        if (qrProc.running) qrProc.running = false;
-        qrProc.command = target.length > 0
-            ? [Config.helperBin, "wifi-qr", target]
-            : [Config.helperBin, "wifi-qr"];
-        qrProc.running = true;
-    }
-
-    Process {
-        id: qrProc
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.qrLoading = false;
-                try {
-                    const obj = JSON.parse(String(text || "{}"));
-                    if (obj && obj.ok && obj.svgUri) {
-                        root.qrSsid = String(obj.ssid || "");
-                        root.qrPassword = String(obj.password || "");
-                        root.qrSvgUri = String(obj.svgUri || "");
-                        root.qrError = "";
-                        const cacheKey = root.qrTargetConn.length > 0
-                            ? ("conn:" + root.qrTargetConn)
-                            : ("wifi:" + String(WifiState.ssid || root.qrSsid));
-                        const nextCache = Object.assign({}, root.qrCache || ({}));
-                        nextCache[cacheKey] = {
-                            ssid: root.qrSsid,
-                            password: root.qrPassword,
-                            svgUri: root.qrSvgUri
-                        };
-                        root.qrCache = nextCache;
-                    } else {
-                        root.qrError = String((obj && obj.error) || "Could not read Wi-Fi credentials");
-                    }
-                } catch (e) {
-                    root.qrError = "Failed to generate QR code";
-                }
-            }
-        }
+        qrState.toggleQr(connName);
     }
 
     spacing: 12
@@ -302,6 +219,25 @@ ColumnLayout {
         }
     }
 
+    function toggleHiddenForm() {
+        root.hiddenOpen = !root.hiddenOpen;
+        if (root.hiddenOpen) {
+            root.cancelPrompt();
+            root.cancelHotspotForm();
+            Qt.callLater(() => hiddenFormCard.hiddenSsidField.forceActiveFocus());
+        }
+    }
+
+    function toggleHotspotForm() {
+        root.hotspotOpen = !root.hotspotOpen;
+        if (root.hotspotOpen) {
+            root.cancelPrompt();
+            root.cancelHiddenForm();
+            if (hotspotFormCard.hsSsidField.text.trim().length === 0) hotspotFormCard.hsSsidField.text = "Quickshell-AP";
+            Qt.callLater(() => hotspotFormCard.hsPwField.forceActiveFocus());
+        }
+    }
+
     function submitHotspot() {
         const ssid = hotspotFormCard.hsSsidField.text.trim() || "Quickshell-AP";
         const pw = hotspotFormCard.hsPwField.text;
@@ -403,11 +339,6 @@ ColumnLayout {
         }
     }
 
-    ScriptModel {
-        id: netModel
-        values: WifiState.networks
-    }
-
     PanelHeader {
         showBack: root.showBack
         glyph: WifiState.wiredConnected ? "󰈀" : "󰤨"
@@ -457,81 +388,8 @@ ColumnLayout {
     }
 
     // ---- CAPTIVE PORTAL BANNER (W-02) ----
-    Rectangle {
-        Layout.fillWidth: true
-        visible: WifiState.captivePortal && WifiState.hasInternet
-        implicitHeight: portalRow.implicitHeight + 16
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.warning, 0.14)
-        border.color: Theme.alpha(Theme.warning, 0.55)
-        border.width: 1
-
-        RowLayout {
-            id: portalRow
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 10
-            anchors.rightMargin: 8
-            spacing: 8
-
-            Text {
-                text: "󰖟"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeLarge
-                color: Theme.warning
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 1
-
-                Text {
-                    Layout.fillWidth: true
-                    text: "Sign in to network"
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
-                    color: Theme.foreground
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: "Network requires browser authentication"
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: root.fontSizeMicro
-                    color: Theme.on_surface_variant
-                }
-            }
-
-            Rectangle {
-                implicitWidth: 62
-                implicitHeight: 24
-                radius: Config.cornerRadius
-                color: portalBtnM.containsMouse ? Theme.alpha(Theme.warning, 0.85) : Theme.warning
-                Accessible.role: Accessible.Button
-                Accessible.name: "Sign in to captive portal"
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "Sign in"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: root.fontSizeMicro
-                    font.bold: true
-                    color: Theme.on_warning
-                }
-
-                MouseArea {
-                    id: portalBtnM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: WifiState.openCaptivePortal()
-                }
-            }
-        }
+    WifiCaptivePortalBanner {
+        fontSizeMicro: root.fontSizeMicro
     }
 
     // ---- WIRED / ETHERNET CONNECTION CARD (always shown when connected, even if Wi-Fi is off) ----
@@ -573,121 +431,8 @@ ColumnLayout {
         spacing: 10
 
         // Connected Wi-Fi network card
-        Rectangle {
-            Layout.fillWidth: true
-            visible: WifiState.connectedNetwork !== null
-            implicitHeight: connCol.implicitHeight + 20
-            radius: Config.cornerRadius
-            color: Theme.surface_variant
-            border.color: Theme.alpha(Theme.primary, 0.4)
-            border.width: 1
-
-            ColumnLayout {
-                id: connCol
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 10
-                spacing: 6
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Rectangle {
-                        implicitWidth: 8
-                        implicitHeight: 8
-                        radius: Config.cornerRadius
-                        color: Theme.primary
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: WifiState.ssid
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
-                        font.bold: true
-                        color: Theme.foreground
-                    }
-
-                    Rectangle {
-                        implicitWidth: 46
-                        implicitHeight: 24
-                        radius: Config.cornerRadius
-                        color: (root.qrOpen && root.qrTargetConn === "") ? Theme.primary : (qrBtnM.containsMouse ? Theme.surface_variant : Theme.surface)
-                        border.color: (root.qrOpen && root.qrTargetConn === "") ? Theme.primary : Theme.outline_variant
-                        border.width: 1
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Show Wi-Fi QR code"
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "󰐲 QR"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: root.fontSizeMicro
-                            font.bold: true
-                            color: (root.qrOpen && root.qrTargetConn === "") ? Theme.on_primary : Theme.foreground
-                        }
-
-                        MouseArea {
-                            id: qrBtnM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.toggleQr("")
-                        }
-                    }
-
-                    Rectangle {
-                        implicitWidth: 78
-                        implicitHeight: 24
-                        radius: Config.cornerRadius
-                        color: disMouse.containsMouse ? Theme.error : Theme.surface
-                        border.color: disMouse.containsMouse ? Theme.error : Theme.outline_variant
-                        border.width: 1
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Disconnect Wi-Fi"
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Disconnect"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: root.fontSizeMicro
-                            font.bold: true
-                            color: disMouse.containsMouse ? Theme.on_error : Theme.foreground
-                        }
-
-                        MouseArea {
-                            id: disMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (WifiState.connectedNetwork) {
-                                    const name = WifiState.connectedNetwork.name;
-                                    WifiState.connectedNetwork.disconnect();
-                                    root.setStatus("Disconnected from " + name, false);
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: {
-                        const parts = ["Signal " + Math.round(WifiState.signalStrength * 100) + "%"];
-                        if (WifiState.wifiIp) parts.push(WifiState.wifiIp);
-                        if (WifiState.wifiDev) parts.push(WifiState.wifiDev.name);
-                        return parts.join("  ·  ");
-                    }
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: root.fontSizeMicro
-                    color: Theme.on_surface_variant
-                }
-            }
+        WifiConnectedCard {
+            panel: root
         }
 
         // Inline password / 802.1X enterprise auth prompt (extracted to WifiAuthPromptCard.qml)
@@ -697,95 +442,10 @@ ColumnLayout {
         }
 
         // Quick Wi-Fi Tools: Join Hidden Network & Start Hotspot toggles
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 28
-                radius: Config.cornerRadius
-                color: root.hiddenOpen ? Theme.alpha(Theme.primary, 0.18)
-                     : (hidBtnM.containsMouse ? Theme.surface_variant : Theme.surface)
-                border.width: 1
-                border.color: root.hiddenOpen ? Theme.primary : Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: "Join hidden Wi-Fi network"
-
-                Row {
-                    anchors.centerIn: parent
-                    spacing: 6
-                    Text {
-                        text: "󰤫"
-                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1
-                        color: root.hiddenOpen ? Theme.primary : Theme.on_surface_variant
-                    }
-                    Text {
-                        text: "Hidden Network"
-                        font.family: Theme.fontFamily; font.pixelSize: root.fontSizeMicro; font.bold: root.hiddenOpen
-                        color: root.hiddenOpen ? Theme.primary : Theme.foreground
-                    }
-                }
-
-                MouseArea {
-                    id: hidBtnM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        root.hiddenOpen = !root.hiddenOpen;
-                        if (root.hiddenOpen) {
-                            root.cancelPrompt();
-                            root.cancelHotspotForm();
-                            Qt.callLater(() => hiddenFormCard.hiddenSsidField.forceActiveFocus());
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
-                visible: !WifiState.hotspotActive
-                Layout.fillWidth: true
-                implicitHeight: 28
-                radius: Config.cornerRadius
-                color: root.hotspotOpen ? Theme.alpha(Theme.warning, 0.18)
-                     : (hsBtnM.containsMouse ? Theme.surface_variant : Theme.surface)
-                border.width: 1
-                border.color: root.hotspotOpen ? Theme.warning : Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: "Create Wi-Fi hotspot"
-
-                Row {
-                    anchors.centerIn: parent
-                    spacing: 6
-                    Text {
-                        text: "󰀂"
-                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1
-                        color: root.hotspotOpen ? Theme.warning : Theme.on_surface_variant
-                    }
-                    Text {
-                        text: "Start Hotspot"
-                        font.family: Theme.fontFamily; font.pixelSize: root.fontSizeMicro; font.bold: root.hotspotOpen
-                        color: root.hotspotOpen ? Theme.warning : Theme.foreground
-                    }
-                }
-
-                MouseArea {
-                    id: hsBtnM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        root.hotspotOpen = !root.hotspotOpen;
-                        if (root.hotspotOpen) {
-                            root.cancelPrompt();
-                            root.cancelHiddenForm();
-                            if (hotspotFormCard.hsSsidField.text.trim().length === 0) hotspotFormCard.hsSsidField.text = "Quickshell-AP";
-                            Qt.callLater(() => hotspotFormCard.hsPwField.forceActiveFocus());
-                        }
-                    }
-                }
-            }
+        WifiQuickToolsRow {
+            panel: root
+            onToggleHiddenRequested: root.toggleHiddenForm()
+            onToggleHotspotRequested: root.toggleHotspotForm()
         }
 
         // Collapsible Join Hidden Network form (extracted to WifiHiddenForm.qml)
@@ -806,160 +466,10 @@ ColumnLayout {
             panel: root
         }
 
-        SectionLabel {
-            title: "AVAILABLE NETWORKS"
-            detail: WifiState.networks.length + " found"
-        }
-
-        // Non-interactive full-height ListView so the outer popup Flickable scrolls smoothly
-        // with zero nested scroll contention.
-        ListView {
-            id: netList
-            visible: WifiState.networks.length > 0
-            Layout.fillWidth: true
-            Layout.preferredHeight: count > 0 ? (count * 50 + (count - 1) * 4) : 0
-            clip: true
-            spacing: 4
-            model: netModel
-            boundsBehavior: Flickable.StopAtBounds
-            interactive: false
-
-            delegate: Rectangle {
-                id: row
-                required property var modelData
-                readonly property var net: modelData
-                readonly property bool isPrompt: root.promptNet === net
-                readonly property bool armedForget: !!net && root.confirmForgetSsid === net.name
-
-                width: netList.width
-                height: 50
-                radius: Config.cornerRadius
-                color: rowMouse.containsMouse ? Theme.surface_variant
-                     : (isPrompt ? Theme.alpha(Theme.primary, 0.12)
-                     : (net && net.connected ? Theme.alpha(Theme.primary, 0.08) : "transparent"))
-                border.color: isPrompt ? Theme.primary : "transparent"
-                border.width: 1
-                Accessible.role: Accessible.ListItem
-                Accessible.name: (row.net ? row.net.name : "Wi-Fi network") + (row.net && row.net.connected ? ", connected" : "")
-
-                MouseArea {
-                    id: rowMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    z: 0
-                    onClicked: root.connectTo(row.net)
-                }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    spacing: 10
-                    z: 1
-
-                    Text {
-                        Layout.preferredWidth: 20
-                        horizontalAlignment: Text.AlignHCenter
-                        text: WifiState.signalGlyph(row.net ? row.net.signalStrength : 0)
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeLarge + 1
-                        color: (row.net && row.net.connected) ? Theme.primary : Theme.foreground
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: row.net ? row.net.name : ""
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall + 1
-                            font.bold: !!row.net && row.net.connected
-                            color: (row.net && row.net.connected) ? Theme.primary : Theme.foreground
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: {
-                                if (!row.net) return "";
-                                if (row.armedForget) return "Click Forget again to remove";
-                                if (row.net.stateChanging) return "Connecting…";
-                                if (row.net.connected) return "Connected";
-                                if (row.net.known) return "Saved";
-                                return WifiState.securityLabel(row.net);
-                            }
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: root.fontSizeMicro
-                            color: row.armedForget ? Theme.error : Theme.on_surface_variant
-                        }
-                    }
-
-                    Rectangle {
-                        visible: !!row.net && row.net.known
-                        Layout.preferredWidth: row.armedForget ? 50 : 24
-                        Layout.preferredHeight: 24
-                        radius: Config.cornerRadius
-                        color: row.armedForget ? Theme.error
-                             : (fgtM.containsMouse ? Theme.alpha(Theme.error, 0.18) : "transparent")
-                        border.width: (row.armedForget || fgtM.containsMouse) ? 1 : 0
-                        border.color: Theme.error
-                        Accessible.role: Accessible.Button
-                        Accessible.name: row.armedForget ? ("Confirm forget " + (row.net ? row.net.name : "")) : ("Forget " + (row.net ? row.net.name : ""))
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: row.armedForget ? "Forget" : "󰆴"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: row.armedForget ? Math.max(9, root.fontSizeMicro - 1) : Theme.fontSizeSmall + 1
-                            font.bold: row.armedForget
-                            color: row.armedForget ? Theme.on_error
-                                 : (fgtM.containsMouse ? Theme.error : Theme.outline)
-                        }
-
-                        MouseArea {
-                            id: fgtM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (!row.net) return;
-                                const nm = String(row.net.name || "");
-                                if (row.armedForget) {
-                                    root.confirmForgetSsid = "";
-                                    forgetConfirmTimer.stop();
-                                    WifiState.forgetNetwork(nm);
-                                    root.setStatus("Forgot saved network " + nm, false);
-                                } else {
-                                    root.confirmForgetSsid = nm;
-                                    forgetConfirmTimer.restart();
-                                }
-                            }
-                        }
-                    }
-
-                    Text {
-                        visible: !!row.net && !WifiState.isOpen(row.net)
-                        text: "󰌾"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
-                        color: Theme.outline
-                    }
-                }
-            }
-        }
-
-        Text {
-            Layout.fillWidth: true
-            visible: WifiState.networks.length === 0
-            horizontalAlignment: Text.AlignHCenter
-            text: "No networks found. Try the rescan button."
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.on_surface_variant
+        // Available Wi-Fi networks list (extracted to WifiNetworksList.qml)
+        WifiNetworksList {
+            id: netListSection
+            panel: root
         }
     }
 }

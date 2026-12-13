@@ -130,7 +130,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 68
                 Layout.preferredHeight: 28
-                radius: 4
+                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
                 color: root.running ? root.alpha(root.pal.error, 0.22) : root.alpha(root.pal.primary, 0.22)
                 border.width: 1
                 border.color: root.running ? root.pal.error : root.pal.primary
@@ -172,14 +172,14 @@ Item {
                         Layout.fillHeight: true
                         Rectangle {
                             anchors.fill: parent
-                            radius: 3
+                            radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                             color: root.alpha(root.pal.surface_variant, 0.55)
                             Rectangle {
                                 anchors.bottom: parent.bottom
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 height: Math.max(3, parent.height * barCol.ratio)
-                                radius: 3
+                                radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
                                 color: barCol.modelData === 0 ? root.pal.primary : root.alpha(root.pal.primary, 0.55)
                             }
                         }

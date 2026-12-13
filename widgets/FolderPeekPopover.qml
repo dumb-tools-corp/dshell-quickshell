@@ -1,0 +1,231 @@
+import QtQuick
+import QtQuick.Layouts
+import ".."
+
+// Inline Quick-Peek Popover showing recent entries inside a desktop FolderWidget.
+Rectangle {
+    id: peekPop
+
+    required property var folder
+
+    visible: folder.peekOpen
+    z: 55
+    width: 276
+    height: peekCol.implicitHeight + 20
+    x: (folder.x + folder.width + width + 16 > folder.boundsWidth) ? (-width - 8) : (folder.width + 8)
+    y: Math.max(-folder.y + folder.topSafeMargin, Math.min(0, folder.boundsHeight - folder.y - height - 12))
+    radius: Theme.popupRadius
+    color: Theme.surface
+    border.width: Theme.popupBorderWidth
+    border.color: Theme.popupBorderColor
+
+    MouseArea { anchors.fill: parent }
+
+    ColumnLayout {
+        id: peekCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 10
+        spacing: 8
+
+        // Header: folder icon + label + item count + close
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Text {
+                text: peekPop.folder.folderIcon
+                color: peekPop.folder.accentColor
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(14)
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Text {
+                    Layout.fillWidth: true
+                    text: peekPop.folder.folderLabel
+                    elide: Text.ElideRight
+                    color: Theme.foreground
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                    font.bold: true
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: peekPop.folder.peekLoading ? "Scanning…"
+                        : (peekPop.folder.peekTotalCount === 0 ? "Empty folder" : (peekPop.folder.peekTotalCount + " item" + (peekPop.folder.peekTotalCount === 1 ? "" : "s") + " · recent"))
+                    color: Theme.outline
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(9)
+                }
+            }
+            Rectangle {
+                width: 22; height: 22; radius: Config.cornerRadius
+                color: peekRefM.containsMouse ? Theme.surface_variant : "transparent"
+                Text { anchors.centerIn: parent; text: Theme.icon("󰑐"); color: Theme.on_surface_variant; font.family: Theme.iconFontFor("󰑐"); font.pixelSize: Theme.sf(12) }
+                MouseArea { id: peekRefM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: peekPop.folder.refreshQuickPeek() }
+            }
+            Rectangle {
+                width: 22; height: 22; radius: Config.cornerRadius
+                color: peekCloseM.containsMouse ? Theme.surface_variant : "transparent"
+                Text { anchors.centerIn: parent; text: Theme.icon("󰅖"); color: Theme.on_surface_variant; font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall }
+                MouseArea { id: peekCloseM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: peekPop.folder.peekOpen = false }
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline_variant }
+
+        // Empty state
+        Text {
+            visible: !peekPop.folder.peekLoading && peekPop.folder.peekEntries.length === 0
+            Layout.fillWidth: true
+            Layout.topMargin: 8
+            Layout.bottomMargin: 8
+            horizontalAlignment: Text.AlignHCenter
+            text: "No visible files in this folder"
+            color: Theme.on_surface_variant
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.sf(10)
+        }
+
+        // Recent entries list (up to 8)
+        ColumnLayout {
+            visible: peekPop.folder.peekEntries.length > 0
+            Layout.fillWidth: true
+            spacing: 3
+
+            Repeater {
+                model: peekPop.folder.peekEntries
+                delegate: Rectangle {
+                    id: pRow
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 30
+                    radius: Config.cornerRadius
+                    color: pRowM.containsMouse ? Theme.alpha(peekPop.folder.accentColor, 0.14) : "transparent"
+
+                    MouseArea {
+                        id: pRowM
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: peekPop.folder.openPeekEntry(pRow.modelData)
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 6
+                        anchors.rightMargin: 4
+                        spacing: 7
+
+                        Text {
+                            text: peekPop.folder.peekGlyph(pRow.modelData)
+                            color: pRow.modelData.isDir ? peekPop.folder.accentColor : Theme.on_surface_variant
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Text {
+                                Layout.fillWidth: true
+                                text: pRow.modelData.name
+                                elide: Text.ElideMiddle
+                                color: Theme.foreground
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(10)
+                                font.bold: pRow.modelData.isDir
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: pRow.modelData.meta
+                                elide: Text.ElideRight
+                                color: Theme.outline
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(8)
+                            }
+                        }
+
+                        // 1-click Copy Path button
+                        Rectangle {
+                            width: 22
+                            height: 22
+                            radius: Config.cornerRadius
+                            color: cpPathM.containsMouse ? Theme.surface_variant : "transparent"
+                            Text {
+                                anchors.centerIn: parent
+                                text: Theme.icon("󰆏")
+                                color: cpPathM.containsMouse ? Theme.primary : Theme.outline
+                                font.family: Theme.iconFontFor("󰆏")
+                                font.pixelSize: Theme.fontSizeSmall
+                            }
+                            MouseArea {
+                                id: cpPathM
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: peekPop.folder.copyPeekPath(pRow.modelData)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline_variant }
+
+        // Footer: Open in Files | Copy Folder Path
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 24
+                radius: Config.cornerRadius
+                color: peekOpenM.containsMouse ? Theme.alpha(peekPop.folder.accentColor, 0.22) : Theme.surface_variant
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰏌 Open in Files"
+                    color: Theme.foreground
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(10)
+                    font.bold: true
+                }
+                MouseArea {
+                    id: peekOpenM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { peekPop.folder.peekOpen = false; peekPop.folder.openInFileManager(); }
+                }
+            }
+
+            Rectangle {
+                Layout.preferredWidth: 74
+                Layout.preferredHeight: 24
+                radius: Config.cornerRadius
+                color: peekCopyM.containsMouse ? Theme.surface_variant : "transparent"
+                border.width: 1
+                border.color: Theme.outline_variant
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰆏 Path"
+                    color: Theme.on_surface_variant
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(10)
+                }
+                MouseArea {
+                    id: peekCopyM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: peekPop.folder.copyPeekPath({ path: Config.expandHome(peekPop.folder.rootPath), name: peekPop.folder.folderLabel })
+                }
+            }
+        }
+    }
+}

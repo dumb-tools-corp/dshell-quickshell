@@ -38,8 +38,8 @@ Rectangle {
             spacing: 12
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                text: "󰀦"
-                font.family: Theme.fontFamily
+                text: Theme.icon("󰀦")
+                font.family: Theme.iconFontFor("󰀦")
                 font.pixelSize: Math.max(22, Math.round(28 * Config.fontScale))
                 color: Theme.warning
             }

@@ -67,7 +67,7 @@ Rectangle {
     readonly property string sizeClass: (width >= 380 && height >= 260) ? "large" : ((width >= 310 || height >= 210) ? "medium" : "compact")
 
     default property alias content: bodyContainer.data
-    property alias headerActions: extraHeaderSlot.data
+    property alias headerActions: headerBar.headerActions
 
     signal geometryCommitted(real gx, real gy, real gw, real gh, bool gExpanded)
     signal closeRequested()
@@ -86,23 +86,23 @@ Rectangle {
     enabled: frame.isStackTop
     opacity: frame.isStackTop ? 1.0 : 0.0
     radius: Theme.popupRadius
-    color: Theme.alpha(Theme.surface, hovered || dragging || resizing || selected || stackDropTarget ? 0.93 : 0.86)
+    color: Theme.alpha(Theme.isExpressive ? Theme.surfaceContainer : Theme.surface, hovered || dragging || resizing || selected || stackDropTarget ? 0.94 : 0.88)
     border.width: (selected || stackDropTarget) ? 2 : 1
     border.color: (dragging || resizing || selected || stackDropTarget)
         ? Theme.primary
         : (hovered ? Theme.alpha(Theme.outline, 0.9) : Theme.outline_variant)
     clip: true
 
-    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-    Behavior on border.color { ColorAnimation { duration: 120 } }
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+    Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
     Behavior on width {
         enabled: !frame.resizing
-        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.45 }
     }
     Behavior on height {
         enabled: !frame.resizing
-        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.45 }
     }
 
     function clampPosition(nx, ny, nw, nh) {
@@ -207,226 +207,9 @@ Rectangle {
         z: 1
 
         // Compact draggable header bar
-        Rectangle {
+        WidgetFrameHeader {
             id: headerBar
-            Layout.fillWidth: true
-            Layout.preferredHeight: 28
-            color: frame.hovered || frame.dragging ? Theme.alpha(Theme.surface_variant, 0.72) : "transparent"
-
-            Behavior on color { ColorAnimation { duration: 120 } }
-
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.LeftButton
-                cursorShape: frame.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                property real pressX: 0
-                property real pressY: 0
-                property real startX: 0
-                property real startY: 0
-                property bool moved: false
-                onPressed: (mouse) => {
-                    frame.activated();
-                    if ((mouse.modifiers & Qt.ShiftModifier) || (mouse.modifiers & Qt.ControlModifier)) {
-                        frame.selectionToggled(true);
-                        return;
-                    }
-                    frame.dragging = true;
-                    moved = false;
-                    const pt = mapToItem(frame.parent, mouse.x, mouse.y);
-                    pressX = pt.x;
-                    pressY = pt.y;
-                    startX = frame.x;
-                    startY = frame.y;
-                    if (frame.selected) frame.groupDragStarted();
-                }
-                onPositionChanged: (mouse) => {
-                    if (!frame.dragging || !(mouse.buttons & Qt.LeftButton)) return;
-                    const pt = mapToItem(frame.parent, mouse.x, mouse.y);
-                    const dx = pt.x - pressX;
-                    const dy = pt.y - pressY;
-                    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
-                    frame.applyDraggedPosition(startX + dx, startY + dy, (mouse.modifiers & Qt.AltModifier));
-                    if (frame.selected) frame.groupDragMoved(frame.x - startX, frame.y - startY);
-                    else if (moved) frame.singleDragMoved(frame.x, frame.y, frame.width, frame.height);
-                }
-                onDoubleClicked: frame.toggleExpanded()
-                onReleased: {
-                    if (!frame.dragging) return;
-                    frame.dragging = false;
-                    frame.dragEnded();
-                    if (!moved) return;
-                    if (frame.selected) {
-                        frame.groupDragEnded();
-                    } else {
-                        const c = frame.clampPosition(frame.x, frame.y, frame.width, frame.height);
-                        frame.x = c.x;
-                        frame.y = c.y;
-                        frame.geometryCommitted(c.x, c.y, frame.width, frame.height, frame.expanded);
-                    }
-                }
-            }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 6
-                spacing: 6
-
-                Text {
-                    text: frame.icon
-                    color: Theme.primary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: frame.title
-                    elide: Text.ElideRight
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                    font.bold: true
-                    font.letterSpacing: 0.7
-                }
-
-                Row {
-                    id: extraHeaderSlot
-                    spacing: 2
-                    visible: children.length > 0
-                }
-
-                // Stack indicator dot pill (click dot to jump, click pill / scroll to shuffle, right-click to unstack)
-                Rectangle {
-                    id: stackPill
-                    visible: frame.stackCount > 1
-                    Layout.preferredWidth: stackDotsRow.implicitWidth + 10
-                    Layout.preferredHeight: 18
-                    radius: 9
-                    color: stackPillHover.hovered ? Theme.alpha(Theme.primary, 0.22) : Theme.alpha(Theme.surface_variant, 0.72)
-                    border.width: 1
-                    border.color: stackPillHover.hovered ? Theme.primary : Theme.alpha(Theme.outline, 0.45)
-
-                    HoverHandler {
-                        id: stackPillHover
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onClicked: (mouse) => {
-                            if (mouse.button === Qt.RightButton) frame.stackUnstackRequested();
-                            else frame.stackShuffleRequested(1);
-                        }
-                        onWheel: (wheel) => {
-                            frame.stackShuffleRequested(wheel.angleDelta.y < 0 ? 1 : -1);
-                        }
-                    }
-
-                    Row {
-                        id: stackDotsRow
-                        anchors.centerIn: parent
-                        spacing: 3
-                        z: 2
-
-                        Repeater {
-                            model: Math.min(8, Math.max(0, frame.stackCount))
-                            delegate: Item {
-                                id: dotSlot
-                                required property int index
-                                readonly property bool isCur: index === frame.stackIndex
-                                width: isCur ? 11 : 7
-                                height: 14
-                                anchors.verticalCenter: parent.verticalCenter
-
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: dotSlot.isCur ? 9 : 5
-                                    height: 5
-                                    radius: 2.5
-                                    color: dotSlot.isCur ? Theme.primary : Theme.alpha(Theme.on_surface_variant, 0.55)
-                                    Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                                    Behavior on color { ColorAnimation { duration: 140 } }
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: (mouse) => {
-                                        if (mouse.button === Qt.RightButton) frame.stackUnstackRequested();
-                                        else if (dotSlot.isCur) frame.stackShuffleRequested(1);
-                                        else frame.stackSelectRequested(dotSlot.index);
-                                    }
-                                    onWheel: (wheel) => {
-                                        frame.stackShuffleRequested(wheel.angleDelta.y < 0 ? 1 : -1);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Expand / collapse toggle
-                Rectangle {
-                    width: 20
-                    height: 20
-                    radius: Config.cornerRadius
-                    opacity: frame.hovered || frame.expanded ? 1.0 : 0.45
-                    color: expandMouse.containsMouse ? Theme.alpha(Theme.primary, 0.22) : "transparent"
-                    Accessible.role: Accessible.Button
-                    Accessible.name: (frame.expanded ? "Collapse " : "Expand ") + frame.title
-
-                    Behavior on opacity { NumberAnimation { duration: 120 } }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: frame.expanded ? "󰊔" : "󰊓"
-                        color: expandMouse.containsMouse ? Theme.primary : Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                    }
-
-                    MouseArea {
-                        id: expandMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: frame.toggleExpanded()
-                    }
-                }
-
-                // Hide widget button
-                Rectangle {
-                    width: 20
-                    height: 20
-                    radius: Config.cornerRadius
-                    opacity: frame.hovered ? 0.95 : 0.0
-                    visible: opacity > 0.02
-                    color: closeMouse.containsMouse ? Theme.alpha(Theme.error, 0.22) : "transparent"
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Hide " + frame.title
-
-                    Behavior on opacity { NumberAnimation { duration: 120 } }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "󰅖"
-                        color: closeMouse.containsMouse ? Theme.error : Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                    }
-
-                    MouseArea {
-                        id: closeMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: frame.closeRequested()
-                    }
-                }
-            }
+            frame: frame
         }
 
         // Subtle separator line
@@ -446,87 +229,17 @@ Rectangle {
     }
 
     // Bottom-right interactive resize handle
-    Item {
+    WidgetFrameResizeHandle {
         id: resizeHandle
-        width: 18
-        height: 18
+        frame: frame
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         z: 5
-
-        Canvas {
-            id: gripCanvas
-            anchors.fill: parent
-            opacity: (frame.hovered || frame.resizing) ? 0.9 : 0.25
-            Behavior on opacity { NumberAnimation { duration: 120 } }
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.reset();
-                ctx.strokeStyle = frame.resizing ? String(Theme.primary) : String(Theme.outline);
-                ctx.lineWidth = 1.4;
-                ctx.beginPath();
-                ctx.moveTo(width - 4, height - 10);
-                ctx.lineTo(width - 10, height - 4);
-                ctx.moveTo(width - 4, height - 6);
-                ctx.lineTo(width - 6, height - 4);
-                ctx.stroke();
-            }
-            Connections {
-                target: frame
-                function onResizingChanged() { gripCanvas.requestPaint(); }
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.SizeFDiagCursor
-            property real startGlobalX: 0
-            property real startGlobalY: 0
-            property real startW: 0
-            property real startH: 0
-            property bool resized: false
-
-            onPressed: (mouse) => {
-                frame.activated();
-                frame.resizing = true;
-                resized = false;
-                const pt = mapToItem(frame.parent, mouse.x, mouse.y);
-                startGlobalX = pt.x;
-                startGlobalY = pt.y;
-                startW = frame.width;
-                startH = frame.height;
-            }
-            onPositionChanged: (mouse) => {
-                if (!frame.resizing) return;
-                const pt = mapToItem(frame.parent, mouse.x, mouse.y);
-                const dx = pt.x - startGlobalX;
-                const dy = pt.y - startGlobalY;
-                const effMinW = Math.max(180, frame.minWidth);
-                const effMinH = Math.max(104, frame.minHeight);
-                const effMaxW = Math.max(frame.maxWidth, frame.expandedWidth);
-                const effMaxH = Math.max(frame.maxHeight, frame.expandedHeight);
-                const maxAllowedW = Math.min(effMaxW, Math.max(effMinW, frame.boundsWidth - frame.x - frame.edgeMargin));
-                const maxAllowedH = Math.min(effMaxH, Math.max(effMinH, frame.boundsHeight - frame.y - frame.edgeMargin));
-                const nextW = Math.round(Math.max(effMinW, Math.min(maxAllowedW, startW + dx)));
-                const nextH = Math.round(Math.max(effMinH, Math.min(maxAllowedH, startH + dy)));
-                if (nextW !== startW || nextH !== startH) resized = true;
-                frame.width = nextW;
-                frame.height = nextH;
-            }
-            onReleased: {
-                if (!frame.resizing) return;
-                frame.resizing = false;
-                if (!resized) return;
-                const isNowExpanded = (frame.width >= frame.expandedWidth - 28 || frame.height >= frame.expandedHeight - 36);
-                frame.expanded = isNowExpanded;
-                frame.geometryCommitted(frame.x, frame.y, frame.width, frame.height, frame.expanded);
-            }
-        }
     }
 
     // Hover tooltip banner showing stacked member names when hovering the stack dot pill
     Rectangle {
-        visible: frame.stackCount > 1 && stackPillHover.hovered && frame.stackMemberNames.length > 0
+        visible: frame.stackCount > 1 && headerBar.stackPillHovered && frame.stackMemberNames.length > 0
         z: 25
         anchors.top: parent.top
         anchors.topMargin: 30
@@ -578,7 +291,7 @@ Rectangle {
                 id: dropStackRow
                 anchors.centerIn: parent
                 spacing: 6
-                Text { text: "󰓩"; color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { text: Theme.icon("󰓩"); color: Theme.primary; font.family: Theme.iconFontFor("󰓩"); font.pixelSize: Theme.fontSize }
                 Text { text: "Drop to stack"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true }
             }
         }

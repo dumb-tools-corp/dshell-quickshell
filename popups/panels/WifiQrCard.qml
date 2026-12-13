@@ -52,8 +52,8 @@ Item {
                     color: Theme.foreground
                 }
                 Text {
-                    text: "󰅖"
-                    color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1
+                    text: Theme.icon("󰅖")
+                    color: Theme.on_surface_variant; font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall + 1
                     Accessible.role: Accessible.Button
                     Accessible.name: "Close QR code"
                     MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: qrSlot.panel.qrOpen = false }
@@ -93,9 +93,9 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             visible: qrSlot.panel.qrLoading || qrSlot.panel.qrSvgUri.length === 0
-                            text: "󰐲"
+                            text: Theme.icon("󰐲")
                             color: Theme.outline
-                            font.family: Theme.fontFamily
+                            font.family: Theme.iconFontFor("󰐲")
                             font.pixelSize: Theme.sf(28)
                         }
 
@@ -146,7 +146,7 @@ Item {
                                 border.width: 1; border.color: Theme.outline_variant
                                 Accessible.role: Accessible.Button
                                 Accessible.name: qrSlot.panel.qrShowPass ? "Hide QR Wi-Fi password" : "Show QR Wi-Fi password"
-                                Text { anchors.centerIn: parent; text: qrSlot.panel.qrShowPass ? "󰈉" : "󰈈"; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1 }
+                                Text { anchors.centerIn: parent; text: Theme.icon(qrSlot.panel.qrShowPass ? "󰈉" : "󰈈"); color: Theme.on_surface_variant; font.family: Theme.iconFontFor(qrSlot.panel.qrShowPass ? "󰈉" : "󰈈"); font.pixelSize: Theme.fontSizeSmall + 1 }
                                 MouseArea { id: qrPeekM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: qrSlot.panel.qrShowPass = !qrSlot.panel.qrShowPass }
                             }
                             Rectangle {
@@ -155,7 +155,7 @@ Item {
                                 border.width: 1; border.color: qrCopyM.containsMouse ? Theme.primary : Theme.outline_variant
                                 Accessible.role: Accessible.Button
                                 Accessible.name: "Copy Wi-Fi password"
-                                Text { anchors.centerIn: parent; text: "󰆏"; color: qrCopyM.containsMouse ? Theme.on_primary : Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
+                                Text { anchors.centerIn: parent; text: Theme.icon("󰆏"); color: qrCopyM.containsMouse ? Theme.on_primary : Theme.foreground; font.family: Theme.iconFontFor("󰆏"); font.pixelSize: Theme.fontSizeSmall }
                                 MouseArea {
                                     id: qrCopyM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: qrSlot.panel.copyWifiPassword(qrSlot.panel.qrPassword)

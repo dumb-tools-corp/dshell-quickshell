@@ -13,7 +13,7 @@ Rectangle {
 
     implicitWidth: 26
     implicitHeight: 26
-    radius: Config.cornerRadius
+    radius: Theme.isExpressive ? Theme.shapeFull : Theme.controlRadius
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: root.accessibleName.length > 0 ? root.accessibleName : root.glyph
@@ -24,11 +24,10 @@ Rectangle {
     Keys.onReturnPressed: root.clicked()
     Keys.onSpacePressed: root.clicked()
 
-    Text {
+    M3Icon {
         anchors.centerIn: parent
-        text: root.glyph
-        font.family: Theme.fontFamily
-        font.pixelSize: Math.max(11, Math.round(14 * Config.fontScale))
+        icon: root.glyph
+        size: Math.max(12, Math.round(14 * Config.fontScale))
         color: root.active ? Theme.primary : Theme.foreground
     }
 
