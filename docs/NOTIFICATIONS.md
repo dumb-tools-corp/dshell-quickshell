@@ -1,8 +1,12 @@
 # Notifications & Native OSD
 
-Quickshell owns the session's `org.freedesktop.Notifications` service through
-`services/NotificationDaemon.qml` and provides a dedicated native click-through
-OSD pill through `overlays/OsdOverlay.qml`.
+Quickshell owns the session's `org.freedesktop.Notifications` service via `services/NotificationDaemon.qml` and displays transient hardware feedback through a dedicated click-through OSD pill (`overlays/OsdOverlay.qml`).
+
+**Contents:** [Notifications vs. Native OSD](#separation-of-real-notifications-vs-transient-osd) · [Hardware & Keybind Integrations](#hardware--keybind-integrations) · [IPC Reference](#ipc-reference) · [Testing](#testing)
+
+> **Important:** `NotificationDaemon` is started automatically by `shell.qml`. Do not run SwayNC, mako, dunst, or another notification daemon alongside it—D-Bus notification ownership is exclusive.
+
+---
 
 ## Separation of Real Notifications vs. Transient OSD
 
@@ -60,13 +64,9 @@ quickshell ipc call notifications clearHistory
 
 ```sh
 # Test Native OSD directly
-quickshell ipc call osd display "󰓅" "Power: Performance" -1
-quickshell ipc call osd checkCaps
+qs ipc call osd display "󰓅" "Power: Performance" -1
+qs ipc call osd checkCaps
 
 # Test real desktop notifications
 notify-send "Build Complete" "All checks passed"
 ```
-
-The daemon is started by `shell.qml`. Do not start SwayNC, mako, dunst, or
-another notification server alongside it: D-Bus notification ownership is
-exclusive.

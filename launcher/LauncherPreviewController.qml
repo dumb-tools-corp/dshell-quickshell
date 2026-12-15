@@ -120,7 +120,11 @@ Item {
                 ["Path", ctrl._tilde(String(pv.path || pv.id || ""))]
             ];
             const pvPath = String(pv.path || "");
-            if (!pv.isDir && Helpers.isImageName(pvPath)) {
+            if (!pv.isDir && Helpers.isTranscodedImageName(pvPath)) {
+                set({ kind: "image", key: it.key, source: "", ocrText: String(pv.snippet || ""), meta: immediateMeta });
+                loadRichDocPreview(pvPath, 1, it.key, String(pv.snippet || ""), [], set);
+                return;
+            } else if (!pv.isDir && Helpers.isImageName(pvPath)) {
                 set({ kind: "image", key: it.key, source: "file://" + pvPath, ocrText: String(pv.snippet || ""), meta: immediateMeta });
             } else if (!pv.isDir && Helpers.isHtmlName(pvPath)) {
                 set({ kind: "html", loading: true, key: it.key, source: "", ocrText: String(pv.snippet || "Rendering HTML preview…"), htmlSource: String(pv.snippet || ""), meta: immediateMeta });
@@ -151,7 +155,9 @@ Item {
                 meta.push(["Path", ctrl._tilde(resolvedPath)]);
 
                 const ocrCombined = [data.caption_text ? ("[Caption] " + data.caption_text) : "", data.ocr_text || ""].filter(s => s.length > 0).join("\n\n");
-                if (!data.isDir && Helpers.isImageName(resolvedPath)) {
+                if (!data.isDir && Helpers.isTranscodedImageName(resolvedPath)) {
+                    loadRichDocPreview(resolvedPath, 1, it.key, ocrCombined || String(pv.snippet || ""), [], set);
+                } else if (!data.isDir && Helpers.isImageName(resolvedPath)) {
                     set({ kind: "image", key: it.key, source: "file://" + resolvedPath, ocrText: ocrCombined || String(pv.snippet || ""), meta: meta });
                 } else {
                     const body = String(data.excerpt || ocrCombined || pv.snippet || "");

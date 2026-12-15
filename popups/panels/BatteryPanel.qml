@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import "../.."
 import ".."
 
@@ -322,8 +323,14 @@ ColumnLayout {
             detail: String(root.peripheralList.length)
         }
 
+        ScriptModel {
+            id: peripheralModel
+            values: root.peripheralList
+            objectProp: "name"
+        }
+
         Repeater {
-            model: root.peripheralList
+            model: peripheralModel
             delegate: Rectangle {
                 id: periphRow
                 required property var modelData

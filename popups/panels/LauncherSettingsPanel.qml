@@ -8,7 +8,7 @@ import "DsearchConfig.js" as DsearchConfig
 
 // Launcher & dsearch settings panel with a grouped hub and logically ordered sub-pages.
 // Launcher options persist via Config (settings.json); dsearch options are mirrored from
-// `dsearch config show` and saved via `dsearch config set` or `dshell-ctl dsearch-settings toml-set`.
+// `dsearch config show` and saved via `dsearch config set` or `dctl dsearch-settings toml-set`.
 ColumnLayout {
     id: root
 

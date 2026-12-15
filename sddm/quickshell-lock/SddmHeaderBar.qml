@@ -34,12 +34,7 @@ Item {
                 curtainLayer.refreshLedsRequested();
                 return;
             }
-            const ch = ev.text || "";
-            const isPrintable = ch.length === 1 && ch.charCodeAt(0) >= 0x20
-                                && ev.key !== Qt.Key_Return && ev.key !== Qt.Key_Enter
-                                && ev.key !== Qt.Key_Escape && ev.key !== Qt.Key_Tab
-                                && ev.key !== Qt.Key_Backspace;
-            curtainLayer.openSignInRequested(isPrintable ? ch : "");
+            curtainLayer.openSignInRequested("");
             ev.accepted = true;
         }
     }

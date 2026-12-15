@@ -12,11 +12,12 @@ Singleton {
     readonly property string homeDir: Quickshell.env("HOME")
     readonly property string stateDir: homeDir + "/.local/state/quickshell"
     readonly property string statePath: stateDir + "/runtime-state.json"
-    readonly property string helperBin: homeDir + "/.local/bin/dshell-ctl"
+    readonly property string helperBin: homeDir + "/.local/bin/dctl"
 
     property bool isLoaded: false
     property var data: ({})
     property bool _dirty: false
+    property string _lastSavedJson: ""
 
     function get(key, fallback) {
         if (root.data && typeof root.data === "object" && root.data.hasOwnProperty(key)) {
@@ -26,7 +27,14 @@ Singleton {
     }
 
     function set(key, value, immediate) {
-        const next = Object.assign({}, root.data || ({}));
+        const cur = root.data && typeof root.data === "object" ? root.data : ({});
+        const hadKey = cur.hasOwnProperty(key);
+        if (value === undefined || value === null) {
+            if (!hadKey) return;
+        } else if (hadKey && cur[key] === value && typeof value !== "object") {
+            return;
+        }
+        const next = Object.assign({}, cur);
         if (value === undefined || value === null) {
             delete next[key];
         } else {
@@ -72,7 +80,10 @@ Singleton {
         if (!root.isLoaded) return;
         saveTimer.stop();
         root._dirty = false;
-        atomicWriter.write(JSON.stringify(root.data || ({}), null, 2));
+        const serialized = JSON.stringify(root.data || ({}), null, 2);
+        if (serialized === root._lastSavedJson) return;
+        root._lastSavedJson = serialized;
+        atomicWriter.write(serialized);
     }
 
     AtomicFileWriter {
@@ -108,6 +119,7 @@ Singleton {
             } else {
                 root.data = parsed;
             }
+            root._lastSavedJson = JSON.stringify(parsed, null, 2);
             root.isLoaded = true;
             if (root._dirty) saveTimer.restart();
         }

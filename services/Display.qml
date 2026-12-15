@@ -12,7 +12,7 @@ Singleton {
     id: root
 
     readonly property string savedLayoutPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-monitors.lua"
-    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dshell-ctl"
+    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
     property var monitors: []          // Parsed from `hyprctl monitors all -j`
     property bool busy: false
     property alias ddcAvailable: ddcCtrl.available

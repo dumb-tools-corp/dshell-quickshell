@@ -377,7 +377,7 @@ public:
             return false;
         }
         sqlite3_busy_timeout(db_, 3000);
-        if (!exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;", err)) {
+        if (!exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;", err)) {
             close();
             return false;
         }
@@ -427,6 +427,20 @@ CREATE TABLE IF NOT EXISTS widget_kv (
             close();
             return false;
         }
+        return true;
+    }
+
+    bool open_readonly(const fs::path& path, std::string& err) {
+        std::error_code ec;
+        if (!fs::is_regular_file(path, ec)) {
+            return open(path, err);
+        }
+        if (sqlite3_open_v2(path.c_str(), &db_, SQLITE_OPEN_READONLY, nullptr) != SQLITE_OK) {
+            err = db_ ? sqlite3_errmsg(db_) : "Failed to open SQLite database read-only";
+            close();
+            return false;
+        }
+        sqlite3_busy_timeout(db_, 3000);
         return true;
     }
 
@@ -1553,7 +1567,8 @@ int sub_kv_set(int argc, char** argv) {
                     "INSERT INTO widget_kv (widget_id, namespace, key, value_json, updated_at) "
                     "VALUES (?,?,?,?,?) "
                     "ON CONFLICT(widget_id, namespace, key) DO UPDATE SET "
-                    "value_json=excluded.value_json, updated_at=excluded.updated_at;",
+                    "value_json=excluded.value_json, updated_at=excluded.updated_at "
+                    "WHERE widget_kv.value_json IS NOT excluded.value_json;",
                     err)) {
         std::cerr << err << "\n";
         return 1;
@@ -1810,7 +1825,7 @@ int sub_sys_stats(int argc, char** argv) {
 
     SqliteDb db;
     std::string err;
-    if (!db.open(widget_db_path(), err)) {
+    if (!db.open_readonly(widget_db_path(), err)) {
         std::cout << "{\"ok\":false,\"error\":\"" << json_escape(err) << "\"}\n";
         return 1;
     }
@@ -1988,7 +2003,7 @@ int sub_kv_dump(int argc, char** argv) {
     (void)argv;
     SqliteDb db;
     std::string err;
-    if (!db.open(widget_db_path(), err)) {
+    if (!db.open_readonly(widget_db_path(), err)) {
         std::cerr << err << "\n";
         return 1;
     }
@@ -2128,7 +2143,7 @@ int sub_net(int argc, char** argv) {
 
     SqliteDb db;
     std::string err;
-    if (!db.open(widget_db_path(), err)) {
+    if (!db.open_readonly(widget_db_path(), err)) {
         std::cout << "{\"ok\":false,\"error\":\"" << json_escape(err) << "\"}\n";
         return 1;
     }
@@ -2223,7 +2238,7 @@ int sub_exec(int argc, char** argv) {
 
     SqliteDb db;
     std::string err;
-    if (!db.open(widget_db_path(), err)) {
+    if (!db.open_readonly(widget_db_path(), err)) {
         std::cout << "{\"ok\":false,\"error\":\"" << json_escape(err) << "\"}\n";
         return 1;
     }
@@ -2332,7 +2347,7 @@ int sub_host_exec(int argc, char** argv) {
 
     SqliteDb db;
     std::string err;
-    if (!db.open(widget_db_path(), err)) {
+    if (!db.open_readonly(widget_db_path(), err)) {
         std::cout << "{\"ok\":false,\"error\":\"" << json_escape(err) << "\"}\n";
         return 1;
     }

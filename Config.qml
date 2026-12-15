@@ -16,9 +16,10 @@ Singleton {
     readonly property string configDir: homeDir + "/.config/quickshell"
     readonly property string configPath: configDir + "/settings.json"
     readonly property string widgetDataPath: homeDir + "/.local/state/quickshell/widget-data.json"
-    readonly property string helperBin: homeDir + "/.local/bin/dshell-ctl"
+    readonly property string helperBin: homeDir + "/.local/bin/dctl"
     property bool isLoaded: false
     property string _lastSavedJson: ""
+    property string _lastSavedWidgetDataJson: ""
     property double _selfSaveGuardUntil: 0
     property bool _startupResyncScheduled: false
 
@@ -266,8 +267,8 @@ Singleton {
     function stackWidgets(screenName, widgetIds, anchorId) {
         return StackHelper.stackWidgets(root, screenName, widgetIds, anchorId);
     }
-    function setStackActiveIndex(stackId, nextIndex) {
-        StackHelper.setStackActiveIndex(root, stackId, nextIndex);
+    function setStackActiveIndex(stackId, nextIndex, persist) {
+        StackHelper.setStackActiveIndex(root, stackId, nextIndex, persist);
     }
     function shuffleStack(stackId, delta) {
         StackHelper.shuffleStack(root, stackId, delta);
@@ -294,21 +295,22 @@ Singleton {
     }
     function flushWidgetDataNow() {
         widgetDataSaveTimer.stop();
-        widgetDataWriter.write(JSON.stringify(root.desktopWidgetData || ({}), null, 2));
+        const s = JSON.stringify(root.desktopWidgetData || ({}), null, 2);
+        if (s === root._lastSavedWidgetDataJson) return;
+        root._lastSavedWidgetDataJson = s;
+        widgetDataWriter.write(s);
     }
     function flushNow() {
         if (!isLoaded) return;
         saveTimer.stop();
-        root._lastSavedJson = SettingsHelper.serializeSettings(root);
+        const s = SettingsHelper.serializeSettings(root);
+        if (s === root._lastSavedJson) return;
+        root._lastSavedJson = s;
         root._selfSaveGuardUntil = Date.now() + 800;
-        configWriter.write(root._lastSavedJson);
+        configWriter.write(s);
     }
-    function syncFloatingSnapToHypr() {
-        SettingsHelper.syncFloatingSnapToHypr(root, Quickshell);
-    }
-    function resyncFloatingAfterStartup() {
-        SettingsHelper.resyncFloatingAfterStartup(root, Quickshell);
-    }
+    function syncFloatingSnapToHypr() { SettingsHelper.syncFloatingSnapToHypr(root, Quickshell); }
+    function resyncFloatingAfterStartup() { SettingsHelper.resyncFloatingAfterStartup(root, Quickshell); }
     function set(key, value) {
         SettingsHelper.set(root, key, value);
     }
@@ -462,6 +464,7 @@ Singleton {
                 const parsed = raw.length > 0 ? JSON.parse(raw) : ({});
                 if (parsed && typeof parsed === "object") {
                     root.desktopWidgetData = parsed;
+                    root._lastSavedWidgetDataJson = JSON.stringify(parsed, null, 2);
                     root._widgetDataFileExists = true;
                 }
             } catch (e) {

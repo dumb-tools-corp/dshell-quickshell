@@ -142,7 +142,7 @@ Singleton {
         tailscaleExitNode: tailscaleExitNode
     })
 
-    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dshell-ctl"
+    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
 
     function signalGlyph(strength) { return WifiHelper.signalGlyph(strength); }
 

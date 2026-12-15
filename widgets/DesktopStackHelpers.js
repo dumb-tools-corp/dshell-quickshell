@@ -279,7 +279,7 @@ function reconcileStackHydration(root, ctx, targetStackId) {
         if (!widgetHasData(root, ctx, curWid)) {
             for (let j = 0; j < st.members.length; j++) {
                 if (widgetHasData(root, ctx, String(st.members[j]))) {
-                    ctx.config.setStackActiveIndex(st.id, j);
+                    ctx.config.setStackActiveIndex(st.id, j, false);
                     break;
                 }
             }
@@ -301,7 +301,7 @@ function handleWidgetHydrationChange(root, ctx, wid, nowHasData) {
     const activeIdx = Math.max(0, Math.min(st.members.length - 1, Number(st.activeIndex) || 0));
 
     if (prev === false && nowHasData === true) {
-        if (info.memberIndex !== activeIdx) ctx.config.setStackActiveIndex(st.id, info.memberIndex);
+        if (info.memberIndex !== activeIdx) ctx.config.setStackActiveIndex(st.id, info.memberIndex, false);
     } else if (nowHasData === false && info.memberIndex === activeIdx) {
         reconcileStackHydration(root, ctx, st.id);
     }

@@ -1,16 +1,18 @@
-# Quickshell Widget Platform & Phased Rollout Plan
+# Desktop Widget Platform Guide
 
-Architecture and phased implementation roadmap for self-contained, manifest-driven desktop widgets managed by `dshell-ctl` (SQLite), with explicit user permission approval, static QML auditing, capability-gated runtime APIs, and unified settings inside the Widget Launcher.
+This guide covers how dshell's desktop widget platform works: self-contained widget packages, SQLite registration and storage via `dctl`, capability-gated permissions, and the `widgetApi` runtime bridge for authoring external widgets.
+
+**Contents:** [Overview](#overview) · [Package Layout](#widget-package-layout) · [Permissions](#standard-permission-taxonomy) · [SQLite Schema](#sqlite-database-schema) · [CLI Reference](#dctl-widget-cli-reference) · [Authoring Widgets](#authoring-external-widgets-widgetapi-reference)
 
 ---
 
-## Goals
+## Overview
 
-1. **Self-contained widget packages** under `~/.local/share/quickshell/widgets/<widget-id>/` using a declarative `manifest.json` (zero code execution during discovery).
-2. **SQLite registry** at `~/.local/share/quickshell/widgets.db` managed by `dshell-ctl widget ...` for widgets, per-permission grants/denials, SHA-256 tamper detection, and isolated per-widget KV storage.
-3. **Explicit permission approval UI** when a widget registers or requests new permissions after an update.
-4. **Unified Widget Launcher experience** (`WidgetsView.qml` + `WidgetDataView.qml`) merging all 81 built-in widgets with approved external widgets, providing both settings and permission management in one place.
-5. **Meaningful permission enforcement** via static QML auditing + a host-injected `widgetApi` capability proxy (and optional post-approval setup hook).
+1. **Declarative packages:** User widgets live under `~/.local/share/quickshell/widgets/<widget-id>/` with a `manifest.json` (zero code execution during discovery).
+2. **SQLite registry:** `~/.local/share/quickshell/widgets.db` (managed by the V-native `dctl widget` helper) tracks installed widgets, permission grants/denials, SHA-256 tamper hashes, and isolated per-widget key-value storage.
+3. **Explicit consent:** Registering a new widget or changing its permissions opens `overlays/WidgetPermissionDialog.qml` for per-permission approval.
+4. **Unified Widget Launcher:** `WidgetsView.qml` and `WidgetDataView.qml` combine all **43 built-in widgets** with approved external widgets for enabling, configuring, and auditing permissions in one place.
+5. **Capability enforcement:** Static QML auditing flags direct privileged imports, while `ExternalWidgetHost.qml` injects a capability-gated `widgetApi` proxy.
 
 ---
 
@@ -57,20 +59,20 @@ Architecture and phased implementation roadmap for self-contained, manifest-driv
 | Permission ID | Scope Example | Meaning |
 | --- | --- | --- |
 | `storage` | *(none)* | Read/write isolated per-widget `settings` and `data` in SQLite `widget_kv`. |
-| `network` | `["api.github.com"]` | Outbound HTTP GET/POST via `dshell-ctl widget net` restricted to declared hosts. |
+| `network` | `["api.github.com"]` | Outbound HTTP GET/POST via `dctl widget net` restricted to declared hosts. |
 | `notifications` | *(none)* | Emit desktop notifications via Quickshell `Notify`. |
 | `clipboard` | `["write"]` or `["read", "write"]` | Copy/read clipboard contents via host bridge. |
-| `filesystem` | `["~/Notes"]` | Read/write files inside declared directory scopes via `dshell-ctl`. |
-| `exec` | `["worker.sh"]` | Run declared package helper scripts via `dshell-ctl widget exec` (optionally `bwrap`-isolated). |
+| `filesystem` | `["~/Notes"]` | Read/write files inside declared directory scopes via `dctl`. |
+| `exec` | `["worker.sh"]` | Run declared package helper scripts via `dctl widget exec` (optionally `bwrap`-isolated). |
 | `setup` | `["init.sh"]` | One-time execution of `setupHook` strictly **after** user approval. |
 | `system.cpu`, `system.battery`, `system.network`, `system.media`, `system.audio` | *(none)* | Read-only access to the corresponding Quickshell service slice via `widgetApi.system`. |
 | `unrestricted_qml` | *(auto-detected)* | Auto-flagged by static QML audit when `Widget.qml` or `Settings.qml` directly imports `Quickshell.Io` (`Process`, `FileView`) or invokes `Quickshell.execDetached`. |
 
 ---
 
-## SQLite Database Schema (`~/.local/share/quickshell/widgets.db`)
+## SQLite Database Schema
 
-Managed exclusively by `tools/dshell-ctl/cmd_widgets.cpp` using `WAL` journal mode and `foreign_keys = ON`:
+Stored at `~/.local/share/quickshell/widgets.db` and managed exclusively by `dctl widget` (`WAL` journal mode, `foreign_keys = ON`):
 
 - **`widgets`**:
   - `id TEXT PRIMARY KEY`
@@ -109,24 +111,24 @@ Managed exclusively by `tools/dshell-ctl/cmd_widgets.cpp` using `WAL` journal mo
 
 ---
 
-## `dshell-ctl widget` CLI Contract
+## `dctl widget` CLI Reference
 
 | Command | Description |
 | --- | --- |
-| `dshell-ctl widget register <dir>` | Validate `manifest.json`, compute SHA-256 hashes, run static QML audit, upsert into SQLite (`pending` if new or if new permissions/audit flags appeared; preserves `approved` if unchanged), and print JSON result. |
-| `dshell-ctl widget scan [dir]` | Scan `~/.local/share/quickshell/widgets` (or custom dir) for widget packages, register new/updated ones, mark missing ones, and output JSON summary. |
-| `dshell-ctl widget list [--all]` | Output JSON array of registered widgets with parsed geometry, schema, permissions, audit flags, and status (default: approved + pending; `--all` includes disabled). |
-| `dshell-ctl widget get <id>` | Output full JSON record for a single widget. |
-| `dshell-ctl widget approve <id> [--grant p1,p2] [--deny p3] [--all]` | Approve widget, record per-permission `granted`/`denied` states, and optionally run `setupHook` if `setup` was granted. |
-| `dshell-ctl widget set-perm <id> <perm> <granted\|denied>` | Toggle an individual permission at runtime from the Launcher. |
-| `dshell-ctl widget set-status <id> <approved\|disabled\|pending>` | Enable/disable or re-queue a widget for review. |
-| `dshell-ctl widget remove <id>` | Delete widget record, permissions, and `widget_kv` rows from SQLite (keeps source files on disk unless `--purge` is passed). |
-| `dshell-ctl widget kv-get <id> <settings\|data> [key]` | Read one key or full namespace JSON object from `widget_kv`. |
-| `dshell-ctl widget kv-set <id> <settings\|data> <key> <value-json>` | Upsert a JSON value in `widget_kv`. |
-| `dshell-ctl widget kv-clear <id> [settings\|data]` | Clear stored KV entries for a widget. |
-| `dshell-ctl widget kv-dump` | Output all `widget_kv` entries grouped by widget ID and namespace. |
-| `dshell-ctl widget net <id> <url> [--method ...] [--body ...] [--header ...]` | Perform an HTTP(S) request strictly gated by granted `network` permission and declared host `scope`. |
-| `dshell-ctl widget exec <id> <script> [args...]` | Run a package helper script strictly gated by granted `exec` permission and `scope`, sandboxed with `bwrap` (network unshared unless `network` is also granted). |
+| `dctl widget register <dir>` | Validate `manifest.json`, compute SHA-256 hashes, run static QML audit, upsert into SQLite (`pending` if new or if new permissions/audit flags appeared; preserves `approved` if unchanged), and print JSON result. |
+| `dctl widget scan [dir]` | Scan `~/.local/share/quickshell/widgets` (or custom dir) for widget packages, register new/updated ones, mark missing ones, and output JSON summary. |
+| `dctl widget list [--all]` | Output JSON array of registered widgets with parsed geometry, schema, permissions, audit flags, and status (default: approved + pending; `--all` includes disabled). |
+| `dctl widget get <id>` | Output full JSON record for a single widget. |
+| `dctl widget approve <id> [--grant p1,p2] [--deny p3] [--all]` | Approve widget, record per-permission `granted`/`denied` states, and optionally run `setupHook` if `setup` was granted. |
+| `dctl widget set-perm <id> <perm> <granted\|denied>` | Toggle an individual permission at runtime from the Launcher. |
+| `dctl widget set-status <id> <approved\|disabled\|pending>` | Enable/disable or re-queue a widget for review. |
+| `dctl widget remove <id>` | Delete widget record, permissions, and `widget_kv` rows from SQLite (keeps source files on disk unless `--purge` is passed). |
+| `dctl widget kv-get <id> <settings\|data> [key]` | Read one key or full namespace JSON object from `widget_kv`. |
+| `dctl widget kv-set <id> <settings\|data> <key> <value-json>` | Upsert a JSON value in `widget_kv`. |
+| `dctl widget kv-clear <id> [settings\|data]` | Clear stored KV entries for a widget. |
+| `dctl widget kv-dump` | Output all `widget_kv` entries grouped by widget ID and namespace. |
+| `dctl widget net <id> <url> [--method ...] [--body ...] [--header ...]` | Perform an HTTP(S) request strictly gated by granted `network` permission and declared host `scope`. |
+| `dctl widget exec <id> <script> [args...]` | Run a package helper script strictly gated by granted `exec` permission and `scope`, sandboxed with `bwrap` (network unshared unless `network` is also granted). |
 
 ---
 
@@ -157,41 +159,17 @@ External widgets are automatically wrapped inside `widgets/ExternalWidgetHost.qm
 
 ```bash
 # Copy or register the bundled reference package directly:
-dshell-ctl widget register ~/.config/quickshell/widgets/examples/quick-status
+dctl widget register ~/.config/quickshell/widgets/examples/quick-status
 ```
 
 This hashes `manifest.json` + QML, audits the QML, adds it to `~/.local/share/quickshell/widgets.db`, and immediately opens the **Widget Permission Dialog** overlay so you can pick which permissions to grant.
 
 ---
 
-## Phased Rollout Plan
+## Implementation Status
 
-### Phase 1 — Registry, SQLite Backend & Live Catalog Merge *(Completed)*
-**Objective**: Establish the persistent SQLite widget registry, declarative `manifest.json` loader, static QML security scanner, and live Quickshell `WidgetRegistry` singleton without breaking any of the 81 built-in widgets.
+All three platform phases are complete and active in the shell:
 
-- [x] Link `dshell-ctl` with `-lsqlite3` in `Makefile`.
-- [x] Implement `tools/dshell-ctl/cmd_widgets.cpp` with SQLite schema initialization, `manifest.json` validation, SHA-256 file hashing, static QML audit (`Quickshell.Io`, `Process`, `FileView`, `execDetached`, etc.), and full CLI (`register`, `scan`, `list`, `get`, `approve`, `set-perm`, `set-status`, `remove`, `kv-get`, `kv-set`, `kv-clear`, `kv-dump`).
-- [x] Register `widget` subcommand in `tools/dshell-ctl/main.cpp` and `commands.hpp`.
-- [x] Add `services/WidgetRegistry.qml` singleton (registered in `qmldir`) that merges built-in `WidgetCatalog.js` entries with `dshell-ctl widget list` output, exposing `allWidgets`, `approvedWidgets`, `pendingWidgets`, `byId(id)`, `refresh()`, `scan()`, `approve(...)`, `setPermission(...)`, and `remove(...)`.
-- [x] Wire `widgets/Desktop.qml`, `launcher/WidgetsView.qml`, and `launcher/WidgetDataView.qml` to read from `WidgetRegistry` (supporting `file://` `sourceUrl` for external packages while preserving built-in relative QML resolution).
-- [x] Add `quickshell ipc call widgets reloadRegistry` / `scan` hooks in `shell.qml` so CLI registrations notify Quickshell immediately.
-
-### Phase 2 — Permission Approval Overlay & Launcher Settings/Permissions UI *(Completed)*
-**Objective**: Surface interactive user consent when a widget registers/changes, and provide full Settings + Permissions management inside the Widget Launcher.
-
-- [x] Build `overlays/WidgetPermissionDialog.qml` (matching `PolkitDialog.qml` / `BluetoothPairingDialog.qml`) triggered automatically by `quickshell ipc call widgets review <id>` when `dshell-ctl widget register` discovers a `pending` / `needs_review` widget.
-- [x] Show trust badge (`Built-in` / `External` / `Privileged QML`), audit warnings, per-permission toggle switches with scope + reason, and **Allow Selected & Add** / **Decline** / **Later** actions.
-- [x] Upgrade `launcher/WidgetsView.qml`:
-  - Show pending-review banner & one-click `Scan` button when unreviewed widgets exist.
-  - Upgrade the widget editor into **Settings** + **Permissions** tabs.
-  - Support dynamic `Loader` mounting of custom `Settings.qml` alongside declarative `settingsSchema` (including `toggle`, `choice`/`select`, `color`, `path` field types, persisted to SQLite `widget_kv` for external widgets).
-  - Allow live per-permission toggling, SHA-256 verification status display, **Review Prompt**, **Clear Data**, and 2-click **Unregister** directly from the launcher.
-- [x] Extend `launcher/WidgetDataView.qml` to inspect and clear SQLite `widget_kv` entries (`dshell-ctl widget kv-dump`) alongside legacy `Config.desktopWidgetData`.
-
-### Phase 3 — Capability-Gated `widgetApi` Runtime Bridge & Reference Packages *(Completed)*
-**Objective**: Enforce granted permissions at runtime and provide polished external widget templates.
-
-- [x] Add `dshell-ctl widget net <id> <url>` (domain-scoped HTTP fetch enforcing `network` permission) and `dshell-ctl widget exec <id> <script> [args...]` (enforcing `exec` permission + script scope, sandboxed with `bwrap`).
-- [x] Create `widgets/ExternalWidgetHost.qml` wrapping external packages in `WidgetFrame`, blocking unapproved `unrestricted_qml` at load time, and injecting `widgetApi` (`settings`, `data`, `httpGet`, `runWorker`, `notify`, `copy`, `system.*`, `theme`, `openPermissions`).
-- [x] Inject `widgetApi` into custom `Settings.qml` inside `launcher/WidgetsView.qml`.
-- [x] Ship reference external widget package at `widgets/examples/quick-status/` (`manifest.json`, `Widget.qml`, `Settings.qml`, `worker.sh`) with authoring documentation.
+- **Phase 1 — Registry & Catalog Merge:** SQLite registry, manifest validation, SHA-256 hashing, static QML auditing, `services/WidgetRegistry.qml`, and IPC hooks (`reloadRegistry`, `scan`).
+- **Phase 2 — Permission Dialog & Unified Launcher:** `overlays/WidgetPermissionDialog.qml`, Settings + Permissions tabs in `launcher/WidgetsView.qml`, custom `Settings.qml` loading, and SQLite KV inspection in `launcher/WidgetDataView.qml`.
+- **Phase 3 — `widgetApi` Bridge & Reference Package:** Domain-scoped `dctl widget net`, `bwrap`-sandboxed `dctl widget exec`, `widgets/ExternalWidgetHost.qml`, and the reference widget in `widgets/examples/quick-status/`.

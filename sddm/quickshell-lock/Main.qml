@@ -281,6 +281,8 @@ FocusScope {
             easing.type: Easing.OutCubic
         }
 
+        readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
+
         // ---- Wallpaper Layer (Crisp on Curtain -> Frosted Blur on Sign-In)
         Rectangle {
             anchors.fill: parent
@@ -294,15 +296,20 @@ FocusScope {
             fillMode: Image.PreserveAspectCrop
             asynchronous: false
             cache: false
+            sourceSize: (container.width > 0 && container.height > 0)
+                ? Qt.size(Math.round(container.width), Math.round(container.height))
+                : undefined
             smooth: true
-            visible: false
+            scale: (container.softwareRendering && root.signInOpen) ? 1.04 : 1.0
+            Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            visible: container.softwareRendering && wpImage.status === Image.Ready
         }
 
         MultiEffect {
             anchors.fill: parent
             scale: root.signInOpen ? 1.06 : 1.0
             source: wpImage
-            visible: wpImage.status === Image.Ready
+            visible: !container.softwareRendering && wpImage.status === Image.Ready
             blurEnabled: blur > 0.001
             blurMax: 52
             blur: root.signInOpen ? 0.72 : 0.0

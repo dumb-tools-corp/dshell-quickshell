@@ -10,6 +10,14 @@ Item {
     property bool signInOpen: false
     property bool softwareRendering: false
     property string wallpaperUrl: ""
+    property bool _fallbackToSddm: false
+
+    readonly property bool useSoftwareFallback: wp.softwareRendering || GraphicsInfo.api === GraphicsInfo.Software
+    readonly property string effectiveSource: (wp._fallbackToSddm && wp.wallpaperUrl !== "file:///var/lib/sddm-quickshell/wallpaper")
+        ? "file:///var/lib/sddm-quickshell/wallpaper"
+        : wp.wallpaperUrl
+
+    onWallpaperUrlChanged: wp._fallbackToSddm = false
 
     Rectangle {
         anchors.fill: parent
@@ -19,20 +27,29 @@ Item {
     Image {
         id: wpImage
         anchors.fill: parent
-        source: wp.wallpaperUrl
+        source: wp.effectiveSource
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false
-        sourceSize: Qt.size(Math.max(1, Math.round(wp.width)), Math.max(1, Math.round(wp.height)))
+        sourceSize: (wp.width > 0 && wp.height > 0)
+            ? Qt.size(Math.round(wp.width), Math.round(wp.height))
+            : undefined
         smooth: true
-        visible: wp.softwareRendering && wpImage.status === Image.Ready
+        scale: (wp.useSoftwareFallback && wp.signInOpen) ? 1.04 : 1.0
+        Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+        visible: wp.useSoftwareFallback && wpImage.status === Image.Ready
+        onStatusChanged: {
+            if (status === Image.Error && !wp._fallbackToSddm && wp.wallpaperUrl.length > 0) {
+                wp._fallbackToSddm = true;
+            }
+        }
     }
 
     MultiEffect {
         anchors.fill: parent
         scale: wp.signInOpen ? 1.06 : 1.0
         source: wpImage
-        visible: !wp.softwareRendering && wpImage.status === Image.Ready
+        visible: !wp.useSoftwareFallback && wpImage.status === Image.Ready
         blurEnabled: blur > 0.001
         blurMax: 52
         blur: wp.signInOpen ? 0.72 : 0.0

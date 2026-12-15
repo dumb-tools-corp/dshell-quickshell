@@ -40,12 +40,7 @@ Item {
                 ev.accepted = true;
                 return;
             }
-            const isPrintable = ev.text && ev.text.length === 1
-                                && ev.text.charCodeAt(0) >= 0x20
-                                && ev.key !== Qt.Key_Return && ev.key !== Qt.Key_Enter
-                                && ev.key !== Qt.Key_Escape
-                                && ev.key !== Qt.Key_Tab && ev.key !== Qt.Key_Backspace;
-            lockRoot.openSignIn(isPrintable ? ev.text : "");
+            lockRoot.openSignIn("");
             ev.accepted = true;
         }
     }

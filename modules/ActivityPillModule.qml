@@ -120,7 +120,8 @@ Rectangle {
         Behavior on color { ColorAnimation { duration: 180 } }
 
         SequentialAnimation on opacity {
-            running: root.visible && !ShellState.screenLocked && !!(root.primaryEntry && root.primaryEntry.pulse)
+            // Avoid 60 FPS bar repaints on the CPU software backend
+            running: root.visible && !ShellState.screenLocked && GraphicsInfo.api !== GraphicsInfo.Software && !!(root.primaryEntry && root.primaryEntry.pulse)
             loops: Animation.Infinite
             alwaysRunToEnd: false
             NumberAnimation { to: 0.35; duration: 550; easing.type: Easing.InOutSine }

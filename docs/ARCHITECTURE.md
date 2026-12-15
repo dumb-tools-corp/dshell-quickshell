@@ -1,6 +1,8 @@
 # Quickshell Architecture & Developer Guide
 
-This document explains how `~/.config/quickshell` is structured, how state flows from system services into the UI, how shared panels eliminate duplication between the top bar and Control Center, and how to extend the shell cleanly.
+This guide explains how `~/.config/quickshell` is organized, how state flows from system services into the UI, how shared panels eliminate duplication between the top bar and Control Center, and how to extend the shell cleanly.
+
+**Contents:** [High-Level Architecture](#1-high-level-architecture) · [Directory Map](#2-directory-map) · [Lifecycle & Memory](#3-lifecycle--memory-strategy) · [IPC Reference](#4-complete-ipc-reference) · [Extending the Shell](#5-extending-the-shell-recipes)
 
 ---
 
@@ -40,7 +42,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 2. **One Panel, Two Hosts (Drill-In Hubs)**: Every system submenu (`Battery`, `Wi-Fi`, `Bluetooth`, `Audio`, `Appearance`, `Bar & Shell`, `Launcher`) is authored **once** in `popups/panels/`. Direct bar popups (`BatteryPopup`, `WifiPopup`, `BluetoothPopup`, `VolumePopup`, `AppearancePopup`, `PowerPopup`, `ActivityMenuPopup`) are thin window wrappers (`PopupBase` + `PopupSurface`), and `SettingsPopup` (Control Center, pinned to the top-right `cornerHotspot` so bar layout edits never shift it) embeds the exact same panel components inline with `showBack: true` and drill-in sub-pages via `NavRow`.
 3. **Shared UI primitives & modular file sizing**: Popups and panels compose `PopupSurface`, `PanelHeader`, `NavRow`, `SectionLabel`, `SectionCard`, `EmptyState`, `Divider`, `ToggleSwitch`, `IconButton`, `QuickTile`, `QsSlider`, `FooterButton`, `SettingRow`, and `M3Icon`. Every `.qml` file is strictly `<= 502` lines.
 4. **Theme-token only**: Components bind exclusively to `Theme.*` (M3 Expressive shape/motion/container tokens; `notifRadius: 0` / `osdRadius: 0`) and `Config.cornerRadius` — never hardcode palette hex colors. Bar modules exclusively use original Nerd Font glyphs; popups, launcher, overlays, and widgets use Material Symbols Rounded (`M3Icon`).
-5. **Atomic split persistence**: Core shell settings (`settings.json`) are written atomically via temp-file + `rename` (`dshell-ctl atomic-write`), desktop widget packages/permissions/KV live in SQLite (`~/.local/share/quickshell/widgets.db` via `dshell-ctl widget`), and transient runtime state lives in `RuntimeState`.
+5. **Atomic split persistence**: Core shell settings (`settings.json`) are written atomically via temp-file + `rename` (`dctl atomic-write`), desktop widget packages/permissions/KV live in SQLite (`~/.local/share/quickshell/widgets.db` via `dctl widget`), and transient runtime state lives in `RuntimeState`.
 
 ---
 
@@ -48,7 +50,8 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 
 ```text
 ~/.config/quickshell/
-├── shell.qml                   # ShellRoot: spawns per-screen Bars & Desktops, global daemons, overlays, IPC
+├── shell.qml                   # ShellRoot: spawns per-screen Bars & Desktops, global daemons, and overlays
+├── ShellIpcHandlers.qml        # Core shell IPC targets (bar, popup, powermenu, launcher, wallpaper, widgets, nightlight, capture)
 ├── qmldir                      # Registers all core and services/ singletons
 ├── Config.qml                  # Core persisted settings (settings.json) & separated widget-data.json persistence
 ├── BarLayoutConfig.js          # Bar zone module catalog, defaults & reorder helpers
@@ -56,7 +59,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 ├── Theme.qml                   # Live theme palette (palette.json + state/mode), M3 Expressive shape/motion/container tokens
 ├── M3Icon.qml                  # Material Symbols Rounded icon component for popups/launcher/overlays/widgets
 ├── IconMap.js                  # Nerd Font -> Material Symbols Rounded codepoint map
-├── Makefile                    # Builds/installs native dshell-ctl, runs `make check`, syncs SDDM theme, delegates optional dtheme
+├── Makefile                    # Builds/installs native dctl, runs `make check`, syncs SDDM theme, delegates optional dtheme
 ├── settings.json               # Persisted user preferences, bar layout & widget geometry (git-ignored, atomic)
 ├── palette.json                # Generated live theme palette (written by dtheme, git-ignored)
 │
@@ -65,7 +68,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 │   ├── BatteryMonitor.qml      # Low/critical battery alerts, auto-sleep, 100% top-up auto-restore
 │   ├── Audio.qml               # PipeWire default sink/source, devices, output/input streams, per-app sink routing & card profiles
 │   ├── WifiState.qml           # NetworkManager Wi-Fi device, sorted networks, Enterprise EAP, captive-portal check, concurrent Wi-Fi + Hotspot, VPN/Tailscale
-│   ├── BluetoothPower.qml      # BlueZ adapter, sorted devices, rfkill-safe power toggle, discovery & pairing queue (`dshell-ctl bluez-agent`)
+│   ├── BluetoothPower.qml      # BlueZ adapter, sorted devices, rfkill-safe power toggle, discovery & pairing queue (`dctl bluez-agent`)
 │   ├── Caffeine.qml            # $XDG_RUNTIME_DIR/dshell_caffeine_on FileView watcher + caffeine.sh (systemd-inhibit) toggle
 │   ├── Brightness.qml          # Backlight brightnessctl state
 │   ├── NightLight.qml          # hyprsunset colour temperature control
@@ -159,21 +162,9 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 ├── launcher/                   # Launcher.qml + BangCalcProvider, ClipboardProvider, DsearchProvider, EmojiSnippetProvider, WallpaperPickerView, WidgetsView, WidgetEditorView, WidgetDataView, PreviewPane, ResultDelegate
 ├── widgets/                    # Desktop.qml (per-monitor, lock/occlusion gated), DesktopWidgetLayer.qml & DesktopFolderLayer.qml (incremental ListModels), ExternalWidgetHost.qml, WidgetFrame.qml, DesktopContextMenu.qml, DesktopMarquee.qml, FolderWidget.qml, WidgetCatalog.js, builtin/<id>/ (43 pure-QML packages)
 ├── sddm/quickshell-lock/       # SDDM login theme synced with overlays/LockScreen.qml (`sudo make install-sddm`)
-├── tools/dshell-ctl/           # Unified native C++20 helper binary (replaces legacy hot-path Python/shell scripts):
-│   ├── cmd_core.cpp            # atomic-write, clipboard-folders, battery-limit, graceful-sleep, nightlight, annotate-ops
-│   ├── cmd_system.cpp          # dsearch-settings (get/set/toml-set), fetch-stocks
-│   ├── cmd_battery_history.cpp # UPower 24h charge/discharge history & drift metrics
-│   ├── cmd_hotspot.cpp         # Concurrent Wi-Fi + virtual AP hotspot controller
-│   ├── cmd_wifi_qr.cpp         # Wi-Fi QR SVG/PNG generator
-│   ├── cmd_media.cpp           # list-wallpapers (with thumbnail precaching)
-│   ├── cmd_wallpaper_contrast.cpp # Per-monitor bar/folder luminance & dynamic opacity sampler
-│   ├── cmd_capture.cpp         # annotate-image, scroll-capture stitcher
-│   ├── cmd_doc_preview.cpp     # PDF/Office/code/HTML preview renderer (offline headless Chromium screenshot + text excerpt + source)
-│   ├── cmd_portal.cpp          # pick-folder, pick-image, set-avatar
-│   ├── cmd_daemons.cpp         # bluez-agent, screensaver-bridge (idle inhibit + pre-sleep audio guard)
-│   └── cmd_widgets.cpp         # SQLite widget package registry, permission enforcement, KV store, sandboxed exec/net
 ├── data/                       # Static bundled data (bangs.json, emoji.json)
-└── docs/                       # Guides (ARCHITECTURE.md, WIDGETS_PLATFORM.md, THEMING.md, LAUNCHER.md, BANGS.md, NOTIFICATIONS.md, PERFORMANCE.md)
+├── docs/                       # Guides (ARCHITECTURE.md, WIDGETS_PLATFORM.md, THEMING.md, LAUNCHER.md, BANGS.md, NOTIFICATIONS.md, PERFORMANCE.md)
+└── (companion) ~/Projects/dctl # Unified V-native helper binary (`make install` via DCTL_DIR): atomic-write, hotspot, wifi-qr, wallpaper thumbnails/contrast, battery-history, doc-preview (PDF/Office/code/HTML), portal pickers, bluez-agent, screensaver-bridge, and SQLite widget registry
 ```
 
 ---
@@ -184,7 +175,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 - **Warm-cached launcher**: `Launcher` mounts on its first IPC open via `LazyLoader` and stays warm for **45 seconds** after closing (`launcherUnloadTimer`, deferred while `item.busy` — active `dsearch` streams, store saves, or paste timers — is true) before unloading with `gc()`.
 - **Lazy-loaded modal overlays**: `LockScreen`, `KeybindsOverlay`, `CaptureStudio`, `WindowSwitcher`, `SnapOverlay`, and `NotificationCenter` mount via `LazyLoader` on demand and call `gc()` on unload.
 - **Incremental & occlusion-gated desktop widgets**: `widgets/DesktopWidgetLayer.qml` and `widgets/DesktopFolderLayer.qml` back their repeaters with incremental `ListModel`s (`append`/`remove` by ID), so removing or adding one desktop widget never reloads sibling widgets. All widget timers, `Process` pollers, network fetches, and continuous animations pause whenever `ShellState.screenLocked` is true or the monitor is occluded by a fullscreen/maximized window (`ShellState.isMonitorOccluded`).
-- **Scanner & discovery hygiene**: `WifiPanel` enables `WifiState.setScanning(true)` only while `active` is `true`, `BluetoothPanel` stops adapter discovery on close/destruction, and `BatteryPanel` fetches 24h history on open (`Battery.refreshHistory()`) via `dshell-ctl battery-history` instead of polling in the background.
+- **Scanner & discovery hygiene**: `WifiPanel` enables `WifiState.setScanning(true)` only while `active` is `true`, `BluetoothPanel` stops adapter discovery on close/destruction, and `BatteryPanel` fetches 24h history on open (`Battery.refreshHistory()`) via `dctl battery-history` instead of polling in the background.
 
 ---
 
@@ -194,20 +185,20 @@ Invoke any handler via `quickshell ipc call <target> <method> [args...]`:
 
 | Target | Methods | Source |
 | --- | --- | --- |
-| `bar` | `toggle`, `toggleAutoHide`, `setAutoHide(bool)`, `toggleTransparent`, `addModule(id, zone)`, `removeModule(id)`, `insertAt(zone, id, idx)`, `reorderInZone(zone, fromIdx, toIdx)`, `removeAt(zone, idx)`, `moveModule(id, dir)`, `jumpModule(id, zone)`, `resetLayout`, `getLayout` | `shell.qml` |
-| `popup` | `toggle(name)`, `close` (`battery`, `wifi`, `bluetooth`, `volume`, `appearance`, `power`, `settings`, `calendar`, `activity`) | `shell.qml` |
-| `launcher` | `toggle(mode)`, `open(mode)`, `close`, `dmenu(prompt, in, out)`, `reindex`, `reloadConfig` | `shell.qml` |
-| `wallpaper` | `toggle`, `open`, `close`, `random` | `shell.qml` |
-| `widgets` | `picker`, `openPicker`, `toggle`, `toggleButton`, `toggleSnap`, `preset(name)`, `savePreset(name)`, `reset` | `shell.qml` |
-| `nightlight` | `toggle`, `set(bool)`, `temp(k)` | `shell.qml` |
+| `bar` | `toggle`, `toggleAutoHide`, `setAutoHide(bool)`, `toggleTransparent`, `addModule(id, zone)`, `removeModule(id)`, `insertAt(zone, id, idx)`, `reorderInZone(zone, fromIdx, toIdx)`, `removeAt(zone, idx)`, `moveModule(id, dir)`, `jumpModule(id, zone)`, `resetLayout`, `getLayout` | `ShellIpcHandlers.qml` |
+| `popup` | `toggle(name)`, `close` (`battery`, `wifi`, `bluetooth`, `volume`, `appearance`, `power`, `settings`, `calendar`, `activity`) | `ShellIpcHandlers.qml` |
+| `launcher` | `toggle(mode)`, `open(mode)`, `close`, `dmenu(prompt, in, out)`, `reindex`, `reloadConfig` | `ShellIpcHandlers.qml` |
+| `wallpaper` | `toggle`, `open`, `close`, `random` | `ShellIpcHandlers.qml` |
+| `widgets` | `picker`, `openPicker`, `toggle`, `toggleButton`, `toggleSnap`, `preset(name)`, `savePreset(name)`, `reset`, `reloadRegistry`, `scan`, `review(id)` | `ShellIpcHandlers.qml` |
+| `nightlight` | `toggle`, `set(bool)`, `temp(k)` | `ShellIpcHandlers.qml` |
 | `theme` | `reload`, `toggle`, `setMode(dark\|light)`, `setPreset(name)`, `setStrength(key, val)`, `apply(path)`, `applyOn(path, output)`, `reapply` | `Theme.qml` |
 | `display` | `cycle` | `services/Display.qml` |
 | `battery` | `status`, `testLow`, `testCritical`, `cancel` | `services/BatteryMonitor.qml` |
 | `lockscreen` | `lock`, `isLocked`, `testPam`, `lastProbe` | `overlays/LockScreen.qml` |
 | `notifications` | `toggleDnd`, `setDnd(bool)`, `isDnd`, `clear`, `clearHistory`, `toggleCenter`, `openCenter`, `closeCenter`, `unread` | `services/NotificationDaemon.qml` |
-| `capture` | `toggle(mode)`, `open(mode)`, `region`, `window`, `fullscreen`, `scroll`, `record`, `color`, `colorpicker`, `stop`, `finishScroll`, `cancel`, `pin(path)`, `edit(path)`, `clipboardEdit` | `overlays/CaptureStudio.qml` |
+| `capture` | `toggle(mode)`, `open(mode)`, `region`, `window`, `fullscreen`, `scroll`, `record`, `color`, `colorpicker`, `stop`, `finishScroll`, `cancel`, `pin(path)`, `edit(path)`, `clipboardEdit` | `ShellIpcHandlers.qml` |
 | `osd` | `volumeUp`, `volumeDown`, `volumeToggle`, `micToggle`, `brightnessUp`, `brightnessDown`, `display(icon, label, pct)`, `caps(bool)`, `num(bool)`, `checkCaps`, `checkNum`, `layout(name)` | `overlays/OsdOverlay.qml` |
-| `powermenu` | `toggle`, `open`, `close` (routes to bar `PowerPopup`) | `shell.qml` |
+| `powermenu` | `toggle`, `open`, `close` (routes to bar `PowerPopup`) | `ShellIpcHandlers.qml` |
 | `switcher` | `toggle`, `open`, `close`, `next`, `prev` | `overlays/WindowSwitcher.qml` |
 | `snap` | `update(payload)`, `assist(payload)`, `hide` | `overlays/SnapOverlay.qml` |
 | `mode` | `set(name)`, `toggle(name)`, `off`, `status` | `services/FocusModes.qml` |
@@ -225,11 +216,11 @@ Invoke any handler via `quickshell ipc call <target> <method> [args...]`:
    - Start with `PanelHeader { showBack: root.showBack; ... }` + `Divider {}`.
 3. **Create the thin bar popup** in `popups/MyFeaturePopup.qml`:
    - Compose `PopupBase` → `PopupSurface` → `MyFeaturePanel { active: root.open }`.
-   - Mount it inside `bar/Bar.qml` with `LazyLoader { activeAsync: barWindow.activePopup === "myfeature" || barWindow._closingPopup === "myfeature" }`.
-4. **Embed the same panel in `popups/SettingsPopup.qml`**:
+   - Mount it inside `bar/BarPopupsHost.qml` using a `PopupSlot` (`LazyLoader`) entry.
+4. **Embed the same panel in `popups/SettingsSubViews.qml` & `popups/SettingsPopup.qml`**:
    - Add a `QuickTile` calling `root.openView("myfeature")` and instantiate `MyFeaturePanel { visible: root.activeView === "myfeature"; showBack: true; active: root.open && root.activeView === "myfeature"; onBackClicked: root.openView("main") }`.
 5. **Add the bar icon pill** in `modules/MyFeatureModule.qml`:
-   - Subclass `BarIconModule` (~10 lines) and register it in `BarLayoutConfig.js` and `bar/Bar.qml`.
+   - Subclass `BarIconModule` (~10 lines) and register it in `BarLayoutConfig.js` and `bar/BarModuleHost.qml`.
 
 ### Linting & Verifying Changes
 

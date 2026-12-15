@@ -67,10 +67,31 @@ Item {
         const script =
             "DIR=/var/lib/sddm-quickshell; " +
             "if [ ! -d \"$DIR\" ] || [ ! -w \"$DIR\" ]; then exit 0; fi; " +
-            "printf '%s' \"$1\" > \"$DIR/theme.conf.tmp\" && chmod 664 \"$DIR/theme.conf.tmp\" && mv -f \"$DIR/theme.conf.tmp\" \"$DIR/theme.conf\"; " +
+            "if [ ! -f \"$DIR/theme.conf\" ] || ! printf '%s' \"$1\" | cmp -s - \"$DIR/theme.conf\"; then " +
+            "  printf '%s' \"$1\" > \"$DIR/theme.conf.tmp\" && chmod 664 \"$DIR/theme.conf.tmp\" && mv -f \"$DIR/theme.conf.tmp\" \"$DIR/theme.conf\"; " +
+            "fi; " +
             "if [ -n \"$2\" ] && [ -f \"$2\" ]; then " +
-            "  if [ ! -f \"$DIR/wallpaper\" ] || ! cmp -s \"$2\" \"$DIR/wallpaper\"; then " +
-            "    cp -f \"$2\" \"$DIR/wallpaper.tmp\" && chmod 664 \"$DIR/wallpaper.tmp\" && mv -f \"$DIR/wallpaper.tmp\" \"$DIR/wallpaper\"; " +
+            "  STAMP=$(stat -c '%s:%Y' \"$2\" 2>/dev/null || echo ''); " +
+            "  SIG=\"$2|$STAMP\"; " +
+            "  PREV=$(cat \"$DIR/wallpaper.src\" 2>/dev/null || true); " +
+            "  if [ ! -f \"$DIR/wallpaper\" ] || [ \"$SIG\" != \"$PREV\" ]; then " +
+            "    LOW=$(printf '%s' \"$2\" | tr '[:upper:]' '[:lower:]'); " +
+            "    SZ=$(stat -c '%s' \"$2\" 2>/dev/null || echo 0); " +
+            "    CONVERT=0; " +
+            "    case \"$LOW\" in *.png|*.jpg|*.jpeg) [ \"${SZ:-0}\" -gt 10485760 ] && CONVERT=1 ;; *) CONVERT=1 ;; esac; " +
+            "    OK=0; " +
+            "    if [ \"$CONVERT\" = 1 ]; then " +
+            "      if command -v magick >/dev/null 2>&1; then " +
+            "        magick \"$2\" -auto-orient -depth 8 -strip \"png:$DIR/wallpaper.tmp\" 2>/dev/null && OK=1; " +
+            "      elif command -v ffmpeg >/dev/null 2>&1; then " +
+            "        ffmpeg -y -loglevel error -i \"$2\" -frames:v 1 -f image2 -vcodec png \"$DIR/wallpaper.tmp\" 2>/dev/null && OK=1; " +
+            "      fi; " +
+            "    fi; " +
+            "    if [ \"$OK\" != 1 ]; then cp -f \"$2\" \"$DIR/wallpaper.tmp\" && OK=1; fi; " +
+            "    if [ \"$OK\" = 1 ] && [ -f \"$DIR/wallpaper.tmp\" ]; then " +
+            "      chmod 664 \"$DIR/wallpaper.tmp\" && mv -f \"$DIR/wallpaper.tmp\" \"$DIR/wallpaper\"; " +
+            "      printf '%s' \"$SIG\" > \"$DIR/wallpaper.src.tmp\" && chmod 664 \"$DIR/wallpaper.src.tmp\" && mv -f \"$DIR/wallpaper.src.tmp\" \"$DIR/wallpaper.src\"; " +
+            "    fi; " +
             "  fi; " +
             "fi; " +
             "if [ -f \"$HOME/.face\" ]; then " +

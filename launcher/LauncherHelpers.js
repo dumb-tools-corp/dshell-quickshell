@@ -407,7 +407,11 @@ function detectUrl(raw) {
 }
 
 function isImageName(name) {
-    return /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(String(name || ""));
+    return /\.(png|jpe?g|gif|webp|bmp|svg|avif|tiff?)$/i.test(String(name || ""));
+}
+
+function isTranscodedImageName(name) {
+    return /\.(webp|avif|tiff?)$/i.test(String(name || ""));
 }
 
 function isHtmlName(p) {

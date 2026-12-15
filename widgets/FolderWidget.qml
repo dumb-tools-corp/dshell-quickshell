@@ -118,6 +118,16 @@ Item {
         if (!item || !item.path) return;
         root.peekOpen = false;
         Quickshell.execDetached([
+            "systemd-run", "--user", "--scope", "--slice=app.slice", "--collect", "--",
+            "env",
+            "-u", "QT_QUICK_BACKEND",
+            "-u", "QSG_RENDER_LOOP",
+            "-u", "QT_LOGGING_RULES",
+            "-u", "MALLOC_CONF",
+            "-u", "MALLOC_TRIM_THRESHOLD_",
+            "-u", "MEMORY_PRESSURE_WATCH",
+            "-u", "MEMORY_PRESSURE_WRITE",
+            "--",
             "sh", "-c",
             'if command -v gio >/dev/null 2>&1; then exec gio open "$1"; else exec xdg-open "$1"; fi',
             "_", String(item.path)

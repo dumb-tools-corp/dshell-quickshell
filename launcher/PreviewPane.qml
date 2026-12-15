@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Widgets
 import ".."
 
 // Modular preview pane for Launcher results:
@@ -102,8 +101,8 @@ Rectangle {
             }
         }
 
-        // ---- Image / PDF / Note / Rendered HTML page preview (true rounded clipping)
-        ClippingRectangle {
+        // ---- Image / PDF / Note / Rendered HTML page preview
+        Rectangle {
             visible: pane.showImageBlock
             Layout.fillWidth: true
             Layout.preferredHeight: pane.previewData.isPage
@@ -111,7 +110,9 @@ Rectangle {
                 : (pane.showOcrBelowImage ? 150 : 190)
             radius: Theme.cardRadius
             color: pane.previewData.isPage ? "#f5f5f7" : Theme.surfaceContainerHigh
+            clip: true
             Image {
+                id: previewImg
                 anchors.fill: parent
                 anchors.margins: 3
                 source: pane.showImageBlock ? String(pane.previewData.source || "") : ""
@@ -120,6 +121,24 @@ Rectangle {
                 cache: false
                 sourceSize.width: 640
                 sourceSize.height: 520
+            }
+            ColumnLayout {
+                visible: previewImg.status !== Image.Ready
+                anchors.centerIn: parent
+                spacing: 6
+                M3Icon {
+                    Layout.alignment: Qt.AlignHCenter
+                    icon: previewImg.status === Image.Error ? "broken_image" : "image"
+                    color: pane.previewData.isPage ? "#666670" : Theme.on_surface_variant
+                    size: Theme.sf(24)
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: previewImg.status === Image.Error ? "Preview unavailable" : "Loading preview…"
+                    color: pane.previewData.isPage ? "#666670" : Theme.on_surface_variant
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                }
             }
         }
 

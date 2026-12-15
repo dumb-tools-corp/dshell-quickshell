@@ -7,7 +7,7 @@ import "WidgetRegistryHelper.js" as RegistryHelper
 import ".."
 
 // Single source of truth merging built-in desktop widgets (WidgetCatalog.js) with
-// SQLite-registered external widget packages managed by `dshell-ctl widget`.
+// SQLite-registered external widget packages managed by `dctl widget`.
 Singleton {
     id: root
 
@@ -215,6 +215,10 @@ Singleton {
         const k = String(key || "").trim();
         if (!wid || !k) return false;
         const valJson = JSON.stringify(value);
+        const curMap = peekExternalData(wid);
+        if (curMap && curMap.hasOwnProperty(k) && JSON.stringify(curMap[k]) === valJson) {
+            return true;
+        }
         _enqueueKvWrite([Config.helperBin, "widget", "kv-set", wid, "data", k, valJson], ({}));
         return true;
     }

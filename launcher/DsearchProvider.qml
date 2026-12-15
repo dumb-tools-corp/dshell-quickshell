@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../popups/panels/DsearchConfig.js" as DsearchConfig
 
 // CLI client for `dsearch` (`dsearch query` & `dsearch config show`) with
 // 120ms debounce and immediate cancellation of stale searches on new keystrokes.
@@ -40,13 +41,22 @@ Item {
         command: [provider.dsearchBin, "config", "show"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    const parsed = JSON.parse(String(text || "{}"));
-                    provider.semanticSearchEnabled = !!(parsed.settings &&
-                        parsed.settings.indexing &&
-                        parsed.settings.indexing.embeddings_enabled);
-                } catch (e) {
-                    console.warn("dsearch provider: failed parsing config show:", e);
+                const raw = String(text || "").trim();
+                if (!raw) return;
+                if (raw.charAt(0) === "{") {
+                    try {
+                        const parsed = JSON.parse(raw);
+                        provider.semanticSearchEnabled = !!(parsed.settings &&
+                            parsed.settings.indexing &&
+                            parsed.settings.indexing.embeddings_enabled);
+                        return;
+                    } catch (e) {
+                        console.warn("dsearch provider: failed parsing JSON config show:", e);
+                    }
+                }
+                const toml = DsearchConfig.parseToml(raw);
+                if (toml["indexing.embeddings_enabled"] !== undefined) {
+                    provider.semanticSearchEnabled = !!toml["indexing.embeddings_enabled"];
                 }
             }
         }

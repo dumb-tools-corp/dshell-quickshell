@@ -171,12 +171,28 @@ bool atomic_write_bytes(const fs::path& target_in, const std::string& payload, b
     if (ec) return false;
 
     mode_t mode = static_cast<mode_t>(explicit_mode & 07777);
+    struct stat st {};
+    const bool target_exists = (::stat(target.c_str(), &st) == 0);
     if (!has_explicit_mode) {
-        struct stat st {};
-        if (::stat(target.c_str(), &st) == 0) {
+        if (target_exists) {
             mode = st.st_mode & 07777;
         } else {
             mode = 0644;
+        }
+    }
+
+    // Skip temp-file creation, write, fsync, and rename when existing target is already identical.
+    constexpr size_t kMaxCompareBytes = 4 * 1024 * 1024;
+    if (target_exists && S_ISREG(st.st_mode) &&
+        static_cast<uint64_t>(st.st_size) == payload.size() &&
+        payload.size() <= kMaxCompareBytes &&
+        (!has_explicit_mode || (st.st_mode & 07777) == mode)) {
+        std::ifstream existing(target, std::ios::binary);
+        if (existing) {
+            std::string cur(payload.size(), '\0');
+            if (payload.empty() || existing.read(cur.data(), static_cast<std::streamsize>(payload.size()))) {
+                if (cur == payload) return true;
+            }
         }
     }
 

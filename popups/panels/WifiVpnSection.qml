@@ -8,6 +8,18 @@ import ".."
 ColumnLayout {
     id: root
 
+    ScriptModel {
+        id: exitNodesModel
+        values: WifiState.tailscaleExitNodes
+        objectProp: "id"
+    }
+
+    ScriptModel {
+        id: vpnModel
+        values: WifiState.vpnConnections
+        objectProp: "name"
+    }
+
     Layout.fillWidth: true
     visible: WifiState.vpnConnections.length > 0 || WifiState.tailscaleAvailable
     spacing: 6
@@ -138,7 +150,7 @@ ColumnLayout {
                 }
 
                 Repeater {
-                    model: WifiState.tailscaleExitNodes
+                    model: exitNodesModel
                     delegate: Rectangle {
                         id: exitChip
                         required property var modelData
@@ -180,7 +192,7 @@ ColumnLayout {
     }
 
     Repeater {
-        model: WifiState.vpnConnections
+        model: vpnModel
         delegate: Rectangle {
             id: vpnRow
             required property var modelData

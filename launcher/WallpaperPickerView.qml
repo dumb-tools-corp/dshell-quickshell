@@ -1,10 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 import ".."
 
-// Modular Wallpaper Picker Grid with true rounded thumbnail clipping (ClippingRectangle),
+// Modular Wallpaper Picker Grid with clipped thumbnails,
 // M3 Expressive card styling, ACTIVE pill badge, and keyboard scroll sync.
 ColumnLayout {
     id: root
@@ -58,11 +57,12 @@ ColumnLayout {
                     anchors.margins: 4
                     spacing: 4
 
-                    ClippingRectangle {
+                    Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         radius: Math.max(0, Theme.cardRadius - 3)
                         color: Theme.background
+                        clip: true
 
                         Image {
                             id: thumbImg

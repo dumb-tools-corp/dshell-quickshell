@@ -141,7 +141,9 @@ Item {
         const pinId = "pin-" + Date.now() + "-" + id;
         if (entryInfo.isImage) {
             const destDir = String(stateDir || "") + "/pinned-clips";
-            const destPath = destDir + "/" + pinId + ".img";
+            const rawExt = (Array.isArray(entryInfo.meta) && entryInfo.meta[1]) ? String(entryInfo.meta[1]).toLowerCase().replace(/[^a-z0-9]/g, "") : "";
+            const ext = rawExt.length > 0 ? rawExt : "png";
+            const destPath = destDir + "/" + pinId + "." + ext;
             _runCapture([
                 "sh", "-c",
                 "mkdir -p \"$1\" && cliphist decode \"$2\" > \"$3\" && [ -s \"$3\" ] && printf '%s' \"$3\"",
@@ -232,10 +234,17 @@ Item {
         }
         if (pv.image) {
             const m = pv.meta;
+            const rawExt = (m && m[2]) ? String(m[2]).toLowerCase().replace(/[^a-z0-9]/g, "") : "";
+            const ext = rawExt.length > 0 ? rawExt : "png";
             _runCapture([
                 "sh", "-c",
-                "d=\"${XDG_RUNTIME_DIR:-/tmp}/qs-launcher\"; mkdir -p \"$d\"; f=\"$d/clip-$1.img\"; [ -f \"$f\" ] || cliphist decode \"$1\" > \"$f\"; echo \"$f\"",
-                "_", String(pv.id || "")
+                "d=\"${XDG_RUNTIME_DIR:-/tmp}/qs-launcher\"; mkdir -p \"$d\"; f=\"$d/clip-$1.$2\"; [ -s \"$f\" ] || cliphist decode \"$1\" > \"$f\"; " +
+                "case \"$2\" in webp|avif|tif|tiff) p=\"$d/clip-$1.preview.png\"; if [ ! -s \"$p\" ]; then " +
+                "(command -v magick >/dev/null 2>&1 && magick \"$f\"[0] -thumbnail '640x520>' \"$p\" 2>/dev/null) || " +
+                "(command -v convert >/dev/null 2>&1 && convert \"$f\"[0] -thumbnail '640x520>' \"$p\" 2>/dev/null) || " +
+                "(command -v ffmpeg >/dev/null 2>&1 && ffmpeg -y -v error -i \"$f\" -frames:v 1 \"$p\" 2>/dev/null) || true; fi; " +
+                "[ -s \"$p\" ] && echo \"$p\" || echo \"$f\" ;; *) echo \"$f\" ;; esac",
+                "_", String(pv.id || ""), ext
             ], function (t) {
                 callback({
                     kind: "image",

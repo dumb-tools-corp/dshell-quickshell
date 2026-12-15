@@ -31,11 +31,11 @@ function stackWidgets(root, screenName, widgetIds, anchorId) {
     return res.id;
 }
 
-function setStackActiveIndex(root, stackId, nextIndex) {
+function setStackActiveIndex(root, stackId, nextIndex, persist) {
     const res = DesktopLayout.setStackActiveIndex(root.desktopWidgetStacks, stackId, nextIndex);
     if (res.changed) {
         root.desktopWidgetStacks = res.stacks;
-        root.save();
+        if (persist !== false) root.save();
     }
 }
 

@@ -34,9 +34,12 @@ Scope {
 
     property string wallpaperUrl: ""
     property var wallpaperByOutput: ({})
+    property string _transcodedWallpaperUrl: ""
+    property string _transcodeSrcPath: ""
     // The software Qt Quick backend cannot render MultiEffect/ShaderEffect items.
-    // Fall back to the crisp wallpaper + vignette instead of a blank background.
-    readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
+    // Scope is not attached to a QQuickWindow so GraphicsInfo.api is Unknown here;
+    // check QT_QUICK_BACKEND directly (LockScreenWallpaper also checks GraphicsInfo.api).
+    readonly property bool softwareRendering: String(Quickshell.env("QT_QUICK_BACKEND") || "").trim().toLowerCase() === "software"
     property bool signInOpen: false
     property bool showPassword: false
     property bool powerMenuOpen: false
@@ -79,7 +82,34 @@ Scope {
     readonly property string nextEventText: CalendarService.nextEventSummary
 
     function wallpaperForScreen(scr) {
-        return LockScreenLogic.wallpaperForScreen(root, scr);
+        const url = LockScreenLogic.wallpaperForScreen(root, scr);
+        if (url && root._isUnsupportedImageUrl(url)) {
+            root._ensureTranscodedWallpaper(url);
+            if (root._transcodedWallpaperUrl.length > 0) return root._transcodedWallpaperUrl;
+        }
+        return url;
+    }
+
+    function _isUnsupportedImageUrl(url) {
+        const s = String(url || "").toLowerCase().split("?")[0];
+        return /\.(webp|avif|heic|heif|jxl|tif|tiff)$/.test(s);
+    }
+
+    function _ensureTranscodedWallpaper(url) {
+        const path = String(url || "").replace(/^file:\/\//, "").split("?")[0];
+        if (!path || path === root._transcodeSrcPath || wpTranscodeProc.running) return;
+        root._transcodeSrcPath = path;
+        const cacheDir = (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/quickshell";
+        const outPath = cacheDir + "/lockscreen-wp.png";
+        wpTranscodeProc.command = [
+            "sh", "-c",
+            "mkdir -p \"$1\"; " +
+            "if command -v magick >/dev/null 2>&1; then magick \"$2\" -auto-orient -depth 8 -strip \"png:$3.tmp\" && mv -f \"$3.tmp\" \"$3\"; " +
+            "elif command -v ffmpeg >/dev/null 2>&1; then ffmpeg -y -loglevel error -i \"$2\" -frames:v 1 -f image2 -vcodec png \"$3.tmp\" && mv -f \"$3.tmp\" \"$3\"; " +
+            "else exit 1; fi",
+            "_", cacheDir, path, outPath
+        ];
+        wpTranscodeProc.running = true;
     }
 
     function inGracePeriod() {
@@ -233,7 +263,22 @@ Scope {
             onStreamFinished: {
                 const parsed = LockScreenLogic.parseAwwwQuery(String(text || ""));
                 root.wallpaperByOutput = parsed.map;
-                if (parsed.firstUrl) root.wallpaperUrl = parsed.firstUrl;
+                if (parsed.firstUrl) {
+                    root.wallpaperUrl = parsed.firstUrl;
+                    if (root._isUnsupportedImageUrl(parsed.firstUrl)) {
+                        root._ensureTranscodedWallpaper(parsed.firstUrl);
+                    }
+                }
+            }
+        }
+    }
+
+    Process {
+        id: wpTranscodeProc
+        onExited: (code) => {
+            if (code === 0) {
+                const cacheDir = (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/quickshell";
+                root._transcodedWallpaperUrl = "file://" + cacheDir + "/lockscreen-wp.png?v=" + Date.now();
             }
         }
     }

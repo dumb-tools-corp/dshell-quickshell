@@ -2,12 +2,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Coalescing single-slot atomic file writer backed by `dshell-ctl atomic-write`.
+// Coalescing single-slot atomic file writer backed by `dctl atomic-write`.
 // Serializes rapid saves while guaranteeing the latest payload is always flushed.
 QtObject {
     id: writer
 
-    property string helperBin: Quickshell.env("HOME") + "/.local/bin/dshell-ctl"
+    property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
     property string targetPath: ""
     property string label: ""
     readonly property bool busy: _proc.running

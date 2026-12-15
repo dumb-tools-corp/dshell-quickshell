@@ -127,7 +127,7 @@ PanelWindow {
                 for (let step = 1; step < st.members.length; step++) {
                     const candIdx = (curIdx + step) % st.members.length;
                     if (root.widgetHasData(st.members[candIdx])) {
-                        Config.setStackActiveIndex(st.id, candIdx);
+                        Config.setStackActiveIndex(st.id, candIdx, false);
                         break;
                     }
                 }

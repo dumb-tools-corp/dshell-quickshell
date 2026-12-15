@@ -110,7 +110,18 @@ Item {
             Quickshell.execDetached(argv);
             return;
         }
-        const cmd = ["systemd-run", "--user", "--scope", "--slice=app.slice", "--collect", "--"];
+        const cmd = [
+            "systemd-run", "--user", "--scope", "--slice=app.slice", "--collect", "--",
+            "env",
+            "-u", "QT_QUICK_BACKEND",
+            "-u", "QSG_RENDER_LOOP",
+            "-u", "QT_LOGGING_RULES",
+            "-u", "MALLOC_CONF",
+            "-u", "MALLOC_TRIM_THRESHOLD_",
+            "-u", "MEMORY_PRESSURE_WATCH",
+            "-u", "MEMORY_PRESSURE_WRITE",
+            "--"
+        ];
         for (let i = 0; i < argv.length; i++) cmd.push(String(argv[i]));
         Quickshell.execDetached(cmd);
     }

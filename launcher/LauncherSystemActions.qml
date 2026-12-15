@@ -116,11 +116,26 @@ Item {
         return ["sh", "-c", "cd \"$1\" && exec \"$2\"", "_", d, t];
     }
 
+    // Strip Quickshell-only service env vars (especially QT_QUICK_BACKEND=software,
+    // which crashes GPU/Skia QtQuick apps like Scrivano) before launching child apps.
+    readonly property var _scrubEnvArgs: [
+        "env",
+        "-u", "QT_QUICK_BACKEND",
+        "-u", "QSG_RENDER_LOOP",
+        "-u", "QT_LOGGING_RULES",
+        "-u", "MALLOC_CONF",
+        "-u", "MALLOC_TRIM_THRESHOLD_",
+        "-u", "MEMORY_PRESSURE_WATCH",
+        "-u", "MEMORY_PRESSURE_WRITE",
+        "--"
+    ]
+
     function spawnScoped(args, workDir) {
         if (!args || args.length === 0) return;
         const cmd = ["systemd-run", "--user", "--scope", "--slice=app.slice", "--collect"];
         if (workDir && String(workDir).length > 0) cmd.push("--working-directory=" + String(workDir));
         cmd.push("--");
+        for (let i = 0; i < _scrubEnvArgs.length; i++) cmd.push(_scrubEnvArgs[i]);
         for (let i = 0; i < args.length; i++) cmd.push(String(args[i]));
         Quickshell.execDetached(cmd);
     }

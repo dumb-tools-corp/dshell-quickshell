@@ -189,50 +189,116 @@ void print_dsearch_effective() {
         std::cout << "{\"error\":\"dsearch config show failed\"}\n";
         return;
     }
+    bool include_hidden = false;
+    int default_limit = 20;
+    int scan_max_depth = 6;
+    std::vector<std::string> excluded_extensions;
+    bool embeddings_enabled = false;
+    bool images_ocr = true;
+    bool images_captions = false;
+    bool pdf_enabled = true;
+    bool pause_on_battery = true;
+
     JsonVal root;
-    if (!parse_json(out, root) || !root.is_object()) {
-        std::cout << "{\"error\":\"dsearch config show returned invalid JSON\"}\n";
-        return;
-    }
-    const JsonVal* settings = root.get("settings");
-    const JsonVal* search = (settings && settings->is_object()) ? settings->get("search") : nullptr;
-    const JsonVal* indexing = (settings && settings->is_object()) ? settings->get("indexing") : nullptr;
-    const JsonVal* images = (indexing && indexing->is_object()) ? indexing->get("images") : nullptr;
-    const JsonVal* pdf = (indexing && indexing->is_object()) ? indexing->get("pdf") : nullptr;
-    const JsonVal* resources = (settings && settings->is_object()) ? settings->get("resources") : nullptr;
+    if (parse_json(out, root) && root.is_object()) {
+        const JsonVal* settings = root.get("settings");
+        const JsonVal* search = (settings && settings->is_object()) ? settings->get("search") : nullptr;
+        const JsonVal* indexing = (settings && settings->is_object()) ? settings->get("indexing") : nullptr;
+        const JsonVal* images = (indexing && indexing->is_object()) ? indexing->get("images") : nullptr;
+        const JsonVal* pdf = (indexing && indexing->is_object()) ? indexing->get("pdf") : nullptr;
+        const JsonVal* resources = (settings && settings->is_object()) ? settings->get("resources") : nullptr;
 
-    auto obj_bool = [](const JsonVal* o, const char* k, bool def) -> bool {
-        return (o && o->is_object()) ? o->get_bool(k, def) : def;
-    };
-    auto obj_int = [](const JsonVal* o, const char* k, int def) -> int {
-        return (o && o->is_object()) ? static_cast<int>(o->get_number(k, def)) : def;
-    };
+        auto obj_bool = [](const JsonVal* o, const char* k, bool def) -> bool {
+            return (o && o->is_object()) ? o->get_bool(k, def) : def;
+        };
+        auto obj_int = [](const JsonVal* o, const char* k, int def) -> int {
+            return (o && o->is_object()) ? static_cast<int>(o->get_number(k, def)) : def;
+        };
 
-    std::string excl_arr = "[]";
-    if (search && search->is_object()) {
-        if (const JsonVal* ex = search->get("excluded_extensions"); ex && ex->is_array()) {
-            excl_arr = "[";
-            bool first = true;
-            for (const auto& item : ex->arr) {
-                if (!item.is_string()) continue;
-                if (!first) excl_arr += ",";
-                first = false;
-                excl_arr += "\"" + json_escape(item.str) + "\"";
+        include_hidden = obj_bool(search, "include_hidden", include_hidden);
+        default_limit = obj_int(search, "default_limit", default_limit);
+        scan_max_depth = obj_int(search, "scan_max_depth", scan_max_depth);
+        embeddings_enabled = obj_bool(indexing, "embeddings_enabled", embeddings_enabled);
+        images_ocr = obj_bool(images, "ocr", images_ocr);
+        images_captions = obj_bool(images, "captions", images_captions);
+        pdf_enabled = obj_bool(pdf, "enabled", pdf_enabled);
+        pause_on_battery = obj_bool(resources, "pause_on_battery", pause_on_battery);
+        if (search && search->is_object()) {
+            if (const JsonVal* ex = search->get("excluded_extensions"); ex && ex->is_array()) {
+                for (const auto& item : ex->arr) {
+                    if (item.is_string()) excluded_extensions.push_back(item.str);
+                }
             }
-            excl_arr += "]";
+        }
+    } else {
+        // Parse TOML output from `dsearch config show`
+        std::string section;
+        std::istringstream iss(out);
+        std::string line;
+        while (std::getline(iss, line)) {
+            std::string t = trim(line);
+            if (t.empty() || t[0] == '#') continue;
+            if (t.front() == '[' && t.back() == ']') {
+                section = trim(t.substr(1, t.size() - 2));
+                continue;
+            }
+            size_t eq = t.find('=');
+            if (eq == std::string::npos) continue;
+            std::string k = trim(t.substr(0, eq));
+            std::string v = trim(t.substr(eq + 1));
+            std::string full = section.empty() ? k : (section + "." + k);
+            if (!v.empty() && v.front() == '[') {
+                std::string body = v;
+                while (body.find(']') == std::string::npos && std::getline(iss, line)) {
+                    body += " " + trim(line);
+                }
+                if (full == "search.excluded_extensions") {
+                    size_t pos = 0;
+                    while ((pos = body.find('"', pos)) != std::string::npos) {
+                        size_t end = body.find('"', pos + 1);
+                        if (end == std::string::npos) break;
+                        excluded_extensions.push_back(body.substr(pos + 1, end - pos - 1));
+                        pos = end + 1;
+                    }
+                }
+                continue;
+            }
+            auto as_bool = [&](bool& dst) {
+                if (v == "true") dst = true;
+                else if (v == "false") dst = false;
+            };
+            auto as_int = [&](int& dst) {
+                int parsed = 0;
+                if (parse_int_safe(v, parsed)) dst = parsed;
+            };
+            if (full == "search.include_hidden") as_bool(include_hidden);
+            else if (full == "search.default_limit") as_int(default_limit);
+            else if (full == "search.scan_max_depth") as_int(scan_max_depth);
+            else if (full == "indexing.embeddings_enabled") as_bool(embeddings_enabled);
+            else if (full == "indexing.images.ocr") as_bool(images_ocr);
+            else if (full == "indexing.images.captions") as_bool(images_captions);
+            else if (full == "indexing.pdf.enabled") as_bool(pdf_enabled);
+            else if (full == "resources.pause_on_battery") as_bool(pause_on_battery);
         }
     }
 
+    std::string excl_arr = "[";
+    for (size_t i = 0; i < excluded_extensions.size(); ++i) {
+        if (i > 0) excl_arr += ",";
+        excl_arr += "\"" + json_escape(excluded_extensions[i]) + "\"";
+    }
+    excl_arr += "]";
+
     std::cout << "{"
-              << "\"include_hidden\":" << (obj_bool(search, "include_hidden", false) ? "true" : "false") << ","
-              << "\"default_limit\":" << obj_int(search, "default_limit", 20) << ","
-              << "\"scan_max_depth\":" << obj_int(search, "scan_max_depth", 6) << ","
+              << "\"include_hidden\":" << (include_hidden ? "true" : "false") << ","
+              << "\"default_limit\":" << default_limit << ","
+              << "\"scan_max_depth\":" << scan_max_depth << ","
               << "\"excluded_extensions\":" << excl_arr << ","
-              << "\"embeddings_enabled\":" << (obj_bool(indexing, "embeddings_enabled", false) ? "true" : "false") << ","
-              << "\"images_ocr\":" << (obj_bool(images, "ocr", true) ? "true" : "false") << ","
-              << "\"images_captions\":" << (obj_bool(images, "captions", false) ? "true" : "false") << ","
-              << "\"pdf_enabled\":" << (obj_bool(pdf, "enabled", true) ? "true" : "false") << ","
-              << "\"pause_on_battery\":" << (obj_bool(resources, "pause_on_battery", true) ? "true" : "false")
+              << "\"embeddings_enabled\":" << (embeddings_enabled ? "true" : "false") << ","
+              << "\"images_ocr\":" << (images_ocr ? "true" : "false") << ","
+              << "\"images_captions\":" << (images_captions ? "true" : "false") << ","
+              << "\"pdf_enabled\":" << (pdf_enabled ? "true" : "false") << ","
+              << "\"pause_on_battery\":" << (pause_on_battery ? "true" : "false")
               << "}\n";
 }
 

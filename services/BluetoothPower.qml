@@ -14,12 +14,15 @@ Singleton {
     property string busyAddress: ""
     property var _actionQueue: []
     property string _activeActionNotice: ""
+    property string _activeActionError: ""
+    property string _activeActionOutput: ""
+    property bool _needsSudoUnblock: false
 
     // Connected Bluetooth audio card profiles (populated via `pactl -f json list cards`)
     property string audioCardName: ""
     property var audioProfiles: []     // [{ name, label, active }]
 
-    // Active BlueZ pairing request emitted by dshell-ctl bluez-agent:
+    // Active BlueZ pairing request emitted by dctl bluez-agent:
     // { id, type, device, address, passkey, entered, uuid } or null.
     property var pairingRequest: null
     property var pairingQueue: []
@@ -94,6 +97,24 @@ Singleton {
         if (adapter) adapter.discovering = !adapter.discovering;
     }
 
+    function isDeviceConnecting(dev) {
+        if (!dev) return false;
+        return dev.state === BluetoothDeviceState.Connecting;
+    }
+
+    function isDeviceDisconnecting(dev) {
+        if (!dev) return false;
+        return dev.state === BluetoothDeviceState.Disconnecting;
+    }
+
+    function isDeviceBusy(dev) {
+        if (!dev) return false;
+        const addr = String(dev.address || "");
+        if (addr.length > 0 && root.busyAddress === addr) return true;
+        if (root.pairingRequest !== null && root.pairingRequest.address === addr) return true;
+        return root.isDeviceConnecting(dev) || root.isDeviceDisconnecting(dev);
+    }
+
     function _runNextBtAction() {
         if (btActionProc.running || root._actionQueue.length === 0) return;
         const q = root._actionQueue.slice();
@@ -101,31 +122,68 @@ Singleton {
         root._actionQueue = q;
         root.busyAddress = next.addr;
         root._activeActionNotice = next.notice || "";
+        root._activeActionError = next.errorNotice || "";
+        root._activeActionOutput = "";
         btActionProc.command = next.command;
         btActionProc.running = true;
     }
 
-    function _enqueueBtAction(addr, command, notice) {
+    function _enqueueBtAction(addr, command, notice, errorNotice) {
         if (btActionProc.running && root.busyAddress === addr) return;
         for (let i = 0; i < root._actionQueue.length; i++) {
             if (root._actionQueue[i].addr === addr) return;
         }
         const q = root._actionQueue.slice();
-        q.push({ addr: addr, command: command, notice: notice || "" });
+        q.push({ addr: addr, command: command, notice: notice || "", errorNotice: errorNotice || "" });
         root._actionQueue = q;
         root._runNextBtAction();
     }
 
+    function connectDevice(dev) {
+        if (!dev || !dev.address) return;
+        if (root.isDeviceBusy(dev) || dev.connected) return;
+        const addr = String(dev.address);
+        const label = String(dev.name || addr);
+        if (adapter && adapter.discovering) {
+            adapter.discovering = false;
+        }
+        root._enqueueBtAction(addr, [
+            "sh", "-c",
+            "ADDR=\"$1\"; " +
+            "bluetoothctl trust \"$ADDR\" >/dev/null 2>&1 || true; " +
+            "OUT=$(bluetoothctl connect \"$ADDR\" 2>&1); RC=$?; " +
+            "if [ \"$RC\" -ne 0 ]; then sleep 0.6; OUT=$(bluetoothctl connect \"$ADDR\" 2>&1); RC=$?; fi; " +
+            "printf '%s\\n' \"$OUT\"; exit \"$RC\"",
+            "sh", addr
+        ], "Connected to " + label, "Failed to connect to " + label);
+    }
+
+    function disconnectDevice(dev) {
+        if (!dev || !dev.address) return;
+        if (root.isDeviceBusy(dev) || !dev.connected) return;
+        const addr = String(dev.address);
+        const label = String(dev.name || addr);
+        root._enqueueBtAction(addr, [
+            "sh", "-c",
+            "ADDR=\"$1\"; bluetoothctl disconnect \"$ADDR\" 2>&1",
+            "sh", addr
+        ], "Disconnected " + label, "Failed to disconnect " + label);
+    }
+
     function pairDevice(dev) {
         if (!dev || !dev.address) return;
+        if (root.isDeviceBusy(dev)) return;
         const addr = String(dev.address);
+        const label = String(dev.name || addr);
+        if (adapter && adapter.discovering) {
+            adapter.discovering = false;
+        }
         root._enqueueBtAction(addr, [
             "sh", "-c",
             "ADDR=\"$1\"; bluetoothctl trust \"$ADDR\" >/dev/null 2>&1 || true; " +
-            "bluetoothctl pair \"$ADDR\" >/dev/null 2>&1 || true; " +
-            "bluetoothctl connect \"$ADDR\" >/dev/null 2>&1 || true",
+            "bluetoothctl pair \"$ADDR\" 2>&1 && bluetoothctl connect \"$ADDR\" 2>&1",
             "sh", addr
-        ], "");
+        ], "Paired " + label, "Failed to pair " + label);
     }
 
     function forgetDevice(dev) {
@@ -138,7 +196,7 @@ Singleton {
             "bluetoothctl untrust \"$ADDR\" >/dev/null 2>&1 || true; " +
             "bluetoothctl remove \"$ADDR\" >/dev/null 2>&1 || true",
             "sh", addr
-        ], "Removed " + label);
+        ], "Removed " + label, "Failed to remove " + label);
     }
 
     function friendlyProfileLabel(name, desc) {
@@ -328,7 +386,7 @@ Singleton {
 
     Process {
         id: agentProc
-        command: [Quickshell.env("HOME") + "/.local/bin/dshell-ctl", "bluez-agent"]
+        command: [Quickshell.env("HOME") + "/.local/bin/dctl", "bluez-agent"]
         stdinEnabled: true
         stdout: SplitParser {
             onRead: (line) => root._handleAgentLine(line)
@@ -358,11 +416,21 @@ Singleton {
 
     Process {
         id: btActionProc
+        stdout: StdioCollector {
+            onStreamFinished: root._activeActionOutput = String(text || "").trim()
+        }
         onExited: (exitCode) => {
             const notice = root._activeActionNotice;
+            const errNotice = root._activeActionError;
+            const out = root._activeActionOutput;
             root._activeActionNotice = "";
-            if (notice.length > 0 && exitCode === 0) {
-                Notify.status(notice);
+            root._activeActionError = "";
+            root._activeActionOutput = "";
+            if (exitCode === 0) {
+                if (notice.length > 0) Notify.status(notice);
+            } else {
+                if (out.length > 0) console.warn("BluetoothPower action failed:", out);
+                if (errNotice.length > 0) Notify.status(errNotice);
             }
             root.busyAddress = "";
             profileRefreshDelay.restart();
@@ -379,11 +447,26 @@ Singleton {
 
     Process {
         id: nativeEnableProc
-        command: ["sh", "-c", "rfkill unblock bluetooth 2>/dev/null || true; bluetoothctl power on 2>/dev/null"]
-        onStarted: root.enabling = true
+        command: [
+            "sh", "-c",
+            "rfkill unblock bluetooth 2>/dev/null || true; " +
+            "if rfkill list bluetooth 2>/dev/null | grep -qi 'Soft blocked: yes'; then echo RFKILL_BLOCKED; exit 2; fi; " +
+            "bluetoothctl power on 2>/dev/null"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root._needsSudoUnblock = String(text || "").indexOf("RFKILL_BLOCKED") >= 0;
+            }
+        }
+        onStarted: {
+            root.enabling = true;
+            root._needsSudoUnblock = false;
+        }
         onExited: (code) => {
             const adapter = Bluetooth.defaultAdapter;
-            if (adapter && !adapter.enabled) adapter.enabled = true;
+            if (code !== 0 && !root._needsSudoUnblock && adapter && !adapter.enabled) {
+                adapter.enabled = true;
+            }
             root.enabling = false;
             nativeCheckTimer.restart();
         }
@@ -391,14 +474,16 @@ Singleton {
 
     Timer {
         id: nativeCheckTimer
-        interval: 600
+        interval: 1200
         repeat: false
         onTriggered: {
             const adapter = Bluetooth.defaultAdapter;
             if (adapter && adapter.enabled) {
                 root.showStatus("Bluetooth enabled");
-            } else {
+            } else if (root._needsSudoUnblock) {
                 unblockProc.running = true;
+            } else {
+                root.showStatus("Bluetooth could not be enabled");
             }
         }
     }
@@ -443,8 +528,6 @@ Singleton {
 
     function enable() {
         if (root.enabling || nativeEnableProc.running || unblockProc.running) return;
-        const adapter = Bluetooth.defaultAdapter;
-        if (adapter) adapter.enabled = true;
         nativeEnableProc.running = true;
     }
 

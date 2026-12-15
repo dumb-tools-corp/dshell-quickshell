@@ -243,8 +243,14 @@ PopupBase {
                         color: Theme.on_surface_variant
                     }
 
+                    ScriptModel {
+                        id: entriesModel
+                        values: root.entries
+                        objectProp: "id"
+                    }
+
                     Repeater {
-                        model: root.entries
+                        model: entriesModel
                         delegate: ColumnLayout {
                             id: group
                             required property var modelData

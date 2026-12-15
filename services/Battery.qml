@@ -45,7 +45,7 @@ Singleton {
     readonly property bool full: state === 4
     readonly property bool plugged: hasBattery && (state === 1 || state === 4 || state === 5 || !UPower.onBattery)
 
-    // Hardware & history telemetry (populated on-demand by dshell-ctl battery-history)
+    // Hardware & history telemetry (populated on-demand by dctl battery-history)
     property real energyFullWh: dev && dev.energyCapacity > 0 ? dev.energyCapacity : 0.0
     property real energyDesignWh: 0.0
     property int healthPercent: 100
@@ -372,7 +372,7 @@ Singleton {
                         }
                     }
                 } catch (e) {
-                    console.warn("Battery: failed to parse battery_history.py output:", e);
+                    console.warn("Battery: failed to parse dctl battery-history output:", e);
                 }
             }
         }

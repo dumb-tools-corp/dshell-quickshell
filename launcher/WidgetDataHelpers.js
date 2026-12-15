@@ -159,7 +159,7 @@ function buildDataGroups(opts) {
         addEntry("config", wKeys[i], wData[wKeys[i]]);
     }
 
-    // Include SQLite widget_kv entries managed by dshell-ctl
+    // Include SQLite widget_kv entries managed by dctl
     const sWids = Object.keys(sqlData).sort();
     for (let si = 0; si < sWids.length; si++) {
         const wid = sWids[si];

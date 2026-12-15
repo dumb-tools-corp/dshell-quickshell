@@ -46,6 +46,9 @@ bool in_ext_set(std::string_view ext, const std::initializer_list<std::string_vi
 bool is_image_ext(std::string_view ext) {
     return in_ext_set(ext, {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".ico", ".avif", ".tif", ".tiff"});
 }
+bool is_transcoded_image_ext(std::string_view ext) {
+    return in_ext_set(ext, {".webp", ".avif", ".tif", ".tiff"});
+}
 bool is_html_ext(std::string_view ext) {
     return in_ext_set(ext, {".html", ".htm", ".xhtml"});
 }
@@ -97,6 +100,35 @@ fs::path thumb_cache_dir() {
         }
     }
     return d;
+}
+
+std::string file_cache_key(const std::string& path, const struct stat& st, int page, int scale);
+
+std::string render_transcoded_image_thumb(const std::string& path, const struct stat& st, int scale) {
+    fs::path cache_dir = thumb_cache_dir();
+    std::string key = file_cache_key(path, st, 1, scale);
+    fs::path out_png = cache_dir / ("img-" + key + ".png");
+    std::error_code ec;
+    if (fs::is_regular_file(out_png, ec) && fs::file_size(out_png, ec) > 0) {
+        return out_png.string();
+    }
+    fs::path tmp_png = cache_dir / ("img-" + key + "." + std::to_string(::getpid()) + ".tmp.png");
+    std::string dim = std::to_string(std::max(120, scale)) + "x" + std::to_string(std::max(120, scale)) + ">";
+    std::string cap;
+    int rc = -1;
+    if (command_exists("magick")) {
+        run_capture_timeout({"magick", path + "[0]", "-auto-orient", "-thumbnail", dim, tmp_png.string()}, 5000, cap, rc, true);
+    } else if (command_exists("convert")) {
+        run_capture_timeout({"convert", path + "[0]", "-auto-orient", "-thumbnail", dim, tmp_png.string()}, 5000, cap, rc, true);
+    } else if (command_exists("ffmpeg")) {
+        run_capture_timeout({"ffmpeg", "-y", "-v", "error", "-i", path, "-frames:v", "1", tmp_png.string()}, 5000, cap, rc, true);
+    }
+    if (rc == 0 && fs::is_regular_file(tmp_png, ec) && fs::file_size(tmp_png, ec) > 0) {
+        fs::rename(tmp_png, out_png, ec);
+        if (!ec) return out_png.string();
+    }
+    fs::remove(tmp_png, ec);
+    return path;
 }
 
 std::string file_cache_key(const std::string& path, const struct stat& st, int page, int scale) {
@@ -1125,7 +1157,9 @@ EntryInfo inspect_entry(const std::string& path, bool want_thumb, bool want_text
 
     if (is_image_ext(ext)) {
         item.kind = "image";
-        item.thumbPath = p.string();
+        item.thumbPath = (want_thumb && is_transcoded_image_ext(ext))
+            ? render_transcoded_image_thumb(p.string(), st, scale)
+            : p.string();
         return item;
     }
 

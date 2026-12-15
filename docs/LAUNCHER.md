@@ -1,6 +1,10 @@
 # Quickshell Launcher Guide
 
-The launcher is the keyboard-driven application and workflow surface for this Quickshell setup. It delegates indexing, lexical/semantic content search, visual image retrieval and Rust-native OCR to dsearch.
+The launcher is the keyboard-driven hub for apps, files, clipboard history, emoji, snippets, wallpapers, and desktop widgets. File indexing, lexical/semantic search, visual image retrieval, and Rust-native OCR are delegated to `dsearch`.
+
+**Contents:** [Modes & Shortcuts](#modes-and-shortcuts) · [IPC](#ipc) · [dsearch Integration](#dsearch-integration) · [OCR](#ocr) · [Previews & Open at Match](#open-at-match-and-previews) · [Configuration](#user-configuration) · [Local RAG](#unified-dsearch-knowledge-and-local-rag)
+
+---
 
 ## Modes and shortcuts
 
@@ -36,12 +40,14 @@ Other All-mode prefixes:
 ## IPC
 
 ```sh
-quickshell ipc call launcher toggle all
-quickshell ipc call launcher open files
-quickshell ipc call launcher close
-quickshell ipc call launcher reindex
-quickshell ipc call launcher reloadConfig
+qs ipc call launcher toggle all
+qs ipc call launcher open files
+qs ipc call launcher close
+qs ipc call launcher reindex
+qs ipc call launcher reloadConfig
 ```
+
+*(You can use either `qs` or `quickshell` for all IPC calls.)*
 
 ## dsearch integration
 
@@ -91,7 +97,7 @@ Content hits from dsearch carry the matching `page` (PDFs) or `line` (plain-text
 
 ### HTML file preview (`Preview | Source`)
 
-Selecting `.html`, `.htm`, or `.xhtml` files in `Files` or `All` mode invokes `dshell-ctl doc-preview` to render a cached offline screenshot (via headless Chromium/Helium in an isolated temporary profile with `--host-resolver-rules` blocking external network requests), extract `<title>` and a readable text excerpt, and load raw HTML source. Use the **`Preview | Source`** toggle in the preview header to switch between the rendered webpage view and raw HTML source.
+Selecting `.html`, `.htm`, or `.xhtml` files in `Files` or `All` mode invokes `dctl doc-preview` to render a cached offline screenshot (via headless Chromium/Helium in an isolated temporary profile with `--host-resolver-rules` blocking external network requests), extract `<title>` and a readable text excerpt, and load raw HTML source. Use the **`Preview | Source`** toggle in the preview header to switch between the rendered webpage view and raw HTML source.
 
 Override the commands at the top of `Launcher.qml` if needed. Placeholders are `{file}`, `{page}`, `{line}` and `{find}`:
 

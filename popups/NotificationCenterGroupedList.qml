@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import ".."
 
 // Grouped-by-app collapsible history view for NotificationCenter.
@@ -46,15 +47,21 @@ Flickable {
         groupedScrollAnim.start();
     }
 
+    ScriptModel {
+        id: groupedModel
+        values: (groupedFlick.daemon && groupedFlick.daemon.centerOpen && groupedFlick.daemon.groupByApp)
+            ? groupedFlick.daemon.buildGroupedHistory()
+            : []
+        objectProp: "appName"
+    }
+
     Column {
         id: groupedCol
         width: parent.width
         spacing: 6
 
         Repeater {
-            model: (groupedFlick.daemon && groupedFlick.daemon.centerOpen && groupedFlick.daemon.groupByApp)
-                ? groupedFlick.daemon.buildGroupedHistory()
-                : []
+            model: groupedModel
             delegate: Column {
                 id: grpSec
                 required property var modelData

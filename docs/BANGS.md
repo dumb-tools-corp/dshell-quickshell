@@ -1,6 +1,12 @@
-# Launcher bangs
+# Launcher Bangs
 
-Bangs are prefix commands handled by the Quickshell launcher (`launcher/BangCalcProvider.qml`). Open the launcher, type a bang beginning with `!`, add a query, and press Enter.
+Bangs are `!`-prefixed quick commands handled by the Quickshell launcher (`launcher/BangCalcProvider.qml`). Open the launcher, type a bang (such as `!yt`), add a query, and press **Enter**.
+
+**Contents:** [Built-in Bangs](#built-in-bangs) · [Configuration Files](#configuration-files) · [Adding a URL Bang](#add-a-url-bang) · [Supported Types](#supported-bang-types)
+
+> **Tip:** Type just `!` in the launcher to browse all available bangs.
+
+---
 
 ## Built-in bangs
 
@@ -66,5 +72,5 @@ Then use `!g steam tables`.
 A bang name may contain letters, numbers, `_` and `-`. Optional `aliases` use the same character set. Both files are watched automatically via `FileView`, and you can also force a reload with:
 
 ```sh
-quickshell ipc call launcher reloadConfig
+qs ipc call launcher reloadConfig
 ```

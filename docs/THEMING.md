@@ -1,8 +1,10 @@
-# Theming & Design System Guide (`dtheme` + Material 3 Expressive)
+# Theming & Design System Guide (`dtheme` + Material 3)
 
-This guide documents how **dtheme (`2.0.0-v`, written in V)** generates inspiration-driven adaptive color palettes, matches wallpapers in **OKLab** color space, and drives **Quickshell's** calibrated Material 3 Expressive / Subtle / Brutalist design system across **Hyprland**, **Quickshell**, **SDDM**, **GTK 3/4**, **Qt 5/6**, **Ghostty**, **Firefox**, and companion apps.
+This guide explains how **dtheme (`2.0.0-v`, written in V)** generates adaptive color palettes, matches wallpapers in **OKLab** color space, and drives Quickshell's `Brutalist`, `Subtle`, and `Expressive` design styles across Hyprland, Quickshell, SDDM, GTK, Qt, Ghostty, and Firefox.
 
-> **Companion repository**: The V-native `dtheme` source (`src/*.v`, 11 modular files `<= 281` lines each) and CLI live in `~/Projects/dtheme` (override with `make DTHEME_DIR=/path/to/dtheme install`). Runtime configuration and templates live in `~/.config/theme/`. For Quickshell setup and IPC overview, see [README.md](../README.md).
+**Contents:** [Presets & OKLab Matching](#1-design-system-inspiration-presets--oklab-wallpaper-adaptation) · [Quickshell Design Tokens](#2-quickshell-design-tokens-themeqml-configqml-m3iconqml) · [Templates & Live Reload](#3-template-engine--live-reload)
+
+> **Companion repository:** The V-native `dtheme` source and CLI live in `~/Projects/dtheme` (override with `make DTHEME_DIR=/path/to/dtheme install`). Runtime config and templates live in `~/.config/theme/`. For shell setup and screenshots, see [README.md](../README.md).
 
 ---
 
@@ -12,22 +14,24 @@ The `dtheme` engine combines **14 built-in theme presets** with **OKLab perceptu
 
 ### 1.1 Built-in Inspiration Presets (14)
 
-Every preset ships with both **dark** and **light** palettes (`background`, `foreground`, `surface`, `on_surface`, `surface_variant`, `on_surface_variant`, `outline`, `outline_variant`, `primary`, `secondary`, `tertiary`, `error`, `warning`, `success`), with `on_*` contrast pairs and ANSI `color0`–`color15` computed automatically:
+Every preset includes both **dark** and **light** palettes (`background`, `foreground`, `surface`, `surface_variant`, `outline`, `primary`, `secondary`, `tertiary`, `error`, `warning`, `success`), with `on_*` contrast pairs and ANSI `color0`–`color15` computed automatically:
 
-- `vercel-black` *(default)* — Pitch-black `#050505` / `#0a0a0a` / `#141414` dark and `#fafafa` / `#ffffff` light surfaces.
-- `nord` — Polar Night, Snow Storm, Frost, and Aurora.
-- `catppuccin` — Mocha (dark) and Latte (light).
-- `tokyo-night` — Tokyo Night (dark) and Tokyo Day (light).
-- `gruvbox` — Warm retro Gruvbox Dark & Light.
-- `rose-pine` — Rose Pine Main (dark) and Dawn (light).
-- `dracula` — Dracula (dark) and Alucard (light).
-- `kanagawa` — Kanagawa Wave (dark) and Lotus (light).
-- `everforest` — Everforest Dark & Light.
-- `one-dark` — Atom One Dark & One Light.
-- `solarized` — Precision CIELAB Solarized Dark & Light.
-- `monokai` — Classic Monokai Pro charcoal & neon accents.
-- `ayu` — Warm-gold Ayu Mirage/Dark & Ayu Light.
-- `oxocarbon` — IBM Carbon deep obsidian with magenta & cyan pops.
+| Preset | Dark / Light Character |
+| --- | --- |
+| `vercel-black` *(default)* | Pitch-black `#050505` / `#0a0a0a` / `#141414` dark and `#fafafa` / `#ffffff` light |
+| `nord` | Polar Night, Snow Storm, Frost, and Aurora |
+| `catppuccin` | Mocha (dark) and Latte (light) |
+| `tokyo-night` | Tokyo Night (dark) and Tokyo Day (light) |
+| `gruvbox` | Warm retro Gruvbox Dark & Light |
+| `rose-pine` | Rose Pine Main (dark) and Dawn (light) |
+| `dracula` | Dracula (dark) and Alucard (light) |
+| `kanagawa` | Kanagawa Wave (dark) and Lotus (light) |
+| `everforest` | Everforest Dark & Light |
+| `one-dark` | Atom One Dark & One Light |
+| `solarized` | Precision CIELAB Solarized Dark & Light |
+| `monokai` | Classic Monokai Pro charcoal & neon accents |
+| `ayu` | Warm-gold Ayu Mirage/Dark & Ayu Light |
+| `oxocarbon` | IBM Carbon deep obsidian with magenta & cyan pops |
 
 Custom presets live in `~/.config/theme/presets/<name>.toml` (scaffold one via `dtheme preset export <name>`).
 

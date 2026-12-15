@@ -18,6 +18,16 @@ ColumnLayout {
 
     spacing: 12
 
+    ScriptModel {
+        id: pairedModel
+        values: BluetoothPower.pairedDevices
+    }
+
+    ScriptModel {
+        id: nearbyModel
+        values: BluetoothPower.nearbyDevices.slice(0, 8)
+    }
+
     Timer {
         id: forgetConfirmTimer
         interval: 3200
@@ -192,170 +202,181 @@ ColumnLayout {
 
         // ---- PAIRED DEVICES ----
         SectionLabel {
-            visible: BluetoothPower.pairedDevices.length > 0
+            visible: pairedList.count > 0
             title: "PAIRED DEVICES"
-            detail: BluetoothPower.pairedDevices.length + " saved"
+            detail: pairedList.count + " saved"
         }
 
-        ColumnLayout {
-            visible: BluetoothPower.pairedDevices.length > 0
+        ListView {
+            id: pairedList
+            visible: count > 0
             Layout.fillWidth: true
+            Layout.preferredHeight: count > 0 ? (count * 54 + (count - 1) * 4) : 0
             spacing: 4
+            clip: true
+            interactive: false
+            boundsBehavior: Flickable.StopAtBounds
+            model: pairedModel
 
-            Repeater {
-                model: BluetoothPower.pairedDevices
-                delegate: Rectangle {
-                    id: devRow
-                    required property var modelData
-                    readonly property var dev: modelData
-                    readonly property bool isBusy: !!dev && (
-                        BluetoothPower.busyAddress === dev.address
-                        || (BluetoothPower.pairingRequest !== null && BluetoothPower.pairingRequest.address === dev.address)
-                    )
-                    readonly property bool armedForget: !!dev && root.confirmForgetAddr === dev.address
+            delegate: Rectangle {
+                id: devRow
+                required property var modelData
+                readonly property var dev: modelData
+                readonly property bool isConnecting: BluetoothPower.isDeviceConnecting(dev)
+                readonly property bool isDisconnecting: BluetoothPower.isDeviceDisconnecting(dev)
+                readonly property bool isBusy: BluetoothPower.isDeviceBusy(dev)
+                readonly property bool armedForget: !!dev && root.confirmForgetAddr === dev.address
+                readonly property bool rowHovered: devMouse.containsMouse || btnMouse.containsMouse || fgMouse.containsMouse
 
-                    Layout.fillWidth: true
-                    implicitHeight: 54
-                    radius: Config.cornerRadius
-                    color: dev && dev.connected
-                           ? Theme.alpha(Theme.primary, 0.10)
-                           : (devMouse.containsMouse ? Theme.surface_variant : "transparent")
-                    border.color: dev && dev.connected ? Theme.alpha(Theme.primary, 0.4) : Theme.outline_variant
-                    border.width: 1
+                width: pairedList.width
+                height: 54
+                radius: Config.cornerRadius
+                color: dev && dev.connected
+                       ? Theme.alpha(Theme.primary, 0.10)
+                       : (rowHovered ? Theme.surface_variant : "transparent")
+                border.color: dev && dev.connected ? Theme.alpha(Theme.primary, 0.4) : Theme.outline_variant
+                border.width: 1
 
-                    MouseArea {
-                        id: devMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
-                        z: 0
+                MouseArea {
+                    id: devMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.NoButton
+                    z: 0
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 8
+                    spacing: 8
+                    z: 1
+
+                    Text {
+                        Layout.preferredWidth: 20
+                        horizontalAlignment: Text.AlignHCenter
+                        text: Theme.icon((devRow.dev && devRow.dev.connected) ? "󰂱" : "")
+                        font.family: Theme.iconFontFor((devRow.dev && devRow.dev.connected) ? "󰂱" : "")
+                        font.pixelSize: Theme.fontSizeLarge
+                        color: (devRow.dev && devRow.dev.connected) ? Theme.primary : Theme.color7
                     }
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 8
-                        spacing: 8
-                        z: 1
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
 
                         Text {
-                            Layout.preferredWidth: 20
-                            horizontalAlignment: Text.AlignHCenter
-                            text: Theme.icon((devRow.dev && devRow.dev.connected) ? "󰂱" : "")
-                            font.family: Theme.iconFontFor((devRow.dev && devRow.dev.connected) ? "󰂱" : "")
-                            font.pixelSize: Theme.fontSizeLarge
-                            color: (devRow.dev && devRow.dev.connected) ? Theme.primary : Theme.color7
-                        }
-
-                        ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 4
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: devRow.dev ? (devRow.dev.name || devRow.dev.address) : ""
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.bold: !!devRow.dev && devRow.dev.connected
-                                color: Theme.foreground
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: {
-                                    if (!devRow.dev) return "";
-                                    if (devRow.isBusy) return "Working…";
-                                    if (devRow.armedForget) return "Click Forget again to remove";
-                                    if (devRow.dev.connected) {
-                                        return devRow.dev.batteryAvailable
-                                               ? ("Connected · " + Math.round(devRow.dev.battery * 100) + "%")
-                                               : "Connected";
-                                    }
-                                    return "Paired · " + devRow.dev.address;
-                                }
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(10)
-                                color: devRow.armedForget ? Theme.error
-                                     : ((devRow.dev && devRow.dev.connected) ? Theme.primary : Theme.outline)
-                            }
+                            text: devRow.dev ? (devRow.dev.name || devRow.dev.address) : ""
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.bold: !!devRow.dev && devRow.dev.connected
+                            color: Theme.foreground
                         }
 
-                        // Connect / Disconnect button
-                        Rectangle {
-                            implicitWidth: 74
-                            implicitHeight: 24
-                            radius: Config.cornerRadius
-                            Accessible.role: Accessible.Button
-                            Accessible.name: ((devRow.dev && devRow.dev.connected) ? "Disconnect " : "Connect ") + (devRow.dev ? (devRow.dev.name || devRow.dev.address) : "")
-                            color: btnMouse.containsMouse
-                                   ? ((devRow.dev && devRow.dev.connected) ? Theme.error : Theme.primary)
-                                   : Theme.surface
-                            border.color: Theme.outline_variant
-                            border.width: 1
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: (devRow.dev && devRow.dev.connected) ? "Disconnect" : "Connect"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                                font.bold: true
-                                color: btnMouse.containsMouse
-                                       ? ((devRow.dev && devRow.dev.connected) ? Theme.on_error : Theme.on_primary)
-                                       : ((devRow.dev && devRow.dev.connected) ? Theme.error : Theme.foreground)
-                            }
-
-                            MouseArea {
-                                id: btnMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (!devRow.dev) return;
-                                    if (devRow.dev.connected) devRow.dev.disconnect();
-                                    else devRow.dev.connect();
+                        Text {
+                            Layout.fillWidth: true
+                            text: {
+                                if (!devRow.dev) return "";
+                                if (devRow.isConnecting) return "Connecting…";
+                                if (devRow.isDisconnecting) return "Disconnecting…";
+                                if (devRow.isBusy) return "Working…";
+                                if (devRow.armedForget) return "Click Forget again to remove";
+                                if (devRow.dev.connected) {
+                                    return devRow.dev.batteryAvailable
+                                           ? ("Connected · " + Math.round(devRow.dev.battery * 100) + "%")
+                                           : "Connected";
                                 }
+                                return "Paired · " + devRow.dev.address;
                             }
-                        }
-
-                        // Forget / Remove device button (2-click safety confirm)
-                        Rectangle {
-                            implicitWidth: devRow.armedForget ? 50 : 24
-                            implicitHeight: 24
-                            radius: Config.cornerRadius
-                            Accessible.role: Accessible.Button
-                            Accessible.name: (devRow.armedForget ? "Confirm forget " : "Forget ") + (devRow.dev ? (devRow.dev.name || devRow.dev.address) : "")
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sf(10)
                             color: devRow.armedForget ? Theme.error
-                                 : (fgMouse.containsMouse ? Theme.alpha(Theme.error, 0.18) : "transparent")
-                            border.width: 1
-                            border.color: devRow.armedForget ? Theme.error : Theme.outline_variant
+                                 : ((devRow.dev && devRow.dev.connected) || devRow.isBusy ? Theme.primary : Theme.outline)
+                        }
+                    }
 
-                            Text {
-                                anchors.centerIn: parent
-                                text: devRow.armedForget ? "Forget" : "󰆴"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: devRow.armedForget ? Math.max(9, Math.round(9 * Config.fontScale)) : Math.max(10, Math.round(12 * Config.fontScale))
-                                font.bold: devRow.armedForget
-                                color: devRow.armedForget ? Theme.on_error
-                                     : (fgMouse.containsMouse ? Theme.error : Theme.on_surface_variant)
+                    // Connect / Disconnect button
+                    Rectangle {
+                        implicitWidth: 74
+                        implicitHeight: 24
+                        radius: Config.cornerRadius
+                        opacity: devRow.isBusy ? 0.65 : 1.0
+                        Accessible.role: Accessible.Button
+                        Accessible.name: ((devRow.dev && devRow.dev.connected) ? "Disconnect " : "Connect ") + (devRow.dev ? (devRow.dev.name || devRow.dev.address) : "")
+                        color: (!devRow.isBusy && btnMouse.containsMouse)
+                               ? ((devRow.dev && devRow.dev.connected) ? Theme.error : Theme.primary)
+                               : Theme.surface
+                        border.color: Theme.outline_variant
+                        border.width: 1
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: devRow.isBusy
+                                  ? "…"
+                                  : ((devRow.dev && devRow.dev.connected) ? "Disconnect" : "Connect")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                            font.bold: true
+                            color: (!devRow.isBusy && btnMouse.containsMouse)
+                                   ? ((devRow.dev && devRow.dev.connected) ? Theme.on_error : Theme.on_primary)
+                                   : ((devRow.dev && devRow.dev.connected) ? Theme.error : Theme.foreground)
+                        }
+
+                        MouseArea {
+                            id: btnMouse
+                            anchors.fill: parent
+                            enabled: !devRow.isBusy
+                            hoverEnabled: true
+                            cursorShape: devRow.isBusy ? Qt.BusyCursor : Qt.PointingHandCursor
+                            onClicked: {
+                                if (!devRow.dev || devRow.isBusy) return;
+                                if (devRow.dev.connected) BluetoothPower.disconnectDevice(devRow.dev);
+                                else BluetoothPower.connectDevice(devRow.dev);
                             }
+                        }
+                    }
 
-                            MouseArea {
-                                id: fgMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (!devRow.dev) return;
-                                    if (devRow.armedForget) {
-                                        root.confirmForgetAddr = "";
-                                        forgetConfirmTimer.stop();
-                                        BluetoothPower.forgetDevice(devRow.dev);
-                                    } else {
-                                        root.confirmForgetAddr = String(devRow.dev.address || "");
-                                        forgetConfirmTimer.restart();
-                                    }
+                    // Forget / Remove device button (2-click safety confirm)
+                    Rectangle {
+                        implicitWidth: devRow.armedForget ? 50 : 24
+                        implicitHeight: 24
+                        radius: Config.cornerRadius
+                        opacity: devRow.isBusy ? 0.5 : 1.0
+                        Accessible.role: Accessible.Button
+                        Accessible.name: (devRow.armedForget ? "Confirm forget " : "Forget ") + (devRow.dev ? (devRow.dev.name || devRow.dev.address) : "")
+                        color: devRow.armedForget ? Theme.error
+                             : (fgMouse.containsMouse ? Theme.alpha(Theme.error, 0.18) : "transparent")
+                        border.width: 1
+                        border.color: devRow.armedForget ? Theme.error : Theme.outline_variant
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: devRow.armedForget ? "Forget" : "󰆴"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: devRow.armedForget ? Math.max(9, Math.round(9 * Config.fontScale)) : Math.max(10, Math.round(12 * Config.fontScale))
+                            font.bold: devRow.armedForget
+                            color: devRow.armedForget ? Theme.on_error
+                                 : (fgMouse.containsMouse ? Theme.error : Theme.on_surface_variant)
+                        }
+
+                        MouseArea {
+                            id: fgMouse
+                            anchors.fill: parent
+                            enabled: !devRow.isBusy
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (!devRow.dev || devRow.isBusy) return;
+                                if (devRow.armedForget) {
+                                    root.confirmForgetAddr = "";
+                                    forgetConfirmTimer.stop();
+                                    BluetoothPower.forgetDevice(devRow.dev);
+                                } else {
+                                    root.confirmForgetAddr = String(devRow.dev.address || "");
+                                    forgetConfirmTimer.restart();
                                 }
                             }
                         }
@@ -366,93 +387,99 @@ ColumnLayout {
 
         // ---- NEARBY / UNPAIRED DEVICES ----
         SectionLabel {
-            visible: BluetoothPower.discovering || BluetoothPower.nearbyDevices.length > 0
+            visible: BluetoothPower.discovering || nearbyList.count > 0
             title: "NEARBY DEVICES"
             detail: BluetoothPower.discovering ? "Scanning…" : (BluetoothPower.nearbyDevices.length + " found")
             detailColor: BluetoothPower.discovering ? Theme.primary : Theme.outline
         }
 
-        ColumnLayout {
-            visible: BluetoothPower.nearbyDevices.length > 0
+        ListView {
+            id: nearbyList
+            visible: count > 0
             Layout.fillWidth: true
+            Layout.preferredHeight: count > 0 ? (count * 46 + (count - 1) * 4) : 0
             spacing: 4
+            clip: true
+            interactive: false
+            boundsBehavior: Flickable.StopAtBounds
+            model: nearbyModel
 
-            Repeater {
-                model: BluetoothPower.nearbyDevices.slice(0, 8)
-                delegate: Rectangle {
-                    id: nearRow
-                    required property var modelData
-                    readonly property var dev: modelData
-                    readonly property bool isBusy: !!dev && (
-                        BluetoothPower.busyAddress === dev.address
-                        || (BluetoothPower.pairingRequest !== null && BluetoothPower.pairingRequest.address === dev.address)
-                    )
+            delegate: Rectangle {
+                id: nearRow
+                required property var modelData
+                readonly property var dev: modelData
+                readonly property bool isBusy: BluetoothPower.isDeviceBusy(dev)
+                readonly property bool rowHovered: nearMouse.containsMouse || pairM.containsMouse
 
-                    Layout.fillWidth: true
-                    implicitHeight: 46
-                    radius: Config.cornerRadius
-                    color: nearMouse.containsMouse ? Theme.surface_variant : "transparent"
-                    border.width: 1
-                    border.color: Theme.outline_variant
+                width: nearbyList.width
+                height: 46
+                radius: Config.cornerRadius
+                color: rowHovered ? Theme.surface_variant : "transparent"
+                border.width: 1
+                border.color: Theme.outline_variant
 
-                    MouseArea {
-                        id: nearMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
-                        z: 0
+                MouseArea {
+                    id: nearMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.NoButton
+                    z: 0
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 8
+                    spacing: 8
+                    z: 1
+
+                    Text {
+                        Layout.preferredWidth: 20
+                        horizontalAlignment: Text.AlignHCenter
+                        text: Theme.icon("󰂰")
+                        font.family: Theme.iconFontFor("󰂰"); font.pixelSize: Theme.sf(14)
+                        color: Theme.outline
                     }
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 8
-                        spacing: 8
-                        z: 1
-
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
                         Text {
-                            Layout.preferredWidth: 20
-                            horizontalAlignment: Text.AlignHCenter
-                            text: Theme.icon("󰂰")
-                            font.family: Theme.iconFontFor("󰂰"); font.pixelSize: Theme.sf(14)
-                            color: Theme.outline
-                        }
-
-                        ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 1
-                            Text {
-                                Layout.fillWidth: true
-                                text: nearRow.dev ? (nearRow.dev.name || nearRow.dev.address) : ""
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.foreground
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: nearRow.isBusy ? "Pairing…" : (nearRow.dev ? nearRow.dev.address : "")
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
-                                color: Theme.outline
-                            }
+                            text: nearRow.dev ? (nearRow.dev.name || nearRow.dev.address) : ""
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.foreground
                         }
+                        Text {
+                            Layout.fillWidth: true
+                            text: nearRow.isBusy ? "Pairing…" : (nearRow.dev ? nearRow.dev.address : "")
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
+                            color: nearRow.isBusy ? Theme.primary : Theme.outline
+                        }
+                    }
 
-                        Rectangle {
-                            implicitWidth: 56; implicitHeight: 24; radius: Config.cornerRadius
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Pair " + (nearRow.dev ? (nearRow.dev.name || nearRow.dev.address) : "")
-                            color: pairM.containsMouse ? Theme.primary : Theme.surface
-                            border.width: 1; border.color: pairM.containsMouse ? Theme.primary : Theme.outline_variant
-                            Text {
-                                anchors.centerIn: parent
-                                text: nearRow.isBusy ? "…" : "Pair"
-                                font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: true
-                                color: pairM.containsMouse ? Theme.on_primary : Theme.foreground
-                            }
-                            MouseArea {
-                                id: pairM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: if (nearRow.dev) BluetoothPower.pairDevice(nearRow.dev)
-                            }
+                    Rectangle {
+                        implicitWidth: 56; implicitHeight: 24; radius: Config.cornerRadius
+                        opacity: nearRow.isBusy ? 0.65 : 1.0
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Pair " + (nearRow.dev ? (nearRow.dev.name || nearRow.dev.address) : "")
+                        color: (!nearRow.isBusy && pairM.containsMouse) ? Theme.primary : Theme.surface
+                        border.width: 1; border.color: (!nearRow.isBusy && pairM.containsMouse) ? Theme.primary : Theme.outline_variant
+                        Text {
+                            anchors.centerIn: parent
+                            text: nearRow.isBusy ? "…" : "Pair"
+                            font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: true
+                            color: (!nearRow.isBusy && pairM.containsMouse) ? Theme.on_primary : Theme.foreground
+                        }
+                        MouseArea {
+                            id: pairM
+                            anchors.fill: parent
+                            enabled: !nearRow.isBusy
+                            hoverEnabled: true
+                            cursorShape: nearRow.isBusy ? Qt.BusyCursor : Qt.PointingHandCursor
+                            onClicked: if (nearRow.dev && !nearRow.isBusy) BluetoothPower.pairDevice(nearRow.dev)
                         }
                     }
                 }

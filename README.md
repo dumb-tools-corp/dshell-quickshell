@@ -1,104 +1,162 @@
 # dshell — Hyprland & Quickshell Desktop Shell
 
-Personal desktop shell and configuration for **Hyprland** on Arch Linux, built with **Quickshell** (`QtQuick`), a Rust **dsearch** backend, and the companion V-native **dtheme** (`2.0.0-v`) palette engine & OKLab wallpaper classifier.
+A fast, modular desktop shell for **Hyprland** on Arch Linux, built with **Quickshell** (`QtQuick`), a Rust **dsearch** search/OCR backend, and two V-native companion tools: **dctl** (system & widget helper) and **dtheme** (OKLab adaptive theming engine).
+
+[Screenshots](#screenshots) · [Features](#features) · [Quick Start](#installation--setup) · [Launcher & Shortcuts](#launcher--shortcuts) · [IPC](#common-ipc-commands) · [Docs](#documentation)
+
+---
 
 ## Screenshots
 
-Screenshots are under `screenshots/` in the repository root:
+| Desktop & Widgets | Control Center |
+| :---: | :---: |
+| ![Desktop with top bar and widgets](screenshots/desktop-widgets.png) | ![Control Center](screenshots/settings.png) |
+| **Launcher** | **Widget Center** |
+| ![Application, file, and command launcher](screenshots/launcher.png) | ![Desktop widget manager](screenshots/widgets-center.png) |
 
-- **Desktop Widgets & Context Menu:**
-  ![Wallpaper-level desktop widgets and context menu](screenshots/desktop-widgets.png)
-- **Control Center:**
-  ![Control Center settings](screenshots/settings.png)
-- **Launcher:**
-  ![Application, file, clipboard, and emoji launcher](screenshots/launcher.png)
-- **Lock Screen & Capture Studio:**
-  ![Lock screen and capture overlays](screenshots/overlays.png)
+---
 
-## Architecture
+## Features
 
-- **Root (`shell.qml`, `Config.qml`, `Theme.qml`, `M3Icon.qml`, `IconMap.js`, `BarLayoutConfig.js`, `DesktopLayoutConfig.js`, `qmldir`):** Core entry point, persisted configuration, calibrated Material 3 Expressive / Subtle / Brutalist design tokens, Material Symbols Rounded UI icons, and bar/desktop layout helpers. Every `.qml` module is kept modular (`<= 502` lines).
-- **Minimal Top Bar & Modules (`bar/Bar.qml`, `bar/BarModuleHost.qml`, `bar/BarPopupsHost.qml`, `modules/`):** Clean top-only minimal bar with configurable left/center/right module zones, Roman numeral workspaces, original Nerd Font bar glyphs, tray-style Activity state icon with expandable `ActivityMenuPopup`, hover auto-hide, dynamic background opacity for readability, right-click clock format cycling, layout switcher (`Dwindle` / `Floating` / `Scrolling`), proactive `ShellHealth` alerts, and lazy-loaded popups.
-- **Control Center & Drill-In Panels (`popups/`, `popups/panels/`):** Reusable domain panels (`WifiPanel`, `BluetoothPanel`, `AudioPanel`, `DisplayPanel`, `BatteryPanel`, `AppearancePanel` + drill-in `AppearancePresetsPage`/`AppearanceStyleWindowPage`, `GeneralSettingsPanel` + drill-in `GeneralBarPage`/`GeneralDesktopLockPage`, `LauncherSettingsPanel`, `PowerPanel`, `SystemStatusPanel`) shared between direct bar popups (`WifiPopup`, `BluetoothPopup`, `VolumePopup`, `BatteryPopup`, `AppearancePopup`, `PowerPopup`, `ActivityMenuPopup`) and the top-right-pinned Control Center (`SettingsPopup` with `0`–`9` & `P` quick jumps and `Esc`/`Backspace` drill-in back navigation).
-- **Launcher (`launcher/`):** Fast search across apps (launched in independent `systemd-run` `app.slice` scopes so apps survive shell reloads), open windows, commands, files/content (`dsearch`) with **HTML rendered preview (`Preview | Source`)**, `cliphist` clipboard history with pinning and preview, enlarged emoji picker (copies silently without polluting clipboard history), wallpapers, widgets (`WidgetsView` + `WidgetEditorView` with one-click folder install), calculator/base conversions, and configurable `!` bangs.
-- **Desktop Layer (`widgets/Desktop.qml`, `widgets/DesktopWidgetLayer.qml`, `widgets/DesktopFolderLayer.qml`, `widgets/builtin/`, `widgets/ExternalWidgetHost.qml`):** 43 SQLite-backed, capability-gated pure-QML built-in desktop widgets + external user widget packages mounted via incremental `ListModel`s (adding/removing one widget never reloads siblings), with per-widget permissions, drag/stack support, lock/occlusion pausing, and a streamlined right-click context menu.
-- **Overlays (`overlays/`):** `LockScreen` (with `sddm/quickshell-lock` parity), `CaptureStudio`, `WindowSwitcher`, `SnapOverlay`, `KeybindsOverlay`, `OsdOverlay` (unrounded `0px` silhouette), `PolkitDialog`, `BluetoothPairingDialog`, and `WidgetPermissionDialog`.
-- **Services & Native Helper (`services/`, `tools/dshell-ctl/`):** Reactive state singletons (`Audio`, `Battery`, `BatteryMonitor`, `WifiState`, `BluetoothPower`, `Display`, `HyprSettings`, `ShellHealth`, `RuntimeState`, `NotificationDaemon`, `WidgetRegistry`, etc.) backed by the single zero-GC C++20 binary **`dshell-ctl`** (atomic writes, hotspot, Wi-Fi QR, wallpaper thumbnails & contrast, battery history, PDF/Office/code/HTML doc preview, portal pickers, BlueZ agent, screensaver/pre-sleep audio guard, and SQLite widget registry).
+- **Minimal Top Bar:** 3-zone configurable bar with Roman numeral workspaces, auto-hide, adaptive opacity, and lazy-loaded popups.
+- **Control Center:** Unified panel for Wi-Fi, Bluetooth, Audio, Displays, Battery, Appearance, and System Status.
+- **Launcher & Search:** Keyboard-driven search for apps, files (`dsearch` + OCR + HTML previews), clipboard, emoji, snippets, wallpapers, calculator, and `!` bangs.
+- **Desktop Widgets:** 43 built-in widgets plus installable SQLite-backed external widgets with per-widget permissions and occlusion pausing.
+- **Theming & Overlays:** Adaptive OKLab palettes (`dtheme`), 3 UI styles (`Brutalist`, `Subtle`, `Expressive`), PAM lock screen (+ SDDM theme), Capture Studio, and native OSD.
 
-## Design System & Theming
+---
 
-- **Three UI styles** in **Control Center → Appearance → Design Style & Motion**: `Brutalist` (`0px`), `Subtle` (tight crisp corners), and `Expressive` (calibrated Material 3 Expressive shape scale & spring motion).
-- **Protected surfaces**: Hyprland window rounding stays brutalist (`0px`) regardless of UI corner style; OSD pills and notification toasts/cards stay crisp unrounded (`0px`) with no left-only accent stripe.
-- **Iconography**: Bar icons use original Nerd Font glyphs (`Theme.fontFamily`), while popups, launcher, overlays, and widgets use Material Symbols Rounded (`M3Icon` + `IconMap.js`).
-- **V-native `dtheme` (`2.0.0-v`)**: 14 built-in dark/light presets (`vercel-black`, `nord`, `catppuccin`, `tokyo-night`, `gruvbox`, `rose-pine`, `dracula`, `kanagawa`, `everforest`, `one-dark`, `solarized`, `monokai`, `ayu`, `oxocarbon`) with OKLab wallpaper extraction, wallpaper classification, and `--match-wallpaper` auto-pairing.
+## Installation & Setup
 
-## Launcher Modes & IPC
-
-| Mode | Shortcut | Sigil in All mode | Notes |
-| --- | --- | --- | --- |
-| All | `Alt+1` | Default | Apps, open windows, commands, files, math/conversions, and bangs |
-| Files | `Alt+2` | `/` | Filenames, `dsearch` indexed content, OCR, visual search, and HTML live preview |
-| Clipboard | `Alt+3` | `;` | `cliphist` history with preview and pinning |
-| Emoji | `Alt+4` | `'` | Enlarged emoji grid; pastes silently without adding to `cliphist` history |
-| Snippets | `Alt+5` | `,` | Text snippets with `{clipboard}` expansion |
-| Wallpapers | `Alt+6` | — | Visual wallpaper picker and per-monitor apply |
-| Widgets | `Alt+7` | — | Desktop widget picker and stored widget data inspector |
-| Hidden apps | Action | — | Manage hidden desktop entries |
-
-Navigation and sigils:
-- `Tab` / `Shift+Tab` cycles modes; `Ctrl+N` / `Ctrl+P` moves selection; `Alt+P` toggles pins; `Esc` closes menus/popups.
-- Prefixes in All mode: `>` shell command, `=` calculator/unit/base conversion, `!` configured bangs.
-
-Useful IPC commands:
+### 1. Install Dependencies (Arch Linux)
 
 ```fish
-quickshell ipc call launcher toggle all
-quickshell ipc call launcher open files
-quickshell ipc call launcher reindex
-quickshell ipc call bar toggleAutoHide
-quickshell ipc call bar setAutoHide true
-quickshell ipc call bar getLayout
-quickshell ipc call popup toggle settings
-quickshell ipc call popup close
+pacman -S quickshell hyprland networkmanager iw cliphist wl-copy wtype powerprofilesctl libnotify sqlite
 ```
 
-## Search (`dsearch`), Wi-Fi Hotspot & Notifications
+Optional companions on `PATH`:
+- **`dsearch`** — file/content indexing, semantic/visual search, OCR, and local RAG.
+- **`dctl`** (`~/Projects/dctl`) — V-native helper binary for atomic writes, Wi-Fi QR/hotspot, wallpaper thumbnails, battery history, doc previews, and the SQLite widget registry.
+- **`dtheme`** (`~/Projects/dtheme`) — V-native OKLab palette generator and template engine.
 
-- **`dsearch`:** Expects `dsearch` on `PATH` for file/content indexing, `dsearch ocr` (printed text and `--math` LaTeX), `dsearch query --image`, optional semantic/CLIP embeddings, and calendar integration.
-- **Concurrent Wi-Fi & Hotspot:** `WifiState` + `WifiPanel` + `dshell-ctl hotspot-ctl` manage Wi-Fi connections, Enterprise EAP, captive portals, QR sharing (`dshell-ctl wifi-qr`), VPN/Tailscale tunnels, and simultaneous AP hotspot sharing via `iw` and `NetworkManager`.
-- **Notifications & Desktop:** `NotificationDaemon` owns `org.freedesktop.Notifications` with app grouping, reload persistence, lockscreen toast/sound gating, and automatic filtering of noisy browser `"Settings"` action buttons; `Desktop.qml` persists widget geometry in `settings.json` and per-widget settings/data in SQLite via `dshell-ctl widget`.
+### 2. Build, Install & Verify
 
-## Installation, Verification & Performance Tuning
+```fish
+# Build and install dctl (and dtheme if present at ~/Projects/dtheme) into ~/.local/bin
+make install
 
-1. **Install dependencies (Arch Linux):**
-   ```fish
-   pacman -S quickshell hyprland networkmanager iw cliphist wl-copy wtype powerprofilesctl libnotify sqlite
-   ```
-2. **Build & install `dshell-ctl` (and optional `dtheme`):**
-   ```fish
-   make install
-   # Run full static QML lint, JSON validation & widget registry checks:
-   make check
-   # Sync SDDM lockscreen theme (requires sudo):
-   sudo make install-sddm
-   ```
-3. **Recommended service settings (`~/.config/systemd/user/quickshell.service`):**
-   ```ini
-   [Service]
-   KillMode=process
-   Environment=QSG_RENDER_LOOP=basic
-   Environment=MALLOC_ARENA_MAX=2
-   Environment=MALLOC_TRIM_THRESHOLD_=65536
-   Environment=QT_ACCESSIBILITY=0
-   ```
-   `KillMode=process` combined with `systemd-run --user --scope` app launches ensures GUI apps opened from the launcher survive `systemctl --user restart quickshell.service`. Remember to rebuild `quickshell` if your system Qt version advances past the version Quickshell was built against.
+# Run full verification: dctl tests, qmllint, software-backend check, JSON/script validation, widget registry audit & SDDM drift check
+make check
+
+# Sync the matching SDDM lockscreen theme (optional, requires sudo)
+sudo make install-sddm
+```
+
+### 3. Recommended User Service (`~/.config/systemd/user/quickshell.service`)
+
+```ini
+[Unit]
+Description=Quickshell Desktop Shell (dshell)
+PartOf=graphical-session.target
+After=graphical-session.target
+Wants=cliphist.service
+
+[Service]
+Type=simple
+Environment=QSG_RENDER_LOOP=basic
+Environment=QT_QUICK_BACKEND=software
+Environment=QT_LOGGING_RULES=qt.svg.draw.warning=false
+Environment=MALLOC_CONF=narenas:2,dirty_decay_ms:500,muzzy_decay_ms:500,tcache_max:4096
+ExecStart=/usr/bin/quickshell
+KillMode=process
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=graphical-session.target
+```
+
+> **Tips:**
+> - `KillMode=process` paired with `systemd-run --user --scope` app launches ensures GUI apps opened from the launcher stay alive when you restart `quickshell.service`.
+> - `QT_QUICK_BACKEND=software` avoids ~200+ MB of Vulkan DRM buffers for always-on bar/desktop layers (see [Performance Guide](docs/PERFORMANCE.md) for trade-offs).
+> - Rebuild `quickshell` whenever your system Qt version updates past the version it was compiled against.
+
+---
+
+## Launcher & Shortcuts
+
+| Mode | Shortcut | Prefix in All Mode | What It Does |
+| --- | --- | --- | --- |
+| **All** | `Alt+1` | *(default)* | Apps, open windows, commands, files, math/conversions, and `!` bangs |
+| **Files** | `Alt+2` | `/` | Filenames, `dsearch` content, OCR, visual search, and HTML live preview |
+| **Clipboard** | `Alt+3` | `;` | Browse, preview, pin, and paste `cliphist` history |
+| **Emoji** | `Alt+4` | `'` | Emoji grid that pastes silently without polluting clipboard history |
+| **Snippets** | `Alt+5` | `,` | Expandable text snippets with `{clipboard}` support |
+| **Wallpapers** | `Alt+6` | — | Visual wallpaper browser with global or per-monitor apply |
+| **Widgets** | `Alt+7` | — | Enable, configure, install, and inspect desktop widgets |
+| **Hidden Apps** | Action | — | View and restore hidden desktop entries |
+
+**Keybindings & Prefixes:**
+- `Tab` / `Shift+Tab` — cycle modes
+- `Ctrl+N` / `Ctrl+P` (or `Down` / `Up`) — move selection
+- `Alt+P` — pin or unpin the selected app, command, or clipboard entry
+- `Ctrl+K` / `Ctrl+B` — open item actions menu
+- `Ctrl+O` — run printed-text OCR on the selected image
+- `>` — run a shell command (`Enter` detached, `Ctrl+Enter` in terminal)
+- `=` — calculator, percentages, unit & base conversions
+- `!` — run a configured bang (see [Bangs Guide](docs/BANGS.md))
+
+---
+
+## Common IPC Commands
+
+Use `qs ipc call` (or `quickshell ipc call`) from keybinds or scripts:
+
+```fish
+# Launcher
+qs ipc call launcher toggle all
+qs ipc call launcher open files
+qs ipc call launcher reindex
+
+# Top bar
+qs ipc call bar toggleAutoHide
+qs ipc call bar setAutoHide true
+qs ipc call bar getLayout
+
+# Popups & Notifications
+qs ipc call popup toggle settings
+qs ipc call popup close
+qs ipc call notifications toggleCenter
+qs ipc call notifications toggleDnd
+```
+
+See [Architecture & Developer Guide](docs/ARCHITECTURE.md#4-complete-ipc-reference) for the full IPC table.
+
+---
+
+## Project Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `shell.qml`, `ShellIpcHandlers.qml`, `Config.qml`, `Theme.qml` | Shell root, IPC targets, atomic settings persistence, and design tokens |
+| `bar/`, `modules/` | Minimal top bar, 3-zone module host, lazy popup host, and status pills |
+| `popups/`, `popups/panels/` | Shared UI primitives, direct bar popups, Control Center, and reusable panels |
+| `launcher/` | Multi-mode launcher UI, `dsearch` integration, previews, wallpapers, and widgets manager |
+| `widgets/` | Desktop widget layer, `ExternalWidgetHost`, and 43 built-in pure-QML widgets |
+| `overlays/` | Lock screen, Capture Studio, Window Switcher, Snap Overlay, Keybinds, OSD, Polkit & BlueZ dialogs |
+| `services/` | Event-driven hardware, network, audio, display, notification, and registry singletons |
+| `sddm/quickshell-lock/` | SDDM login theme synced with `overlays/LockScreen.qml` |
+
+---
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Widget Platform](docs/WIDGETS_PLATFORM.md)
-- [Theming](docs/THEMING.md)
-- [Launcher](docs/LAUNCHER.md)
-- [Bangs](docs/BANGS.md)
-- [Notifications](docs/NOTIFICATIONS.md)
-- [Performance](docs/PERFORMANCE.md)
+| Guide | Topics Covered |
+| --- | --- |
+| [Architecture & Developer Guide](docs/ARCHITECTURE.md) | System diagram, directory map, lifecycle strategy, complete IPC reference, and extension recipes |
+| [Launcher Guide](docs/LAUNCHER.md) | Modes, shortcuts, `dsearch` semantic/visual indexing, OCR, HTML previews, and local RAG |
+| [Bangs Guide](docs/BANGS.md) | Built-in `!` bangs, custom URL/command/shell bangs, and live reload |
+| [Theming & Design System](docs/THEMING.md) | `dtheme` presets, OKLab wallpaper matching, UI styles (`Brutalist`/`Subtle`/`Expressive`), and templates |
+| [Widget Platform](docs/WIDGETS_PLATFORM.md) | Package layout, `manifest.json`, permissions, SQLite schema, `dctl widget` CLI, and `widgetApi` |
+| [Notifications & Native OSD](docs/NOTIFICATIONS.md) | `NotificationDaemon` vs. `OsdOverlay`, hardware keybinds, privacy gating, and IPC |
+| [Performance & Memory Tuning](docs/PERFORMANCE.md) | Lazy loading, warm caches, occlusion gating, software backend trade-offs, and RSS measurement |

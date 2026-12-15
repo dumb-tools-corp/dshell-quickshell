@@ -17,7 +17,7 @@ Singleton {
 
     readonly property string overridesPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-overrides.lua"
     readonly property string windowRulesPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-windowrules.lua"
-    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dshell-ctl"
+    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
 
     property bool loaded: false
     property bool _overridesLoaded: false
