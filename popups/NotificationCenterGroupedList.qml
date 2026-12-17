@@ -134,6 +134,7 @@ Flickable {
                         spacing: 8
 
                         Text {
+                            anchors.verticalCenter: parent.verticalCenter
                             visible: grpSec.modelData.appName !== "System" && grpSec.modelData.appName !== "Quickshell"
                             readonly property bool appSnoozed: !!groupedFlick.daemon && (groupedFlick.daemon.snoozeRev >= 0) && groupedFlick.daemon.isAppSnoozed(grpSec.modelData.appName)
                             text: Theme.icon("󰒲")
@@ -146,6 +147,7 @@ Flickable {
                         }
 
                         Text {
+                            anchors.verticalCenter: parent.verticalCenter
                             visible: grpSec.modelData.appName !== "System" && grpSec.modelData.appName !== "Quickshell"
                             readonly property bool appMuted: Config.isNotificationAppMuted(grpSec.modelData.appName)
                             text: Theme.icon(appMuted ? "󰂛" : "󰂚")
@@ -158,8 +160,9 @@ Flickable {
                         }
 
                         Text {
-                            text: "×"
-                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(14)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Theme.icon("󰅖")
+                            font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall
                             color: gClrM.containsMouse ? Theme.error : Theme.outline
                             MouseArea {
                                 id: gClrM; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -263,6 +266,7 @@ Flickable {
                             spacing: 8
 
                             Text {
+                                anchors.verticalCenter: parent.verticalCenter
                                 visible: !grpSec.multi && gCard.modelData.appName.length > 0
                                          && gCard.modelData.appName !== "System" && gCard.modelData.appName !== "Quickshell"
                                 readonly property bool appSnoozed: !!groupedFlick.daemon && (groupedFlick.daemon.snoozeRev >= 0) && groupedFlick.daemon.isAppSnoozed(gCard.modelData.appName)
@@ -276,6 +280,7 @@ Flickable {
                             }
 
                             Text {
+                                anchors.verticalCenter: parent.verticalCenter
                                 visible: !grpSec.multi && gCard.modelData.appName.length > 0
                                          && gCard.modelData.appName !== "System" && gCard.modelData.appName !== "Quickshell"
                                 readonly property bool appMuted: Config.isNotificationAppMuted(gCard.modelData.appName)
@@ -289,8 +294,9 @@ Flickable {
                             }
 
                             Text {
-                                text: "×"
-                                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(14)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Theme.icon("󰅖")
+                                font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall
                                 color: gRmM.containsMouse ? Theme.error : Theme.outline
                                 MouseArea {
                                     id: gRmM; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

@@ -253,7 +253,6 @@ PanelWindow {
             }
             barWindow._closingPopups = next;
             if (soonest > 0) { popupUnloadTimer.interval = Math.max(30, soonest); popupUnloadTimer.restart(); }
-            else Qt.callLater(gc);
         }
     }
 
@@ -265,7 +264,10 @@ PanelWindow {
         const prev = _prevActivePopup; _prevActivePopup = activePopup;
         const now = Date.now(), next = Object.assign({}, barWindow._closingPopups || {});
         let changed = false;
-        if (prev !== "" && prev !== activePopup) { next[prev] = now + 180; changed = true; }
+        if (prev !== "" && prev !== activePopup) {
+            next[prev] = now + 125;
+            changed = true;
+        }
         if (activePopup !== "" && next[activePopup]) { delete next[activePopup]; changed = true; }
         if (changed) {
             barWindow._closingPopups = next;

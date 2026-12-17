@@ -38,7 +38,6 @@ Rectangle {
     Accessible.role: Accessible.CheckBox
     Accessible.name: wCard.modelData.name + (wCard.isOn ? " (Enabled)" : " (Disabled)")
 
-    Behavior on color { ColorAnimation { duration: 100 } }
     Behavior on border.color { ColorAnimation { duration: 100 } }
 
     // Clicking the card body toggles the widget; right-click opens options menu

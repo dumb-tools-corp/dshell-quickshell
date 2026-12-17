@@ -122,24 +122,35 @@ ColumnLayout {
 
                 Rectangle {
                     visible: !!row.net && row.net.known
-                    Layout.preferredWidth: row.armedForget ? 50 : 24
-                    Layout.preferredHeight: 24
-                    radius: Config.cornerRadius
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: row.armedForget ? 50 : 22
+                    Layout.preferredHeight: 22
+                    radius: Theme.controlRadius
                     color: row.armedForget ? Theme.error
-                         : (fgtM.containsMouse ? Theme.alpha(Theme.error, 0.18) : "transparent")
+                         : (fgtM.containsMouse ? Theme.alpha(Theme.error, 0.14) : "transparent")
                     border.width: (row.armedForget || fgtM.containsMouse) ? 1 : 0
                     border.color: Theme.error
                     Accessible.role: Accessible.Button
                     Accessible.name: row.armedForget ? ("Confirm forget " + (row.net ? row.net.name : "")) : ("Forget " + (row.net ? row.net.name : ""))
 
                     Text {
+                        visible: !row.armedForget
                         anchors.centerIn: parent
-                        text: row.armedForget ? "Forget" : "󰆴"
+                        text: "󰅖"
                         font.family: Theme.fontFamily
-                        font.pixelSize: row.armedForget ? Math.max(9, section.root.fontSizeMicro - 1) : Theme.fontSizeSmall + 1
-                        font.bold: row.armedForget
-                        color: row.armedForget ? Theme.on_error
-                             : (fgtM.containsMouse ? Theme.error : Theme.outline)
+                        font.pixelSize: Theme.sf(12)
+                        color: fgtM.containsMouse ? Theme.error : Theme.on_surface_variant
+                        opacity: fgtM.containsMouse ? 1.0 : 0.55
+                    }
+
+                    Text {
+                        visible: row.armedForget
+                        anchors.centerIn: parent
+                        text: "Forget"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.max(9, section.root.fontSizeMicro - 1)
+                        font.bold: true
+                        color: Theme.on_error
                     }
 
                     MouseArea {
@@ -163,12 +174,20 @@ ColumnLayout {
                     }
                 }
 
-                Text {
-                    visible: !!row.net && !WifiState.isOpen(row.net)
-                    text: Theme.icon("󰌾")
-                    font.family: Theme.iconFontFor("󰌾")
-                    font.pixelSize: Theme.fontSize
-                    color: Theme.outline
+                Item {
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: 22
+                    Layout.preferredHeight: 22
+
+                    Text {
+                        visible: !!row.net && !WifiState.isOpen(row.net)
+                        anchors.centerIn: parent
+                        text: "󰒃"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(12)
+                        color: Theme.on_surface_variant
+                        opacity: 0.6
+                    }
                 }
             }
         }

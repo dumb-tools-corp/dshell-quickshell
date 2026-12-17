@@ -263,22 +263,27 @@ Variants {
                 }
             }
 
-            // Floating mode & action HUD toolbar flush at the very top (active monitor)
+            // Floating ergonomic bottom-center mode & action HUD dock (active monitor; hides while dragging)
             Rectangle {
                 id: hudBar
                 visible: capWin.isActiveMonitor
+                opacity: capWin.dragging ? 0.0 : 1.0
+                Behavior on opacity { NumberAnimation { duration: 100 } }
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: parent.top
-                anchors.topMargin: Math.max(0, Theme.barMargin)
-                width: hudRow.implicitWidth + 20
-                height: Math.max(34, Theme.barHeight)
-                radius: Config.cornerRadius
+                anchors.bottom: hintPill.top
+                anchors.bottomMargin: 8
+                width: hudRow.implicitWidth + 24
+                height: 40
+                radius: Theme.popupRadius
                 color: Theme.alpha(Theme.surface, 0.96)
                 border.width: 1
-                border.color: Theme.outline_variant
+                border.color: Theme.popupBorderColor
                 z: 20
 
-                MouseArea { anchors.fill: parent }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !capWin.dragging
+                }
 
                 RowLayout {
                     id: hudRow
@@ -414,17 +419,21 @@ Variants {
                 }
             }
 
-            // Bottom helper hint (active monitor)
+            // Bottom helper hint tucked below the HUD dock (active monitor)
             Rectangle {
+                id: hintPill
                 visible: capWin.isActiveMonitor
+                opacity: capWin.dragging ? 0.0 : 1.0
+                Behavior on opacity { NumberAnimation { duration: 100 } }
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 18
+                anchors.bottomMargin: 20
                 width: hintTxt.implicitWidth + 24
-                height: 26
-                radius: Config.cornerRadius
+                height: 24
+                radius: Theme.controlRadius
                 color: Theme.alpha(Theme.surface, 0.88)
                 border.width: 1; border.color: Theme.outline_variant
+                z: 20
                 Text {
                     id: hintTxt
                     anchors.centerIn: parent

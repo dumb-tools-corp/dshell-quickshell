@@ -1,9 +1,9 @@
 .pragma library
 
-// Complete catalog of all 43 built-in Quickshell desktop widgets.
+// Complete catalog of all 15 built-in Quickshell desktop widgets.
 var CATEGORIES = [
     "All", "Active", "Core", "Productivity",
-    "Time", "Utilities", "Wellness", "Creative"
+    "Time", "Utilities"
 ];
 
 var FOLDER_ICONS = [
@@ -90,7 +90,7 @@ var WIDGETS = [
       cw: 268, ch: 132, ew: 356, eh: 268, x: 350, y: 84,  defOn: true, hasSettings: true },
 
     // =========================================================================
-    // PRODUCTIVITY (14)
+    // PRODUCTIVITY (6)
     // =========================================================================
     { id: "pomodoro",     name: "Pomodoro Timer",    category: "Productivity", icon: "󰔟", file: "PomodoroWidget.qml",
       desc: "Focus & break timer (25/5/15m) with progress bar, session count & desktop alerts.",
@@ -104,50 +104,11 @@ var WIDGETS = [
     { id: "habits",       name: "Daily Habits",      category: "Productivity", icon: "󰔚", file: "HabitsWidget.qml",
       desc: "Track daily streaks across core habits with 7-day dot matrix and one-click toggles.",
       cw: 292, ch: 186, ew: 390, eh: 280, x: 940, y: 310, defOn: false, hasSettings: true },
-    { id: "countdown",    name: "Event Countdown",   category: "Productivity", icon: "󱎫", file: "CountdownWidget.qml",
-      desc: "Live DD:HH:MM:SS countdown to your next deadline, trip, or milestone.",
-      cw: 276, ch: 138, ew: 350, eh: 230, x: 640, y: 440, defOn: false, hasSettings: true },
-    { id: "kanban",       name: "Mini Kanban",       category: "Productivity", icon: "󰠠", file: "KanbanWidget.qml",
-      desc: "3-column personal board (Todo, Doing, Done) — click any card to move it forward.",
-      cw: 340, ch: 210, ew: 460, eh: 320, x: 350, y: 240, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "col1", label: "Column 1", type: "text", fallback: "Todo" },
-          { key: "col2", label: "Column 2", type: "text", fallback: "Doing" },
-          { key: "col3", label: "Column 3", type: "text", fallback: "Done" }
-      ] },
-    { id: "timeblock",    name: "Day Timeblocker",   category: "Productivity", icon: "󰔠", file: "TimeBlockWidget.qml",
-      desc: "Visual hourly schedule strip with a live current-time line and clickable focus slots.",
-      cw: 290, ch: 196, ew: 376, eh: 310, x: 660, y: 240, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "startHour", label: "Day Start Hour (0-18)", type: "number", min: 0, max: 18, fallback: 8 },
-          { key: "endHour",   label: "Day End Hour (6-23)",   type: "number", min: 6, max: 23, fallback: 20 }
-      ] },
-    { id: "goalring",     name: "Goal Ring",         category: "Productivity", icon: "󰓾", file: "GoalRingWidget.qml",
-      desc: "Custom radial progress ring for any personal goal (commits, pages, reps) with +/- controls.",
-      cw: 244, ch: 190, ew: 310, eh: 260, x: 960, y: 240, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "label",  label: "Goal Title",   type: "text",   fallback: "Daily Commits" },
-          { key: "target", label: "Target Value", type: "number", min: 1, max: 100000, fallback: 10 },
-          { key: "step",   label: "Step Size",    type: "number", min: 1, max: 1000,   fallback: 1 },
-          { key: "unit",   label: "Unit Label",   type: "text",   fallback: "done" }
-      ] },
-    { id: "flashcards",   name: "Flashcard Drill",   category: "Productivity", icon: "󰘸", file: "FlashcardWidget.qml",
-      desc: "Interactive flip-card study deck for shortcuts, vocab, or interview prep.",
-      cw: 292, ch: 176, ew: 380, eh: 256, x: 350, y: 450, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "deck", label: "Deck Preset", type: "choice", choices: ["Arch & Hyprland", "Git Commands", "Vim Motions"], fallback: "Arch & Hyprland" }
-      ] },
     { id: "sticky",       name: "Sticky Note",       category: "Productivity", icon: "󰎞", file: "StickyNoteWidget.qml",
       desc: "Color-tinted translucent desk sticky note that auto-saves every keystroke.",
       cw: 248, ch: 188, ew: 340, eh: 280, x: 660, y: 450, defOn: false, hasSettings: true,
       settingsSchema: [
           { key: "tint", label: "Note Tint", type: "choice", choices: ["Warning", "Primary", "Success", "Secondary", "Error"], fallback: "Warning" }
-      ] },
-    { id: "focusscore",   name: "Deep Work Log",     category: "Productivity", icon: "󰄬", file: "FocusScoreWidget.qml",
-      desc: "One-tap deep work session timer with a 7-day bar chart of focused minutes.",
-      cw: 286, ch: 184, ew: 376, eh: 274, x: 960, y: 450, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "dailyGoal", label: "Daily Goal (minutes)", type: "number", min: 15, max: 720, fallback: 120 }
       ] },
     { id: "quicktimer",   name: "Quick Timers",      category: "Productivity", icon: "󱎫", file: "QuickTimerWidget.qml",
       desc: "One-tap preset timers (3m, 5m, 10m, 15m, 30m, 45m) with progress bar & desktop alert.",
@@ -155,25 +116,9 @@ var WIDGETS = [
       settingsSchema: [
           { key: "presets", label: "Presets (mins, comma-separated)", type: "text", fallback: "3, 5, 10, 15, 30, 45" }
       ] },
-    { id: "reading",      name: "Book Progress",     category: "Productivity", icon: "󰂺", file: "ReadingWidget.qml",
-      desc: "Track your current book's page progress, % read, and pages remaining.",
-      cw: 276, ch: 162, ew: 356, eh: 230, x: 640, y: 84,  defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "title", label: "Book Title",  type: "text",   fallback: "Designing Data-Intensive Apps" },
-          { key: "pages", label: "Total Pages", type: "number", min: 10, max: 5000, fallback: 420 }
-      ] },
-    { id: "eisenhower",   name: "Priority Matrix",   category: "Productivity", icon: "󰕰", file: "MatrixWidget.qml",
-      desc: "2×2 Eisenhower matrix (Do, Schedule, Delegate, Drop) with inline editing & check-off.",
-      cw: 300, ch: 204, ew: 400, eh: 300, x: 940, y: 84,  defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "q0", label: "Q1 · Do First",  type: "text", fallback: "Ship critical fix" },
-          { key: "q1", label: "Q2 · Schedule",  type: "text", fallback: "Deep design spec" },
-          { key: "q2", label: "Q3 · Delegate",  type: "text", fallback: "Sync follow-up" },
-          { key: "q3", label: "Q4 · Drop",      type: "text", fallback: "Low-value pings" }
-      ] },
 
     // =========================================================================
-    // TIME & ASTRONOMY (11)
+    // TIME (4)
     // =========================================================================
     { id: "worldclock",   name: "World Clocks",      category: "Time",         icon: "󰥔", file: "WorldClockWidget.qml",
       desc: "DST-aware multi-timezone live clock strip with day/night glyphs and customizable cities.",
@@ -184,19 +129,9 @@ var WIDGETS = [
     { id: "stopwatch",    name: "Stopwatch & Laps",  category: "Time",         icon: "󰔛", file: "StopwatchWidget.qml",
       desc: "Tenths-of-a-second stopwatch with Start, Pause, Lap splits, and Reset.",
       cw: 264, ch: 142, ew: 332, eh: 264, x: 640, y: 84,  defOn: false },
-    { id: "yearprogress", name: "Year Progress",     category: "Time",         icon: "󰃰", file: "YearProgressWidget.qml",
-      desc: "Clean progress bars for Today, Week, Month, and Year with remaining days.",
-      cw: 276, ch: 158, ew: 348, eh: 232, x: 940, y: 84,  defOn: false },
     { id: "minical",      name: "Mini Calendar",     category: "Time",         icon: "󰃭", file: "MiniCalWidget.qml",
       desc: "Compact interactive month calendar grid with month navigation and Today jump.",
       cw: 268, ch: 236, ew: 332, eh: 292, x: 350, y: 270, defOn: false },
-    { id: "sun",          name: "Sun & Daylight",    category: "Time",         icon: "󰖙", file: "SunWidget.qml",
-      desc: "Live solar arc canvas, sunrise/sunset estimates, and daylight progress.",
-      cw: 280, ch: 162, ew: 360, eh: 244, x: 640, y: 270, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "latitude",  label: "Latitude (-65 to 65)",    type: "number", min: -65,  max: 65,  fallback: 30 },
-          { key: "longitude", label: "Longitude (-180 to 180)", type: "number", min: -180, max: 180, fallback: "" }
-      ] },
     { id: "analog",       name: "Analog Clock",      category: "Time",         icon: "󱑆", file: "AnalogClockWidget.qml",
       desc: "Minimalist Swiss/Braun Canvas analog clock with customizable seconds hand & ticks.",
       cw: 224, ch: 228, ew: 300, eh: 304, x: 940, y: 270, defOn: false, hasSettings: true,
@@ -204,32 +139,9 @@ var WIDGETS = [
           { key: "showSeconds",  label: "Show Seconds Hand", type: "toggle", fallback: true },
           { key: "showNumerals", label: "Show Quarter Labels", type: "toggle", fallback: true }
       ] },
-    { id: "binaryclock",  name: "Binary Clock",      category: "Time",         icon: "󰨊", file: "BinaryClockWidget.qml",
-      desc: "Glowing BCD LED dot-matrix binary clock (HH:MM:SS) with decimal readout.",
-      cw: 264, ch: 168, ew: 340, eh: 228, x: 350, y: 470, defOn: false },
-    { id: "moon",         name: "Moon Phase",        category: "Time",         icon: "󰖔", file: "MoonPhaseWidget.qml",
-      desc: "Astronomical lunar phase Canvas renderer, illumination % & days to next Full Moon.",
-      cw: 256, ch: 176, ew: 332, eh: 244, x: 640, y: 470, defOn: false },
-    { id: "dayarc",       name: "Waking Day Arc",    category: "Time",         icon: "󰖛", file: "DayArcWidget.qml",
-      desc: "Track how much of your waking day remains with customizable wake & sleep hours.",
-      cw: 268, ch: 160, ew: 344, eh: 228, x: 940, y: 470, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "wakeHour",  label: "Wake Hour (0-14)",  type: "number", min: 0, max: 14, fallback: 7 },
-          { key: "sleepHour", label: "Sleep Hour (15-24)", type: "number", min: 15, max: 24, fallback: 23 }
-      ] },
-    { id: "metronome",    name: "Visual Metronome",  category: "Time",         icon: "󰝚", file: "MetronomeWidget.qml",
-      desc: "Animated beat-dot metronome with BPM controls, time signature & Tap Tempo.",
-      cw: 268, ch: 164, ew: 344, eh: 232, x: 350, y: 84,  defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "bpm",   label: "Default BPM (40-220)", type: "number", min: 40, max: 220, fallback: 100 },
-          { key: "beats", label: "Beats per Bar",        type: "choice", choices: ["3", "4", "6"], fallback: "4" }
-      ] },
-    { id: "worldday",     name: "Timezone Overlap",  category: "Time",         icon: "󰖈", file: "OverlapWidget.qml",
-      desc: "24-hour visual workday overlap bar comparing Local, UTC, New York, London & Tokyo.",
-      cw: 300, ch: 176, ew: 396, eh: 260, x: 660, y: 84,  defOn: false },
 
     // =========================================================================
-    // UTILITIES (3)
+    // UTILITIES (2)
     // =========================================================================
     { id: "quicklaunch",  name: "Quick Dock",        category: "Utilities",    icon: "󰀻", file: "QuickLaunchWidget.qml",
       desc: "Clean one-click launcher dock for Terminal, Browser, Files, Wallpapers, Lock & Snip.",
@@ -239,75 +151,6 @@ var WIDGETS = [
       cw: 276, ch: 172, ew: 360, eh: 256, x: 1240, y: 84, defOn: false, hasSettings: true,
       settingsSchema: [
           { key: "links", label: "Links (Label|URL, comma-separated)", type: "text", fallback: "dsearch|http://127.0.0.1:17891, GitHub|https://github.com, Arch Wiki|https://wiki.archlinux.org, Hyprland|https://wiki.hypr.land, YouTube|https://youtube.com, ChatGPT|https://chatgpt.com" }
-      ] },
-    { id: "tally",        name: "Multi Counter",     category: "Utilities",    icon: "󰐕", file: "TallyWidget.qml",
-      desc: "Three persistent named tally counters with +/- buttons and one-tap reset.",
-      cw: 280, ch: 176, ew: 360, eh: 256, x: 940, y: 400, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "names", label: "3 Counter Names (comma-separated)", type: "text", fallback: "Coffees, Pull-ups, Bugs Fixed" }
-      ] },
-
-    // =========================================================================
-    // WELLNESS (7)
-    // =========================================================================
-    { id: "breathe",      name: "Box Breathing",     category: "Wellness",     icon: "󰌪", file: "BreatheWidget.qml",
-      desc: "Guided 4-4-4-4 box breathing ring animation with phase cue and cycle counter.",
-      cw: 248, ch: 196, ew: 312, eh: 276, x: 1240, y: 274, defOn: false },
-    { id: "water",        name: "Hydration",         category: "Wellness",     icon: "󰖌", file: "WaterWidget.qml",
-      desc: "Daily water intake tracker (8 glasses goal) with animated fill meter and daily auto-reset.",
-      cw: 252, ch: 156, ew: 320, eh: 230, x: 1240, y: 486, defOn: false, hasSettings: true },
-    { id: "quote",        name: "Daily Quote",       category: "Wellness",     icon: "󰝗", file: "QuoteWidget.qml",
-      desc: "Curated offline engineering, craft & philosophy quotes with shuffle and copy.",
-      cw: 296, ch: 154, ew: 390, eh: 232, x: 350, y: 620, defOn: false },
-    { id: "dice",         name: "Dice & Coin",       category: "Wellness",     icon: "󰇊", file: "DiceWidget.qml",
-      desc: "Instant d4, d6, d8, d12, d20, d100 roller and coin flip with recent roll history.",
-      cw: 272, ch: 154, ew: 356, eh: 244, x: 660, y: 620, defOn: false },
-    { id: "mood",         name: "Mood Journal",      category: "Wellness",     icon: "󰞅", file: "MoodWidget.qml",
-      desc: "Daily 5-level mood check-in with a persistent 14-day color-coded history strip.",
-      cw: 280, ch: 162, ew: 364, eh: 236, x: 350, y: 200, defOn: false },
-    { id: "eyebreak",     name: "20-20-20 Eye Care", category: "Wellness",     icon: "󰈈", file: "EyeBreakWidget.qml",
-      desc: "Eye-strain & posture timer with desktop break reminders and resettable intervals.",
-      cw: 268, ch: 162, ew: 344, eh: 232, x: 640, y: 200, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "intervalMin", label: "Break Every (mins)", type: "number", min: 5, max: 120, fallback: 20 }
-      ] },
-    { id: "zencard",      name: "Zen Mantra Card",   category: "Wellness",     icon: "󱅻", file: "ZenCardWidget.qml",
-      desc: "Minimalist typographic focus statement with subtle breathing accent frame.",
-      cw: 288, ch: 146, ew: 380, eh: 214, x: 940, y: 200, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "mantra",   label: "Focus Mantra", type: "text", fallback: "Ship small. Think deep." },
-          { key: "subtitle", label: "Sub-caption",  type: "text", fallback: "ONE THING AT A TIME" }
-      ] },
-
-    // =========================================================================
-    // CREATIVE & AMBIENT (5)
-    // =========================================================================
-    { id: "life",         name: "Conway's Life",     category: "Creative",     icon: "󰕮", file: "GameOfLifeWidget.qml",
-      desc: "Interactive Conway's Game of Life cellular automaton — click cells to paint & evolve.",
-      cw: 276, ch: 240, ew: 360, eh: 320, x: 350, y: 120, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "speedMs", label: "Tick Speed (ms, 80-800)", type: "number", min: 80, max: 800, fallback: 180 }
-      ] },
-    { id: "matrixrain",   name: "Matrix Rain",       category: "Creative",     icon: "󰆍", file: "MatrixRainWidget.qml",
-      desc: "Theme-colored falling digital rain Canvas that pauses automatically when hidden.",
-      cw: 268, ch: 206, ew: 360, eh: 296, x: 640, y: 120, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "speedMs", label: "Frame Delay (ms, 45-200)", type: "number", min: 45, max: 200, fallback: 85 }
-      ] },
-    { id: "waveart",      name: "Harmonic Wave",     category: "Creative",     icon: "󰺢", file: "WaveWidget.qml",
-      desc: "Generative harmonic sine / Lissajous oscilloscope Canvas art tinted by your theme.",
-      cw: 280, ch: 176, ew: 376, eh: 264, x: 940, y: 120, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "mode", label: "Wave Mode", type: "choice", choices: ["Harmonic", "Lissajous", "Pulse"], fallback: "Harmonic" }
-      ] },
-    { id: "pixelpad",     name: "Pixel Art Pad",     category: "Creative",     icon: "󰏘", file: "PixelPadWidget.qml",
-      desc: "Persistent 8×8 pixel canvas on your desktop — paint sprites with your theme colors.",
-      cw: 256, ch: 266, ew: 324, eh: 332, x: 350, y: 380, defOn: false },
-    { id: "starfield",    name: "Starfield Warp",    category: "Creative",     icon: "󰓎", file: "StarfieldWidget.qml",
-      desc: "3D perspective starfield warp Canvas colored by your live wallpaper palette.",
-      cw: 276, ch: 184, ew: 372, eh: 272, x: 640, y: 380, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "speed", label: "Warp Speed (1-10)", type: "number", min: 1, max: 10, fallback: 4 }
       ] }
 ];
 

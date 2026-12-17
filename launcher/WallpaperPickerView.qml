@@ -49,7 +49,6 @@ ColumnLayout {
                 border.color: wCell.isSel ? Theme.primary : Theme.outline_variant
                 clip: true
 
-                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                 Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
                 ColumnLayout {

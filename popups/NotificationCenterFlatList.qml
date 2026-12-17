@@ -130,6 +130,7 @@ ListView {
             }
 
             Text {
+                anchors.verticalCenter: parent.verticalCenter
                 visible: hCard.appName.length > 0 && hCard.appName !== "System" && hCard.appName !== "Quickshell"
                 readonly property bool appMuted: Config.isNotificationAppMuted(hCard.appName)
                 text: Theme.icon(appMuted ? "󰂛" : "󰂚")
@@ -142,8 +143,9 @@ ListView {
             }
 
             Text {
-                text: "×"
-                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(14)
+                anchors.verticalCenter: parent.verticalCenter
+                text: Theme.icon("󰅖")
+                font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall
                 color: rmHM.containsMouse ? Theme.error : Theme.outline
                 MouseArea {
                     id: rmHM; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

@@ -75,6 +75,8 @@ PanelWindow {
         }
         edWin.saving = true;
         annSaveProc.alsoPin = !!alsoPin;
+        annSaveProc.lastOut = "";
+        annSaveProc.lastErr = "";
         annSaveProc.command = [
             edWin.helperBin, "annotate-ops",
             JSON.stringify(edWin.ops), edWin.editorPath
@@ -85,17 +87,23 @@ PanelWindow {
     Process {
         id: annSaveProc
         property bool alsoPin: false
+        property string lastOut: ""
+        property string lastErr: ""
         stdout: StdioCollector {
-            onStreamFinished: {
-                edWin.saving = false;
-                if (String(text || "").indexOf("OK") !== -1) {
-                    edWin.saved(edWin.editorPath, annSaveProc.alsoPin);
-                } else {
-                    Notify.status("Annotation save failed");
-                }
+            onStreamFinished: annSaveProc.lastOut = String(text || "").trim()
+        }
+        stderr: StdioCollector {
+            onStreamFinished: annSaveProc.lastErr = String(text || "").trim()
+        }
+        onExited: (exitCode) => {
+            edWin.saving = false;
+            if (exitCode === 0) {
+                edWin.saved(edWin.editorPath, annSaveProc.alsoPin);
+            } else {
+                if (annSaveProc.lastErr.length > 0) console.warn("CaptureAnnotatorWindow save error:", annSaveProc.lastErr);
+                Notify.status("Annotation save failed");
             }
         }
-        onExited: edWin.saving = false
     }
 
     FocusScope {

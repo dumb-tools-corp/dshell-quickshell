@@ -254,7 +254,6 @@ ColumnLayout {
                                 Accessible.checked: active
                                 Accessible.name: modelData.label + " documents"
 
-                                Behavior on color { ColorAnimation { duration: 100 } }
 
                                 Text {
                                     anchors.centerIn: parent

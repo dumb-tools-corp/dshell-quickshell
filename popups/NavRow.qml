@@ -20,7 +20,6 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.name: nav.subtitle.length > 0 ? (nav.title + ", " + nav.subtitle) : nav.title
 
-    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
     Behavior on scale {
         NumberAnimation {
             duration: Theme.motionFastSpatialDuration

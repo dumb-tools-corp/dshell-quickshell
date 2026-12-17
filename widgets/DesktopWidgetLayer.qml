@@ -144,6 +144,9 @@ Repeater {
                 }
             });
             item.wantsKeyboardFocusChanged.connect(desk.refreshWidgetKeyboardFocus);
+            item.contextMenuRequested.connect(function (gx, gy) {
+                desk.openWidgetContextMenu(widgetLoader.item, gx, gy);
+            });
             item.closeRequested.connect(function () {
                 desk.pushDesktopUndo("Hide " + (widgetLoader.modelData.name || wid));
                 Config.updateWidgetForScreen(desk.screenName, wid, { enabled: false });

@@ -35,7 +35,6 @@ Rectangle {
     Accessible.role: Accessible.ListItem
     Accessible.name: String((winData && winData.title) || appName)
 
-    Behavior on color { ColorAnimation { duration: 100 } }
     Behavior on border.color { ColorAnimation { duration: 100 } }
 
     // Live Wayland window thumbnail

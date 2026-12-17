@@ -11,6 +11,24 @@ Item {
     anchors.fill: parent
 
     readonly property var barCfg: Config.bar || ({ left: [], center: [], right: [] })
+    property int _sepTick: 0
+
+    function isSeparatorVisible(zoneRow, idx, _tick) {
+        if (!zoneRow || idx <= 0) return false;
+        const kids = zoneRow.children;
+        // Collect Repeater-generated slotWrap items (exclude the Repeater itself)
+        const slots = [];
+        for (let i = 0; i < kids.length; i++) {
+            const c = kids[i];
+            if (c && c.hasOwnProperty("slotActive")) slots.push(c);
+        }
+        if (idx <= 0 || idx >= slots.length - 1) return false;
+        const prev = slots[idx - 1];
+        const next = slots[idx + 1];
+        if (!prev || !next) return false;
+        if (prev.modelData === "sep" || next.modelData === "sep") return false;
+        return !!prev.slotActive && !!next.slotActive;
+    }
 
     function moduleComponent(id) {
         if (id === "ws") return compWs;
@@ -70,6 +88,14 @@ Item {
             readonly property string regId: modelData === "sep"
                 ? ("sep_" + (parent && parent.objectName ? parent.objectName : "z") + "_" + index)
                 : modelData
+            readonly property bool slotActive: modelData !== "sep"
+                && !!modLoader.item
+                && modLoader.item.visible
+                && modLoader.item.width > 0
+            onSlotActiveChanged: host._sepTick++
+            visible: modelData !== "sep"
+                ? true
+                : host.isSeparatorVisible(parent, index, host._sepTick)
             height: Theme.barHeight
 
             Loader {
@@ -83,6 +109,7 @@ Item {
                     _registeredItem = item;
                     _registeredKey = slotWrap.regId;
                     host.parentBarWindow.registerModule(slotWrap.regId, item);
+                    host._sepTick++;
                 }
                 Component.onDestruction: {
                     if (_registeredItem && _registeredKey) {
@@ -90,6 +117,7 @@ Item {
                         _registeredItem = null;
                         _registeredKey = "";
                     }
+                    host._sepTick++;
                 }
             }
         }

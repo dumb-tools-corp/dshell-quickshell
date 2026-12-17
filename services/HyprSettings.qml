@@ -288,9 +288,39 @@ Singleton {
         }
     }
 
+    // ---- Window rounding follows the shell's system appearance (Theme.popupRadius) ----
+    // Brutalist -> 0px, Subtle -> 6px, Expressive -> 14px; applied live + persisted to overrides.
+    readonly property int appearanceRounding: Math.max(0, Math.round(Number(Theme.popupRadius) || 0))
+
+    function syncWindowRounding() {
+        if (!Config.isLoaded || !root._overridesLoaded) return;
+        const target = root.appearanceRounding;
+        const saved = (root.overrides && root.overrides["decoration.rounding"] !== undefined)
+            ? Number(root.overrides["decoration.rounding"]) : NaN;
+        if (root.rounding === target && saved === target) return;
+        root.setHypr("decoration.rounding", target, "Window rounding", true);
+    }
+
+    Timer {
+        id: roundingSyncTimer
+        interval: 150
+        repeat: false
+        onTriggered: root.syncWindowRounding()
+    }
+
+    onAppearanceRoundingChanged: roundingSyncTimer.restart()
+    on_OverridesLoadedChanged: if (_overridesLoaded) roundingSyncTimer.restart()
+
+    Connections {
+        target: Config
+        function onIsLoadedChanged() { if (Config.isLoaded) roundingSyncTimer.restart(); }
+    }
+
     Connections {
         target: Hyprland
         function onRawEvent(event) {
+            // Re-assert rounding after a Hyprland config reload resets decoration options.
+            if (event && String(event.name || "") === "configreloaded") roundingSyncTimer.restart();
             if (event && String(event.name || "") === "configreloaded") {
                 root._stale = true;
                 if (root._active) {

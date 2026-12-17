@@ -7,7 +7,6 @@ const SUFFIX_RE = /_(cfg|data|vals|val|days|slots|grid|best|text|page|items|name
 
 const WIDGET_KEY_ALIASES = {
     "todos": "todo",
-    "matrix": "eisenhower",
     "sticky": "sticky"
 };
 

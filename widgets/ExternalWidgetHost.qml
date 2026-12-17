@@ -42,112 +42,23 @@ WidgetFrame {
         host.wantsKeyboardFocus = false;
     }
 
-    // Optional widget-supplied header badge & up to two header action buttons
-    readonly property string _hdrBadge: (extLoader.item && extLoader.item.headerBadgeText !== undefined) ? String(extLoader.item.headerBadgeText || "") : ""
-    readonly property color _hdrBadgeColor: (extLoader.item && extLoader.item.headerBadgeColor !== undefined) ? extLoader.item.headerBadgeColor : Theme.on_surface_variant
+    // Optional widget-supplied actions exposed to WidgetContextMenu
     readonly property string _hdrAction: (extLoader.item && extLoader.item.headerActionText !== undefined) ? String(extLoader.item.headerActionText || "") : ""
     readonly property string _hdrAction2: (extLoader.item && extLoader.item.headerAction2Text !== undefined) ? String(extLoader.item.headerAction2Text || "") : ""
+    readonly property string customActionLabel: _hdrAction.length > 0 ? (_hdrAction.length <= 2 ? "Refresh" : _hdrAction) : ""
+    readonly property string customAction2Label: _hdrAction2.length > 0 ? (_hdrAction2.length <= 2 ? "Options" : _hdrAction2) : ""
 
-    headerActions: [
-        Rectangle {
-            visible: host._hdrAction2.length > 0
-            width: Math.max(20, hdrAct2Lbl.implicitWidth + 10)
-            height: 20
-            radius: Math.min(3, Config.cornerRadius)
-            anchors.verticalCenter: parent.verticalCenter
-            color: hdrAct2M.containsMouse ? Theme.alpha(Theme.primary, 0.22) : Theme.alpha(Theme.surface_variant, 0.65)
-            Accessible.role: Accessible.Button
-            Accessible.name: host.title + " secondary action"
-
-            Text {
-                id: hdrAct2Lbl
-                anchors.centerIn: parent
-                text: host._hdrAction2
-                color: hdrAct2M.containsMouse ? Theme.primary : Theme.on_surface_variant
-                font.family: Theme.fontFamily
-                font.pixelSize: host._hdrAction2.length > 2 ? 9 : 12
-            }
-
-            MouseArea {
-                id: hdrAct2M
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (extLoader.item && typeof extLoader.item.onHeaderAction2 === "function") {
-                        extLoader.item.onHeaderAction2();
-                    }
-                }
-            }
-        },
-        Rectangle {
-            visible: host._hdrAction.length > 0
-            width: Math.max(20, hdrActLbl.implicitWidth + 10)
-            height: 20
-            radius: Math.min(3, Config.cornerRadius)
-            anchors.verticalCenter: parent.verticalCenter
-            color: hdrActM.containsMouse ? Theme.alpha(Theme.primary, 0.22) : Theme.alpha(Theme.surface_variant, 0.65)
-            Accessible.role: Accessible.Button
-            Accessible.name: host.title + " action"
-
-            Text {
-                id: hdrActLbl
-                anchors.centerIn: parent
-                text: host._hdrAction
-                color: hdrActM.containsMouse ? Theme.primary : Theme.on_surface_variant
-                font.family: Theme.fontFamily
-                font.pixelSize: host._hdrAction.length > 2 ? 9 : 12
-            }
-
-            MouseArea {
-                id: hdrActM
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (extLoader.item && typeof extLoader.item.onHeaderAction === "function") {
-                        extLoader.item.onHeaderAction();
-                    }
-                }
-            }
-        },
-        Text {
-            visible: host._hdrBadge.length > 0
-            anchors.verticalCenter: parent.verticalCenter
-            text: host._hdrBadge
-            color: host._hdrBadgeColor
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.sf(10)
-            font.bold: true
-            leftPadding: 2
-            rightPadding: 4
-        },
-        Rectangle {
-            width: 20
-            height: 20
-            radius: Config.cornerRadius
-            anchors.verticalCenter: parent.verticalCenter
-            color: permGearM.containsMouse ? Theme.alpha(Theme.primary, 0.20) : "transparent"
-            Accessible.role: Accessible.Button
-            Accessible.name: "Manage permissions for " + host.title
-
-            Text {
-                anchors.centerIn: parent
-                text: Theme.icon("󰌾")
-                color: permGearM.containsMouse ? Theme.primary : Theme.outline
-                font.family: Theme.iconFontFor("󰌾")
-                font.pixelSize: Theme.fontSizeSmall
-            }
-
-            MouseArea {
-                id: permGearM
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: WidgetRegistry.requestReview(host.widgetId)
-            }
+    function triggerCustomAction() {
+        if (extLoader.item && typeof extLoader.item.onHeaderAction === "function") {
+            extLoader.item.onHeaderAction();
         }
-    ]
+    }
+
+    function triggerCustomAction2() {
+        if (extLoader.item && typeof extLoader.item.onHeaderAction2 === "function") {
+            extLoader.item.onHeaderAction2();
+        }
+    }
 
     // Per-widget KV revision: only bumps when THIS widget's KV changes (avoids cross-widget invalidation).
     property int _widgetKvRevision: 0

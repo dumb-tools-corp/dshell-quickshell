@@ -5,10 +5,11 @@ import ".."
 
 // Detached wf-recorder session plumbing (launch, stop, recover, countdown)
 // extracted from CaptureStudio.qml.
-Item {
+Scope {
     id: rec
     required property var studio
 
+    readonly property string logPath: studio.runtimeDir + "/qs_wf_recorder.log"
     readonly property bool busy: recordVerifyProc.running || recordLaunchProc.running
         || recordStopProc.running || recordRecoverProc.running || recordStartTimer.running
 
@@ -47,11 +48,16 @@ Item {
         recordVerifyProc.fps = fps;
         recordVerifyProc.command = [
             "sh", "-c",
-            "if [ -s \"$1\" ]; then " +
+            "SZ=$(stat -c%s \"$1\" 2>/dev/null || echo 0); " +
+            "if [ -f \"$1\" ] && [ \"$SZ\" -gt 512 ]; then " +
             "  if [ \"$2\" != \"gif\" ]; then printf 'file://%s\\n' \"$1\" | wl-copy -t text/uri-list; fi; " +
             "  echo OK; " +
-            "else rm -f \"$1\"; echo EMPTY; fi",
-            "sh", savedPath, fmt
+            "else " +
+            "  rm -f \"$1\"; " +
+            "  ERR=$(grep -E 'Assertion|Failed|Error|error|Unable|Invalid|Cannot' \"$3\" 2>/dev/null | tail -n 1); " +
+            "  echo \"EMPTY:${ERR}\"; " +
+            "fi",
+            "sh", savedPath, fmt, rec.logPath
         ];
         recordVerifyProc.running = true;
     }
@@ -63,7 +69,7 @@ Item {
             recordStopProc.command = [
                 "sh", "-c",
                 "PID=\"$1\"; kill -INT \"$PID\" 2>/dev/null || true; " +
-                "for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 \"$PID\" 2>/dev/null || break; sleep 0.15; done",
+                "i=0; while [ \"$i\" -lt 40 ]; do kill -0 \"$PID\" 2>/dev/null || break; sleep 0.15; i=$((i+1)); done",
                 "sh", String(studio.recordPid)
             ];
             recordStopProc.running = true;
@@ -104,8 +110,8 @@ Item {
             } else {
                 const geom = studio.countdownGeometry;
                 const outMon = studio.countdownOutput;
-                cancelCountdown();
-                start(geom, outMon);
+                rec.cancelCountdown();
+                rec.start(geom, outMon);
             }
         }
     }
@@ -118,8 +124,12 @@ Item {
         property int fps: 60
         stdout: StdioCollector {
             onStreamFinished: {
-                if (String(text || "").indexOf("OK") === -1) {
-                    Notify.status("Recording failed (no video saved)");
+                const out = String(text || "").trim();
+                if (out.indexOf("OK") === -1) {
+                    const idx = out.indexOf("EMPTY:");
+                    const detail = idx !== -1 ? out.slice(idx + 6).trim() : "";
+                    if (detail.length > 0) console.warn("CaptureStudio recording failed:", detail);
+                    Notify.status(detail.length > 0 ? ("Recording failed: " + detail.slice(0, 72)) : "Recording failed (no video saved)");
                     return;
                 }
                 if (recordVerifyProc.fmt === "gif") {
@@ -154,21 +164,24 @@ Item {
                 else qualityFlags = " -c libx264 -p crf=24 -p preset=veryfast";
             }
 
-            let recCmd = "setsid wf-recorder" + fpsFlag + dmgFlag + qualityFlags + targetFlag + " -f \"$3\" </dev/null >/dev/null 2>&1 &";
+            let audioFlag = "";
             if (studio.recordFormat !== "gif" && studio.audioMode === "system") {
-                recCmd = "MON=$(pactl get-default-sink 2>/dev/null).monitor; setsid wf-recorder" + fpsFlag + dmgFlag + qualityFlags + targetFlag + " --audio=\"$MON\" -f \"$3\" </dev/null >/dev/null 2>&1 &";
+                // @DEFAULT_MONITOR@ dynamically follows the active default sink (speakers, USB, or Bluetooth headphones).
+                audioFlag = " --audio=\"@DEFAULT_MONITOR@\"";
             } else if (studio.recordFormat !== "gif" && studio.audioMode === "mic") {
-                recCmd = "setsid wf-recorder" + fpsFlag + dmgFlag + qualityFlags + targetFlag + " --audio -f \"$3\" </dev/null >/dev/null 2>&1 &";
-            } else if (studio.recordFormat !== "gif" && studio.audioMode === "custom" && studio.customAudioSource.length > 0) {
-                recCmd = "setsid wf-recorder" + fpsFlag + dmgFlag + qualityFlags + targetFlag + " --audio=\"$7\" -f \"$3\" </dev/null >/dev/null 2>&1 &";
+                // Use @DEFAULT_SOURCE@ explicitly: bare --audio passes "default" which aborts in wf-recorder 0.6 on PipeWire-Pulse.
+                audioFlag = " --audio=\"@DEFAULT_SOURCE@\"";
+            } else if (studio.recordFormat !== "gif" && studio.audioMode === "custom") {
+                audioFlag = studio.customAudioSource.length > 0 ? " --audio=\"$7\"" : " --audio=\"@DEFAULT_MONITOR@\"";
             }
+            const recCmd = "setsid wf-recorder -y" + fpsFlag + dmgFlag + qualityFlags + targetFlag + audioFlag + " -f \"$3\" </dev/null >/dev/null 2>\"$8\" &";
             const script =
-                "mkdir -p \"$1\"; " + recCmd + " " +
+                "mkdir -p \"$1\"; : > \"$8\"; " + recCmd + " " +
                 "echo \"$!\"";
 
             recordLaunchProc.command = [
                 "sh", "-c", script, "sh",
-                saveDir, geometry, outPath, String(startMs), studio.recordStatePath, outputName, studio.customAudioSource
+                saveDir, geometry, outPath, String(startMs), studio.recordStatePath, outputName, studio.customAudioSource, rec.logPath
             ];
             studio.recordActive = true;
             ShellState.recording = true;
@@ -197,6 +210,8 @@ Item {
                         path: studio.recordPath,
                         startMs: studio.recordStartMs
                     }));
+                } else {
+                    finalize();
                 }
             }
         }

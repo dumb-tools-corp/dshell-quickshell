@@ -218,7 +218,6 @@ ColumnLayout {
             Accessible.role: Accessible.Button
             Accessible.name: "Add to " + le.label
 
-            Behavior on color { ColorAnimation { duration: 100 } }
 
             Text {
                 anchors.centerIn: parent

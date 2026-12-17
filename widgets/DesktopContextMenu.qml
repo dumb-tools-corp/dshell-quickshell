@@ -8,6 +8,9 @@ Rectangle {
 
     property bool hasStacks: false
     property int undoCount: 0
+    property var hoveredRow: null
+
+    onVisibleChanged: if (!visible) hoveredRow = null
 
     signal addFolderRequested()
     signal undoRequested()
@@ -118,16 +121,16 @@ Rectangle {
         property color toneColor: "transparent"
         signal clicked()
 
+        readonly property bool isHovered: menu.hoveredRow === mRow
+
         width: menuColumn.width
         height: 36
         radius: Theme.controlRadius
-        color: rowMa.containsMouse
+        color: mRow.isHovered
             ? (mRow.accent ? Theme.primaryContainer : Theme.surfaceContainerHigh)
             : "transparent"
         Accessible.role: Accessible.MenuItem
         Accessible.name: mRow.label
-
-        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
         RowLayout {
             anchors.fill: parent
@@ -139,7 +142,7 @@ Rectangle {
                 icon: mRow.icon
                 size: Theme.sf(15)
                 color: mRow.toneColor.a > 0 ? mRow.toneColor
-                     : (mRow.accent ? (rowMa.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.primary)
+                     : (mRow.accent ? (mRow.isHovered && Theme.isExpressive ? Theme.on_primary_container : Theme.primary)
                      : (mRow.muted ? Theme.on_surface_variant : Theme.foreground))
             }
 
@@ -148,7 +151,7 @@ Rectangle {
                 text: mRow.label
                 elide: Text.ElideRight
                 color: mRow.toneColor.a > 0 ? mRow.toneColor
-                     : (mRow.accent ? (rowMa.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.primary)
+                     : (mRow.accent ? (mRow.isHovered && Theme.isExpressive ? Theme.on_primary_container : Theme.primary)
                      : (mRow.muted ? Theme.on_surface_variant : Theme.foreground))
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -161,6 +164,8 @@ Rectangle {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onEntered: menu.hoveredRow = mRow
+            onExited: if (menu.hoveredRow === mRow) menu.hoveredRow = null
             onClicked: mRow.clicked()
         }
     }

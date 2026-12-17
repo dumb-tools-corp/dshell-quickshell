@@ -151,7 +151,6 @@ ColumnLayout {
                 border.color: armed ? (modelData.danger ? Theme.error : Theme.primary)
                             : (actM.containsMouse ? (modelData.danger ? Theme.error : Theme.primary) : Theme.outline_variant)
 
-                Behavior on color { ColorAnimation { duration: 100 } }
 
                 RowLayout {
                     anchors.fill: parent

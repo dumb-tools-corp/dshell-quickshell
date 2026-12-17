@@ -86,7 +86,7 @@ FocusScope {
     readonly property color popupBorderColor: isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14)
 
     readonly property string wallpaperUrl: toFileUrl(cfgStr("background", "/var/lib/sddm-quickshell/wallpaper"))
-    readonly property string syncedAvatarUrl: toFileUrl(cfgStr("avatar", "/var/lib/sddm-quickshell/face"))
+    readonly property string syncedAvatarUrl: toFileUrl(cfgStr("avatar", "/var/lib/sddm-quickshell/face.png"))
 
     readonly property var powerActions: [
         { id: "sleep",    glyph: "󰤄", label: "Sleep",     danger: false },
@@ -110,8 +110,12 @@ FocusScope {
         return userName.length > 0 ? (userName.charAt(0).toUpperCase() + userName.slice(1)) : "User";
     }
     readonly property string avatarUrl: {
+        // Prefer the synced world-readable avatar when available; fall back to userModel.icon.
+        if (syncedAvatarUrl.length > 0 && currentUserIdx === 0) {
+            return syncedAvatarUrl;
+        }
         const ic = String(activeUserObj.icon || "").trim();
-        if (ic.length > 0 && ic !== "face-plain" && !ic.endsWith("default.face.icon")) {
+        if (ic.length > 0 && ic !== "face-plain" && !ic.endsWith("default.face.icon") && !ic.endsWith(".face.icon")) {
             return toFileUrl(ic);
         }
         return syncedAvatarUrl;

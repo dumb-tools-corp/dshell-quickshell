@@ -8,8 +8,8 @@ Rectangle {
     id: root
 
     property real animProgress: 1.0
-    property int slideOffset: 0
-    property real minScale: 0.975
+    property int slideOffset: -8
+    property real minScale: 0.96
     property int origin: Item.Top
     property int surfaceHeight: -1
     property bool animateHeight: false
@@ -26,7 +26,7 @@ Rectangle {
     }
 
     y: Math.round((1.0 - animProgress) * slideOffset)
-    opacity: animProgress
+    opacity: Math.min(1.0, animProgress * 1.35)
     scale: minScale + (1.0 - minScale) * animProgress
     transformOrigin: origin
     color: Theme.surfaceContainer

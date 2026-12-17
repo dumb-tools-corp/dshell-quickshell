@@ -4,8 +4,8 @@ import Quickshell
 import "../.."
 import ".."
 
-// Clean, cohesive Bar Elements Editor: visual 3-zone overview, instant left/right reorder,
-// one-click zone reassignment (Left / Center / Right), remove, and add from pool.
+// Visual Bar Elements Editor: live 3-zone mini-bar preview, clean per-zone reorder &
+// transfer controls, and a uniform 2-column grid of available elements.
 ColumnLayout {
     id: root
 
@@ -13,7 +13,7 @@ ColumnLayout {
     property string activeZone: "left" // "left" | "center" | "right"
 
     Layout.fillWidth: true
-    spacing: 10
+    spacing: 12
 
     readonly property var leftIds: (Config.bar && Array.isArray(Config.bar.left)) ? Config.bar.left : []
     readonly property var centerIds: (Config.bar && Array.isArray(Config.bar.center)) ? Config.bar.center : []
@@ -36,19 +36,21 @@ ColumnLayout {
 
         SectionLabel {
             Layout.fillWidth: true
-            title: "BAR ELEMENTS"
+            title: "BAR PREVIEW"
             detail: (leftIds.length + centerIds.length + rightIds.length) + " active"
         }
 
         Rectangle {
-            implicitWidth: rstRow.implicitWidth + 16
+            implicitWidth: rstRow.implicitWidth + 14
             implicitHeight: 24
-            radius: Theme.isExpressive ? 12 : Theme.controlRadius
+            radius: Theme.controlRadius
             color: rstM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
-            border.width: Theme.isExpressive ? 0 : 1
-            border.color: Theme.outline_variant
+            border.width: 1
+            border.color: rstM.containsMouse ? Theme.primary : Theme.outline_variant
             Row {
-                id: rstRow; anchors.centerIn: parent; spacing: 4
+                id: rstRow
+                anchors.centerIn: parent
+                spacing: 4
                 M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "restart_alt"; size: Theme.sf(12); color: Theme.primary }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: "Reset"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; color: Theme.foreground }
             }
@@ -56,87 +58,123 @@ ColumnLayout {
         }
     }
 
-    // Visual 3-zone bar overview selector
+    // Live Visual 3-Zone Bar Preview Strip
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: 40
+        implicitHeight: 62
         radius: Theme.cardRadius
         color: Theme.surfaceContainerHigh
-        border.width: Theme.isExpressive ? 0 : 1
+        border.width: 1
         border.color: Theme.outline_variant
 
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 4
-            spacing: 4
+            anchors.margins: 5
+            spacing: 5
 
             Repeater {
                 model: ["left", "center", "right"]
                 delegate: Rectangle {
-                    id: zTab
+                    id: zonePreview
                     required property string modelData
                     readonly property bool sel: root.activeZone === modelData
-                    readonly property int cnt: root.zoneItems(modelData).length
+                    readonly property var items: root.zoneItems(modelData)
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: Theme.controlRadius
-                    color: sel ? (Theme.isExpressive ? Theme.primaryContainer : Theme.alpha(Theme.primary, 0.20))
-                               : (zTabM.containsMouse ? Theme.alpha(Theme.foreground, 0.06) : "transparent")
-                    border.width: (!Theme.isExpressive && sel) ? 1 : 0
-                    border.color: Theme.primary
+                    color: sel ? Theme.alpha(Theme.primary, 0.14) : (zpM.containsMouse ? Theme.alpha(Theme.foreground, 0.05) : Theme.surface)
+                    border.width: sel ? 2 : 1
+                    border.color: sel ? Theme.primary : Theme.outline_variant
 
-                    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 5
+                        spacing: 4
 
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: 6
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.zoneLabel(zTab.modelData)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: zTab.sel
-                            color: zTab.sel && Theme.isExpressive ? Theme.on_primary_container : (zTab.sel ? Theme.foreground : Theme.on_surface_variant)
-                        }
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: cntTxt.implicitWidth + 10
-                            height: 16
-                            radius: Theme.isExpressive ? 8 : Theme.radiusSm
-                            color: zTab.sel ? Theme.primary : Theme.surfaceContainerHighest
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
                             Text {
-                                id: cntTxt
-                                anchors.centerIn: parent
-                                text: String(zTab.cnt)
+                                Layout.fillWidth: true
+                                text: root.zoneLabel(zonePreview.modelData).toUpperCase()
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(8)
+                                font.bold: true
+                                font.letterSpacing: 0.7
+                                color: zonePreview.sel ? Theme.primary : Theme.on_surface_variant
+                            }
+                            Text {
+                                text: String(zonePreview.items.length)
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(8)
+                                font.bold: true
+                                color: zonePreview.sel ? Theme.primary : Theme.outline
+                            }
+                        }
+
+                        // Miniature icon preview of modules currently in this zone
+                        Row {
+                            Layout.fillWidth: true
+                            Layout.alignment: zonePreview.modelData === "center" ? Qt.AlignHCenter
+                                : (zonePreview.modelData === "right" ? Qt.AlignRight : Qt.AlignLeft)
+                            spacing: 3
+                            clip: true
+
+                            Repeater {
+                                model: zonePreview.items.slice(0, 5)
+                                delegate: Rectangle {
+                                    required property string modelData
+                                    readonly property var m: Config.barMeta(modelData)
+                                    width: modelData === "sep" ? 4 : 18
+                                    height: 18
+                                    radius: Theme.radiusSm
+                                    color: modelData === "sep" ? "transparent" : (zonePreview.sel ? Theme.alpha(Theme.primary, 0.18) : Theme.surfaceContainerHigh)
+                                    M3Icon {
+                                        anchors.centerIn: parent
+                                        icon: parent.modelData === "sep" ? "more_vert" : parent.m.icon
+                                        size: Theme.sf(11)
+                                        color: zonePreview.sel ? Theme.primary : Theme.foreground
+                                    }
+                                }
+                            }
+
+                            Text {
+                                visible: zonePreview.items.length === 0
+                                text: "Empty"
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.sf(9)
-                                font.bold: true
-                                color: zTab.sel ? Theme.on_primary : Theme.on_surface_variant
+                                color: Theme.outline
                             }
                         }
                     }
 
                     MouseArea {
-                        id: zTabM
+                        id: zpM
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.activeZone = zTab.modelData
+                        onClicked: root.activeZone = zonePreview.modelData
                     }
                 }
             }
         }
     }
 
-    // Active zone editable list — every item gets Move Prev/Next, Zone transfer, and Remove
+    // Active zone editable module list
+    SectionLabel {
+        title: root.zoneLabel(root.activeZone).toUpperCase() + " ZONE"
+        detail: root.activeItems.length === 0 ? "empty" : (root.activeItems.length + (root.activeItems.length === 1 ? " item" : " items"))
+    }
+
     SectionCard {
         Text {
             visible: root.activeItems.length === 0
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            topPadding: 8; bottomPadding: 8
-            text: "No items in " + root.zoneLabel(root.activeZone) + " — click any element below to add"
+            topPadding: 10
+            bottomPadding: 10
+            text: "No elements in " + root.zoneLabel(root.activeZone) + " — add from below"
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sf(10)
             color: Theme.on_surface_variant
@@ -159,16 +197,17 @@ ColumnLayout {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 6
 
                     Rectangle {
-                        Layout.preferredWidth: 26; Layout.preferredHeight: 26
+                        Layout.preferredWidth: 24
+                        Layout.preferredHeight: 24
                         radius: Theme.controlRadius
-                        color: Theme.surfaceContainerHigh
+                        color: Theme.alpha(Theme.primary, 0.12)
                         M3Icon {
                             anchors.centerIn: parent
                             icon: itemRow.modelData === "sep" ? "more_vert" : itemRow.meta.icon
-                            size: Theme.sf(14)
+                            size: Theme.sf(13)
                             color: Theme.primary
                         }
                     }
@@ -183,33 +222,48 @@ ColumnLayout {
                         color: Theme.foreground
                     }
 
-                    // Zone quick-move pills (L | C | R or T | M | B)
-                    Row {
-                        spacing: 2
+                    // Segmented zone pill (L | C | R)
+                    Rectangle {
                         visible: itemRow.modelData !== "sep"
-                        Repeater {
-                            model: ["left", "center", "right"]
-                            delegate: Rectangle {
-                                id: zmBtn
-                                required property string modelData
-                                readonly property bool isCur: root.activeZone === modelData
-                                width: 22; height: 22
-                                radius: Theme.radiusSm
-                                color: isCur ? Theme.primary : (zmM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: root.zoneShort(zmBtn.modelData)
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.sf(9)
-                                    font.bold: true
-                                    color: zmBtn.isCur ? Theme.on_primary : Theme.on_surface_variant
-                                }
-                                MouseArea {
-                                    id: zmM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (!zmBtn.isCur) {
-                                            Config.barAddModule(itemRow.modelData, zmBtn.modelData);
-                                            root.activeZone = zmBtn.modelData;
+                        implicitWidth: zSegRow.implicitWidth + 4
+                        implicitHeight: 22
+                        radius: Theme.radiusSm
+                        color: Theme.surfaceContainerHigh
+                        border.width: 1
+                        border.color: Theme.outline_variant
+
+                        Row {
+                            id: zSegRow
+                            anchors.centerIn: parent
+                            spacing: 2
+                            Repeater {
+                                model: ["left", "center", "right"]
+                                delegate: Rectangle {
+                                    id: zmBtn
+                                    required property string modelData
+                                    readonly property bool isCur: root.activeZone === modelData
+                                    width: 18
+                                    height: 18
+                                    radius: Theme.radiusSm
+                                    color: isCur ? Theme.primary : (zmM.containsMouse ? Theme.surfaceContainerHighest : "transparent")
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: root.zoneShort(zmBtn.modelData)
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.sf(8)
+                                        font.bold: true
+                                        color: zmBtn.isCur ? Theme.on_primary : Theme.on_surface_variant
+                                    }
+                                    MouseArea {
+                                        id: zmM
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (!zmBtn.isCur) {
+                                                Config.barAddModule(itemRow.modelData, zmBtn.modelData);
+                                                root.activeZone = zmBtn.modelData;
+                                            }
                                         }
                                     }
                                 }
@@ -217,86 +271,132 @@ ColumnLayout {
                         }
                     }
 
-                    // Move earlier / later in order (also crosses zones seamlessly)
-                    IconButton {
-                        implicitWidth: 24; implicitHeight: 24
-                        glyph: "chevron_left"
-                        accessibleName: "Move earlier"
-                        enabled: itemRow.canPrev
-                        opacity: enabled ? 1.0 : 0.30
-                        onClicked: Config.barMoveAt(root.activeZone, itemRow.index, -1)
-                    }
-                    IconButton {
-                        implicitWidth: 24; implicitHeight: 24
-                        glyph: "chevron_right"
-                        accessibleName: "Move later"
-                        enabled: itemRow.canNext
-                        opacity: enabled ? 1.0 : 0.30
-                        onClicked: Config.barMoveAt(root.activeZone, itemRow.index, 1)
-                    }
-                    IconButton {
-                        implicitWidth: 24; implicitHeight: 24
-                        glyph: "close"
-                        accessibleName: "Remove " + itemRow.meta.label
-                        onClicked: Config.barRemoveAt(root.activeZone, itemRow.index)
+                    // Move earlier / later + remove
+                    Row {
+                        spacing: 2
+                        IconButton {
+                            implicitWidth: 22
+                            implicitHeight: 22
+                            glyph: "chevron_left"
+                            accessibleName: "Move earlier"
+                            enabled: itemRow.canPrev
+                            opacity: enabled ? 1.0 : 0.28
+                            onClicked: Config.barMoveAt(root.activeZone, itemRow.index, -1)
+                        }
+                        IconButton {
+                            implicitWidth: 22
+                            implicitHeight: 22
+                            glyph: "chevron_right"
+                            accessibleName: "Move later"
+                            enabled: itemRow.canNext
+                            opacity: enabled ? 1.0 : 0.28
+                            onClicked: Config.barMoveAt(root.activeZone, itemRow.index, 1)
+                        }
+                        IconButton {
+                            implicitWidth: 22
+                            implicitHeight: 22
+                            glyph: "close"
+                            accessibleName: "Remove " + itemRow.meta.label
+                            onClicked: Config.barRemoveAt(root.activeZone, itemRow.index)
+                        }
                     }
                 }
             }
         }
     }
 
-    // Available elements pool (one-click add to active zone)
+    // Uniform 2-column grid of available elements to add to the active zone
     SectionLabel {
         title: "ADD TO " + root.zoneLabel(root.activeZone).toUpperCase()
         detail: (root.availableModules.length + 1) + " available"
     }
 
-    Flow {
+    GridLayout {
         Layout.fillWidth: true
-        spacing: 6
+        columns: 2
+        columnSpacing: 6
+        rowSpacing: 6
 
         Repeater {
             model: root.availableModules
             delegate: Rectangle {
-                id: poolChip
+                id: poolTile
                 required property var modelData
-                width: pRow.implicitWidth + 18
-                height: 28
-                radius: Theme.isExpressive ? 14 : Theme.controlRadius
-                color: pM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
-                border.width: Theme.isExpressive ? 0 : 1
+                Layout.fillWidth: true
+                implicitHeight: 32
+                radius: Theme.controlRadius
+                color: pM.containsMouse ? Theme.alpha(Theme.primary, 0.14) : Theme.surfaceContainerHigh
+                border.width: 1
                 border.color: pM.containsMouse ? Theme.primary : Theme.outline_variant
-                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
-                Row {
-                    id: pRow; anchors.centerIn: parent; spacing: 5
-                    M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "add"; size: Theme.sf(12); color: Theme.primary }
-                    M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: poolChip.modelData.icon; size: Theme.sf(13); color: pM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground }
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: poolChip.modelData.label; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; color: pM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    spacing: 6
+                    M3Icon {
+                        icon: poolTile.modelData.icon
+                        size: Theme.sf(13)
+                        color: pM.containsMouse ? Theme.primary : Theme.on_surface_variant
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: poolTile.modelData.label
+                        elide: Text.ElideRight
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(10)
+                        font.bold: true
+                        color: Theme.foreground
+                    }
+                    M3Icon {
+                        icon: "add"
+                        size: Theme.sf(13)
+                        color: Theme.primary
+                    }
                 }
 
                 MouseArea {
-                    id: pM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: Config.barAddModule(poolChip.modelData.id, root.activeZone)
+                    id: pM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Config.barAddModule(poolTile.modelData.id, root.activeZone)
                 }
             }
         }
 
-        // Repeatable Separator chip
+        // Repeatable Separator tile
         Rectangle {
-            width: sepRow.implicitWidth + 18
-            height: 28
-            radius: Theme.isExpressive ? 14 : Theme.controlRadius
-            color: sepM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
-            border.width: Theme.isExpressive ? 0 : 1
+            Layout.fillWidth: true
+            implicitHeight: 32
+            radius: Theme.controlRadius
+            color: sepM.containsMouse ? Theme.alpha(Theme.primary, 0.14) : Theme.surfaceContainerHigh
+            border.width: 1
             border.color: sepM.containsMouse ? Theme.primary : Theme.outline_variant
-            Row {
-                id: sepRow; anchors.centerIn: parent; spacing: 5
-                M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "add"; size: Theme.sf(12); color: Theme.primary }
-                Text { anchors.verticalCenter: parent.verticalCenter; text: "Separator |"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; color: sepM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
+                spacing: 6
+                M3Icon { icon: "more_vert"; size: Theme.sf(13); color: sepM.containsMouse ? Theme.primary : Theme.on_surface_variant }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Separator"
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(10)
+                    font.bold: true
+                    color: Theme.foreground
+                }
+                M3Icon { icon: "add"; size: Theme.sf(13); color: Theme.primary }
             }
+
             MouseArea {
-                id: sepM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                id: sepM
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
                 onClicked: Config.barAddModule("sep", root.activeZone)
             }
         }

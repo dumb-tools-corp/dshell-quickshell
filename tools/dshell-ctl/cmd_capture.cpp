@@ -323,15 +323,21 @@ int run_annotate_draw(int argc, char** argv) {
             if (rw >= 4 && rh >= 4) {
                 int pw = std::max(2, rw / 14);
                 int ph = std::max(2, rh / 14);
-                cmd.emplace_back("-region");
+                cmd.emplace_back("(");
+                cmd.emplace_back("+clone");
+                cmd.emplace_back("-crop");
                 cmd.emplace_back(std::to_string(rw) + "x" + std::to_string(rh) + "+" + std::to_string(lx) + "+" + std::to_string(ty));
+                cmd.emplace_back("+repage");
                 cmd.emplace_back("-scale");
                 cmd.emplace_back(std::to_string(pw) + "x" + std::to_string(ph) + "!");
                 cmd.emplace_back("-sample");
                 cmd.emplace_back(std::to_string(rw) + "x" + std::to_string(rh) + "!");
                 cmd.emplace_back("-blur");
                 cmd.emplace_back("0x3");
-                cmd.emplace_back("+region");
+                cmd.emplace_back(")");
+                cmd.emplace_back("-geometry");
+                cmd.emplace_back("+" + std::to_string(lx) + "+" + std::to_string(ty));
+                cmd.emplace_back("-composite");
             }
         } else if (tool == "rect") {
             double x1 = op.get_number("x1", 0.0) * iw;
@@ -390,7 +396,7 @@ int run_annotate_draw(int argc, char** argv) {
             if (pts && pts->is_array() && pts->arr.size() >= 2) {
                 int alpha = (tool == "highlight") ? 105 : 255;
                 int w = (tool == "highlight") ? (stroke * 4) : stroke;
-                std::string poly = "polyline";
+                std::string poly = "stroke-linecap round stroke-linejoin round polyline";
                 for (const auto& pt : pts->arr) {
                     if (!pt.is_array() || pt.arr.size() < 2) continue;
                     double px = pt.arr[0].num * iw;
@@ -405,16 +411,19 @@ int run_annotate_draw(int argc, char** argv) {
                 cmd.emplace_back(parse_rgba_css(col_hex, alpha));
                 cmd.emplace_back("-strokewidth");
                 cmd.emplace_back(std::to_string(w));
-                cmd.emplace_back("-strokelinecap");
-                cmd.emplace_back("round");
-                cmd.emplace_back("-strokelinejoin");
-                cmd.emplace_back("round");
                 cmd.emplace_back("-draw");
                 cmd.emplace_back(std::move(poly));
             }
         } else if (tool == "text") {
-            std::string txt = trim(op.get_string("text", ""));
-            if (!txt.empty()) {
+            std::string raw_txt = trim(op.get_string("text", ""));
+            if (!raw_txt.empty()) {
+                std::string txt;
+                txt.reserve(raw_txt.size() + 4);
+                if (raw_txt[0] == '@') txt.push_back('\\');
+                for (char ch : raw_txt) {
+                    if (ch == '%') txt += "%%";
+                    else txt.push_back(ch);
+                }
                 int x = static_cast<int>(std::llround(op.get_number("x1", 0.0) * iw));
                 int y = static_cast<int>(std::llround(op.get_number("y1", 0.0) * ih));
                 int fsize = std::max(16, static_cast<int>(std::llround(static_cast<double>(stroke) * 5.2)));

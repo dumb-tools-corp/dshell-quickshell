@@ -104,7 +104,7 @@ Flickable {
                 spacing: 4
 
                 Repeater {
-                    model: opts.audioSources.slice(0, 5)
+                    model: opts.audioSources
                     delegate: Rectangle {
                         id: srcRow
                         required property var modelData

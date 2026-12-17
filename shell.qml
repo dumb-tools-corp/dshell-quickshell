@@ -18,6 +18,8 @@ ShellRoot {
     property var pendingLauncherArgs: []
     property string pendingCaptureAction: ""
     property var pendingCaptureArgs: []
+    // Instantiates HyprSettings at boot so window rounding always follows the shell's appearance.
+    readonly property int _windowRoundingSync: HyprSettings.appearanceRounding
 
     function dismissAllOverlaysForLock() {
         for (let i = 0; i < bars.instances.length; i++) {

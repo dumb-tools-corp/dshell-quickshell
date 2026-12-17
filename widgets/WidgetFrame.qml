@@ -67,10 +67,11 @@ Rectangle {
     readonly property string sizeClass: (width >= 380 && height >= 260) ? "large" : ((width >= 310 || height >= 210) ? "medium" : "compact")
 
     default property alias content: bodyContainer.data
-    property alias headerActions: headerBar.headerActions
+    property alias headerActions: hiddenHeaderActions.data
 
     signal geometryCommitted(real gx, real gy, real gw, real gh, bool gExpanded)
     signal closeRequested()
+    signal contextMenuRequested(real gx, real gy)
     signal activated()
     signal selectionToggled(bool additive)
     signal groupDragStarted()
@@ -146,18 +147,36 @@ Rectangle {
         frame.y = c.y;
     }
 
+    // Right-click anywhere on the widget opens the dedicated WidgetContextMenu
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        gesturePolicy: TapHandler.WithinBounds
+        onTapped: (eventPoint) => {
+            frame.activated();
+            const pt = frame.mapToItem(frame.parent, eventPoint.position.x, eventPoint.position.y);
+            frame.contextMenuRequested(pt.x, pt.y);
+        }
+    }
+
+    // Hidden compatibility slot for legacy headerActions bindings
+    Item {
+        id: hiddenHeaderActions
+        visible: false
+    }
+
     // Background drag handler (low z so interactive children receive clicks normally)
     MouseArea {
         id: bgDragArea
         anchors.fill: parent
         z: 0
         acceptedButtons: Qt.LeftButton
-        cursorShape: frame.dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
+        cursorShape: frame.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         property real pressX: 0
         property real pressY: 0
         property real startX: 0
         property real startY: 0
         property bool moved: false
+        onDoubleClicked: frame.toggleExpanded()
         onPressed: (mouse) => {
             frame.activated();
             if ((mouse.modifiers & Qt.ShiftModifier) || (mouse.modifiers & Qt.ControlModifier)) {
@@ -201,30 +220,66 @@ Rectangle {
         }
     }
 
-    ColumnLayout {
+    // Full-bleed child widget content host (header chrome moved to right-click WidgetContextMenu)
+    Item {
+        id: bodyContainer
         anchors.fill: parent
-        spacing: 0
+        anchors.bottomMargin: frame.stackCount > 1 ? 14 : 0
         z: 1
+        clip: true
+    }
 
-        // Compact draggable header bar
-        WidgetFrameHeader {
-            id: headerBar
-            frame: frame
+    // Minimal bottom-center stack dot indicator (click/scroll to switch stacked widgets; right-click for full menu)
+    Rectangle {
+        id: stackDotBar
+        visible: frame.stackCount > 1
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 4
+        width: stackDotsRow.implicitWidth + 10
+        height: 12
+        radius: 6
+        z: 6
+        color: stackDotHover.hovered ? Theme.alpha(Theme.primary, 0.20) : Theme.alpha(Theme.surface_variant, 0.72)
+        border.width: 1
+        border.color: stackDotHover.hovered ? Theme.primary : Theme.alpha(Theme.outline, 0.35)
+
+        HoverHandler {
+            id: stackDotHover
+            cursorShape: Qt.PointingHandCursor
         }
 
-        // Subtle separator line
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: Theme.alpha(Theme.outline_variant, 0.7)
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton
+            onClicked: frame.stackShuffleRequested(1)
+            onWheel: (wheel) => frame.stackShuffleRequested(wheel.angleDelta.y < 0 ? 1 : -1)
         }
 
-        // Child widget content host
-        Item {
-            id: bodyContainer
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
+        Row {
+            id: stackDotsRow
+            anchors.centerIn: parent
+            spacing: 3
+            Repeater {
+                model: Math.min(8, Math.max(0, frame.stackCount))
+                delegate: Rectangle {
+                    required property int index
+                    readonly property bool isCur: index === frame.stackIndex
+                    width: isCur ? 10 : 5
+                    height: 4
+                    radius: 2
+                    color: isCur ? Theme.primary : Theme.alpha(Theme.on_surface_variant, 0.55)
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: -3
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (parent.isCur) frame.stackShuffleRequested(1);
+                            else frame.stackSelectRequested(parent.index);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -235,39 +290,6 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         z: 5
-    }
-
-    // Hover tooltip banner showing stacked member names when hovering the stack dot pill
-    Rectangle {
-        visible: frame.stackCount > 1 && headerBar.stackPillHovered && frame.stackMemberNames.length > 0
-        z: 25
-        anchors.top: parent.top
-        anchors.topMargin: 30
-        anchors.right: parent.right
-        anchors.rightMargin: 8
-        width: Math.min(parent.width - 16, stackTipLbl.implicitWidth + 14)
-        height: stackTipLbl.implicitHeight + 8
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.surface, 0.97)
-        border.width: 1
-        border.color: Theme.alpha(Theme.primary, 0.55)
-
-        Text {
-            id: stackTipLbl
-            anchors.centerIn: parent
-            width: Math.min(frame.width - 30, implicitWidth)
-            elide: Text.ElideRight
-            text: {
-                const parts = [];
-                for (let i = 0; i < frame.stackMemberNames.length; i++) {
-                    parts.push((i === frame.stackIndex ? "● " : "") + frame.stackMemberNames[i]);
-                }
-                return parts.join(" · ") + "  (R-click unstack)";
-            }
-            color: Theme.foreground
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.sf(9)
-        }
     }
 
     // Visual overlay shown while another widget is dragged over this one to stack

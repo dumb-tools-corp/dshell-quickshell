@@ -38,7 +38,7 @@ Item {
         const confLines = [
             "[General]",
             "background=/var/lib/sddm-quickshell/wallpaper",
-            "avatar=/var/lib/sddm-quickshell/face",
+            "avatar=/var/lib/sddm-quickshell/face.png",
             "fontFamily=" + String(Config.fontFamily || "JetBrainsMono Nerd Font"),
             "fontScale=" + String(Number(Config.fontScale || 1.0).toFixed(2)),
             "cornerRadius=" + String(Math.round(Number(Config.cornerRadius || 0))),
@@ -95,6 +95,9 @@ Item {
             "  fi; " +
             "fi; " +
             "if [ -f \"$HOME/.face\" ]; then " +
+            "  if [ ! -f \"$DIR/face.png\" ] || ! cmp -s \"$HOME/.face\" \"$DIR/face.png\"; then " +
+            "    cp -f \"$HOME/.face\" \"$DIR/face.png.tmp\" && chmod 664 \"$DIR/face.png.tmp\" && mv -f \"$DIR/face.png.tmp\" \"$DIR/face.png\"; " +
+            "  fi; " +
             "  if [ ! -f \"$DIR/face\" ] || ! cmp -s \"$HOME/.face\" \"$DIR/face\"; then " +
             "    cp -f \"$HOME/.face\" \"$DIR/face.tmp\" && chmod 664 \"$DIR/face.tmp\" && mv -f \"$DIR/face.tmp\" \"$DIR/face\"; " +
             "  fi; " +

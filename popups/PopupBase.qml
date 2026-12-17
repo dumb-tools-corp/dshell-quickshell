@@ -30,9 +30,8 @@ PanelWindow {
     property real animProgress: _animShown ? 1.0 : 0.0
     Behavior on animProgress {
         NumberAnimation {
-            duration: root._animShown ? Theme.motionDefaultSpatialDuration : Theme.motionFastEffectsDuration
-            easing.type: root._animShown ? Theme.motionSpatialEasing : Easing.InCubic
-            easing.overshoot: root._animShown ? Theme.motionDefaultOvershoot * 0.5 : 0.0
+            duration: root._animShown ? 150 : 110
+            easing.type: root._animShown ? Easing.OutCubic : Easing.InCubic
         }
     }
 
@@ -56,7 +55,7 @@ PanelWindow {
 
     Timer {
         id: closeAnimTimer
-        interval: 140
+        interval: 115
         repeat: false
         onTriggered: root._closing = false
     }
@@ -121,9 +120,10 @@ PanelWindow {
     }
 
     // Clicks inside the popup or on the bar are kept; anything else clears the grab.
+    // Suspended while a native file picker is open so selecting a file never dismisses the popup.
     HyprlandFocusGrab {
         windows: root.parentBar ? [root, root.parentBar] : [root]
-        active: root.open && root.visible
-        onCleared: root.dismiss()
+        active: root.open && root.visible && !ShellState.filePickerOpen
+        onCleared: if (!ShellState.filePickerOpen) root.dismiss()
     }
 }

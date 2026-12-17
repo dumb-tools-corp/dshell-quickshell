@@ -23,7 +23,7 @@ PanelWindow {
     // pointer is over the desktop surface, the context menu is open, a selection is
     // active (so Delete/Backspace/Escape work right after marquee drag-select), or a
     // text-input widget is actively being edited.
-    WlrLayershell.keyboardFocus: (!root.suppressKeyboardFocus && (root.menuOpen || root.anyWidgetWantsKeyboard || root.selectedKeys.length > 0 || desktopHover.hovered))
+    WlrLayershell.keyboardFocus: (!root.suppressKeyboardFocus && (root.menuOpen || root.widgetMenuOpen || root.anyWidgetWantsKeyboard || root.selectedKeys.length > 0 || desktopHover.hovered))
                                  ? WlrKeyboardFocus.OnDemand
                                  : WlrKeyboardFocus.None
 
@@ -37,7 +37,20 @@ PanelWindow {
     property bool menuOpen: false
     property real lastContextX: 200
     property real lastContextY: 160
+    property bool widgetMenuOpen: false
+    property var widgetMenuTarget: null
+    property real widgetMenuX: 200
+    property real widgetMenuY: 160
     property bool anyWidgetWantsKeyboard: false
+
+    function openWidgetContextMenu(frameItem, gx, gy) {
+        if (!frameItem) return;
+        root.menuOpen = false;
+        root.widgetMenuTarget = frameItem;
+        root.widgetMenuX = gx;
+        root.widgetMenuY = gy;
+        root.widgetMenuOpen = true;
+    }
     property bool suppressKeyboardFocus: false
     property int topZ: 10
     property real lastPointerX: 260
@@ -170,9 +183,10 @@ PanelWindow {
         function onRawEvent(event) {
             const name = event ? String(event.name || "") : "";
             const data = event ? String(event.data || "").trim() : "";
-            const active = root.menuOpen || root.anyWidgetWantsKeyboard || root.selectedKeys.length > 0;
+            const active = root.menuOpen || root.widgetMenuOpen || root.anyWidgetWantsKeyboard || root.selectedKeys.length > 0;
             if (!active) return;
             if (name === "workspace" || (name === "activewindow" && data.length > 1 && data !== ",") || (name === "activewindowv2" && data.length > 0)) {
+                root.widgetMenuOpen = false;
                 root.releaseDesktopFocus();
             }
         }
@@ -219,12 +233,12 @@ PanelWindow {
             if (mouse.button === Qt.RightButton) {
                 root.lastContextX = mouse.x;
                 root.lastContextY = mouse.y;
-                contextMenu.x = Math.max(12, Math.min(mouse.x, root.width - contextMenu.width - 12));
-                contextMenu.y = Math.max(12, Math.min(mouse.y, root.height - contextMenu.height - 12));
+                root.widgetMenuOpen = false;
                 root.menuOpen = true;
                 return;
             }
             root.menuOpen = false;
+            root.widgetMenuOpen = false;
             dragged = false;
             selCtrl.marqueeStartX = mouse.x;
             selCtrl.marqueeStartY = mouse.y;
@@ -256,13 +270,16 @@ PanelWindow {
         }
     }
 
-    // Left-click outside dismisses context menu.
+    // Left-click or right-click outside dismisses open desktop or widget context menus.
     MouseArea {
         anchors.fill: parent
-        visible: root.menuOpen
-        acceptedButtons: Qt.LeftButton
+        visible: root.menuOpen || root.widgetMenuOpen
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         z: 100100
-        onClicked: root.menuOpen = false
+        onClicked: {
+            root.menuOpen = false;
+            root.widgetMenuOpen = false;
+        }
     }
 
     Item {
@@ -318,6 +335,8 @@ PanelWindow {
     DesktopContextMenu {
         id: contextMenu
         visible: root.menuOpen
+        x: Math.max(12, Math.min(root.lastContextX, root.width - width - 12))
+        y: Math.max(Config.barHeight + Config.barMargin + 8, Math.min(root.lastContextY, root.height - height - 12))
         undoCount: selCtrl.undoMenuVisible ? selCtrl.desktopUndoStack.length : 0
         hasStacks: root.screenStacks().length > 0
 
@@ -356,12 +375,29 @@ PanelWindow {
         }
     }
 
+    WidgetContextMenu {
+        id: widgetContextMenu
+        visible: root.widgetMenuOpen && !!root.widgetMenuTarget
+        targetFrame: root.widgetMenuTarget
+        x: Math.max(12, Math.min(root.widgetMenuX, root.width - width - 12))
+        y: Math.max(Config.barHeight + Config.barMargin + 8, Math.min(root.widgetMenuY, root.height - height - 12))
+        onDismissed: root.widgetMenuOpen = false
+        onToggleExpandRequested: if (root.widgetMenuTarget) root.widgetMenuTarget.toggleExpanded()
+        onPermissionsRequested: (wid) => { root.releaseDesktopFocus(); WidgetRegistry.requestReview(wid); }
+        onCustomActionRequested: if (root.widgetMenuTarget && typeof root.widgetMenuTarget.triggerCustomAction === "function") root.widgetMenuTarget.triggerCustomAction()
+        onCustomAction2Requested: if (root.widgetMenuTarget && typeof root.widgetMenuTarget.triggerCustomAction2 === "function") root.widgetMenuTarget.triggerCustomAction2()
+        onStackShuffleRequested: (delta) => { if (root.widgetMenuTarget) root.widgetMenuTarget.stackShuffleRequested(delta); }
+        onStackSelectRequested: (idx) => { if (root.widgetMenuTarget) root.widgetMenuTarget.stackSelectRequested(idx); }
+        onStackUnstackRequested: if (root.widgetMenuTarget) root.widgetMenuTarget.stackUnstackRequested()
+        onCloseWidgetRequested: if (root.widgetMenuTarget) root.widgetMenuTarget.closeRequested()
+    }
+
     Shortcut { sequence: "Ctrl+Z"; enabled: !root.anyWidgetWantsKeyboard && selCtrl.desktopUndoStack.length > 0; onActivated: selCtrl.undoDesktopLayout() }
     Shortcut { sequence: "Ctrl+Shift+Z"; enabled: !root.anyWidgetWantsKeyboard && selCtrl.desktopRedoStack.length > 0; onActivated: selCtrl.redoDesktopLayout() }
-    Shortcut { sequence: "Delete"; enabled: selCtrl.selectedKeys.length > 0 && !root.anyWidgetWantsKeyboard && !root.menuOpen; onActivated: selCtrl.removeSelectedItems() }
-    Shortcut { sequence: "Backspace"; enabled: selCtrl.selectedKeys.length > 0 && !root.anyWidgetWantsKeyboard && !root.menuOpen; onActivated: selCtrl.removeSelectedItems() }
-    Shortcut { sequence: "Escape"; enabled: selCtrl.selectedKeys.length > 0 && !root.anyWidgetWantsKeyboard && !root.menuOpen; onActivated: selCtrl.clearSelection() }
-    Shortcut { sequence: "Escape"; enabled: root.menuOpen; onActivated: root.menuOpen = false }
+    Shortcut { sequence: "Delete"; enabled: selCtrl.selectedKeys.length > 0 && !root.anyWidgetWantsKeyboard && !root.menuOpen && !root.widgetMenuOpen; onActivated: selCtrl.removeSelectedItems() }
+    Shortcut { sequence: "Backspace"; enabled: selCtrl.selectedKeys.length > 0 && !root.anyWidgetWantsKeyboard && !root.menuOpen && !root.widgetMenuOpen; onActivated: selCtrl.removeSelectedItems() }
+    Shortcut { sequence: "Escape"; enabled: selCtrl.selectedKeys.length > 0 && !root.anyWidgetWantsKeyboard && !root.menuOpen && !root.widgetMenuOpen; onActivated: selCtrl.clearSelection() }
+    Shortcut { sequence: "Escape"; enabled: root.menuOpen || root.widgetMenuOpen; onActivated: { root.menuOpen = false; root.widgetMenuOpen = false; } }
     Shortcut {
         sequence: "Ctrl+V"
         enabled: !root.anyWidgetWantsKeyboard

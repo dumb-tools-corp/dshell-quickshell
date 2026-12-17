@@ -113,7 +113,7 @@ Item {
                 cache: false
                 visible: status === Image.Ready
                 onStatusChanged: {
-                    if (status === Image.Error && source !== signInLayer.syncedAvatarUrl && signInLayer.syncedAvatarUrl.length > 0) {
+                    if (status === Image.Error && String(source) !== String(signInLayer.syncedAvatarUrl) && signInLayer.syncedAvatarUrl.length > 0) {
                         source = signInLayer.syncedAvatarUrl;
                     }
                 }

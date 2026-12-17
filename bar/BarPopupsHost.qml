@@ -14,7 +14,15 @@ Item {
     component PopupSlot: LazyLoader {
         required property string name
         activeAsync: host.parentBarWindow.activePopup === name || host.parentBarWindow.isPopupClosing(name)
-        onActiveChanged: if (!active) Qt.callLater(gc)
+    }
+
+    PopupSlot {
+        name: "mpris"
+        MediaPopup {
+            parentBar: host.parentBarWindow
+            anchorItem: host.parentBarWindow.moduleItem("mpris") || host.cornerHotspot
+            open: host.parentBarWindow.activePopup === "mpris"
+        }
     }
 
     PopupSlot {

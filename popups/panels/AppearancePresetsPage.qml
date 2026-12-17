@@ -195,7 +195,6 @@ ColumnLayout {
         Accessible.role: Accessible.Button
         Accessible.name: "Reapply theme palette"
 
-        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
         Row {
             anchors.centerIn: parent

@@ -1684,20 +1684,11 @@ int sub_migrate_legacy(int argc, char** argv) {
                 if (const auto* dwd = root.get("desktopWidgetData"); dwd && dwd->is_object()) {
                     static const std::map<std::string, std::pair<std::string, std::pair<std::string, std::string>>> kLegacyMap = {
                         {"habits_names", {"habits", {"settings", "names"}}},
-                        {"countdown",    {"countdown", {"settings", "countdown"}}},
-                        {"git_repo",     {"git", {"settings", "repo"}}},
-                        {"water_goal",   {"water", {"settings", "goal"}}},
                         {"notes_text",   {"notes", {"data", "text"}}},
                         {"todos",        {"todo", {"data", "items"}}},
                         {"sticky_text",  {"sticky", {"data", "text"}}},
-                        {"kanban",       {"kanban", {"data", "board"}}},
-                        {"matrix",       {"eisenhower", {"data", "matrix"}}},
                         {"bookmarks",    {"bookmarks", {"data", "items"}}},
                         {"quicklaunch",  {"quicklaunch", {"data", "items"}}},
-                        {"pixelpad_grid",{"pixelpad", {"data", "grid"}}},
-                        {"flashcards",   {"flashcards", {"data", "cards"}}},
-                        {"reading_page", {"reading", {"data", "state"}}},
-                        {"tally_val",    {"tally", {"data", "val"}}},
                     };
                     for (const auto& [k, v] : dwd->obj) {
                         if (k.size() > 4 && k.compare(k.size() - 4, 4, "_cfg") == 0 && v.is_object()) {

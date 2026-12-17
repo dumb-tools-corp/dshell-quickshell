@@ -8,7 +8,7 @@ import ".."
 
 // Dedicated 760x520 Recording Studio modal (matching Launcher dimensions).
 // Displays a live ScreencopyView screen preview alongside comprehensive recording settings.
-Item {
+Scope {
     id: root
 
     property bool open: false
@@ -76,7 +76,13 @@ Item {
 
     Process {
         id: audioListProc
-        command: ["pactl", "list", "short", "sources"]
+        command: [
+            "sh", "-c",
+            "pactl list sources 2>/dev/null | awk '" +
+            "/^[[:space:]]*Name:/ { name=$2 } " +
+            "/^[[:space:]]*Description:/ { sub(/^[[:space:]]*Description:[[:space:]]*/, \"\"); " +
+            "if (name != \"\") { print name \"\\t\" $0; name=\"\" } }'"
+        ]
         stdout: StdioCollector {
             onStreamFinished: {
                 const raw = String(text || "");
@@ -84,19 +90,24 @@ Item {
                 const arr = [];
                 for (let i = 0; i < lines.length; i++) {
                     const parts = lines[i].split("\t");
-                    if (parts.length < 2) continue;
-                    const name = parts[1].trim();
+                    if (parts.length < 1) continue;
+                    const name = parts[0].trim();
                     if (!name) continue;
+                    const desc = parts.length >= 2 ? parts[1].trim() : "";
                     const isMon = name.endsWith(".monitor");
-                    const tail = name.replace(/\.monitor$/, "").split(".").pop();
+                    const fallbackTail = name.replace(/\.monitor$/, "").split(".").pop();
+                    const label = desc.length > 0
+                        ? (isMon ? desc : ("Mic: " + desc))
+                        : ((isMon ? "Monitor: " : "Mic: ") + fallbackTail);
                     arr.push({
                         name: name,
-                        label: (isMon ? "Monitor: " : "Mic: ") + tail,
+                        label: label,
                         isMonitor: isMon
                     });
                 }
                 root.audioSources = arr;
-                if (!root.customAudioSource && arr.length > 0) {
+                const stillPresent = arr.some(s => s.name === root.customAudioSource);
+                if ((!root.customAudioSource || !stillPresent) && arr.length > 0) {
                     root.customAudioSource = String(arr[0].name || "");
                 }
             }
@@ -285,7 +296,10 @@ Item {
                                 recordQuality: root.recordQuality
                                 countdownSecs: root.countdownSecs
                                 constantFps: root.constantFps
-                                onAudioModeSelected: (mode) => { root.audioMode = mode; }
+                                onAudioModeSelected: (mode) => {
+                                    root.audioMode = mode;
+                                    if (mode === "custom" && !audioListProc.running) audioListProc.running = true;
+                                }
                                 onCustomAudioSourceSelected: (src) => { root.customAudioSource = src; }
                                 onFormatSelected: (fmt) => { root.recordFormat = fmt; }
                                 onFpsSelected: (fps) => { root.recordFps = fps; }

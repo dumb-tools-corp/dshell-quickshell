@@ -11,7 +11,7 @@ This guide covers how dshell's desktop widget platform works: self-contained wid
 1. **Declarative packages:** User widgets live under `~/.local/share/quickshell/widgets/<widget-id>/` with a `manifest.json` (zero code execution during discovery).
 2. **SQLite registry:** `~/.local/share/quickshell/widgets.db` (managed by the V-native `dctl widget` helper) tracks installed widgets, permission grants/denials, SHA-256 tamper hashes, and isolated per-widget key-value storage.
 3. **Explicit consent:** Registering a new widget or changing its permissions opens `overlays/WidgetPermissionDialog.qml` for per-permission approval.
-4. **Unified Widget Launcher:** `WidgetsView.qml` and `WidgetDataView.qml` combine all **43 built-in widgets** with approved external widgets for enabling, configuring, and auditing permissions in one place.
+4. **Unified Widget Launcher:** `WidgetsView.qml` and `WidgetDataView.qml` combine all **15 built-in widgets** with approved external widgets for enabling, configuring, and auditing permissions in one place.
 5. **Capability enforcement:** Static QML auditing flags direct privileged imports, while `ExternalWidgetHost.qml` injects a capability-gated `widgetApi` proxy.
 
 ---

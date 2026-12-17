@@ -64,7 +64,6 @@ ColumnLayout {
                     Accessible.checked: sel
                     Accessible.name: sCard.modelData.label
 
-                    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                     Behavior on scale {
                         NumberAnimation {
                             duration: Theme.motionFastSpatialDuration

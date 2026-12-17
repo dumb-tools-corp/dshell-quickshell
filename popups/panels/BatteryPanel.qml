@@ -128,7 +128,6 @@ ColumnLayout {
                 radius: parent.radius
                 color: Battery.barColor
                 Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                Behavior on color { ColorAnimation { duration: 200 } }
             }
         }
 
@@ -436,7 +435,6 @@ ColumnLayout {
                     border.color: selected ? Theme.primary : Theme.outline_variant
                     border.width: 1
 
-                    Behavior on color { ColorAnimation { duration: 120 } }
                     Behavior on border.color { ColorAnimation { duration: 120 } }
 
                     Row {

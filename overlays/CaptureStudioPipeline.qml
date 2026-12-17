@@ -5,7 +5,7 @@ import ".."
 
 // Screenshot, scroll-capture, GIF, OCR and clipboard process plumbing
 // extracted from CaptureStudio.qml.
-Item {
+Scope {
     id: pipeline
     required property var studio
 

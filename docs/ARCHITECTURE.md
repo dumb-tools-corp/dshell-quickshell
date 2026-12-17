@@ -78,7 +78,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 │   ├── CalendarService.qml     # Proactive upcoming event reminders & Clock tooltip preview
 │   ├── Media.qml               # Centralized MPRIS active-player discovery, selection & playback state
 │   ├── ShellHealth.qml         # Startup dependency probe, zero-fork `/proc/self/status` memory tracker, user systemd service monitor & SDDM drift check
-│   ├── WidgetRegistry.qml      # SQLite-backed registry for 43 built-in + external widget packages, permissions & KV state
+│   ├── WidgetRegistry.qml      # SQLite-backed registry for 15 built-in + external widget packages, permissions & KV state
 │   ├── RuntimeState.qml        # Persisted runtime state (timers, FocusModes, notifications, snooze state, SWR widget caches)
 │   ├── FocusModes.qml          # Focus mode orchestration, optional Focus widget preset & day/night scheduler
 │   ├── NotificationDaemon.qml  # org.freedesktop.Notifications server (persistenceSupported, resident/transient hints), grouping & history
@@ -160,7 +160,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 │   └── WidgetPermissionDialog.qml # Capability approval & audit review modal for external widget packages
 │
 ├── launcher/                   # Launcher.qml + BangCalcProvider, ClipboardProvider, DsearchProvider, EmojiSnippetProvider, WallpaperPickerView, WidgetsView, WidgetEditorView, WidgetDataView, PreviewPane, ResultDelegate
-├── widgets/                    # Desktop.qml (per-monitor, lock/occlusion gated), DesktopWidgetLayer.qml & DesktopFolderLayer.qml (incremental ListModels), ExternalWidgetHost.qml, WidgetFrame.qml, DesktopContextMenu.qml, DesktopMarquee.qml, FolderWidget.qml, WidgetCatalog.js, builtin/<id>/ (43 pure-QML packages)
+├── widgets/                    # Desktop.qml (per-monitor, lock/occlusion gated), DesktopWidgetLayer.qml & DesktopFolderLayer.qml (incremental ListModels), ExternalWidgetHost.qml, WidgetFrame.qml, DesktopContextMenu.qml, DesktopMarquee.qml, FolderWidget.qml, WidgetCatalog.js, builtin/<id>/ (15 pure-QML packages)
 ├── sddm/quickshell-lock/       # SDDM login theme synced with overlays/LockScreen.qml (`sudo make install-sddm`)
 ├── data/                       # Static bundled data (bangs.json, emoji.json)
 ├── docs/                       # Guides (ARCHITECTURE.md, WIDGETS_PLATFORM.md, THEMING.md, LAUNCHER.md, BANGS.md, NOTIFICATIONS.md, PERFORMANCE.md)

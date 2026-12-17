@@ -17,6 +17,69 @@ ColumnLayout {
     signal requestDismiss()
 
     readonly property string userName: Quickshell.env("USER") || "user"
+    readonly property string avatarPath: {
+        const home = Quickshell.env("HOME") || "";
+        return home.length > 0 ? ("file://" + home + "/.face?v=" + ShellState.avatarRevision) : "";
+    }
+
+    function pickAvatar() {
+        if (avatarPickProc.running || avatarSetProc.running) return;
+        ShellState.filePickerOpen = true;
+        avatarPickProc.running = true;
+    }
+
+    Timer {
+        id: pickerReleaseTimer
+        interval: 350
+        repeat: false
+        onTriggered: ShellState.filePickerOpen = false
+    }
+
+    Process {
+        id: avatarPickProc
+        command: [Config.helperBin, "pick-image", "Select Lockscreen & SDDM Avatar"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let picked = "";
+                try {
+                    const obj = JSON.parse(String(text || "{}"));
+                    if (obj && Array.isArray(obj.paths) && obj.paths.length > 0) {
+                        picked = String(obj.paths[0] || "").trim();
+                    }
+                } catch (e) {}
+                pickerReleaseTimer.restart();
+                if (picked.length > 0) {
+                    avatarSetProc.command = [Config.helperBin, "set-avatar", picked];
+                    avatarSetProc.running = true;
+                }
+            }
+        }
+        onExited: pickerReleaseTimer.restart()
+    }
+
+    Process {
+        id: avatarSetProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let ok = false;
+                try {
+                    const obj = JSON.parse(String(text || "{}"));
+                    ok = !!(obj && obj.ok);
+                } catch (e) {}
+                if (ok) {
+                    ShellState.avatarRevision += 1;
+                    // Also sync .png copy for SDDM greeter
+                    Quickshell.execDetached(["sh", "-c",
+                        "if [ -d /var/lib/sddm-quickshell ] && [ -w /var/lib/sddm-quickshell ] && [ -f \"$HOME/.face\" ]; then " +
+                        "cp -f \"$HOME/.face\" /var/lib/sddm-quickshell/face.png.tmp && chmod 664 /var/lib/sddm-quickshell/face.png.tmp && mv -f /var/lib/sddm-quickshell/face.png.tmp /var/lib/sddm-quickshell/face.png; fi"
+                    ]);
+                    Notify.status("Updated lockscreen & SDDM avatar");
+                } else {
+                    Notify.status("Failed to update avatar");
+                }
+            }
+        }
+    }
 
     // Live CPU & System telemetry state (polled only while active)
     property real cpuPercent: 0
@@ -168,11 +231,82 @@ ColumnLayout {
 
     spacing: 12
 
-    PanelHeader {
-        showBack: root.showBack
-        glyph: "󰀄"
-        title: root.userName
-        onBackClicked: root.backClicked()
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 10
+
+        IconButton {
+            visible: root.showBack
+            glyph: "chevron_left"
+            Accessible.role: Accessible.Button
+            Accessible.name: "Back"
+            onClicked: root.backClicked()
+        }
+
+        // Clickable circular user avatar -> opens native image picker to change LockScreen & SDDM icon
+        Rectangle {
+            id: avatarBtn
+            Layout.preferredWidth: 28
+            Layout.preferredHeight: 28
+            radius: 14
+            color: avatarBtnM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
+            border.width: avatarBtnM.containsMouse ? 2 : 1
+            border.color: avatarBtnM.containsMouse ? Theme.primary : Theme.outline_variant
+            clip: true
+            Accessible.role: Accessible.Button
+            Accessible.name: "Change lockscreen and SDDM avatar"
+
+            Image {
+                id: statusAvatarImg
+                anchors.fill: parent
+                source: root.avatarPath
+                sourceSize: Qt.size(56, 56)
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: false
+                visible: status === Image.Ready
+            }
+
+            M3Icon {
+                anchors.centerIn: parent
+                visible: statusAvatarImg.status !== Image.Ready
+                icon: "account_circle"
+                size: 18
+                color: Theme.primary
+            }
+
+            // Subtle hover scrim with edit glyph
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: Theme.alpha(Theme.background, 0.55)
+                visible: avatarBtnM.containsMouse
+                M3Icon {
+                    anchors.centerIn: parent
+                    icon: "photo_camera"
+                    size: 13
+                    color: Theme.foreground
+                }
+            }
+
+            MouseArea {
+                id: avatarBtnM
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.pickAvatar()
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: root.userName
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+            font.bold: true
+            color: Theme.foreground
+        }
 
         RowLayout {
             visible: ShellHealth.hasIssues

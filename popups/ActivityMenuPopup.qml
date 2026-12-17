@@ -287,7 +287,6 @@ PopupBase {
                                 Accessible.role: Accessible.MenuItem
                                 Accessible.name: group.item.title + (group.item.detail ? (", " + group.item.detail) : "")
 
-                                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
                                 RowLayout {
                                     anchors.fill: parent
@@ -347,8 +346,8 @@ PopupBase {
                             ColumnLayout {
                                 visible: group.isExpanded && Array.isArray(group.item.actions) && group.item.actions.length > 0
                                 Layout.fillWidth: true
-                                Layout.leftMargin: 10
-                                Layout.rightMargin: 2
+                                Layout.leftMargin: 0
+                                Layout.rightMargin: 0
                                 Layout.topMargin: 2
                                 Layout.bottomMargin: 2
                                 spacing: 2
@@ -375,7 +374,6 @@ PopupBase {
                                         Accessible.role: Accessible.MenuItem
                                         Accessible.name: actRow.modelData.label
 
-                                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
                                         RowLayout {
                                             anchors.fill: parent

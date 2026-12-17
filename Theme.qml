@@ -8,19 +8,12 @@ import "IconMap.js" as IconMap
 Singleton {
     id: root
 
-    FontLoader {
-        id: m3IconFontLoader
-        source: "file://" + Quickshell.env("HOME") + "/.local/share/fonts/MaterialSymbolsRounded.ttf"
-    }
-
     readonly property string fontFamily: Config.fontFamily
-    readonly property string iconFontFamily: (m3IconFontLoader.status === FontLoader.Ready && m3IconFontLoader.name.length > 0)
-        ? m3IconFontLoader.name
-        : "Material Symbols Rounded"
+    readonly property string iconFontFamily: fontFamily
 
     function icon(str) { return IconMap.resolve(str); }
-    function isM3Icon(str) { return IconMap.isMappedIcon(str); }
-    function iconFontFor(str) { return IconMap.isMappedIcon(str) ? iconFontFamily : fontFamily; }
+    function isM3Icon(str) { return false; }
+    function iconFontFor(str) { return fontFamily; }
 
     readonly property int fontSize: Math.max(10, Math.round(13 * Config.fontScale))
     readonly property int fontSizeSmall: Math.max(9, Math.round(11 * Config.fontScale))

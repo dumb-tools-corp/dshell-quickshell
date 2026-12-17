@@ -24,7 +24,7 @@ Rectangle {
     signal closeRequested()
 
     width: Math.min(edBarRow.implicitWidth + 24, availWidth)
-    height: Config.barHeight
+    height: Math.max(36, Config.barHeight)
     radius: Config.cornerRadius
     color: Theme.alpha(Theme.surface, 0.96)
     border.width: 1
@@ -61,7 +61,7 @@ Rectangle {
                     required property var modelData
                     readonly property bool sel: edToolbar.activeTool === modelData.id
                     implicitWidth: tRow.implicitWidth + 12
-                    height: Theme.barHeight
+                    height: 26
                     radius: Config.cornerRadius
                     color: sel ? Theme.primary : (tM.containsMouse ? Theme.surface_variant : "transparent")
                     Accessible.role: Accessible.Button

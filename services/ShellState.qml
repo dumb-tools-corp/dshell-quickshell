@@ -47,6 +47,7 @@ Singleton {
     property string keyboardLayoutFull: ""
     property string _mainKeyboardName: ""
     property bool screenLocked: false
+    property bool filePickerOpen: false
     property int avatarRevision: 0
     property string activeLayout: "dwindle"
 

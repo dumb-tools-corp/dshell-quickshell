@@ -172,7 +172,6 @@ ColumnLayout {
                         Accessible.checked: sel
                         Accessible.name: modePill.modelData.label + " theme mode"
 
-                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                         Behavior on scale {
                             NumberAnimation {
                                 duration: Theme.motionFastSpatialDuration

@@ -47,8 +47,6 @@ Item {
         border.width: row.cur ? 1 : 0
         border.color: Theme.alpha(Theme.primary, 0.45)
 
-        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 10

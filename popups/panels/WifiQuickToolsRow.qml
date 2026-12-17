@@ -27,19 +27,11 @@ RowLayout {
         Accessible.role: Accessible.Button
         Accessible.name: "Join hidden Wi-Fi network"
 
-        Row {
+        Text {
             anchors.centerIn: parent
-            spacing: 6
-            Text {
-                text: Theme.icon("󰤫")
-                font.family: Theme.iconFontFor("󰤫"); font.pixelSize: Theme.fontSizeSmall + 1
-                color: toolsRow.root.hiddenOpen ? Theme.primary : Theme.on_surface_variant
-            }
-            Text {
-                text: "Hidden Network"
-                font.family: Theme.fontFamily; font.pixelSize: toolsRow.root.fontSizeMicro; font.bold: toolsRow.root.hiddenOpen
-                color: toolsRow.root.hiddenOpen ? Theme.primary : Theme.foreground
-            }
+            text: "Hidden Network"
+            font.family: Theme.fontFamily; font.pixelSize: toolsRow.root.fontSizeMicro; font.bold: toolsRow.root.hiddenOpen
+            color: toolsRow.root.hiddenOpen ? Theme.primary : Theme.foreground
         }
 
         MouseArea {
@@ -63,19 +55,11 @@ RowLayout {
         Accessible.role: Accessible.Button
         Accessible.name: "Create Wi-Fi hotspot"
 
-        Row {
+        Text {
             anchors.centerIn: parent
-            spacing: 6
-            Text {
-                text: Theme.icon("󰀂")
-                font.family: Theme.iconFontFor("󰀂"); font.pixelSize: Theme.fontSizeSmall + 1
-                color: toolsRow.root.hotspotOpen ? Theme.warning : Theme.on_surface_variant
-            }
-            Text {
-                text: "Start Hotspot"
-                font.family: Theme.fontFamily; font.pixelSize: toolsRow.root.fontSizeMicro; font.bold: toolsRow.root.hotspotOpen
-                color: toolsRow.root.hotspotOpen ? Theme.warning : Theme.foreground
-            }
+            text: "Start Hotspot"
+            font.family: Theme.fontFamily; font.pixelSize: toolsRow.root.fontSizeMicro; font.bold: toolsRow.root.hotspotOpen
+            color: toolsRow.root.hotspotOpen ? Theme.warning : Theme.foreground
         }
 
         MouseArea {

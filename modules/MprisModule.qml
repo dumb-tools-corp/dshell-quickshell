@@ -18,12 +18,13 @@ Rectangle {
     property color scrimColor: "transparent"
     property color scrimBorder: "transparent"
 
-    // Only show when a player is actively playing media with a track title
-    readonly property var activePlayer: (Media.isPlaying && Media.title.length > 0) ? Media.activePlayer : null
+    // Show when actively playing, or while the media popup is open so pausing doesn't yank the anchor
+    readonly property bool popupOpen: !!parentBar && parentBar.activePopup === popupName
+    readonly property var activePlayer: ((Media.isPlaying || popupOpen) && Media.title.length > 0) ? Media.activePlayer : null
 
     readonly property bool hasMedia: activePlayer !== null
     readonly property bool isHovered: hoverHandler.hovered && (!parentBar || parentBar.pointerInsideBar)
-    visible: hasMedia
+    visible: hasMedia || popupOpen
     height: Theme.barHeight
     width: visible ? (contentRow.implicitWidth + 14) : 0
     color: isHovered ? root.hoverColor : "transparent"
@@ -82,8 +83,16 @@ Rectangle {
         hoverEnabled: false
         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-        onClicked: {
-            if (root.activePlayer) root.activePlayer.togglePlaying();
+        onClicked: (mouse) => {
+            if (mouse.button === Qt.RightButton) {
+                if (root.activePlayer) root.activePlayer.togglePlaying();
+                return;
+            }
+            if (root.parentBar) {
+                root.parentBar.activePopup = (root.parentBar.activePopup === root.popupName) ? "" : root.popupName;
+            } else if (root.activePlayer) {
+                root.activePlayer.togglePlaying();
+            }
         }
 
         onWheel: (wheel) => {

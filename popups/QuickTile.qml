@@ -31,7 +31,6 @@ Rectangle {
                 : (active ? "transparent" : Theme.outline_variant)
     border.width: focusHighlighted ? 2 : 1
 
-    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
     Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
 
     Keys.onReturnPressed: (ev) => { ev.accepted = true; root.clicked(); }
