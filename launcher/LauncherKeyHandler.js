@@ -16,7 +16,7 @@ function handleKey(ev, ctx, Q) {
     }
 
     // Collapsed launcher: any navigation key expands it instead of moving the selection
-    const navExpandKeys = [Q.Key_Down, Q.Key_Up, Q.Key_Left, Q.Key_Right, Q.Key_J, Q.Key_K, Q.Key_H, Q.Key_L];
+    const navExpandKeys = [Q.Key_Down, Q.Key_Up, Q.Key_Left, Q.Key_Right];
     if (ctx.collapsed && !ctrl && !alt && navExpandKeys.indexOf(ev.key) >= 0) {
         ctx.expandCollapsed();
         return;
@@ -114,21 +114,13 @@ function handleKey(ev, ctx, Q) {
         if (ev.key === Q.Key_PageUp) { ctx.move(-ctx.wallGridCols * 2); return; }
     }
 
-    // Global nvim-style navigation: NAV mode by default (h/j/k/l), press / to search
-    if (!ctx.wallpaperGrid && !ctx.actionsOpen && ctx.mode !== "dmenu") {
-        if (!ctx.wallpaperSearchActive) {
-            if (ev.key === Q.Key_Slash && !ctrl && !alt) {
-                ctx.setWallpaperSearchActive(true);
-                ctx.focusSearchInput();
-                return;
-            }
-            if (!ctrl && !alt) {
-                if (ev.key === Q.Key_J) { ctx.move(ctx.grid ? ctx.gridCols : 1); return; }
-                if (ev.key === Q.Key_K) { ctx.move(ctx.grid ? -ctx.gridCols : -1); return; }
-                if (ev.key === Q.Key_H && ctx.grid) { ctx.move(-1); return; }
-                if (ev.key === Q.Key_L && ctx.grid) { ctx.move(1); return; }
-            }
-        }
+    // Vim-style list navigation uses Alt+h/j/k/l so plain letters (incl. j/k) always reach the search box.
+    // (Wallpaper grid keeps its dedicated NAV / FILTER modes above.)
+    if (!ctx.wallpaperGrid && !ctx.actionsOpen && ctx.mode !== "dmenu" && alt && !ctrl) {
+        if (ev.key === Q.Key_J) { ctx.move(ctx.grid ? ctx.gridCols : 1); return; }
+        if (ev.key === Q.Key_K) { ctx.move(ctx.grid ? -ctx.gridCols : -1); return; }
+        if (ev.key === Q.Key_H && ctx.grid) { ctx.move(-1); return; }
+        if (ev.key === Q.Key_L && ctx.grid) { ctx.move(1); return; }
     }
 
     switch (ev.key) {

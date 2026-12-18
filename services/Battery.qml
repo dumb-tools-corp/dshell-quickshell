@@ -185,20 +185,9 @@ Singleton {
         return dischargingIcons[idx];
     }
 
-    readonly property color color: {
-        if (!hasBattery || plugged) return Theme.foreground;
-        if (percent <= 20) return Theme.error;
-        if (percent <= 40) return Theme.warning;
-        return Theme.foreground;
-    }
+    readonly property color color: Theme.primary
 
-    readonly property color barColor: {
-        if (charging) return Theme.primary;
-        if (plugged) return Theme.success;
-        if (percent <= 20) return Theme.error;
-        if (percent <= 40) return Theme.warning;
-        return Theme.primary;
-    }
+    readonly property color barColor: Theme.primary
 
     readonly property string statusText: {
         if (!hasBattery) return "No battery";

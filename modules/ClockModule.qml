@@ -15,7 +15,7 @@ Rectangle {
     property color scrimColor: "transparent"
     property color scrimBorder: "transparent"
 
-    readonly property bool isHovered: hoverHandler.hovered && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool isHovered: mouseArea.containsMouse && (!parentBar || parentBar.pointerInsideBar)
     readonly property bool isActive: !!parentBar && parentBar.activePopup === popupName
     readonly property var clockFormats: ["time", "weekday", "short", "long"]
     readonly property string tooltipText: {
@@ -108,15 +108,11 @@ Rectangle {
         Behavior on color { ColorAnimation { duration: 200 } }
     }
 
-    HoverHandler {
-        id: hoverHandler
-        cursorShape: Qt.PointingHandCursor
-    }
-
     MouseArea {
         id: mouseArea
         anchors.fill: parent
-        hoverEnabled: false
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
         onClicked: (mouse) => {

@@ -87,7 +87,7 @@ Rectangle {
         return { id: k, label: labelBase.charAt(0).toUpperCase() + labelBase.slice(1), glyph: "󰕰", desc: "Custom layout" };
     }
 
-    readonly property bool isHovered: layHover.hovered && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool isHovered: layMouse.containsMouse && (!parentBar || parentBar.pointerInsideBar)
 
     visible: Config.showLayout
     width: visible ? (layRow.implicitWidth + 14) : 0
@@ -196,13 +196,11 @@ Rectangle {
         }
     }
 
-    HoverHandler {
-        id: layHover
-        cursorShape: Qt.PointingHandCursor
-    }
-
     MouseArea {
+        id: layMouse
         anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: (mouse) => {
             if (mouse.button === Qt.RightButton) {
@@ -358,10 +356,10 @@ Rectangle {
                                     spacing: 8
 
                                     Text {
-                                        text: layOpt.modelData.glyph
+                                        text: Theme.icon(layOpt.modelData.glyph)
                                         color: (layOpt.active || layOpt.selected) ? Theme.primary : Theme.on_surface_variant
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Math.max(11, Math.round(14 * Config.fontScale))
+                                        font.family: Theme.iconFontFor(layOpt.modelData.glyph)
+                                        font.pixelSize: Theme.iconPx(layOpt.modelData.glyph, Math.max(11, Math.round(14 * Config.fontScale)))
                                     }
 
                                     ColumnLayout {
@@ -387,8 +385,7 @@ Rectangle {
                                         text: Theme.icon("󰄬")
                                         color: Theme.primary
                                         font.family: Theme.iconFontFor("󰄬")
-                                        font.pixelSize: Theme.fontSize
-                                        font.bold: true
+                                        font.pixelSize: Theme.iconPx("󰄬", Theme.fontSize)
                                     }
                                 }
 

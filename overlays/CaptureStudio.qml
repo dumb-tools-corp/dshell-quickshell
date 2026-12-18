@@ -88,6 +88,11 @@ Scope {
     property int recordPid: 0
     property double recordStartMs: 0
     property bool _recordStopping: false
+    property bool recordPaused: false
+    property bool _recordPausing: false
+    property double recordBaseMs: 0        // recorded time from finished segments (pauses excluded)
+    property var recordSegments: []        // segment file paths, in order
+    property var recordMarks: []           // [{ ms, label }] in recording (video) time
 
     // ---- GIF export state ----
     property bool gifConverting: false
@@ -361,6 +366,9 @@ Scope {
     Connections {
         target: ShellState
         function onStopRecordingRequested() { root.stopRecording(); }
+        function onPauseRecordingRequested() { recordEngine.pause(); }
+        function onResumeRecordingRequested() { recordEngine.resume(); }
+        function onAddRecordMarkRequested() { recordEngine.addMark(); }
         function onFinishScrollRequested() { root.finishScrollCapture(); }
         function onCancelScrollRequested() { root.cancelScrollCapture(); }
     }

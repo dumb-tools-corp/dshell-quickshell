@@ -83,9 +83,10 @@ ColumnLayout {
                 Text {
                     Layout.preferredWidth: 20
                     horizontalAlignment: Text.AlignHCenter
-                    text: WifiState.signalGlyph(row.net ? row.net.signalStrength : 0)
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLarge + 1
+                    readonly property string glyphName: WifiState.signalGlyph(row.net ? row.net.signalStrength : 0)
+                    text: Theme.icon(glyphName)
+                    font.family: Theme.iconFontFor(glyphName)
+                    font.pixelSize: Theme.iconPx(glyphName, Theme.fontSizeLarge + 1)
                     color: (row.net && row.net.connected) ? Theme.primary : Theme.foreground
                 }
 
@@ -136,9 +137,9 @@ ColumnLayout {
                     Text {
                         visible: !row.armedForget
                         anchors.centerIn: parent
-                        text: "󰅖"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(12)
+                        text: Theme.icon("󰅖")
+                        font.family: Theme.iconFontFor("󰅖")
+                        font.pixelSize: Theme.iconPx("󰅖", Theme.sf(12))
                         color: fgtM.containsMouse ? Theme.error : Theme.on_surface_variant
                         opacity: fgtM.containsMouse ? 1.0 : 0.55
                     }
@@ -182,9 +183,9 @@ ColumnLayout {
                     Text {
                         visible: !!row.net && !WifiState.isOpen(row.net)
                         anchors.centerIn: parent
-                        text: "󰒃"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(12)
+                        text: Theme.icon("󰒃")
+                        font.family: Theme.iconFontFor("󰒃")
+                        font.pixelSize: Theme.iconPx("󰒃", Theme.sf(12))
                         color: Theme.on_surface_variant
                         opacity: 0.6
                     }

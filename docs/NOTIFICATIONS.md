@@ -19,15 +19,15 @@ Quickshell owns the session's `org.freedesktop.Notifications` service via `servi
     notification cards upward while the OSD pill is visible (zero overlap).
   - Can be toggled in **Control Center → Bar & Shell → Desktop & Overlays → Native OSD Pill** (`Config.nativeOsdEnabled`).
 - **Desktop Notifications (`services/NotificationDaemon.qml` + `popups/NotificationToasts.qml` + `popups/NotificationCenter.qml` + `popups/NotificationCard.qml`)**:
-  Handles real application notifications with per-app collapsible grouping,
-  persistent history (`persistenceSupported: true`, stored in `RuntimeState`), inline replies, actions, per-app mute/snooze, and Do Not Disturb.
+  Handles real application notifications with a flat persistent history
+  (`persistenceSupported: true`, stored in `RuntimeState`), inline replies, actions, per-app snooze, and Do Not Disturb.
   - Preserves a crisp unrounded (`Theme.notifRadius: 0`) surface with a uniform border (no left-only accent stripe).
   - **Browser `"Settings"` action filtering**: Redundant `"Settings"` action buttons attached by Chromium/Helium/Firefox web notifications are filtered out automatically in `services/NotificationDaemonEntryHelpers.js`, while real web actions (reply, mark read, dismiss, open) are preserved.
   - Normal notifications stay for 5 seconds; low-urgency for 3 seconds; critical remain until dismissed.
   - **`transient` hint**: Notifications marked `transient` show as toasts without being appended to persistent history.
   - **`resident` hint**: Notifications marked `resident` stay visible after invoking an action until explicitly dismissed.
   - **Lockscreen privacy gating**: While `ShellState.screenLocked` is true, both floating toasts (`NotificationToasts.qml`) and notification sounds (`NotificationDaemon.qml`) are suppressed.
-  - **Narrow OSD interception**: Only genuine hardware/OSD synchronous hints are routed into `OsdOverlay` when `Config.nativeOsdEnabled` is true, so ordinary application stack-tags cannot bypass DND or per-app mute/snooze.
+  - **Narrow OSD interception**: Only genuine hardware/OSD synchronous hints are routed into `OsdOverlay` when `Config.nativeOsdEnabled` is true, so ordinary application stack-tags cannot bypass DND or per-app snooze.
   - **In-process local notifications**: Internal shell services call `Notify.qml` (`NotificationDaemon.upsertLocal()`) directly instead of self-spawning `notify-send`.
   - Do Not Disturb hides ordinary app notifications while allowing critical alerts and OSD feedback.
 

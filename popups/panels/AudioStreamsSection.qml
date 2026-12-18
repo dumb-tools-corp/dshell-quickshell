@@ -125,6 +125,7 @@ ColumnLayout {
                 }
 
                 QsSlider {
+                    iconSource: Audio.nodeIcon(appRow.modelData)
                     accessibleName: Audio.nodeLabel(appRow.modelData, "App") + " volume"
                     glyph: (appRow.modelData && appRow.modelData.audio && appRow.modelData.audio.muted) ? "" : "󰝚"
                     value: (appRow.modelData && appRow.modelData.audio) ? appRow.modelData.audio.volume : 1
@@ -168,6 +169,7 @@ ColumnLayout {
                 }
 
                 QsSlider {
+                    iconSource: Audio.nodeIcon(inAppRow.modelData)
                     accessibleName: Audio.nodeLabel(inAppRow.modelData, "Recording App") + " input volume"
                     glyph: (inAppRow.modelData && inAppRow.modelData.audio && inAppRow.modelData.audio.muted) ? "󰍭" : "󰍬"
                     value: (inAppRow.modelData && inAppRow.modelData.audio) ? inAppRow.modelData.audio.volume : 1

@@ -25,7 +25,7 @@ Rectangle {
     onIsOpenChanged: {
         if (!isOpen) _lastClosedAtMs = Date.now();
     }
-    readonly property bool isHovered: hoverHandler.hovered && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool isHovered: bellMouse.containsMouse && (!parentBar || parentBar.pointerInsideBar)
     readonly property string tooltipText: {
         if (isDnd) return "Do Not Disturb: On\nRight-click to disable";
         if (unread > 0) return unread + " unread notification" + (unread === 1 ? "" : "s");
@@ -105,14 +105,11 @@ Rectangle {
         anchors.rightMargin: 5
     }
 
-    HoverHandler {
-        id: hoverHandler
-        cursorShape: Qt.PointingHandCursor
-    }
-
     MouseArea {
+        id: bellMouse
         anchors.fill: parent
-        hoverEnabled: false
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: (mouse) => {
             if (root.parentBar) root.parentBar.activePopup = "";

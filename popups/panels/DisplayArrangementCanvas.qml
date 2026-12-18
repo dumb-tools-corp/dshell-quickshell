@@ -393,7 +393,8 @@ ColumnLayout {
 
             Text {
                 anchors.centerIn: parent
-                text: "󰄬  Apply Layout"
+                textFormat: Text.StyledText
+                text: Theme.iconLabel("󰄬", " Apply Layout")
                 font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                 color: Theme.on_primary
             }

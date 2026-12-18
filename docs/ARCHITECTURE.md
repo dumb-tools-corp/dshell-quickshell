@@ -81,7 +81,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 │   ├── WidgetRegistry.qml      # SQLite-backed registry for 15 built-in + external widget packages, permissions & KV state
 │   ├── RuntimeState.qml        # Persisted runtime state (timers, FocusModes, notifications, snooze state, SWR widget caches)
 │   ├── FocusModes.qml          # Focus mode orchestration, optional Focus widget preset & day/night scheduler
-│   ├── NotificationDaemon.qml  # org.freedesktop.Notifications server (persistenceSupported, resident/transient hints), grouping & history
+│   ├── NotificationDaemon.qml  # org.freedesktop.Notifications server (persistenceSupported, resident/transient hints), flat history, snooze
 │   ├── Notify.qml              # In-process status/notification helper (routes to OsdOverlay or NotificationDaemon.upsertLocal())
 │   └── ShellState.qml          # Shared reactive bus (OSD visibility, Caps/Num Lock, XKB layout, screenLocked, privacy indicators, monitor occlusion)
 │
@@ -134,7 +134,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 │   ├── ActivityMenuPopup.qml   # Tray-style expandable action menu for active capture/privacy/focus/timer/health states
 │   ├── NotificationCard.qml    # Shared notification toast/history card (unrounded 0px, no left-only accent stripe)
 │   ├── NotificationToasts.qml  # Floating toast layer (gated on !ShellState.screenLocked)
-│   ├── NotificationCenter.qml  # Slide-over notification history drawer with grouping & keyboard navigation
+│   ├── NotificationCenter.qml  # Slide-over flat notification history drawer with keyboard navigation
 │   └── panels/                 # Single-source reusable domain panels & drill-in sub-pages
 │       ├── BatteryPanel.qml    # 24h chart (on-demand), hardware & peripheral stats, calibration drift indicator, 80% saver, top-up once, power profiles
 │       ├── WifiPanel.qml       # Connected card, inline QR share, concurrent Hotspot, Enterprise EAP, hidden networks & list (+ WifiWiredCard, WifiVpnSection, WifiHotspotCard)

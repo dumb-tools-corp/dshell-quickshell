@@ -37,17 +37,24 @@ function collect(ctx) {
     }
 
     if (ctx.recording) {
+        const paused = !!ctx.recordingPaused;
+        const marks = Number(ctx.recordingMarks) || 0;
+        const markSuffix = marks > 0 ? (" · " + marks + (marks === 1 ? " mark" : " marks")) : "";
         items.push({
             id: "recording",
-            barGlyph: "󰑋",
-            m3Icon: "videocam",
-            tone: "error",
-            pulse: true,
-            title: "Screen Recording",
-            detail: ctx.recordingTime,
-            tooltip: "Recording · " + ctx.recordingTime,
+            barGlyph: paused ? "󰏤" : "󰑋",
+            m3Icon: paused ? "pause_circle" : "videocam",
+            tone: paused ? "warning" : "error",
+            pulse: !paused,
+            title: paused ? "Recording Paused" : "Screen Recording",
+            detail: ctx.recordingTime + markSuffix,
+            tooltip: (paused ? "Recording paused · " : "Recording · ") + ctx.recordingTime + markSuffix,
             quickAction: "stop_recording",
             actions: [
+                paused
+                    ? { id: "resume_recording", icon: "play_arrow", label: "Resume recording", tone: "primary" }
+                    : { id: "pause_recording", icon: "pause", label: "Pause recording", tone: "default" },
+                { id: "add_record_mark", icon: "bookmark_add", label: "Add mark at " + ctx.recordingTime, tone: "default" },
                 { id: "stop_recording", icon: "cancel", label: "Stop recording", tone: "error" }
             ]
         });

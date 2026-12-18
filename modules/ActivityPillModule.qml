@@ -19,6 +19,8 @@ Rectangle {
         recordCountdownRemaining: ShellState.recordCountdownRemaining,
         recording: ShellState.recording,
         recordingTime: ShellState.formatMMSS(ShellState.recordingSeconds),
+        recordingPaused: ShellState.recordingPaused,
+        recordingMarks: ShellState.recordingMarks,
         scrollCapturing: ShellState.scrollCapturing,
         scrollFrames: ShellState.scrollFrames,
         cameraInUse: !!ShellState.cameraInUse,
@@ -46,7 +48,7 @@ Rectangle {
     readonly property var primaryEntry: entries.length > 0 ? entries[0] : null
     readonly property string tooltipText: ActivityHelper.buildTooltip(entries)
     readonly property bool isActive: !!parentBar && parentBar.activePopup === "activity"
-    readonly property bool isHovered: actHover.hovered && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool isHovered: actMouse.containsMouse && (!parentBar || parentBar.pointerInsideBar)
 
     readonly property color stateColor: {
         if (!primaryEntry) return root.fgColor;
@@ -145,14 +147,10 @@ Rectangle {
         border.color: Theme.surface
     }
 
-    HoverHandler {
-        id: actHover
-        cursorShape: Qt.PointingHandCursor
-    }
-
     MouseArea {
+        id: actMouse
         anchors.fill: parent
-        hoverEnabled: false
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: (mouse) => {

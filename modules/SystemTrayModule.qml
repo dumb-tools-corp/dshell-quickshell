@@ -69,7 +69,7 @@ Row {
             return Config.isTrayAppHidden(appKey);
         }
 
-        readonly property bool isHovered: trayHover.hovered && (!trayRoot || !trayRoot.parentBar || trayRoot.parentBar.pointerInsideBar)
+        readonly property bool isHovered: trayMouse.containsMouse && (!trayRoot || !trayRoot.parentBar || trayRoot.parentBar.pointerInsideBar)
         readonly property bool isActive: !!trayRoot && !!trayRoot.parentBar && trayRoot.parentBar.activePopup === "traymenu" && trayRoot.parentBar.trayItem === entry.item
 
         onIsHoveredChanged: {
@@ -132,15 +132,11 @@ Row {
             source: entry.item ? entry.item.icon : ""
         }
 
-        HoverHandler {
-            id: trayHover
-            cursorShape: Qt.PointingHandCursor
-        }
-
         MouseArea {
             id: trayMouse
             anchors.fill: parent
-            hoverEnabled: false
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
             onClicked: (mouse) => {
@@ -168,7 +164,7 @@ Row {
         radius: Theme.moduleRadius
         Accessible.role: Accessible.Button
         Accessible.name: root.expanded ? "Collapse system tray" : "Expand system tray"
-        readonly property bool isHovered: expanderHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
+        readonly property bool isHovered: expanderMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
         color: isHovered ? root.hoverColor : "transparent"
 
         readonly property string collapsedIconUri: {
@@ -217,14 +213,10 @@ Row {
             Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
         }
 
-        HoverHandler {
-            id: expanderHover
-            cursorShape: Qt.PointingHandCursor
-        }
-
         MouseArea {
+            id: expanderMouse
             anchors.fill: parent
-            hoverEnabled: false
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: root.expanded = !root.expanded
         }

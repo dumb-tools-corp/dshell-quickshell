@@ -53,7 +53,6 @@ Singleton {
     property bool folderSmartContrast: true
     property bool trayCollapsible: false
     property var trayHiddenApps: []
-    property var mutedNotificationApps: []
     property bool notificationSounds: false
     property var notificationSnoozedUntil: ({})
     property string clockFormat: "weekday"
@@ -141,7 +140,7 @@ Singleton {
         "fontFamily", "fontScale", "uiStyle", "cornerRadius", "themeMatchWallpaper",
         "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar", "autoHideBar", "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
         "trayCollapsible", "trayHiddenApps",
-        "mutedNotificationApps", "notificationSounds", "clockFormat",
+        "notificationSounds", "clockFormat",
         "floatSnapEnabled", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
         "autoPowerProfile", "acPowerProfile", "batteryPowerProfile", "lowBatteryPowerSaverThreshold",
         "launcherCollapsible", "launcherExcludedExtensions", "launcherAllowedExtensions", "launcherSearchUrl", "launcherEditorInTerminal", "launcherEditorCmd", "launcherPdfViewerCmd", "customWindowRules",
@@ -322,12 +321,6 @@ Singleton {
     }
     function unhideTrayApp(appKey) {
         SettingsHelper.unhideTrayApp(root, appKey);
-    }
-    function isNotificationAppMuted(appName) {
-        return SettingsHelper.isNotificationAppMuted(root, appName);
-    }
-    function toggleMutedNotificationApp(appName) {
-        SettingsHelper.toggleMutedNotificationApp(root, appName);
     }
     function _syncSnoozeFromRuntimeState() {
         SettingsHelper.syncSnoozeFromRuntimeState(root, RuntimeState);

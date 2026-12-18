@@ -96,26 +96,6 @@ function unhideTrayApp(root, appKey) {
     root.save();
 }
 
-function isNotificationAppMuted(root, appName) {
-    const k = String(appName || "").trim().toLowerCase();
-    if (!k || !Array.isArray(root.mutedNotificationApps)) return false;
-    for (let i = 0; i < root.mutedNotificationApps.length; i++) {
-        if (String(root.mutedNotificationApps[i] || "").trim().toLowerCase() === k) return true;
-    }
-    return false;
-}
-
-function toggleMutedNotificationApp(root, appName) {
-    const k = String(appName || "").trim();
-    if (!k) return;
-    const low = k.toLowerCase();
-    const cur = Array.isArray(root.mutedNotificationApps) ? root.mutedNotificationApps.slice() : [];
-    const filtered = cur.filter(x => String(x || "").trim().toLowerCase() !== low);
-    if (filtered.length === cur.length) filtered.push(k);
-    root.mutedNotificationApps = filtered;
-    root.save();
-}
-
 function syncSnoozeFromRuntimeState(root, runtimeState) {
     if (!runtimeState.isLoaded) return;
     const stored = runtimeState.get("notificationSnoozedUntil", null);

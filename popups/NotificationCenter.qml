@@ -46,26 +46,13 @@ Scope {
             property int ageTick: 0
             readonly property bool open: !!root.daemon && root.daemon.centerOpen
 
-            // Ordered list of currently visible notification HIDs across Flat or Grouped views.
+            // Ordered list of currently visible notification HIDs.
             readonly property var visibleNavHids: {
                 if (!root.daemon) return [];
                 const _rev = root.daemon.historyRev;
-                const _col = root.daemon.collapsedApps;
                 const out = [];
-                if (!root.daemon.groupByApp) {
-                    for (let i = 0; i < root.daemon.history.count; i++) {
-                        out.push(root.daemon.history.get(i).hid);
-                    }
-                    return out;
-                }
-                const groups = root.daemon.buildGroupedHistory();
-                for (let g = 0; g < groups.length; g++) {
-                    const grp = groups[g];
-                    const collapsed = grp.items.length > 1 && !!(_col && _col[grp.appName]);
-                    if (collapsed) continue;
-                    for (let j = 0; j < grp.items.length; j++) {
-                        out.push(grp.items[j].hid);
-                    }
+                for (let i = 0; i < root.daemon.history.count; i++) {
+                    out.push(root.daemon.history.get(i).hid);
                 }
                 return out;
             }
@@ -182,13 +169,13 @@ Scope {
                     if (ev.key === Qt.Key_Down || ev.key === Qt.Key_J) {
                         if (navLen > 0) {
                             centerWin.selectedIndex = (centerWin.selectedIndex + 1) % navLen;
-                            if (!root.daemon.groupByApp) historyList.positionViewAtIndex(centerWin.selectedIndex, ListView.Contain);
+                            historyList.positionViewAtIndex(centerWin.selectedIndex, ListView.Contain);
                         }
                         ev.accepted = true;
                     } else if (ev.key === Qt.Key_Up || ev.key === Qt.Key_K) {
                         if (navLen > 0) {
                             centerWin.selectedIndex = centerWin.selectedIndex <= 0 ? (navLen - 1) : (centerWin.selectedIndex - 1);
-                            if (!root.daemon.groupByApp) historyList.positionViewAtIndex(centerWin.selectedIndex, ListView.Contain);
+                            historyList.positionViewAtIndex(centerWin.selectedIndex, ListView.Contain);
                         }
                         ev.accepted = true;
                     } else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
@@ -277,17 +264,7 @@ Scope {
                         }
                     }
 
-                    // Grouped-by-app collapsible history view
-                    NotificationCenterGroupedList {
-                        id: groupedFlick
-                        width: parent.width
-                        daemon: root.daemon
-                        selectedHid: centerWin.selectedHid
-                        ageTick: centerWin.ageTick
-                        maxListHeight: centerWin.maxListHeight
-                    }
-
-                    // Flat History list (when Grouped toggle is off)
+                    // History list
                     NotificationCenterFlatList {
                         id: historyList
                         width: parent.width

@@ -246,21 +246,25 @@ ColumnLayout {
         // Clickable circular user avatar -> opens native image picker to change LockScreen & SDDM icon
         Rectangle {
             id: avatarBtn
-            Layout.preferredWidth: 28
-            Layout.preferredHeight: 28
-            radius: 14
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 22
+            Layout.alignment: Qt.AlignVCenter
+            radius: 11
             color: avatarBtnM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
-            border.width: avatarBtnM.containsMouse ? 2 : 1
-            border.color: avatarBtnM.containsMouse ? Theme.primary : Theme.outline_variant
+            border.width: 1
+            border.color: avatarBtnM.containsMouse ? Theme.primary : Theme.alpha(Theme.primary, 0.38)
             clip: true
             Accessible.role: Accessible.Button
             Accessible.name: "Change lockscreen and SDDM avatar"
+
+            Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
             Image {
                 id: statusAvatarImg
                 anchors.fill: parent
                 source: root.avatarPath
-                sourceSize: Qt.size(56, 56)
+                sourceSize: Qt.size(44, 44)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
@@ -271,7 +275,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 visible: statusAvatarImg.status !== Image.Ready
                 icon: "account_circle"
-                size: 18
+                size: 15
                 color: Theme.primary
             }
 
@@ -279,12 +283,12 @@ ColumnLayout {
             Rectangle {
                 anchors.fill: parent
                 radius: parent.radius
-                color: Theme.alpha(Theme.background, 0.55)
+                color: Theme.alpha(Theme.background, 0.58)
                 visible: avatarBtnM.containsMouse
                 M3Icon {
                     anchors.centerIn: parent
                     icon: "photo_camera"
-                    size: 13
+                    size: 10
                     color: Theme.foreground
                 }
             }

@@ -406,6 +406,126 @@ function detectUrl(raw) {
     return "";
 }
 
+function decodeHtmlEntities(raw) {
+    const s = String(raw || "");
+    return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|#39|apos|nbsp|ndash|mdash|hellip|rsquo|lsquo|ldquo|rdquo);/gi, function (m, g) {
+        const k = String(g).toLowerCase();
+        if (k === "amp") return "&";
+        if (k === "lt") return "<";
+        if (k === "gt") return ">";
+        if (k === "quot") return '"';
+        if (k === "#39" || k === "apos") return "'";
+        if (k === "nbsp") return " ";
+        if (k === "ndash") return "–";
+        if (k === "mdash") return "—";
+        if (k === "hellip") return "…";
+        if (k === "rsquo") return "’";
+        if (k === "lsquo") return "‘";
+        if (k === "ldquo") return "“";
+        if (k === "rdquo") return "”";
+        if (k.charAt(0) === "#") {
+            const cp = k.charAt(1) === "x" ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
+            if (isFinite(cp) && cp > 0 && cp <= 0x10ffff) {
+                try { return String.fromCodePoint(cp); } catch (e) { return m; }
+            }
+        }
+        return m;
+    });
+}
+
+function linkOrigin(url) {
+    const m = /^(https?):\/\/([^\/?#]+)/i.exec(String(url || "").trim());
+    if (!m) return "";
+    const scheme = m[1].toLowerCase();
+    let host = m[2];
+    const at = host.lastIndexOf("@");
+    if (at >= 0) host = host.slice(at + 1);
+    return scheme + "://" + host;
+}
+
+function linkDomain(url) {
+    const m = /^(?:https?):\/\/([^\/?#]+)/i.exec(String(url || "").trim());
+    if (!m) return "";
+    let host = m[1];
+    const at = host.lastIndexOf("@");
+    if (at >= 0) host = host.slice(at + 1);
+    host = host.toLowerCase();
+    if (host.indexOf("[") !== 0) {
+        host = host.replace(/:(80|443)$/, "");
+        if (host.indexOf("www.") === 0) host = host.slice(4);
+    }
+    return host;
+}
+
+function resolveLinkUrl(baseUrl, href) {
+    const h = String(href || "").trim();
+    if (h.length === 0) return "";
+    if (/^(?:https?:|data:|blob:)/i.test(h)) return h;
+    const origin = linkOrigin(baseUrl);
+    if (origin.length === 0) return h;
+    if (h.indexOf("//") === 0) return origin.split(":")[0] + ":" + h;
+    if (h.charAt(0) === "/") return origin + h;
+    return origin + "/" + h.replace(/^\.\//, "").replace(/^\//, "");
+}
+
+function _cleanLinkText(raw, maxLen) {
+    let t = decodeHtmlEntities(String(raw || ""));
+    t = t.replace(/<[^>]*>/g, " ");
+    t = t.replace(/\s+/g, " ").trim();
+    const lim = Number(maxLen) || 180;
+    if (t.length > lim) t = t.slice(0, lim - 1).trim() + "…";
+    return t;
+}
+
+function _parseHtmlAttrs(tag) {
+    const out = {};
+    const re = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
+    let m;
+    while ((m = re.exec(String(tag || ""))) !== null) {
+        const key = m[1].toLowerCase();
+        const val = m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]);
+        if (out[key] === undefined) out[key] = decodeHtmlEntities(val || "");
+    }
+    return out;
+}
+
+// Extract title / description / image / favicon from a page's HTML <head>.
+function parseLinkMeta(html) {
+    const src = String(html || "");
+    const meta = { title: "", description: "", image: "", favicon: "", siteName: "" };
+    const titleM = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(src);
+    if (titleM) meta.title = _cleanLinkText(titleM[1], 160);
+
+    const metaTags = src.match(/<meta\b[^>]*>/gi) || [];
+    for (let i = 0; i < metaTags.length; i++) {
+        const a = _parseHtmlAttrs(metaTags[i]);
+        const key = String(a.property || a.name || a.itemprop || "").toLowerCase();
+        const val = String(a.content || "").trim();
+        if (!val) continue;
+        if (!meta.title && (key === "og:title" || key === "twitter:title")) meta.title = _cleanLinkText(val, 160);
+        if (!meta.description && (key === "og:description" || key === "description" || key === "twitter:description")) {
+            meta.description = _cleanLinkText(val, 240);
+        }
+        if (!meta.image && (key === "og:image" || key === "og:image:url" || key === "twitter:image" || key === "twitter:image:src")) {
+            meta.image = val;
+        }
+        if (!meta.siteName && key === "og:site_name") meta.siteName = _cleanLinkText(val, 80);
+    }
+
+    const linkTags = src.match(/<link\b[^>]*>/gi) || [];
+    for (let i = 0; i < linkTags.length; i++) {
+        const a = _parseHtmlAttrs(linkTags[i]);
+        const rel = String(a.rel || "").toLowerCase();
+        const href = String(a.href || "").trim();
+        if (!href || rel.indexOf("icon") < 0) continue;
+        if (!meta.favicon || rel === "icon" || rel === "shortcut icon") {
+            meta.favicon = href;
+            if (rel === "icon" || rel === "shortcut icon") break;
+        }
+    }
+    return meta;
+}
+
 function isImageName(name) {
     return /\.(png|jpe?g|gif|webp|bmp|svg|avif|tiff?)$/i.test(String(name || ""));
 }

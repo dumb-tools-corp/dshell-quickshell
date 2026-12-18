@@ -14,6 +14,8 @@ Item {
     property real keyStep: 0.05
     property bool showFocusRing: false
     property string accessibleName: ""
+    // Optional image URL (e.g. an application icon) shown instead of the glyph when it loads.
+    property string iconSource: ""
     readonly property bool focusHighlighted: activeFocus && showFocusRing
     readonly property real safeMax: Math.max(0.01, root.maxValue)
     signal moved(real v)
@@ -56,7 +58,19 @@ Item {
 
             Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
+            Image {
+                id: appIconImg
+                anchors.centerIn: parent
+                width: 20; height: 20
+                visible: root.iconSource.length > 0 && status === Image.Ready
+                source: root.iconSource
+                sourceSize: Qt.size(40, 40)
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                opacity: root.muted ? 0.5 : 1.0
+            }
             M3Icon {
+                visible: !appIconImg.visible
                 anchors.centerIn: parent
                 icon: root.glyph
                 size: Theme.fontSizeLarge

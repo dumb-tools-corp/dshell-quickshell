@@ -118,43 +118,6 @@ function removeAppHistory(root, env, appName) {
     }
 }
 
-function toggleAppCollapsed(root, env, appName) {
-    const key = String(appName || "System");
-    const next = Object.assign({}, root.collapsedApps || {});
-    next[key] = !next[key];
-    root.collapsedApps = next;
-}
-
-function buildGroupedHistory(root, env) {
-    const _r = root.historyRev;
-    const map = {};
-    const order = [];
-    for (let i = 0; i < root.history.count; i++) {
-        const it = root.history.get(i);
-        const app = String(it.appName || "System");
-        const copy = {
-            hid: it.hid,
-            appName: app,
-            desktopEntry: String(it.desktopEntry || ""),
-            summary: String(it.summary || ""),
-            body: String(it.body || ""),
-            icon: String(it.icon || ""),
-            glyph: String(it.glyph || ""),
-            urgency: Number(it.urgency) || 1,
-            ts: Number(it.ts) || 0
-        };
-        if (!map[app]) {
-            map[app] = { appName: app, icon: copy.icon, glyph: copy.glyph, latestTs: copy.ts, maxUrgency: copy.urgency, items: [] };
-            order.push(app);
-        } else if (!map[app].icon && copy.icon) {
-            map[app].icon = copy.icon;
-        }
-        map[app].items.push(copy);
-        if (copy.urgency > map[app].maxUrgency) map[app].maxUrgency = copy.urgency;
-    }
-    return order.map(k => map[k]);
-}
-
 function clearHistory(root, env) {
     root.history.clear();
     root.unreadCount = 0;
@@ -336,18 +299,62 @@ function statusGlyph(root, env, n) {
     return "";
 }
 
+// Resolve a themed application icon path from raw desktop-entry / app-name candidates.
+function resolveThemeIcon(env, rawCandidates) {
+    if (!env || !env.Quickshell) return "";
+    const seen = {};
+    const cands = [];
+    function add(v) {
+        const s = String(v || "").trim();
+        if (s.length === 0) return;
+        if (!seen[s]) { seen[s] = true; cands.push(s); }
+        const low = s.toLowerCase();
+        if (!seen[low]) { seen[low] = true; cands.push(low); }
+    }
+    for (let i = 0; i < rawCandidates.length; i++) {
+        const c = String(rawCandidates[i] || "").trim();
+        if (c.length === 0) continue;
+        add(c);
+        if (/\.desktop$/i.test(c)) add(c.replace(/\.desktop$/i, ""));
+        if (c.indexOf(".") >= 0) add(c.split(".").pop());
+        add(c.toLowerCase().split(/[\s_-]/)[0]);
+    }
+    for (let i = 0; i < cands.length; i++) {
+        if (env.DesktopEntries && typeof env.DesktopEntries.heuristicLookup === "function") {
+            try {
+                const entry = env.DesktopEntries.heuristicLookup(cands[i]);
+                if (entry && entry.icon) {
+                    const ep = env.Quickshell.iconPath(String(entry.icon), true);
+                    if (ep && ep.length > 0) return ep;
+                }
+            } catch (e) {}
+        }
+    }
+    for (let i = 0; i < cands.length; i++) {
+        try {
+            const ip = env.Quickshell.iconPath(cands[i], true);
+            if (ip && ip.length > 0) return ip;
+        } catch (e) {}
+    }
+    return "";
+}
+
 function iconSource(root, env, n) {
     // Prefer semantic Nerd Font glyphs for status notifications, even when
     // notify-send supplied an icon name in the notification image field.
     if (root.statusGlyph(n).length > 0) return "";
     if (n.image && n.image.length > 0) return n.image;
     const ic = n.appIcon || "";
-    if (ic.length === 0) {
-        return "";
+    if (ic.length > 0) {
+        if (ic.startsWith("/")) return "file://" + ic;
+        if (ic.startsWith("file:") || ic.startsWith("image:")) return ic;
+        const direct = env.Quickshell.iconPath(ic, true);
+        if (direct && direct.length > 0) return direct;
     }
-    if (ic.startsWith("/")) return "file://" + ic;
-    if (ic.startsWith("file:") || ic.startsWith("image:")) return ic;
-    return env.Quickshell.iconPath(ic, true);
+    // Fall back to resolving the desktop entry / application name through the icon theme.
+    const hints = n.hints || ({});
+    const desktopEntry = String(n.desktopEntry || hints["desktop-entry"] || "");
+    return resolveThemeIcon(env, [desktopEntry, String(n.appName || "")]);
 }
 
 // Milliseconds; 0 = never expires. Explicit app timeouts win.

@@ -189,9 +189,9 @@ Rectangle {
         height: card.iconBox
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
-        text: card.glyph
-        font.family: card.fontFamily
-        font.pixelSize: Theme.sf(42)
+        text: Theme.icon(card.glyph)
+        font.family: Theme.iconFontFor(card.glyph)
+        font.pixelSize: Theme.iconPx(card.glyph, Theme.sf(42))
         color: card.urgency === 2 ? Theme.error : Theme.foreground
     }
 

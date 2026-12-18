@@ -200,6 +200,66 @@ Item {
         });
     }
 
+    function _linkPreviewBase(url, key) {
+        const domain = Helpers.linkDomain(url);
+        const cleanUrl = String(url || "").trim();
+        return {
+            kind: "link",
+            key: key,
+            url: cleanUrl,
+            domain: domain,
+            title: domain.length > 0 ? domain : cleanUrl,
+            siteName: "",
+            description: "",
+            image: "",
+            favicon: domain.length > 0 ? ("https://icons.duckduckgo.com/ip3/" + domain + ".ico") : "",
+            meta: [
+                ["Type", "Link"],
+                ["Domain", domain],
+                ["URL", cleanUrl]
+            ]
+        };
+    }
+
+    function fetchLinkPreview(url, itemKey, callback) {
+        const target = String(url || "").trim();
+        if (!target) return;
+        const base = _linkPreviewBase(target, itemKey);
+        callback(base);
+        _runCapture([
+            "sh", "-c",
+            "curl -fsSL --compressed --connect-timeout 2 --max-time 4 " +
+            "-A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36' " +
+            "\"$1\" 2>/dev/null | head -c 200000",
+            "_", target
+        ], function (t, code) {
+            const html = String(t || "");
+            if (code !== 0 || html.length === 0) return;
+            const parsed = Helpers.parseLinkMeta(html);
+            const faviconRaw = String(parsed.favicon || "").trim();
+            const resolvedFavicon = faviconRaw.length > 0 ? Helpers.resolveLinkUrl(target, faviconRaw) : "";
+            const favicon = /^https?:\/\//i.test(resolvedFavicon) ? resolvedFavicon : base.favicon;
+            const meta = [
+                ["Type", "Link"],
+                ["Domain", base.domain]
+            ];
+            if (parsed.siteName && parsed.siteName.length > 0) meta.push(["Site", parsed.siteName]);
+            meta.push(["URL", target]);
+            callback({
+                kind: "link",
+                key: itemKey,
+                url: target,
+                domain: base.domain,
+                title: parsed.title || (parsed.siteName || base.domain || target),
+                siteName: parsed.siteName || "",
+                description: parsed.description || "",
+                image: parsed.image ? Helpers.resolveLinkUrl(target, parsed.image) : "",
+                favicon: favicon,
+                meta: meta
+            });
+        });
+    }
+
     function fetchPreview(pv, itemKey, callback) {
         if (!pv || !callback) return;
         if (pv.pinnedItem) {
@@ -218,6 +278,11 @@ Item {
                     ]
                 });
             } else {
+                const url = String(pv.url || Helpers.detectUrl(p.text || "") || "").trim();
+                if (url.length > 0) {
+                    fetchLinkPreview(url, itemKey, callback);
+                    return;
+                }
                 const body = String(p.text || "").slice(0, 8000);
                 callback({
                     kind: "text",
@@ -259,6 +324,11 @@ Item {
                 });
             });
         } else {
+            const url = String(pv.url || "").trim();
+            if (url.length > 0) {
+                fetchLinkPreview(url, itemKey, callback);
+                return;
+            }
             _runCapture(["sh", "-c", "cliphist decode \"$1\" | head -c 8000", "_", String(pv.id || "")], function (t) {
                 const body = String(t || "");
                 callback({
@@ -337,7 +407,7 @@ Item {
                 badge: pin.isImage ? "Image" : (swatchHex ? swatchHex : (clipUrl ? "URL" : "Pinned")),
                 hits: hits,
                 copySnippet: text || title,
-                preview: { type: "clip", pinnedItem: pin },
+                preview: { type: "clip", pinnedItem: pin, url: clipUrl },
                 actions: actions
             });
         }
@@ -406,7 +476,7 @@ Item {
                 badge: img ? "Image" : (swatchHex ? swatchHex : (clipUrl ? "URL" : "")),
                 hits: hits,
                 copySnippet: text,
-                preview: { type: "clip", id: id, image: !!img, meta: img ? img : null, len: text.length },
+                preview: { type: "clip", id: id, image: !!img, meta: img ? img : null, len: text.length, url: clipUrl },
                 actions: actions
             });
         }

@@ -8,12 +8,30 @@ import "IconMap.js" as IconMap
 Singleton {
     id: root
 
+    FontLoader {
+        id: m3IconFontLoader
+        source: "file://" + Quickshell.env("HOME") + "/.local/share/fonts/MaterialSymbolsRounded.ttf"
+    }
+
     readonly property string fontFamily: Config.fontFamily
-    readonly property string iconFontFamily: fontFamily
+    // Material Symbols Rounded (Material 3 icon set). Icon names are resolved to codepoints by IconMap.js;
+    // legacy Nerd Font glyph literals are remapped to their Material equivalents.
+    readonly property string iconFontFamily: (m3IconFontLoader.status === FontLoader.Ready && m3IconFontLoader.name.length > 0)
+        ? m3IconFontLoader.name
+        : "Material Symbols Rounded"
 
     function icon(str) { return IconMap.resolve(str); }
-    function isM3Icon(str) { return false; }
-    function iconFontFor(str) { return fontFamily; }
+    function isM3Icon(str) { return IconMap.isMappedIcon(str); }
+    function iconFontFor(str) { return IconMap.isMappedIcon(str) ? iconFontFamily : fontFamily; }
+    // Material Symbols glyphs render optically smaller than text glyphs; scale them like M3Icon does.
+    function escapeHtml(s) { return String(s === undefined || s === null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+    // Inline icon + label for a single Text (set textFormat: Text.StyledText).
+    function iconLabel(str, label) {
+        const label_ = escapeHtml(label);
+        if (!IconMap.isMappedIcon(str)) return escapeHtml(icon(str)) + " " + label_;
+        return "<font face=\"" + iconFontFamily + "\">" + escapeHtml(icon(str)) + "</font> " + label_;
+    }
+    function iconPx(str, px) { return IconMap.isMappedIcon(str) ? Math.max(12, Math.round(px * 1.15)) : px; }
 
     readonly property int fontSize: Math.max(10, Math.round(13 * Config.fontScale))
     readonly property int fontSizeSmall: Math.max(9, Math.round(11 * Config.fontScale))
@@ -200,11 +218,13 @@ Singleton {
         return Qt.rgba(c.r, c.g, c.b, a);
     }
 
-    function _runDtheme(args) {
+    function _runDtheme(args, followUpScript) {
         const cmd = [root.dthemeBin].concat(args || []);
+        const extra = String(followUpScript || "");
         Quickshell.execDetached([
             "sh", "-c",
-            "\"$@\" >/dev/null 2>&1; quickshell ipc call theme reload >/dev/null 2>&1 || true",
+            "\"$@\" >/dev/null 2>&1; " + (extra.length > 0 ? (extra + "; ") : "") +
+            "quickshell ipc call theme reload >/dev/null 2>&1 || true",
             "_"
         ].concat(cmd));
         dthemeReloadTimer.restart();
@@ -237,11 +257,18 @@ Singleton {
         const p = String(name || "").trim();
         if (p.length === 0) return;
         root.inspiration = p;
-        if (root.accentStrength < 0.55) root.accentStrength = 0.75;
         const doMatch = (matchWallpaper !== undefined) ? !!matchWallpaper : !!Config.themeMatchWallpaper;
         const args = ["preset", "set", p];
         if (doMatch) args.push("--match-wallpaper");
-        _runDtheme(args);
+        // dtheme's `preset set` resets low accent strengths (<0.55) to 0.75; preserve
+        // the wallpaper-based accent blend so Palette Behaviour survives preset changes.
+        const keepAccent = Number(root.accentStrength);
+        const restoreAccents = !isNaN(keepAccent) && keepAccent >= 0 && keepAccent < 0.55;
+        const follow = restoreAccents
+            ? ("\"" + root.dthemeBin + "\" strength set accents " + Math.max(0, Math.min(1, keepAccent)).toFixed(2))
+            : "";
+        if (restoreAccents) root.accentStrength = Math.max(0, Math.min(1, keepAccent));
+        _runDtheme(args, follow);
         if (doMatch) wpPostApplyTimer.restart();
     }
 
@@ -328,6 +355,25 @@ Singleton {
         printErrors: false   // palette.json is generated; the built-in colours cover a fresh install
         onFileChanged: reload()
         onLoaded: root.loadPalette(text())
+    }
+
+    // Persisted accent blend strength lives in dtheme's config.toml ([strength] accents).
+    FileView {
+        id: dthemeConfigFile
+        path: Quickshell.env("HOME") + "/.config/dtheme/config.toml"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const txt = String(text() || "");
+            const sec = txt.split(/^\[strength\]\s*$/m)[1];
+            if (!sec) return;
+            const m = sec.split(/^\[/m)[0].match(/^\s*accents\s*=\s*([0-9.]+)/m);
+            if (m) {
+                const n = Number(m[1]);
+                if (!isNaN(n)) root.accentStrength = Math.max(0.0, Math.min(1.0, n));
+            }
+        }
     }
 
     FileView {

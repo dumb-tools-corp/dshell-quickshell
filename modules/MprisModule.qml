@@ -23,7 +23,7 @@ Rectangle {
     readonly property var activePlayer: ((Media.isPlaying || popupOpen) && Media.title.length > 0) ? Media.activePlayer : null
 
     readonly property bool hasMedia: activePlayer !== null
-    readonly property bool isHovered: hoverHandler.hovered && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool isHovered: mouseArea.containsMouse && (!parentBar || parentBar.pointerInsideBar)
     visible: hasMedia || popupOpen
     height: Theme.barHeight
     width: visible ? (contentRow.implicitWidth + 14) : 0
@@ -72,15 +72,11 @@ Rectangle {
         }
     }
 
-    HoverHandler {
-        id: hoverHandler
-        cursorShape: Qt.PointingHandCursor
-    }
-
     MouseArea {
         id: mouseArea
         anchors.fill: parent
-        hoverEnabled: false
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
         onClicked: (mouse) => {

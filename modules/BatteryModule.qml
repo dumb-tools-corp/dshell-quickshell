@@ -4,7 +4,7 @@ import ".."
 BarIconModule {
     popupName: "battery"
     glyph: Battery.icon
-    glyphColor: (!Battery.hasBattery || Battery.plugged || Battery.percent > 40) ? fgColor : Battery.color
+    glyphColor: Theme.primary
     tooltipText: {
         if (!Battery.hasBattery) return "AC Power · " + Battery.powerProfileLabel;
         const head = "Battery " + Battery.percentage + "% · " + Battery.statusText;

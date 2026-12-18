@@ -191,7 +191,8 @@ ColumnLayout {
             Accessible.name: root.includeSettings ? "Showing settings and data" : "User data only"
             Text {
                 id: incLbl; anchors.centerIn: parent
-                text: root.includeSettings ? "󰒓 Showing Settings + Data" : "󰆼 User Data Only"
+                textFormat: Text.StyledText
+                text: root.includeSettings ? Theme.iconLabel("󰒓", "Showing Settings + Data") : Theme.iconLabel("󰆼", "User Data Only")
                 color: root.includeSettings ? Theme.primary : Theme.on_surface_variant
                 font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: root.includeSettings
             }
@@ -213,7 +214,8 @@ ColumnLayout {
             Accessible.name: "Copy all widget data as JSON"
             Text {
                 id: expAllLbl; anchors.centerIn: parent
-                text: "󰆏 Copy All JSON"
+                textFormat: Text.StyledText
+                text: Theme.iconLabel("󰆏", "Copy All JSON")
                 color: Theme.foreground
                 font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
             }

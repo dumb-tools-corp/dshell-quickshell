@@ -76,10 +76,10 @@ Rectangle {
 
                 Text {
                     anchors.centerIn: parent
-                    text: wCard.modelData.icon
+                    text: Theme.icon(wCard.modelData.icon)
                     color: wCard.isOn ? Theme.primary : Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.max(13, Math.round(16 * Config.fontScale))
+                    font.family: Theme.iconFontFor(wCard.modelData.icon)
+                    font.pixelSize: Theme.iconPx(wCard.modelData.icon, Math.max(13, Math.round(16 * Config.fontScale)))
                 }
             }
 
@@ -129,10 +129,10 @@ Rectangle {
 
                 Text {
                     anchors.centerIn: parent
-                    text: uninstCardBtn.armed ? "Uninstall" : "󰆴"
+                    text: uninstCardBtn.armed ? "Uninstall" : Theme.icon("󰆴")
                     color: uninstCardBtn.armed ? Theme.on_error : (uninstCardM.containsMouse ? Theme.error : Theme.outline)
-                    font.family: Theme.fontFamily
-                    font.pixelSize: uninstCardBtn.armed ? 9 : Math.max(10, Math.round(12 * Config.fontScale))
+                    font.family: uninstCardBtn.armed ? Theme.fontFamily : Theme.iconFontFor("󰆴")
+                    font.pixelSize: uninstCardBtn.armed ? 9 : Theme.iconPx("󰆴", Math.max(10, Math.round(12 * Config.fontScale)))
                     font.bold: uninstCardBtn.armed
                 }
 

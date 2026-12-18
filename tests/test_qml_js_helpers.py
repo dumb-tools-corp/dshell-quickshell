@@ -86,6 +86,87 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertEqual(out["chZero"], "")
         self.assertNotEqual(out["gHigh"], out["gLow"])
 
+    def test_clipboard_link_detection_and_metadata(self):
+        out = _run_qml_js(
+            "launcher/LauncherHelpers.js",
+            r"""
+            const html = '<html><head><title>Example &amp; Demo</title>' +
+                '<meta property="og:title" content="OG Title" />' +
+                '<meta name="description" content="A short description." />' +
+                '<meta property="og:image" content="/img/preview.png" />' +
+                '<link rel="icon" href="/favicon.ico" /></head></html>';
+            const meta = parseLinkMeta(html);
+            return {
+                url: detectUrl("https://example.com/path?a=1"),
+                notUrl: detectUrl("hello https://example.com"),
+                swatch: detectUrl("#aabbcc"),
+                domain: linkDomain("https://www.Example.com:443/path"),
+                resolvedRoot: resolveLinkUrl("https://example.com/path/page", "/favicon.ico"),
+                resolvedRel: resolveLinkUrl("https://example.com/path/page", "img/a.png"),
+                meta: meta,
+            };
+            """,
+        )
+        self.assertEqual(out["url"], "https://example.com/path?a=1")
+        self.assertEqual(out["notUrl"], "")
+        self.assertEqual(out["swatch"], "")
+        self.assertEqual(out["domain"], "example.com")
+        self.assertEqual(out["resolvedRoot"], "https://example.com/favicon.ico")
+        self.assertEqual(out["resolvedRel"], "https://example.com/img/a.png")
+        self.assertEqual(out["meta"]["title"], "Example & Demo")
+        self.assertEqual(out["meta"]["description"], "A short description.")
+        self.assertEqual(out["meta"]["image"], "/img/preview.png")
+        self.assertEqual(out["meta"]["favicon"], "/favicon.ico")
+
+    def test_launcher_key_handler_plain_jk_reaches_search(self):
+        out = _run_qml_js(
+            "launcher/LauncherKeyHandler.js",
+            r"""
+            const Q = {
+                ControlModifier: 0x04000000,
+                AltModifier: 0x08000000,
+                ShiftModifier: 0x02000000,
+                Key_J: 0x4a, Key_K: 0x4b, Key_H: 0x48, Key_L: 0x4c,
+                Key_B: 0x42, Key_P: 0x50, Key_N: 0x4e, Key_E: 0x45,
+                Key_C: 0x43, Key_Y: 0x59, Key_O: 0x4f, Key_D: 0x44,
+                Key_Return: 0x01000004, Key_Enter: 0x01000005, Key_Escape: 0x01000000,
+                Key_Tab: 0x01000001, Key_Backtab: 0x01000002,
+                Key_Down: 0x01000015, Key_Up: 0x01000016,
+                Key_Left: 0x01000012, Key_Right: 0x01000014,
+                Key_PageDown: 0x01000017, Key_PageUp: 0x01000018,
+                Key_Backspace: 0x01000003, Key_Delete: 0x01000007,
+                Key_Home: 0x01000010, Key_End: 0x01000011,
+                Key_1: 0x31, Key_7: 0x37, Key_Q: 0x51, Key_R: 0x52, Key_S: 0x53,
+                Key_T: 0x54, Key_F: 0x46, Key_Slash: 0x2f, Key_Space: 0x20,
+                Key_A: 0x41, Key_I: 0x49, Key_M: 0x4d, Key_U: 0x55,
+                Key_W: 0x57, Key_X: 0x58, Key_V: 0x56, Key_Z: 0x5a, Key_G: 0x47,
+                Key_0: 0x30
+            };
+            function makeCtx() {
+                return {
+                    confirmKey: "", collapsed: false, widgetsMode: false, widgetDataMode: false,
+                    wallpaperGrid: false, actionsOpen: false, mode: "all", grid: false,
+                    searchText: "", actions: [], current: null, resultsLength: 0,
+                    moved: [], move(n) { this.moved.push(n); },
+                    expandCollapsed() {}, setMode() {}, dismiss() {}, cycleMode() {},
+                    moveToCtx() {}, toggleActionsOpen() {}, setActionsOpen() {},
+                    runAction() {}, currentActionsLength: 0,
+                };
+            }
+            const plainCtx = makeCtx();
+            const plain = { key: Q.Key_K, modifiers: 0, accepted: true, text: "k" };
+            handleKey(plain, plainCtx, Q);
+            const altCtx = makeCtx();
+            const alt = { key: Q.Key_K, modifiers: Q.AltModifier, accepted: true, text: "" };
+            handleKey(alt, altCtx, Q);
+            return { plainAccepted: plain.accepted, plainMoved: plainCtx.moved, altAccepted: alt.accepted, altMoved: altCtx.moved };
+            """,
+        )
+        self.assertFalse(out["plainAccepted"])
+        self.assertEqual(out["plainMoved"], [])
+        self.assertTrue(out["altAccepted"])
+        self.assertEqual(out["altMoved"], [-1])
+
     def test_bar_contrast_wcag_math(self):
         out = _run_qml_js(
             "bar/BarContrastHelper.js",

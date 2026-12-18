@@ -211,10 +211,11 @@ Flickable {
                         spacing: 8
 
                         Text {
-                            text: WidgetRegistry.permissionGlyph(edPermRow.modelData.id)
+                            readonly property string glyphName: WidgetRegistry.permissionGlyph(edPermRow.modelData.id)
+                            text: Theme.icon(glyphName)
                             color: edPermRow.isRisky ? Theme.warning : (edPermRow.isGranted ? Theme.primary : Theme.on_surface_variant)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLarge
+                            font.family: Theme.iconFontFor(glyphName)
+                            font.pixelSize: Theme.iconPx(glyphName, Theme.fontSizeLarge)
                         }
 
                         ColumnLayout {

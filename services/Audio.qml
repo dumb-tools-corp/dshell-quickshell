@@ -366,6 +366,50 @@ Singleton {
         return String(p["application.name"] || node.nickname || node.description || node.name || fallback);
     }
 
+    // Resolve an application icon (file path / image URL) for a PipeWire stream node, or "".
+    function nodeIcon(node) {
+        if (!node) return "";
+        const p = node.properties || ({});
+        const raw = [
+            p["application.icon_name"], p["application.process.binary"], p["application.name"],
+            p["application.id"], p["node.name"], node.nickname, node.description
+        ];
+        const seen = {};
+        const cands = [];
+        function addCandidate(v) {
+            const s = String(v || "").trim();
+            if (s.length === 0) return;
+            if (!seen[s]) { seen[s] = true; cands.push(s); }
+            const low = s.toLowerCase();
+            if (!seen[low]) { seen[low] = true; cands.push(low); }
+        }
+        for (let i = 0; i < raw.length; i++) {
+            const c = String(raw[i] || "").trim();
+            if (c.length === 0) continue;
+            addCandidate(c);
+            if (/\.desktop$/i.test(c)) addCandidate(c.replace(/\.desktop$/i, ""));
+            if (c.indexOf(".") >= 0) addCandidate(c.split(".").pop());
+            addCandidate(c.toLowerCase().split(/[\s_-]/)[0]);
+        }
+        // Prefer desktop-entry lookup first (resolves e.g. Helium Browser -> helium-browser).
+        for (let i = 0; i < cands.length; i++) {
+            try {
+                if (typeof DesktopEntries !== "undefined" && DesktopEntries && typeof DesktopEntries.heuristicLookup === "function") {
+                    const entry = DesktopEntries.heuristicLookup(cands[i]);
+                    if (entry && entry.icon) {
+                        const ep = Quickshell.iconPath(String(entry.icon), true);
+                        if (ep && ep.length > 0) return ep;
+                    }
+                }
+            } catch (e) {}
+        }
+        for (let i = 0; i < cands.length; i++) {
+            const ip = Quickshell.iconPath(cands[i], true);
+            if (ip && ip.length > 0) return ip;
+        }
+        return "";
+    }
+
     function moveStreamToSink(streamId, sinkName) {
         let resolvedStream = "";
         if (streamId && typeof streamId === "object") {

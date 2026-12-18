@@ -43,19 +43,20 @@ Item {
         spacing: 10
 
         Text {
-            text: header.mode === "dmenu" ? "󰘳"
-                : (header.mode === "wallpapers" ? "󰸉"
-                : (header.mode === "widgets" ? "󰕮"
-                : (header.mode === "widgetdata" ? "󰆼"
-                : (header.mode === "clipboard" ? "󰅌"
-                : (header.mode === "emoji" ? "󰞅"
-                : (header.mode === "files" ? "󰈔"
-                : (header.query.charAt(0) === "!"
-                    ? (header.currentBangType === "dsearch-filter" ? "󰍉"
-                    : ((["cmd", "command", "sh", "shell"].indexOf(header.currentBangType) >= 0) ? "󰆍" : "󰖟"))
-                    : "󰍉")))))))
-            font.family: Theme.fontFamily
-            font.pixelSize: Math.max(15, Math.round(18 * Config.fontScale))
+            readonly property string glyphName: header.mode === "dmenu" ? "󰘳"
+                            : (header.mode === "wallpapers" ? "󰸉"
+                            : (header.mode === "widgets" ? "󰕮"
+                            : (header.mode === "widgetdata" ? "󰆼"
+                            : (header.mode === "clipboard" ? "󰅌"
+                            : (header.mode === "emoji" ? "󰞅"
+                            : (header.mode === "files" ? "󰈔"
+                            : (header.query.charAt(0) === "!"
+                                ? (header.currentBangType === "dsearch-filter" ? "󰍉"
+                                : ((["cmd", "command", "sh", "shell"].indexOf(header.currentBangType) >= 0) ? "󰆍" : "󰖟"))
+                                : "󰍉")))))))
+            text: Theme.icon(glyphName)
+            font.family: Theme.iconFontFor(glyphName)
+            font.pixelSize: Theme.iconPx(glyphName, Math.max(15, Math.round(18 * Config.fontScale)))
             color: Theme.primary
         }
 

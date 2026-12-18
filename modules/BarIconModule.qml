@@ -24,7 +24,7 @@ Rectangle {
     signal clicked(var mouse)
     signal wheelScrolled(var wheel)
 
-    readonly property bool isHovered: hoverHandler.hovered && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool isHovered: mouseArea.containsMouse && (!parentBar || parentBar.pointerInsideBar)
     readonly property bool isActive: popupName.length > 0 && !!parentBar && parentBar.activePopup === popupName
 
     function togglePopup() {
@@ -82,14 +82,11 @@ Rectangle {
         Behavior on color { ColorAnimation { duration: 200 } }
     }
 
-    HoverHandler {
-        id: hoverHandler
-        cursorShape: Qt.PointingHandCursor
-    }
-
     MouseArea {
+        id: mouseArea
         anchors.fill: parent
-        hoverEnabled: false
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         acceptedButtons: root.acceptedButtons
         onClicked: (mouse) => {
             if (parentBar && parentBar.hideTooltip) parentBar.hideTooltip(root);

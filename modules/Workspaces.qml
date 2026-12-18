@@ -151,7 +151,7 @@ Row {
             readonly property bool isUrgent: !!(wsObj && wsObj.urgent)
             readonly property bool isOccupied: wsObj !== null
             readonly property bool isPersistent: root.persistentWorkspaces.indexOf(wsId) !== -1
-            readonly property bool isHovered: hoverHandler.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
+            readonly property bool isHovered: wsMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
 
             visible: isPersistent || isOccupied || isFocused || isMonitorActive || isUrgent
             width: wsText.implicitWidth + 21
@@ -189,19 +189,16 @@ Row {
                 Behavior on color { ColorAnimation { duration: 200 } }
             }
 
-            HoverHandler {
-                id: hoverHandler
-                cursorShape: Qt.PointingHandCursor
-                onHoveredChanged: {
-                    if (hovered && wsBtn.isOccupied) root.requestPreview(wsBtn.wsId, wsBtn);
-                    else if (!hovered) root.scheduleHidePreview();
-                }
-            }
-
             MouseArea {
+                id: wsMouse
                 anchors.fill: parent
-                hoverEnabled: false
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onContainsMouseChanged: {
+                    if (containsMouse && wsBtn.isOccupied) root.requestPreview(wsBtn.wsId, wsBtn);
+                    else if (!containsMouse) root.scheduleHidePreview();
+                }
                 onClicked: (mouse) => {
                     root.previewWsId = -1;
                     if (root.parentBar) root.parentBar.activePopup = "";
@@ -220,7 +217,7 @@ Row {
     Rectangle {
         id: specialPill
         visible: root.specialCount > 0
-        readonly property bool isHovered: spHover.hovered && (!root.parentBar || root.parentBar.pointerInsideBar)
+        readonly property bool isHovered: spMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
         width: visible ? (spRow.implicitWidth + 14) : 0
         height: Theme.barHeight
         radius: Theme.moduleRadius
@@ -234,9 +231,11 @@ Row {
             Text { anchors.verticalCenter: parent.verticalCenter; text: String(root.specialCount); color: root.fgColor; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true }
         }
 
-        HoverHandler { id: spHover; cursorShape: Qt.PointingHandCursor }
         MouseArea {
+            id: spMouse
             anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: {
                 if (root.parentBar) root.parentBar.activePopup = "";
                 const nm = String(root.specialName || "").replace(/[^a-zA-Z0-9_-]/g, "");

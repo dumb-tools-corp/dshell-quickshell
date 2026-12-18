@@ -131,10 +131,6 @@ function upsertLocal(root, env, spec) {
         inlineReplyPlaceholder: String(s.inlineReplyPlaceholder || "Reply…")
     };
 
-    if (urgency !== env.Urgency.Critical && !isOsd && !s.bypassDnd && data.appName && env.Config.isNotificationAppMuted(data.appName)) {
-        return -1;
-    }
-
     if (s.recordHistory && !isTransient) {
         root.recordHistory(data, isOsd);
     }
@@ -292,11 +288,6 @@ function add(root, env, n) {
         hasInlineReply: !!n.hasInlineReply,
         inlineReplyPlaceholder: String(n.inlineReplyPlaceholder || "Reply…")
     };
-
-    // Muted apps (non-critical, non-OSD) are dropped before history so they never pollute history or unreadCount.
-    if (urgency !== env.Urgency.Critical && !isOsd && data.appName && env.Config.isNotificationAppMuted(data.appName)) {
-        return;
-    }
 
     if (!isTransient) {
         root.recordHistory(data, isTransientOsd);

@@ -29,6 +29,8 @@ PopupBase {
         recordCountdownRemaining: ShellState.recordCountdownRemaining,
         recording: ShellState.recording,
         recordingTime: ShellState.formatMMSS(ShellState.recordingSeconds),
+        recordingPaused: ShellState.recordingPaused,
+        recordingMarks: ShellState.recordingMarks,
         scrollCapturing: ShellState.scrollCapturing,
         scrollFrames: ShellState.scrollFrames,
         cameraInUse: !!ShellState.cameraInUse,
@@ -90,6 +92,15 @@ PopupBase {
             root.dismiss();
         } else if (id === "stop_recording") {
             if (ShellState.recording) ShellState.stopRecordingRequested();
+            root.dismiss();
+        } else if (id === "pause_recording") {
+            if (ShellState.recording && !ShellState.recordingPaused) ShellState.pauseRecordingRequested();
+            root.dismiss();
+        } else if (id === "resume_recording") {
+            if (ShellState.recording && ShellState.recordingPaused) ShellState.resumeRecordingRequested();
+            root.dismiss();
+        } else if (id === "add_record_mark") {
+            if (ShellState.recording) ShellState.addRecordMarkRequested();
             root.dismiss();
         } else if (id === "finish_scroll") {
             ShellState.finishScrollRequested();

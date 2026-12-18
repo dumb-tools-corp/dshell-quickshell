@@ -42,7 +42,8 @@ Rectangle {
                 Text {
                     id: backLbl
                     anchors.centerIn: parent
-                    text: "󰁍 Back"
+                    textFormat: Text.StyledText
+                    text: Theme.iconLabel("󰁍", "Back")
                     color: Theme.primary
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
@@ -88,7 +89,8 @@ Rectangle {
                     Text {
                         id: setTabLbl
                         anchors.centerIn: parent
-                        text: "󰒓 Settings"
+                        textFormat: Text.StyledText
+                        text: Theme.iconLabel("󰒓", "Settings")
                         color: view.editorTab === "settings" ? Theme.primary : Theme.on_surface_variant
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
@@ -114,7 +116,8 @@ Rectangle {
                     Text {
                         id: permTabLbl
                         anchors.centerIn: parent
-                        text: "󰌾 Permissions"
+                        textFormat: Text.StyledText
+                        text: Theme.iconLabel("󰌾", "Permissions")
                         color: view.editorTab === "permissions" ? Theme.primary : Theme.on_surface_variant
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall

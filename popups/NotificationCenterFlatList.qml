@@ -1,7 +1,8 @@
 import QtQuick
+import QtQuick.Layouts
 import ".."
 
-// Flat notification history list view for NotificationCenter (when Grouped toggle is off).
+// Notification history list view for NotificationCenter.
 ListView {
     id: historyList
 
@@ -10,11 +11,11 @@ ListView {
     required property int ageTick
     required property int maxListHeight
 
-    visible: !!daemon && daemon.history.count > 0 && !daemon.groupByApp
+    visible: !!daemon && daemon.history.count > 0
     height: Math.min(maxListHeight, contentHeight)
     implicitHeight: height
     clip: true
-    spacing: 6
+    spacing: 7
     model: daemon ? daemon.history : null
     boundsBehavior: Flickable.StopAtBounds
 
@@ -31,14 +32,27 @@ ListView {
         required property int urgency
         required property double ts
         readonly property bool isSelected: historyList.selectedIndex === index
+        readonly property string resolvedIcon: icon.length > 0
+            ? icon
+            : (historyList.daemon ? historyList.daemon.iconForApp(appName, historyList.daemon.historyRev, desktopEntry) : "")
+        readonly property bool showActions: isSelected || hCardM.containsMouse
+        readonly property bool appActionable: appName.length > 0 && appName !== "System" && appName !== "Quickshell"
+        readonly property color accent: urgency === 2 ? Theme.error : Theme.primary
 
         width: ListView.view.width
-        implicitHeight: hBodyCol.implicitHeight + 16
+        implicitHeight: hBodyCol.implicitHeight + 18
         height: implicitHeight
         radius: Theme.notifRadius
-        color: (isSelected || hCardM.containsMouse) ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.62)
+        color: isSelected
+               ? Theme.alpha(Theme.primary, Theme.isDark ? 0.14 : 0.10)
+               : (hCardM.containsMouse ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.48))
         border.width: isSelected ? 2 : 1
-        border.color: isSelected ? Theme.primary : (hCard.urgency === 2 ? Theme.alpha(Theme.error, 0.65) : Theme.outline_variant)
+        border.color: isSelected
+                      ? Theme.primary
+                      : (urgency === 2 ? Theme.alpha(Theme.error, 0.65) : Theme.outline_variant)
+        clip: true
+
+        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
         MouseArea {
             id: hCardM
@@ -52,103 +66,162 @@ ListView {
             }
         }
 
-        Column {
+        ColumnLayout {
             id: hBodyCol
-            anchors.left: parent.left; anchors.right: parent.right
+            anchors.left: parent.left
+            anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: 10; anchors.rightMargin: 62; anchors.topMargin: 8
+            anchors.leftMargin: 11
+            anchors.rightMargin: 62
+            anchors.topMargin: 9
             spacing: 3
 
-            Row {
-                spacing: 6
-                Image {
-                    id: hCardIcon
-                    visible: hCard.icon.length > 0 && status === Image.Ready
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 14; height: 14
-                    source: hCard.icon
-                    sourceSize: Qt.size(28, 28)
-                    fillMode: Image.PreserveAspectFit
-                    asynchronous: true
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 7
+
+                // Application icon directly next to the application name.
+                Rectangle {
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: Theme.isBrutalist ? 0 : 5
+                    color: Theme.alpha(hCard.accent, 0.14)
+
+                    Image {
+                        id: hCardIcon
+                        anchors.centerIn: parent
+                        width: 15
+                        height: 15
+                        visible: hCard.resolvedIcon.length > 0 && status === Image.Ready
+                        source: hCard.resolvedIcon
+                        sourceSize: Qt.size(32, 32)
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: !hCardIcon.visible && hCard.glyph.length > 0
+                        text: Theme.icon(hCard.glyph)
+                        font.family: Theme.iconFontFor(hCard.glyph)
+                        font.pixelSize: Theme.iconPx(hCard.glyph, 14)
+                        color: hCard.accent
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: !hCardIcon.visible && hCard.glyph.length === 0
+                        text: hCard.appName.length > 0 ? hCard.appName.charAt(0).toUpperCase() : "?"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(10)
+                        font.bold: true
+                        color: hCard.accent
+                    }
                 }
+
                 Text {
-                    visible: hCard.glyph.length > 0 && !hCardIcon.visible
-                    text: hCard.glyph
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
-                    color: hCard.urgency === 2 ? Theme.error : Theme.primary
+                    Layout.fillWidth: true
+                    text: hCard.appName.length > 0 ? hCard.appName : "System"
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(10)
+                    font.bold: true
+                    color: hCard.accent
                 }
+
                 Text {
-                    text: hCard.appName
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: true
-                    color: Theme.on_surface_variant
-                }
-                Text {
-                    text: "· " + (historyList.ageTick >= 0 && historyList.daemon ? historyList.daemon.formatAge(hCard.ts) : "")
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9)
+                    id: hAge
+                    Layout.alignment: Qt.AlignVCenter
+                    text: (historyList.ageTick >= 0 && historyList.daemon ? historyList.daemon.formatAge(hCard.ts) : "")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(9)
                     color: Theme.outline
                 }
             }
 
             Text {
-                width: parent.width
+                Layout.fillWidth: true
                 visible: hCard.summary.length > 0
                 text: hCard.summary
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
+                maximumLineCount: 1
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.bold: true
                 color: Theme.foreground
             }
 
             Text {
-                width: parent.width
+                Layout.fillWidth: true
                 visible: hCard.body.length > 0
                 text: historyList.daemon ? historyList.daemon.stripMarkup(hCard.body) : hCard.body
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
-                color: Theme.alpha(Theme.foreground, 0.8)
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(10)
+                color: Theme.alpha(Theme.foreground, 0.78)
             }
         }
 
         Row {
-            anchors.top: parent.top; anchors.right: parent.right
-            anchors.topMargin: 6; anchors.rightMargin: 8
-            spacing: 8
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.topMargin: 6
+            anchors.rightMargin: 7
+            spacing: 3
+            opacity: hCard.showActions ? 1.0 : 0.55
+            Behavior on opacity { NumberAnimation { duration: 100 } }
 
-            Text {
-                visible: hCard.appName.length > 0 && hCard.appName !== "System" && hCard.appName !== "Quickshell"
+            Rectangle {
+                id: snzBtn
+                visible: hCard.appActionable
+                width: 24
+                height: 24
+                radius: Theme.isBrutalist ? 0 : 4
+                color: snzAppM.containsMouse ? Theme.alpha(Theme.primary, 0.16) : "transparent"
                 readonly property bool appSnoozed: !!historyList.daemon && (historyList.daemon.snoozeRev >= 0) && historyList.daemon.isAppSnoozed(hCard.appName)
-                text: Theme.icon("󰒲")
-                font.family: Theme.iconFontFor("󰒲"); font.pixelSize: Theme.fontSizeSmall
-                color: appSnoozed ? Theme.primary : (snzAppM.containsMouse ? Theme.primary : Theme.outline)
+                Accessible.role: Accessible.Button
+                Accessible.name: appSnoozed ? "Unsnooze " + hCard.appName : "Snooze " + hCard.appName
+
+                Text {
+                    anchors.centerIn: parent
+                    text: Theme.icon("󰒲")
+                    font.family: Theme.iconFontFor("󰒲")
+                    font.pixelSize: Theme.iconPx("󰒲", Theme.fontSizeSmall)
+                    color: snzBtn.appSnoozed ? Theme.primary : (snzAppM.containsMouse ? Theme.primary : Theme.outline)
+                }
                 MouseArea {
-                    id: snzAppM; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    id: snzAppM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: if (historyList.daemon) historyList.daemon.cycleAppSnooze(hCard.appName)
                 }
             }
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: hCard.appName.length > 0 && hCard.appName !== "System" && hCard.appName !== "Quickshell"
-                readonly property bool appMuted: Config.isNotificationAppMuted(hCard.appName)
-                text: Theme.icon(appMuted ? "󰂛" : "󰂚")
-                font.family: Theme.iconFontFor(appMuted ? "󰂛" : "󰂚"); font.pixelSize: Theme.fontSizeSmall
-                color: appMuted ? Theme.warning : (muteAppM.containsMouse ? Theme.primary : Theme.outline)
-                MouseArea {
-                    id: muteAppM; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: Config.toggleMutedNotificationApp(hCard.appName)
-                }
-            }
+            Rectangle {
+                width: 24
+                height: 24
+                radius: Theme.isBrutalist ? 0 : 4
+                color: rmHM.containsMouse ? Theme.alpha(Theme.error, 0.16) : "transparent"
+                Accessible.role: Accessible.Button
+                Accessible.name: "Dismiss notification"
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Theme.icon("󰅖")
-                font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall
-                color: rmHM.containsMouse ? Theme.error : Theme.outline
+                Text {
+                    anchors.centerIn: parent
+                    text: Theme.icon("󰅖")
+                    font.family: Theme.iconFontFor("󰅖")
+                    font.pixelSize: Theme.iconPx("󰅖", Theme.fontSizeSmall)
+                    color: rmHM.containsMouse ? Theme.error : Theme.outline
+                }
                 MouseArea {
-                    id: rmHM; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    id: rmHM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: if (historyList.daemon) historyList.daemon.removeHistory(hCard.hid)
                 }
             }

@@ -9,7 +9,7 @@ import "NotificationDaemonEntryHelpers.js" as EntryHelpers
 
 // Desktop notification daemon (org.freedesktop.Notifications), Notifications 2.0:
 // - Handles D-Bus NotificationServer (body markup, hyperlinks, inline replies, actions, images).
-// - Manages live toast entries, notification history, RuntimeState persistence, per-app snooze/mute,
+// - Manages live toast entries, notification history, RuntimeState persistence, per-app snooze,
 //   optional notification sounds, Hyprland click-to-focus, dsearch event watcher, and IPC.
 // - Delegates visual rendering to popups/NotificationToasts.qml and popups/NotificationCenter.qml.
 //
@@ -30,8 +30,6 @@ Scope {
     // critical notifications still show.
     property bool dnd: false
     property bool centerOpen: false
-    property bool groupByApp: true
-    property var collapsedApps: ({})
     property int historyRev: 0
     property int entriesRev: 0
     property int snoozeRev: 0
@@ -69,6 +67,7 @@ Scope {
         Notify: Notify,
         RuntimeState: RuntimeState,
         Quickshell: Quickshell,
+        DesktopEntries: (typeof DesktopEntries !== "undefined" ? DesktopEntries : null),
         Urgency: ({
             Low: NotificationUrgency.Low,
             Normal: NotificationUrgency.Normal,
@@ -110,9 +109,20 @@ Scope {
 
     function removeAppHistory(appName) { return Helpers.removeAppHistory(root, _helperEnv, appName); }
 
-    function toggleAppCollapsed(appName) { return Helpers.toggleAppCollapsed(root, _helperEnv, appName); }
-
-    function buildGroupedHistory() { return Helpers.buildGroupedHistory(root, _helperEnv); }
+    // First non-empty icon recorded in history for an app (so every row of an app shows its icon),
+    // falling back to theme/desktop-entry lookup for older persisted rows.
+    function iconForApp(appName, _rev, desktopEntry) {
+        const name = String(appName || "");
+        for (let i = 0; i < root.history.count; i++) {
+            const it = root.history.get(i);
+            if (String(it.appName || "") === name && it.icon && String(it.icon).length > 0) return String(it.icon);
+            if (name.length === 0 && desktopEntry && String(it.desktopEntry || "") === String(desktopEntry)
+                    && it.icon && String(it.icon).length > 0) return String(it.icon);
+        }
+        const low = name.toLowerCase();
+        if (!name || low === "system" || low === "quickshell") return "";
+        return Helpers.resolveThemeIcon(_helperEnv, [String(desktopEntry || ""), name]);
+    }
 
     function clearHistory() { return Helpers.clearHistory(root, _helperEnv); }
 

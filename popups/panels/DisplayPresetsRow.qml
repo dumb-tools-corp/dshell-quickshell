@@ -48,8 +48,8 @@ ColumnLayout {
                     spacing: 2
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: presetBtn.modelData.glyph
-                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize
+                        text: Theme.icon(presetBtn.modelData.glyph)
+                        font.family: Theme.iconFontFor(presetBtn.modelData.glyph); font.pixelSize: Theme.iconPx(presetBtn.modelData.glyph, Theme.fontSize)
                         color: presetBtn.isCur ? Theme.on_primary : Theme.foreground
                     }
                     Text {

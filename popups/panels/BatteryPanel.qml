@@ -378,7 +378,8 @@ ColumnLayout {
                             }
 
                             Text {
-                                text: (periphRow.modelData.charging ? "󱐋 " : "") + periphRow.pct + "%"
+                                textFormat: Text.StyledText
+                                text: periphRow.modelData.charging ? Theme.iconLabel("󱐋", periphRow.pct + "%") : (periphRow.pct + "%")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeSmall
                                 font.bold: true
@@ -443,9 +444,9 @@ ColumnLayout {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: profBtn.modelData.glyph
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize
+                            text: Theme.icon(profBtn.modelData.glyph)
+                            font.family: Theme.iconFontFor(profBtn.modelData.glyph)
+                            font.pixelSize: Theme.iconPx(profBtn.modelData.glyph, Theme.fontSize)
                             color: profBtn.selected ? Theme.primary : Theme.on_surface_variant
                         }
 

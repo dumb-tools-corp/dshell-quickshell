@@ -81,9 +81,9 @@ PopupBase {
                 spacing: 6
 
                 Text {
-                    text: "󰝚"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
+                    text: Theme.icon("󰝚")
+                    font.family: Theme.iconFontFor("󰝚")
+                    font.pixelSize: Theme.iconPx("󰝚", Theme.fontSize)
                     color: Theme.primary
                 }
 
@@ -189,9 +189,9 @@ PopupBase {
                     Text {
                         anchors.centerIn: parent
                         visible: coverImg.status !== Image.Ready
-                        text: "󰎈"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(28)
+                        text: Theme.icon("󰎈")
+                        font.family: Theme.iconFontFor("󰎈")
+                        font.pixelSize: Theme.iconPx("󰎈", Theme.sf(28))
                         color: Theme.primary
                     }
                 }
@@ -345,9 +345,10 @@ PopupBase {
 
                     Text {
                         anchors.centerIn: parent
-                        text: root.isPlaying ? "󰏤" : "󰐊"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(16)
+                        readonly property string glyphName: root.isPlaying ? "󰏤" : "󰐊"
+                        text: Theme.icon(glyphName)
+                        font.family: Theme.iconFontFor(glyphName)
+                        font.pixelSize: Theme.iconPx(glyphName, Theme.sf(16))
                         color: Theme.on_primary
                     }
 

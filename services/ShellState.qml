@@ -15,6 +15,8 @@ Singleton {
     property bool recording: false
     property int recordingSeconds: 0
     property string recordingPath: ""
+    property bool recordingPaused: false
+    property int recordingMarks: 0
     property bool recordCountdownActive: false
     property int recordCountdownRemaining: 0
 
@@ -80,6 +82,9 @@ Singleton {
 
     // ---- Signals for bar pill click actions ----
     signal stopRecordingRequested()
+    signal pauseRecordingRequested()
+    signal resumeRecordingRequested()
+    signal addRecordMarkRequested()
     signal cancelRecordCountdownRequested()
     signal finishScrollRequested()
     signal cancelScrollRequested()

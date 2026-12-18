@@ -161,9 +161,9 @@ ColumnLayout {
                     Text {
                         Layout.preferredWidth: 20
                         horizontalAlignment: Text.AlignHCenter
-                        text: actRow.modelData.glyph
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(16)
+                        text: Theme.icon(actRow.modelData.glyph)
+                        font.family: Theme.iconFontFor(actRow.modelData.glyph)
+                        font.pixelSize: Theme.iconPx(actRow.modelData.glyph, Theme.sf(16))
                         color: actRow.armed
                              ? (actRow.modelData.danger ? Theme.on_error : Theme.on_primary)
                              : (actRow.modelData.danger && actM.containsMouse ? Theme.error : Theme.primary)

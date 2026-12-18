@@ -60,9 +60,9 @@ Rectangle {
                 color: Theme.alpha(Theme.primary, 0.16)
                 Text {
                     anchors.centerIn: parent
-                    text: dCard.modelData.icon
+                    text: Theme.icon(dCard.modelData.icon)
                     color: Theme.primary
-                    font.family: Theme.fontFamily; font.pixelSize: Math.max(12, Math.round(14 * Config.fontScale))
+                    font.family: Theme.iconFontFor(dCard.modelData.icon); font.pixelSize: Theme.iconPx(dCard.modelData.icon, Math.max(12, Math.round(14 * Config.fontScale)))
                 }
             }
 
@@ -108,7 +108,7 @@ Rectangle {
                 Accessible.role: Accessible.Button
                 Accessible.name: "Copy " + dCard.modelData.name + " JSON"
                 Text {
-                    id: cpLbl; anchors.centerIn: parent; text: "󰆏 Copy"
+                    id: cpLbl; anchors.centerIn: parent; textFormat: Text.StyledText; text: Theme.iconLabel("󰆏", "Copy")
                     color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
                 }
                 MouseArea {
@@ -125,7 +125,8 @@ Rectangle {
                 Accessible.name: dCard.confirming ? ("Confirm clear " + dCard.modelData.name + " data") : ("Clear " + dCard.modelData.name + " data")
                 Text {
                     id: clrLbl; anchors.centerIn: parent
-                    text: dCard.confirming ? "Confirm Clear" : "󰆴 Clear"
+                    textFormat: Text.StyledText
+                    text: dCard.confirming ? "Confirm Clear" : Theme.iconLabel("󰆴", "Clear")
                     color: dCard.confirming ? Theme.on_error : (clrM.containsMouse ? Theme.error : Theme.on_surface_variant)
                     font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale)); font.bold: dCard.confirming
                 }
