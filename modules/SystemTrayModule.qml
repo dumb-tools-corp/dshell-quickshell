@@ -69,7 +69,7 @@ Row {
             return Config.isTrayAppHidden(appKey);
         }
 
-        readonly property bool isHovered: trayMouse.containsMouse && (!trayRoot || !trayRoot.parentBar || trayRoot.parentBar.pointerInsideBar)
+        readonly property bool isHovered: (trayRoot && trayRoot.parentBar) ? trayRoot.parentBar.containsPointer(entry) : trayMouse.containsMouse
         readonly property bool isActive: !!trayRoot && !!trayRoot.parentBar && trayRoot.parentBar.activePopup === "traymenu" && trayRoot.parentBar.trayItem === entry.item
 
         onIsHoveredChanged: {
@@ -164,7 +164,7 @@ Row {
         radius: Theme.moduleRadius
         Accessible.role: Accessible.Button
         Accessible.name: root.expanded ? "Collapse system tray" : "Expand system tray"
-        readonly property bool isHovered: expanderMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
+        readonly property bool isHovered: root.parentBar ? root.parentBar.containsPointer(expanderBtn) : expanderMouse.containsMouse
         color: isHovered ? root.hoverColor : "transparent"
 
         readonly property string collapsedIconUri: {

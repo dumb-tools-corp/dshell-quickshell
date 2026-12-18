@@ -1,0 +1,101 @@
+diff --git a/launcher/LauncherResultLogic.js b/launcher/LauncherResultLogic.js
+--- a/launcher/LauncherResultLogic.js
++++ b/launcher/LauncherResultLogic.js
+@@ -5,6 +5,36 @@
+ // the JS modules and QML singletons that cannot be resolved inside a
+ // .pragma library script.
+ 
++function _normAppId(raw) {
++    return String(raw || "").trim().toLowerCase().replace(/\.desktop$/, "");
++}
++
++function _isDockApp(api, appId) {
++    const key = _normAppId(appId);
++    const list = (api.config && api.config.dockPinnedApps) ? api.config.dockPinnedApps : [];
++    return list.some(x => _normAppId(x) === key);
++}
++
++function _toggleDockApp(root, api, appId) {
++    const key = _normAppId(appId);
++    if (!key || !api.config) return;
++    const cur = (api.config.dockPinnedApps || []).slice();
++    const idx = cur.findIndex(x => _normAppId(x) === key);
++    if (idx >= 0) { cur.splice(idx, 1); api.notify.status("Unpinned from Dock"); }
++    else { cur.push(appId); api.notify.status("Pinned to Dock"); }
++    api.config.set("dockPinnedApps", cur);
++    root.providerRevision++;
++}
++
++function _isDockFile(api, path) {
++    const list = (api.config && api.config.dockPinnedFiles) ? api.config.dockPinnedFiles : [];
++    return list.indexOf(String(path || "").trim()) >= 0;
++}
++
++function _toggleDockFile(root, api, path) {
++    const p = String(path || "").trim();
++    if (!p || !api.config) return;
++    const cur = (api.config.dockPinnedFiles || []).slice();
++    const idx = cur.indexOf(p);
++    if (idx >= 0) { cur.splice(idx, 1); api.notify.status("Unpinned from Dock"); }
++    else { cur.push(p); api.notify.status("Pinned to Dock"); }
++    api.config.set("dockPinnedFiles", cur);
++    root.providerRevision++;
++}
++
+ function fileCtx(root, api) {
+     return {
+         helpers: api.helpers,
+@@ -26,7 +56,9 @@ function fileCtx(root, api) {
+         spawnScoped: root.sysActionsItem.spawnScoped,
+         terminalDirArgs: root.sysActionsItem.terminalDirArgs,
+         execDetached: (cmd) => api.quickshell.execDetached(cmd),
+-        notify: (msg) => api.notify.status(msg)
++        notify: (msg) => api.notify.status(msg),
++        isDockFile: (p) => _isDockFile(api, p),
++        toggleDockFile: (p) => _toggleDockFile(root, api, p)
+     };
+ }
+ 
+@@ -44,6 +76,8 @@ function itemCtx(root, api) {
+         setAppHidden: root.launcherStoreItem.setAppHidden,
+         isPinned: root.launcherStoreItem.isPinned,
+         togglePinned: root.launcherStoreItem.togglePinned,
++        isDockApp: (id) => _isDockApp(api, id),
++        toggleDockApp: (id) => _toggleDockApp(root, api, id),
+         frecencyBoost: root.launcherStoreItem.frecencyBoost,
+         bumpApp: root.launcherStoreItem.bumpApp,
+         launchApp: root.launchApp,
+diff --git a/launcher/LauncherItemsBuilder.js b/launcher/LauncherItemsBuilder.js
+--- a/launcher/LauncherItemsBuilder.js
++++ b/launcher/LauncherItemsBuilder.js
+@@ -35,6 +35,13 @@ function buildAppActions(e, hiddenState, ctx) {
+             keepOpen: true,
+             run: () => ctx.togglePinned(key)
+         });
++        if (ctx.isDockApp && ctx.toggleDockApp) {
++            acts.push({
++                label: ctx.isDockApp(e.id) ? "Unpin from Dock" : "Pin to Dock",
++                keepOpen: true,
++                run: () => ctx.toggleDockApp(e.id)
++            });
++        }
+     }
+     const da = e.actions || [];
+     for (let k = 0; k < da.length; k++) {
+diff --git a/launcher/LauncherFileItems.js b/launcher/LauncherFileItems.js
+--- a/launcher/LauncherFileItems.js
++++ b/launcher/LauncherFileItems.js
+@@ -16,6 +16,13 @@ function buildFileActions(p, dir, isDir, name, jump, ctx) {
+     if (canPageJump || canLineJump) {
+         acts.push({ label: "Open (no jump)", run: () => ctx.openFile(p) });
+     }
++    if (ctx.isDockFile && ctx.toggleDockFile) {
++        acts.push({
++            label: ctx.isDockFile(p) ? "Unpin from Dock" : "Pin to Dock",
++            keepOpen: true,
++            run: () => ctx.toggleDockFile(p)
++        });
++    }
+     if (!isDir && ctx.helpers.isImageName(name)) {
+         acts.push(
+             { label: "Extract Printed Text (Rust OCR)", run: () => ctx.ocrImageFile(p, false) },

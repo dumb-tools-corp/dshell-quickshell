@@ -87,7 +87,7 @@ Rectangle {
         return { id: k, label: labelBase.charAt(0).toUpperCase() + labelBase.slice(1), glyph: "󰕰", desc: "Custom layout" };
     }
 
-    readonly property bool isHovered: layMouse.containsMouse && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool isHovered: parentBar ? parentBar.containsPointer(root) : layMouse.containsMouse
 
     visible: Config.showLayout
     width: visible ? (layRow.implicitWidth + 14) : 0

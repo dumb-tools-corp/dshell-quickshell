@@ -35,24 +35,35 @@ ListView {
         readonly property string resolvedIcon: icon.length > 0
             ? icon
             : (historyList.daemon ? historyList.daemon.iconForApp(appName, historyList.daemon.historyRev, desktopEntry) : "")
-        readonly property bool showActions: isSelected || hCardM.containsMouse
+        readonly property bool showActions: isSelected || hCardM.containsMouse || snzAppM.containsMouse || rmHM.containsMouse
         readonly property bool appActionable: appName.length > 0 && appName !== "System" && appName !== "Quickshell"
         readonly property color accent: urgency === 2 ? Theme.error : Theme.primary
 
         width: ListView.view.width
-        implicitHeight: hBodyCol.implicitHeight + 18
+        implicitHeight: hBodyCol.implicitHeight + 20
         height: implicitHeight
         radius: Theme.notifRadius
         color: isSelected
-               ? Theme.alpha(Theme.primary, Theme.isDark ? 0.14 : 0.10)
-               : (hCardM.containsMouse ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.48))
-        border.width: isSelected ? 2 : 1
+               ? Theme.alpha(Theme.primary, Theme.isDark ? 0.11 : 0.08)
+               : (showActions ? Theme.alpha(Theme.foreground, 0.06) : Theme.alpha(Theme.foreground, 0.025))
+        border.width: 1
         border.color: isSelected
-                      ? Theme.primary
-                      : (urgency === 2 ? Theme.alpha(Theme.error, 0.65) : Theme.outline_variant)
+                      ? Theme.alpha(Theme.primary, 0.55)
+                      : (urgency === 2 ? Theme.alpha(Theme.error, 0.55) : Theme.alpha(Theme.foreground, 0.08))
         clip: true
 
         Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+
+        // Left accent bar for selected, hovered, or urgent cards
+        Rectangle {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: 2
+            color: hCard.accent
+            opacity: (hCard.isSelected || hCard.urgency === 2) ? 1.0 : (hCard.showActions ? 0.65 : 0.0)
+            Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration } }
+        }
 
         MouseArea {
             id: hCardM
@@ -71,22 +82,20 @@ ListView {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: 11
-            anchors.rightMargin: 62
-            anchors.topMargin: 9
-            spacing: 3
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            anchors.topMargin: 10
+            spacing: 4
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 7
+                spacing: 6
 
                 // Application icon directly next to the application name.
-                Rectangle {
-                    Layout.preferredWidth: 20
-                    Layout.preferredHeight: 20
+                Item {
+                    Layout.preferredWidth: 16
+                    Layout.preferredHeight: 16
                     Layout.alignment: Qt.AlignVCenter
-                    radius: Theme.isBrutalist ? 0 : 5
-                    color: Theme.alpha(hCard.accent, 0.14)
 
                     Image {
                         id: hCardIcon
@@ -124,14 +133,15 @@ ListView {
                     elide: Text.ElideRight
                     maximumLineCount: 1
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    font.bold: true
-                    color: hCard.accent
+                    font.pixelSize: Theme.sf(9)
+                    font.bold: false
+                    color: hCard.urgency === 2 ? Theme.error : Theme.on_surface_variant
                 }
 
                 Text {
                     id: hAge
                     Layout.alignment: Qt.AlignVCenter
+                    visible: !hCard.showActions
                     text: (historyList.ageTick >= 0 && historyList.daemon ? historyList.daemon.formatAge(hCard.ts) : "")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sf(9)
@@ -170,9 +180,10 @@ ListView {
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.topMargin: 6
-            anchors.rightMargin: 7
+            anchors.rightMargin: 8
             spacing: 3
-            opacity: hCard.showActions ? 1.0 : 0.55
+            opacity: hCard.showActions ? 1.0 : 0.0
+            visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: 100 } }
 
             Rectangle {

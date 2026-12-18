@@ -19,7 +19,10 @@ Item {
     // Dismiss backdrop when options menu is open
     MouseArea {
         anchors.fill: parent
+        hoverEnabled: true
+        preventStealing: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onWheel: (wheel) => { wheel.accepted = true; }
         onClicked: sheet.dismissed()
     }
 
@@ -36,6 +39,13 @@ Item {
         color: Theme.surface_variant
         border.width: 1
         border.color: Theme.outline
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            onWheel: (wheel) => { wheel.accepted = true; }
+        }
 
         Column {
             id: actionCol

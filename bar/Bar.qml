@@ -38,6 +38,17 @@ PanelWindow {
     property var trayItem: null
     property var trayAnchor: null
     readonly property bool pointerInsideBar: hoverSensor.hovered
+    readonly property real pointerX: hoverSensor.hovered ? hoverSensor.point.position.x : -1
+    readonly property real pointerY: hoverSensor.hovered ? hoverSensor.point.position.y : -1
+
+    function containsPointer(item) {
+        if (!barWindow.pointerInsideBar || !item || !item.visible) return false;
+        const px = barWindow.pointerX;
+        const py = barWindow.pointerY;
+        if (px < 0 || py < 0) return false;
+        const pt = hoverSensorHost.mapToItem(item, px, py);
+        return pt.x >= 0 && pt.x < item.width && pt.y >= 0 && pt.y < item.height;
+    }
 
     function isPopupClosing(name) { return !!(barWindow._closingPopups && barWindow._closingPopups[name]); }
 
@@ -283,6 +294,7 @@ PanelWindow {
     MouseArea { anchors.fill: parent; z: -1; onClicked: barWindow.activePopup = "" }
 
     Item {
+        id: hoverSensorHost
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right

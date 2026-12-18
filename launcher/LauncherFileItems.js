@@ -14,6 +14,13 @@ function buildFileActions(p, dir, isDir, name, jump, ctx) {
     if (canPageJump || canLineJump) {
         acts.push({ label: "Open (no jump)", run: () => ctx.openFile(p) });
     }
+    if (ctx.isDockFile && ctx.toggleDockFile) {
+        acts.push({
+            label: ctx.isDockFile(p) ? "Unpin from Dock" : "Pin to Dock",
+            keepOpen: true,
+            run: () => ctx.toggleDockFile(p)
+        });
+    }
     if (!isDir && ctx.helpers.isImageName(name)) {
         acts.push(
             { label: "Extract Printed Text (Rust OCR)", run: () => ctx.ocrImageFile(p, false) },

@@ -48,7 +48,7 @@ Rectangle {
     readonly property var primaryEntry: entries.length > 0 ? entries[0] : null
     readonly property string tooltipText: ActivityHelper.buildTooltip(entries)
     readonly property bool isActive: !!parentBar && parentBar.activePopup === "activity"
-    readonly property bool isHovered: actMouse.containsMouse && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool isHovered: parentBar ? parentBar.containsPointer(root) : actMouse.containsMouse
 
     readonly property color stateColor: {
         if (!primaryEntry) return root.fgColor;

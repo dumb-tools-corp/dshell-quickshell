@@ -5,6 +5,43 @@
 // item first; the API bundle carries the JS modules and QML singletons that
 // cannot be resolved inside a .pragma library script.
 
+function _normAppId(raw) {
+    return String(raw || "").trim().toLowerCase().replace(/\.desktop$/, "");
+}
+
+function _isDockApp(api, appId) {
+    const key = _normAppId(appId);
+    const list = (api.config && api.config.dockPinnedApps) ? api.config.dockPinnedApps : [];
+    return list.some(x => _normAppId(x) === key);
+}
+
+function _toggleDockApp(root, api, appId) {
+    const key = _normAppId(appId);
+    if (!key || !api.config) return;
+    const cur = (api.config.dockPinnedApps || []).slice();
+    const idx = cur.findIndex(x => _normAppId(x) === key);
+    if (idx >= 0) { cur.splice(idx, 1); api.notify.status("Unpinned from Dock"); }
+    else { cur.push(appId); api.notify.status("Pinned to Dock"); }
+    api.config.set("dockPinnedApps", cur);
+    root.providerRevision++;
+}
+
+function _isDockFile(api, path) {
+    const list = (api.config && api.config.dockPinnedFiles) ? api.config.dockPinnedFiles : [];
+    return list.indexOf(String(path || "").trim()) >= 0;
+}
+
+function _toggleDockFile(root, api, path) {
+    const p = String(path || "").trim();
+    if (!p || !api.config) return;
+    const cur = (api.config.dockPinnedFiles || []).slice();
+    const idx = cur.indexOf(p);
+    if (idx >= 0) { cur.splice(idx, 1); api.notify.status("Unpinned from Dock"); }
+    else { cur.push(p); api.notify.status("Pinned to Dock"); }
+    api.config.set("dockPinnedFiles", cur);
+    root.providerRevision++;
+}
+
 function fileCtx(root, api) {
     return {
         helpers: api.helpers,
@@ -26,7 +63,9 @@ function fileCtx(root, api) {
         spawnScoped: root.sysActionsItem.spawnScoped,
         terminalDirArgs: root.sysActionsItem.terminalDirArgs,
         execDetached: (cmd) => api.quickshell.execDetached(cmd),
-        notify: (msg) => api.notify.status(msg)
+        notify: (msg) => api.notify.status(msg),
+        isDockFile: (p) => _isDockFile(api, p),
+        toggleDockFile: (p) => _toggleDockFile(root, api, p)
     };
 }
 
@@ -45,6 +84,8 @@ function itemCtx(root, api) {
         setAppHidden: root.launcherStoreItem.setAppHidden,
         isPinned: root.launcherStoreItem.isPinned,
         togglePinned: root.launcherStoreItem.togglePinned,
+        isDockApp: (id) => _isDockApp(api, id),
+        toggleDockApp: (id) => _toggleDockApp(root, api, id),
         frecencyBoost: root.launcherStoreItem.frecencyBoost,
         bumpApp: root.launcherStoreItem.bumpApp,
         launchApp: root.launchApp,

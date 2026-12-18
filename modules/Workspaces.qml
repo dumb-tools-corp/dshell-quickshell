@@ -151,7 +151,12 @@ Row {
             readonly property bool isUrgent: !!(wsObj && wsObj.urgent)
             readonly property bool isOccupied: wsObj !== null
             readonly property bool isPersistent: root.persistentWorkspaces.indexOf(wsId) !== -1
-            readonly property bool isHovered: wsMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
+            readonly property bool isHovered: root.parentBar ? root.parentBar.containsPointer(wsBtn) : wsMouse.containsMouse
+
+            onIsHoveredChanged: {
+                if (isHovered && wsBtn.isOccupied) root.requestPreview(wsBtn.wsId, wsBtn);
+                else if (!isHovered && (root.previewPendingWs === wsBtn.wsId || root.previewWsId === wsBtn.wsId)) root.scheduleHidePreview();
+            }
 
             visible: isPersistent || isOccupied || isFocused || isMonitorActive || isUrgent
             width: wsText.implicitWidth + 21
@@ -195,10 +200,6 @@ Row {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onContainsMouseChanged: {
-                    if (containsMouse && wsBtn.isOccupied) root.requestPreview(wsBtn.wsId, wsBtn);
-                    else if (!containsMouse) root.scheduleHidePreview();
-                }
                 onClicked: (mouse) => {
                     root.previewWsId = -1;
                     if (root.parentBar) root.parentBar.activePopup = "";
@@ -217,7 +218,7 @@ Row {
     Rectangle {
         id: specialPill
         visible: root.specialCount > 0
-        readonly property bool isHovered: spMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
+        readonly property bool isHovered: root.parentBar ? root.parentBar.containsPointer(specialPill) : spMouse.containsMouse
         width: visible ? (spRow.implicitWidth + 14) : 0
         height: Theme.barHeight
         radius: Theme.moduleRadius

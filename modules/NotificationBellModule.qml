@@ -25,7 +25,7 @@ Rectangle {
     onIsOpenChanged: {
         if (!isOpen) _lastClosedAtMs = Date.now();
     }
-    readonly property bool isHovered: bellMouse.containsMouse && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool isHovered: parentBar ? parentBar.containsPointer(root) : bellMouse.containsMouse
     readonly property string tooltipText: {
         if (isDnd) return "Do Not Disturb: On\nRight-click to disable";
         if (unread > 0) return unread + " unread notification" + (unread === 1 ? "" : "s");

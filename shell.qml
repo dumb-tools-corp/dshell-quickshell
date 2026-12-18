@@ -9,6 +9,7 @@ import "bar"
 import "widgets"
 import "launcher"
 import "overlays"
+import "dock"
 
 // Entry point for the desktop shell (see docs/ARCHITECTURE.md).
 ShellRoot {
@@ -296,7 +297,11 @@ ShellRoot {
     }
     OsdOverlay {}
     SnapOverlay { id: snapOverlay }
-
+    Variants {
+        id: docks
+        model: Config.showDock ? Quickshell.screens : []
+        Dock {}
+    }
     // Desktop layer: widgets sit above the wallpaper and below normal windows.
     Variants {
         id: desktops

@@ -34,6 +34,13 @@ function buildAppActions(e, hiddenState, ctx) {
             keepOpen: true,
             run: () => ctx.togglePinned(key)
         });
+        if (ctx.isDockApp && ctx.toggleDockApp) {
+            acts.push({
+                label: ctx.isDockApp(e.id) ? "Unpin from Dock" : "Pin to Dock",
+                keepOpen: true,
+                run: () => ctx.toggleDockApp(e.id)
+            });
+        }
     }
     const da = e.actions || [];
     for (let k = 0; k < da.length; k++) {

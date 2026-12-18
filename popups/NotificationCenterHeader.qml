@@ -37,53 +37,31 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
 
-            Rectangle {
+            Text {
                 anchors.verticalCenter: parent.verticalCenter
-                width: 26
-                height: 26
-                radius: Theme.isBrutalist ? 0 : 6
-                color: Theme.alpha((hdrRoot.daemon && hdrRoot.daemon.dnd) ? Theme.warning : Theme.primary, 0.13)
-
-                M3Icon {
-                    anchors.centerIn: parent
-                    icon: (hdrRoot.daemon && hdrRoot.daemon.dnd) ? "notifications_off" : "notifications"
-                    size: Theme.sf(15)
-                    color: (hdrRoot.daemon && hdrRoot.daemon.dnd) ? Theme.warning : Theme.primary
-                }
+                text: "Notifications"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeLarge
+                font.bold: true
+                color: Theme.foreground
             }
 
-            Row {
+            Rectangle {
+                visible: !!hdrRoot.daemon && hdrRoot.daemon.history.count > 0
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
+                width: countLbl.implicitWidth + 10
+                height: 18
+                radius: Theme.isBrutalist ? 0 : 9
+                color: Theme.alpha(Theme.foreground, 0.08)
 
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Notifications"
+                    id: countLbl
+                    anchors.centerIn: parent
+                    text: String(hdrRoot.daemon ? hdrRoot.daemon.history.count : 0)
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLarge
+                    font.pixelSize: Theme.sf(9)
                     font.bold: true
-                    color: Theme.foreground
-                }
-
-                Rectangle {
-                    visible: !!hdrRoot.daemon && hdrRoot.daemon.history.count > 0
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: countLbl.implicitWidth + 12
-                    height: 18
-                    radius: Theme.isBrutalist ? 0 : 9
-                    color: Theme.alpha(Theme.primary, 0.16)
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.primary, 0.35)
-
-                    Text {
-                        id: countLbl
-                        anchors.centerIn: parent
-                        text: String(hdrRoot.daemon ? hdrRoot.daemon.history.count : 0)
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(9)
-                        font.bold: true
-                        color: Theme.primary
-                    }
+                    color: Theme.on_surface_variant
                 }
             }
         }
@@ -94,14 +72,14 @@ Column {
             spacing: 6
 
             Rectangle {
-                width: dndContent.implicitWidth + 16
+                width: dndContent.implicitWidth + 14
                 height: 26
                 radius: Theme.notifRadius
                 color: (hdrRoot.daemon && hdrRoot.daemon.dnd)
-                       ? Theme.alpha(Theme.warning, 0.18)
-                       : (dndM.containsMouse ? Theme.surface_variant : Theme.surface)
-                border.width: 1
-                border.color: (hdrRoot.daemon && hdrRoot.daemon.dnd) ? Theme.warning : Theme.outline_variant
+                       ? Theme.alpha(Theme.warning, 0.14)
+                       : (dndM.containsMouse ? Theme.alpha(Theme.foreground, 0.08) : "transparent")
+                border.width: (hdrRoot.daemon && hdrRoot.daemon.dnd) ? 1 : 0
+                border.color: Theme.alpha(Theme.warning, 0.55)
                 Accessible.role: Accessible.Button
                 Accessible.name: (hdrRoot.daemon && hdrRoot.daemon.dnd) ? "Disable Do Not Disturb" : "Enable Do Not Disturb"
 
@@ -139,12 +117,11 @@ Column {
 
             Rectangle {
                 visible: !!hdrRoot.daemon && hdrRoot.daemon.history.count > 0
-                width: clearContent.implicitWidth + 16
+                width: clearContent.implicitWidth + 14
                 height: 26
                 radius: Theme.notifRadius
-                color: clrM.containsMouse ? Theme.alpha(Theme.error, 0.18) : Theme.surface
-                border.width: 1
-                border.color: clrM.containsMouse ? Theme.alpha(Theme.error, 0.55) : Theme.outline_variant
+                color: clrM.containsMouse ? Theme.alpha(Theme.error, 0.14) : "transparent"
+                border.width: 0
                 Accessible.role: Accessible.Button
                 Accessible.name: "Clear notification history"
 

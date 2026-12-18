@@ -1,0 +1,49 @@
+diff --git a/dock/Dock.qml b/dock/Dock.qml
+--- a/dock/Dock.qml
++++ b/dock/Dock.qml
+@@ -66,6 +66,7 @@ PanelWindow {
+     Component.onCompleted: {
+         gapsProc.running = true;
+         refreshFileThumbs();
++        fsProc.running = true;
+     }
+ 
+     readonly property var hyprMonitor: {
+@@ -85,18 +86,33 @@ PanelWindow {
+ 
+     // Re-evaluate window/fullscreen state on Hyprland events
+     property int _hyprRev: 0
++    property bool activeWsFullscreen: false
++
++    Process {
++        id: fsProc
++        command: ["sh", "-c", "hyprctl activeworkspace -j 2>/dev/null || echo '{}'"]
++        stdout: StdioCollector {
++            onStreamFinished: {
++                try {
++                    const obj = JSON.parse(text);
++                    dockWindow.activeWsFullscreen = !!(obj && obj.hasfullscreen);
++                } catch (e) {}
++            }
++        }
++    }
++
+     Connections {
+         target: Hyprland
+         function onRawEvent(event) {
+             const n = event ? String(event.name || "") : "";
+             if (n === "configreloaded" && !gapsProc.running) gapsProc.running = true;
+             if (n === "fullscreen" || n === "openwindow" || n === "closewindow" || n === "movewindow"
+                 || n === "workspace" || n === "workspacev2" || n === "activewindow" || n === "changefloatingmode") {
++                Hyprland.refreshToplevels();
++                if (!fsProc.running) fsProc.running = true;
+                 dockWindow._hyprRev++;
+             }
+         }
+     }
+ 
+     // True when a fullscreen, tiled, or overlapping window occupies the active workspace
+     readonly property bool hasBlockingWindow: {
+         const _r = dockWindow._hyprRev;
++        if (dockWindow.activeWsFullscreen) return true;
+         const list = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
