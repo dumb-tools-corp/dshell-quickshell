@@ -30,7 +30,7 @@ const SYS_COMMANDS = [
     { id: "theme",        title: "Toggle Theme",                           kw: "theme dark light mode",                                     glyph: "󰏘", handlerKey: "theme" },
     { id: "wall",         title: "Choose Wallpaper",                       kw: "wallpaper background picker",                               glyph: "󰸉", mode: "wallpapers" },
     { id: "widgets",      title: "Desktop Widgets",                        kw: "widgets desktop customize settings",                        glyph: "󰕮", mode: "widgets" },
-    { id: "wdata",        title: "Widget Data",                            kw: "widget data inspector json notes todos habits",             glyph: "󰆼", mode: "widgetdata" },
+    { id: "wdata",        title: "Widget Data",                            kw: "widget data inspector json",             glyph: "󰆼", mode: "widgetdata" },
     { id: "caf",          title: "Toggle Caffeine",                        kw: "caffeine awake idle inhibit",                               glyph: "󰅶", handlerKey: "caf" },
     { id: "shot",         title: "Capture Screenshot (Region / Window)",   kw: "screenshot snip capture region window",                     glyph: "󰄀", cmd: ["quickshell", "ipc", "call", "capture", "toggle", "smart"] },
     { id: "fullshot",     title: "Capture Fullscreen (Ctrl+A)",            kw: "fullscreen screenshot capture monitor all",                 glyph: "󰍹", cmd: ["quickshell", "ipc", "call", "capture", "fullscreen"] },

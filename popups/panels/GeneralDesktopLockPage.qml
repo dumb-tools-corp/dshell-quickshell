@@ -4,7 +4,7 @@ import "../.."
 import ".."
 
 // Sub-pages of GeneralSettingsPanel: Bar Elements ("elements"), Desktop & Overlays ("desktop"),
-// and Lock Screen ("lock").
+// and Lock Screen ("lock"). Dock settings live in GeneralDockPage.
 ColumnLayout {
     id: pgs
 

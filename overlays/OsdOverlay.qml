@@ -109,6 +109,8 @@ Scope {
     }
 
     readonly property var targetScreen: ShellState.focusedScreen
+    readonly property string targetScreenName: root.targetScreen ? String(root.targetScreen.name || "") : ""
+    readonly property int dockInset: ShellState.dockInsetFor(root.targetScreenName)
 
     function toneToColor(tone) {
         const t = String(tone || "").toLowerCase();
@@ -327,7 +329,7 @@ Scope {
             id: osdWin
             screen: root.targetScreen
             anchors { bottom: true }
-            margins.bottom: 15
+            margins.bottom: 15 + root.dockInset
             implicitWidth: Math.max(210, Math.min(440, pillRow.implicitWidth + 32))
             implicitHeight: root.osdPercent >= 0 ? 52 : 40
             color: "transparent"

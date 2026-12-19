@@ -185,7 +185,12 @@ Singleton {
         return dischargingIcons[idx];
     }
 
-    readonly property color color: Theme.primary
+    readonly property color color: {
+        if (!hasBattery || plugged) return Theme.foreground;
+        if (percentage <= 5) return Theme.error;
+        if (percentage <= 15) return Theme.warning;
+        return Theme.foreground;
+    }
 
     readonly property color barColor: Theme.primary
 

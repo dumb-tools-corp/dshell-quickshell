@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 
 // Persistent runtime state store (~/.local/state/quickshell/runtime-state.json)
-// so Pomodoro, QuickTimer, Stopwatch, FocusModes, and Notification history/DND
+// so Pomodoro, FocusModes, and Notification history/DND
 // survive Quickshell reloads, restarts, and session pauses.
 Singleton {
     id: root

@@ -10,6 +10,13 @@ Item {
     property var actions: []
     property int actionIndex: 0
 
+    readonly property var actionLabels: (menuRoot.actions || []).map(a => String(a && a.label ? a.label : ""))
+    readonly property real fittedWidth: Math.ceil(Math.max(
+        actionMetrics.widest + 20,
+        titleMetrics.widest + 20
+    ) + 12)
+    readonly property real maxPanelWidth: menuRoot.width > 0 ? Math.max(140, menuRoot.width - 28) : 360
+
     signal closed()
     signal indexHovered(int idx)
     signal actionTriggered(var action)
@@ -17,6 +24,19 @@ Item {
     anchors.fill: parent
     visible: menuRoot.open
     z: 98
+
+    ContextMenuMetrics {
+        id: actionMetrics
+        labels: menuRoot.actionLabels
+        pixelSize: Theme.fontSize
+    }
+
+    ContextMenuMetrics {
+        id: titleMetrics
+        labels: [String(menuRoot.title || "").toUpperCase()]
+        pixelSize: Theme.sf(9)
+        bold: true
+    }
 
     MouseArea {
         anchors.fill: parent
@@ -31,7 +51,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.rightMargin: 14
         anchors.bottomMargin: 10
-        width: 260
+        width: Math.min(menuRoot.maxPanelWidth, Math.max(140, menuRoot.fittedWidth))
         height: ctxCol.implicitHeight + 12
         radius: Theme.popupRadius
         color: Theme.surface_variant
@@ -74,6 +94,9 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
                         anchors.leftMargin: 10
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        elide: Text.ElideRight
                         text: ctxAct.modelData.label
                         color: ctxAct.modelData.danger ? Theme.error : Theme.on_surface
                         font.family: Theme.fontFamily

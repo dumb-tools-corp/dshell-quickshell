@@ -8,14 +8,12 @@ var BUILTIN_PRESETS = {
         widgets: {
             system:   { enabled: true, x: 36,  y: 72,  width: 288, height: 156, expanded: false },
             weather:  { enabled: true, x: 36,  y: 240, width: 288, height: 148, expanded: false },
-            media:    { enabled: true, x: 336, y: 72,  width: 300, height: 136, expanded: false },
-            todo:     { enabled: true, x: 336, y: 220, width: 300, height: 220, expanded: false }
+            media:    { enabled: true, x: 336, y: 72,  width: 300, height: 136, expanded: false }
         }
     },
     "Focus": {
         widgets: {
-            pomodoro: { enabled: true, x: 36, y: 72,  width: 288, height: 152, expanded: false },
-            todo:     { enabled: true, x: 36, y: 236, width: 288, height: 210, expanded: false }
+            pomodoro: { enabled: true, x: 36, y: 72,  width: 288, height: 152, expanded: false }
         }
     },
     "Minimal": {

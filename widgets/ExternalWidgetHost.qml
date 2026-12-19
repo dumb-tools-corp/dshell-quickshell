@@ -70,7 +70,7 @@ WidgetFrame {
         }
     }
 
-    // Forward top-bar focus timer click to active timer widget (Pomodoro / QuickTimer / FocusScore)
+    // Forward top-bar focus timer click to active timer widget (Pomodoro / FocusScore)
     Connections {
         target: ShellState
         function onToggleTimerRequested() {

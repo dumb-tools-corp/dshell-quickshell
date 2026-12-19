@@ -294,6 +294,10 @@ function loadFromJson(root, raw, runtimeState, startupTimer) {
             }
             if (!parsed.hasOwnProperty("barMarginLeft")) root.barMarginLeft = root.barMargin;
             if (!parsed.hasOwnProperty("barMarginRight")) root.barMarginRight = root.barMargin;
+            const dockPos = String(root.dockPosition || "bottom").toLowerCase();
+            root.dockPosition = (dockPos === "left" || dockPos === "right") ? dockPos : "bottom";
+            const dockAlign = String(root.dockAlignment || "center").toLowerCase();
+            root.dockAlignment = (dockAlign === "left" || dockAlign === "right") ? dockAlign : "center";
             if (!parsed.hasOwnProperty("uiStyle")) {
                 if (root.cornerRadius <= 0) root.uiStyle = "brutalist";
                 else if (root.cornerRadius >= 12) root.uiStyle = "expressive";

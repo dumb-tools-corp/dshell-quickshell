@@ -179,7 +179,6 @@ PanelWindow {
         runCaptureFn: sysActions.runCapture
         dsearch: dsearch
         clipboardProvider: clipboardProvider
-        tildeFn: root.tilde
     }
 
     // ------------------------------------------------------------------ logic API

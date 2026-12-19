@@ -4,13 +4,13 @@ import "../.."
 import ".."
 
 // Bar & Shell settings panel with hub + drill-in sub-pages (Bar & Behaviour,
-// Bar Elements, Desktop & Overlays, and Lock Screen).
+// Bar Elements, Dock, Desktop & Overlays, and Lock Screen).
 ColumnLayout {
     id: root
 
     property bool showBack: true
     property bool active: false
-    property string page: ""          // "" | "bar" | "elements" | "desktop" | "lock"
+    property string page: ""          // "" | "bar" | "elements" | "dock" | "desktop" | "lock"
     signal backClicked()
 
     property var activeEditor: null
@@ -38,6 +38,7 @@ ColumnLayout {
         "":       { title: "Bar & Shell",        glyph: "dashboard",  subtitle: "" },
         bar:      { title: "Bar & Behaviour",    glyph: "dashboard",  subtitle: "BAR & SHELL" },
         elements: { title: "Bar Elements",       glyph: "view_quilt", subtitle: "BAR & SHELL" },
+        dock:     { title: "Dock",               glyph: "dock_to_bottom", subtitle: "BAR & SHELL" },
         desktop:  { title: "Desktop & Overlays", glyph: "widgets",    subtitle: "BAR & SHELL" },
         lock:     { title: "Lock Screen",        glyph: "lock",       subtitle: "BAR & SHELL" }
     })
@@ -155,6 +156,19 @@ ColumnLayout {
             }
             Divider { subtle: true }
             NavRow {
+                glyph: "dock_to_bottom"
+                title: "Dock"
+                subtitle: Config.showDock
+                    ? ((Config.dockEdgeToEdge
+                        ? "Edge-to-edge"
+                        : String(Config.dockPosition || "bottom").charAt(0).toUpperCase() + String(Config.dockPosition || "bottom").slice(1)
+                            + (Config.dockDisplaceWindows && !Config.dockAutoHide ? " · Reserve space" : " · Overlay"))
+                        + (Config.dockAutoHide ? " · Auto-hide" : ""))
+                    : "Hidden"
+                onClicked: root.navigate("dock")
+            }
+            Divider { subtle: true }
+            NavRow {
                 glyph: "widgets"
                 title: "Desktop & Overlays"
                 subtitle: "Widgets " + (Config.desktopWidgetsEnabled ? "on" : "off")
@@ -176,5 +190,6 @@ ColumnLayout {
 
     // Sub-pages
     GeneralBarPage { panel: root }
+    GeneralDockPage { panel: root }
     GeneralDesktopLockPage { panel: root }
 }

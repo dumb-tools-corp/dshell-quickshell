@@ -21,7 +21,7 @@ A fast, modular desktop shell for **Hyprland** on Arch Linux, built with **Quick
 - **Minimal Top Bar:** 3-zone configurable bar with Roman numeral workspaces, auto-hide, adaptive opacity, and lazy-loaded popups.
 - **Control Center:** Unified panel for Wi-Fi, Bluetooth, Audio, Displays, Battery, Appearance, and System Status.
 - **Launcher & Search:** Keyboard-driven search for apps, files (`dsearch` + OCR + HTML previews), clipboard, emoji, snippets, wallpapers, calculator, and `!` bangs.
-- **Desktop Widgets:** 15 built-in widgets plus installable SQLite-backed external widgets with per-widget permissions and occlusion pausing.
+- **Desktop Widgets:** 7 built-in widgets plus installable SQLite-backed external widgets with per-widget permissions and occlusion pausing.
 - **Theming & Overlays:** Adaptive OKLab palettes (`dtheme`), 3 UI styles (`Brutalist`, `Subtle`, `Expressive`), PAM lock screen (+ SDDM theme), Capture Studio, and native OSD.
 
 ---
@@ -142,7 +142,7 @@ See [Architecture & Developer Guide](docs/ARCHITECTURE.md#4-complete-ipc-referen
 | `bar/`, `modules/` | Minimal top bar, 3-zone module host, lazy popup host, and status pills |
 | `popups/`, `popups/panels/` | Shared UI primitives, direct bar popups, Control Center, and reusable panels |
 | `launcher/` | Multi-mode launcher UI, `dsearch` integration, previews, wallpapers, and widgets manager |
-| `widgets/` | Desktop widget layer, `ExternalWidgetHost`, and 15 built-in pure-QML widgets |
+| `widgets/` | Desktop widget layer, `ExternalWidgetHost`, and 7 built-in pure-QML widgets |
 | `overlays/` | Lock screen, Capture Studio, Window Switcher, Snap Overlay, Keybinds, OSD, Polkit & BlueZ dialogs |
 | `services/` | Event-driven hardware, network, audio, display, notification, and registry singletons |
 | `sddm/quickshell-lock/` | SDDM login theme synced with `overlays/LockScreen.qml` |

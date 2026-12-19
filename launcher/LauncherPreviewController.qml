@@ -12,7 +12,6 @@ Item {
     property var runCaptureFn: null
     property var dsearch: null
     property var clipboardProvider: null
-    property var tildeFn: null
 
     property var previewData: ({ kind: "none", key: "" })
     property int previewSeq: 0
@@ -32,8 +31,18 @@ Item {
         previewData = ({ kind: "none", key: "" });
     }
 
-    function _tilde(p) {
-        return tildeFn ? tildeFn(p) : String(p || "");
+    function formatCompactDateTime(epochSeconds) {
+        const sec = Number(epochSeconds);
+        if (!isFinite(sec) || sec <= 0) return "";
+        const d = new Date(sec * 1000);
+        if (isNaN(d.getTime())) return "";
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const h24 = d.getHours();
+        const h12 = ((h24 + 11) % 12) + 1;
+        const mins = d.getMinutes() < 10 ? ("0" + d.getMinutes()) : String(d.getMinutes());
+        const ampm = h24 >= 12 ? "PM" : "AM";
+        return months[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear()
+            + " · " + h12 + ":" + mins + " " + ampm;
     }
 
     function loadRichDocPreview(path, pageNum, itKey, fallbackSnippet, extraMeta, setFn) {
@@ -56,12 +65,11 @@ Item {
                     meta.push([unit, String(doc.pageCount)]);
                 }
                 if (doc.mtime > 0) {
-                    meta.push(["Modified", new Date(Number(doc.mtime) * 1000).toLocaleString()]);
+                    meta.push(["Modified", ctrl.formatCompactDateTime(doc.mtime)]);
                 }
                 if (Array.isArray(extraMeta)) {
                     for (let i = 0; i < extraMeta.length; i++) meta.push(extraMeta[i]);
                 }
-                meta.push(["Path", ctrl._tilde(String(path))]);
 
                 const body = String(doc.excerpt || fallbackSnippet || "");
                 if (doc.kind === "html") {
@@ -116,8 +124,7 @@ Item {
                 return;
             }
             const immediateMeta = [
-                ["Kind", String(pv.kind || "file")],
-                ["Path", ctrl._tilde(String(pv.path || pv.id || ""))]
+                ["Kind", String(pv.kind || "file")]
             ];
             const pvPath = String(pv.path || "");
             if (!pv.isDir && Helpers.isTranscodedImageName(pvPath)) {
@@ -148,11 +155,10 @@ Item {
                 const meta = [["Kind", String(data.kind || pv.kind || "file")]];
                 if (data.size) meta.push(["Size", Helpers.humanSize(Number(data.size))]);
                 if (data.mtime || data.updated_at) {
-                    meta.push(["Updated", new Date(Number(data.mtime || data.updated_at) * 1000).toLocaleString()]);
+                    meta.push(["Updated", ctrl.formatCompactDateTime(data.mtime || data.updated_at)]);
                 }
                 if (data.site_name) meta.push(["Site", String(data.site_name)]);
                 if (data.author) meta.push(["Author", String(data.author)]);
-                meta.push(["Path", ctrl._tilde(resolvedPath)]);
 
                 const ocrCombined = [data.caption_text ? ("[Caption] " + data.caption_text) : "", data.ocr_text || ""].filter(s => s.length > 0).join("\n\n");
                 if (!data.isDir && Helpers.isTranscodedImageName(resolvedPath)) {

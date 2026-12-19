@@ -16,7 +16,8 @@ Scope {
 
         PanelWindow {
             screen: root.daemon.targetScreen
-            readonly property int baseBottomMargin: root.daemon.bottomMargin
+            readonly property string screenName: screen ? String(screen.name || "") : ""
+            readonly property int baseBottomMargin: root.daemon.bottomMargin + ShellState.dockInsetFor(screenName)
             anchors.bottom: true
             margins.bottom: ShellState.osdVisible ? (baseBottomMargin + 60) : baseBottomMargin
             implicitWidth: Math.max(256, stack.implicitWidth)

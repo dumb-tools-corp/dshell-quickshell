@@ -1683,10 +1683,6 @@ int sub_migrate_legacy(int argc, char** argv) {
                 // Generic desktopWidgetData (<wid>_cfg -> settings, other known keys -> data/settings)
                 if (const auto* dwd = root.get("desktopWidgetData"); dwd && dwd->is_object()) {
                     static const std::map<std::string, std::pair<std::string, std::pair<std::string, std::string>>> kLegacyMap = {
-                        {"habits_names", {"habits", {"settings", "names"}}},
-                        {"notes_text",   {"notes", {"data", "text"}}},
-                        {"todos",        {"todo", {"data", "items"}}},
-                        {"sticky_text",  {"sticky", {"data", "text"}}},
                         {"bookmarks",    {"bookmarks", {"data", "items"}}},
                         {"quicklaunch",  {"quicklaunch", {"data", "items"}}},
                     };

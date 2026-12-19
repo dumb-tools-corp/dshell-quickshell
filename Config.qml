@@ -49,6 +49,10 @@ Singleton {
     property bool autoHideBar: false
     property bool showDock: true
     property bool dockAutoHide: false
+    property bool dockEdgeToEdge: false
+    property string dockPosition: "bottom"   // "bottom" | "left" | "right"
+    property string dockAlignment: "center"  // "left" | "center" | "right"
+    property bool dockDisplaceWindows: false
     property var dockPinnedApps: ["helium-browser", "com.mitchellh.ghostty", "org.gnome.Nautilus"]
     property var dockPinnedFiles: []
     property bool barTransparent: false
@@ -142,7 +146,7 @@ Singleton {
     // Keys persisted to settings.json (legacy bar keys, transient snoozes & widget content are excluded).
     readonly property var persistedKeys: [
         "fontFamily", "fontScale", "uiStyle", "cornerRadius", "themeMatchWallpaper",
-        "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar", "autoHideBar", "showDock", "dockAutoHide", "dockPinnedApps", "dockPinnedFiles", "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
+        "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar", "autoHideBar", "showDock", "dockAutoHide", "dockEdgeToEdge", "dockPosition", "dockAlignment", "dockDisplaceWindows", "dockPinnedApps", "dockPinnedFiles", "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
         "trayCollapsible", "trayHiddenApps",
         "notificationSounds", "clockFormat",
         "floatSnapEnabled", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",

@@ -1,6 +1,6 @@
 .pragma library
 
-// Complete catalog of all 15 built-in Quickshell desktop widgets.
+// Complete catalog of the built-in Quickshell desktop widgets.
 var CATEGORIES = [
     "All", "Active", "Core", "Productivity",
     "Time", "Utilities"
@@ -90,48 +90,15 @@ var WIDGETS = [
       cw: 268, ch: 132, ew: 356, eh: 268, x: 350, y: 84,  defOn: true, hasSettings: true },
 
     // =========================================================================
-    // PRODUCTIVITY (6)
+    // PRODUCTIVITY (1)
     // =========================================================================
     { id: "pomodoro",     name: "Pomodoro Timer",    category: "Productivity", icon: "󰔟", file: "PomodoroWidget.qml",
       desc: "Focus & break timer (25/5/15m) with progress bar, session count & desktop alerts.",
       cw: 260, ch: 146, ew: 330, eh: 228, x: 640, y: 84,  defOn: false, hasSettings: true },
-    { id: "notes",        name: "Quick Scratchpad",  category: "Productivity", icon: "󱞁", file: "NotesWidget.qml",
-      desc: "Persistent desk scratchpad with live word/character count and quick copy.",
-      cw: 280, ch: 176, ew: 400, eh: 320, x: 640, y: 248, defOn: false },
-    { id: "todo",         name: "Task Checklist",    category: "Productivity", icon: "󰄲", file: "TodoWidget.qml",
-      desc: "Interactive persistent to-do checklist with completion progress bar.",
-      cw: 284, ch: 210, ew: 380, eh: 340, x: 940, y: 84,  defOn: false },
-    { id: "habits",       name: "Daily Habits",      category: "Productivity", icon: "󰔚", file: "HabitsWidget.qml",
-      desc: "Track daily streaks across core habits with 7-day dot matrix and one-click toggles.",
-      cw: 292, ch: 186, ew: 390, eh: 280, x: 940, y: 310, defOn: false, hasSettings: true },
-    { id: "sticky",       name: "Sticky Note",       category: "Productivity", icon: "󰎞", file: "StickyNoteWidget.qml",
-      desc: "Color-tinted translucent desk sticky note that auto-saves every keystroke.",
-      cw: 248, ch: 188, ew: 340, eh: 280, x: 660, y: 450, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "tint", label: "Note Tint", type: "choice", choices: ["Warning", "Primary", "Success", "Secondary", "Error"], fallback: "Warning" }
-      ] },
-    { id: "quicktimer",   name: "Quick Timers",      category: "Productivity", icon: "󱎫", file: "QuickTimerWidget.qml",
-      desc: "One-tap preset timers (3m, 5m, 10m, 15m, 30m, 45m) with progress bar & desktop alert.",
-      cw: 268, ch: 176, ew: 344, eh: 246, x: 350, y: 84,  defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "presets", label: "Presets (mins, comma-separated)", type: "text", fallback: "3, 5, 10, 15, 30, 45" }
-      ] },
 
     // =========================================================================
-    // TIME (4)
+    // TIME (1)
     // =========================================================================
-    { id: "worldclock",   name: "World Clocks",      category: "Time",         icon: "󰥔", file: "WorldClockWidget.qml",
-      desc: "DST-aware multi-timezone live clock strip with day/night glyphs and customizable cities.",
-      cw: 280, ch: 168, ew: 360, eh: 274, x: 350, y: 84,  defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "zones", label: "Cities (City|IANA_Zone, comma-separated)", type: "text", fallback: "UTC|UTC, London|Europe/London, New York|America/New_York, Tokyo|Asia/Tokyo, Sydney|Australia/Sydney, San Fran|America/Los_Angeles" }
-      ] },
-    { id: "stopwatch",    name: "Stopwatch & Laps",  category: "Time",         icon: "󰔛", file: "StopwatchWidget.qml",
-      desc: "Tenths-of-a-second stopwatch with Start, Pause, Lap splits, and Reset.",
-      cw: 264, ch: 142, ew: 332, eh: 264, x: 640, y: 84,  defOn: false },
-    { id: "minical",      name: "Mini Calendar",     category: "Time",         icon: "󰃭", file: "MiniCalWidget.qml",
-      desc: "Compact interactive month calendar grid with month navigation and Today jump.",
-      cw: 268, ch: 236, ew: 332, eh: 292, x: 350, y: 270, defOn: false },
     { id: "analog",       name: "Analog Clock",      category: "Time",         icon: "󱑆", file: "AnalogClockWidget.qml",
       desc: "Minimalist Swiss/Braun Canvas analog clock with customizable seconds hand & ticks.",
       cw: 224, ch: 228, ew: 300, eh: 304, x: 940, y: 270, defOn: false, hasSettings: true,

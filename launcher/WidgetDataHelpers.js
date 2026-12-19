@@ -5,11 +5,6 @@
 
 const SUFFIX_RE = /_(cfg|data|vals|val|days|slots|grid|best|text|page|items|names|goal|repo|state)$/i;
 
-const WIDGET_KEY_ALIASES = {
-    "todos": "todo",
-    "sticky": "sticky"
-};
-
 const SYSTEM_RUNTIME_KEYS = {
     "notifications": true,
     "focusModes": true,
@@ -40,7 +35,7 @@ function fieldLabel(rawKey, groupId) {
 function resolveWidgetMeta(rawKey, allWidgets) {
     const k = String(rawKey || "").toLowerCase();
     const base = k.replace(SUFFIX_RE, "");
-    const lookup = WIDGET_KEY_ALIASES[base] || base;
+    const lookup = base;
     let best = null;
     let bestLen = 0;
     const list = Array.isArray(allWidgets) ? allWidgets : [];

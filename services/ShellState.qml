@@ -26,9 +26,9 @@ Singleton {
     property int scrollHeight: 0
     property string scrollStatus: ""
 
-    // ---- Active Pomodoro / QuickTimer state ----
+    // ---- Active Pomodoro / Focus timer state ----
     property bool timerRunning: false
-    property string timerSource: "" // "pomodoro" | "quicktimer" | "focus"
+    property string timerSource: "" // "pomodoro" | "focus"
     property string timerLabel: ""
     property int timerRemainingSecs: 0
     property int timerTotalSecs: 0
@@ -41,6 +41,27 @@ Singleton {
 
     // ---- Native OSD Pill visibility (lets NotificationDaemon stack above it without overlap) ----
     property bool osdVisible: false
+
+    // ---- Visible dock bottom inset per screen (lets OSD & toasts stack above the dock) ----
+    property var dockInsets: ({})
+
+    function setDockInset(screenName, inset) {
+        const key = String(screenName || "");
+        if (!key) return;
+        const cur = root.dockInsets || ({});
+        const val = Math.max(0, Math.round(Number(inset) || 0));
+        if (Number(cur[key] || 0) === val) return;
+        const next = Object.assign({}, cur);
+        if (val > 0) next[key] = val;
+        else delete next[key];
+        root.dockInsets = next;
+    }
+
+    function dockInsetFor(screenName) {
+        const key = String(screenName || "");
+        if (!key || !root.dockInsets) return 0;
+        return Number(root.dockInsets[key] || 0);
+    }
 
     // ---- Keyboard lock states, XKB layout, active Hyprland layout & session lock ----
     property bool capsLockOn: false

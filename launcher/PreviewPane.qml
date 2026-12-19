@@ -198,13 +198,12 @@ Rectangle {
             Image {
                 id: previewImg
                 anchors.fill: parent
-                anchors.margins: 3
                 source: pane.showImageBlock ? String(pane.previewData.source || "") : ""
-                fillMode: Image.PreserveAspectFit
+                fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
                 sourceSize.width: 640
-                sourceSize.height: 520
+                sourceSize.height: 640
             }
             ColumnLayout {
                 visible: previewImg.status !== Image.Ready

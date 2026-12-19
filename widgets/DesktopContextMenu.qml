@@ -22,8 +22,28 @@ Rectangle {
     signal openConfigRequested()
     signal editConfigFilesRequested()
 
+    readonly property real menuIconWidth: Math.max(20, Math.ceil(Theme.sf(15) * 1.25))
+    readonly property var rowLabels: {
+        const out = [
+            { text: "Add folder to Desktop…", bold: true },
+            { text: "Customize widgets…", bold: true }
+        ];
+        if (menu.undoCount > 0) out.push({ text: "Undo layout (" + menu.undoCount + ")", bold: true });
+        if (menu.hasStacks) {
+            out.push({ text: "Equalize stack sizes", bold: false });
+            out.push({ text: "Unstack all widgets", bold: false });
+        }
+        out.push({ text: Config.autoHideBar ? "Pin bar" : "Auto-hide bar", bold: false });
+        out.push({ text: "Change wallpaper…", bold: false });
+        out.push({ text: "Control Center…", bold: false });
+        out.push({ text: "Edit config files in editor", bold: false });
+        return out;
+    }
+    readonly property real fittedWidth: Math.ceil(menuMetrics.widest + menu.menuIconWidth + 46)
+    readonly property real maxMenuWidth: parent ? Math.max(140, parent.width - 24) : 360
+
     z: 100200
-    width: 260
+    width: Math.min(menu.maxMenuWidth, Math.max(140, menu.fittedWidth))
     height: menuColumn.implicitHeight + 16
     radius: Theme.popupRadius
     color: Theme.isExpressive ? Theme.surfaceContainer : Theme.surface
@@ -31,6 +51,12 @@ Rectangle {
     border.color: Theme.popupBorderColor
     Accessible.role: Accessible.PopupMenu
     Accessible.name: "Desktop context menu"
+
+    ContextMenuMetrics {
+        id: menuMetrics
+        labels: menu.rowLabels
+        pixelSize: Theme.fontSizeSmall
+    }
 
     Column {
         id: menuColumn
@@ -139,6 +165,7 @@ Rectangle {
             spacing: 10
 
             M3Icon {
+                Layout.preferredWidth: menu.menuIconWidth
                 icon: mRow.icon
                 size: Theme.sf(15)
                 color: mRow.toneColor.a > 0 ? mRow.toneColor

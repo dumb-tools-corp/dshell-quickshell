@@ -116,7 +116,7 @@ QtObject {
         host.wantsKeyboardFocus = !!wants;
     }
 
-    // Top-bar focus timer integration (Pomodoro / QuickTimer / FocusScore)
+    // Top-bar focus timer integration (Pomodoro / FocusScore)
     function syncBarTimer(source, running, label, remainingSecs, totalSecs) {
         const src = String(source || host.widgetId);
         if (running) {

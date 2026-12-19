@@ -6,6 +6,7 @@ singleton Theme 1.0 Theme.qml
 ShellIpcHandlers 1.0 ShellIpcHandlers.qml
 ShellClipboardGuard 1.0 ShellClipboardGuard.qml
 M3Icon 1.0 M3Icon.qml
+ContextMenuMetrics 1.0 ContextMenuMetrics.qml
 ThemeAwwwWatchers 1.0 ThemeAwwwWatchers.qml
 ThemeSddmSync 1.0 ThemeSddmSync.qml
 

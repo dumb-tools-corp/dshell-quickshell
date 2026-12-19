@@ -78,7 +78,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 │   ├── CalendarService.qml     # Proactive upcoming event reminders & Clock tooltip preview
 │   ├── Media.qml               # Centralized MPRIS active-player discovery, selection & playback state
 │   ├── ShellHealth.qml         # Startup dependency probe, zero-fork `/proc/self/status` memory tracker, user systemd service monitor & SDDM drift check
-│   ├── WidgetRegistry.qml      # SQLite-backed registry for 15 built-in + external widget packages, permissions & KV state
+│   ├── WidgetRegistry.qml      # SQLite-backed registry for 7 built-in + external widget packages, permissions & KV state
 │   ├── RuntimeState.qml        # Persisted runtime state (timers, FocusModes, notifications, snooze state, SWR widget caches)
 │   ├── FocusModes.qml          # Focus mode orchestration, optional Focus widget preset & day/night scheduler
 │   ├── NotificationDaemon.qml  # org.freedesktop.Notifications server (persistenceSupported, resident/transient hints), flat history, snooze
@@ -144,7 +144,7 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 │       ├── AppearancePanel.qml # Light/Dark/Auto hub + drill-in sub-pages: AppearancePresetsPage (14 presets + Match wallpaper) & AppearanceStyleWindowPage (Design Style, Window & Compositor, Wallpaper & Schedule)
 │       ├── PowerPanel.qml      # Session power actions (Lock, Sleep, Log Out, Restart, Shut Down) with inline confirmation & single-key shortcuts
 │       ├── SystemStatusPanel.qml # User system monitor (live CPU/sparkline, RAM, Disk /, per-core bars, top processes) & ShellHealth issue alerts
-│       ├── GeneralSettingsPanel.qml # Bar & Shell hub + drill-in sub-pages: GeneralBarPage (BarLayoutEditor, Bar Height/Behaviour, Tray) & GeneralDesktopLockPage (Desktop, Overlays, Lock Screen)
+│       ├── GeneralSettingsPanel.qml # Bar & Shell hub + drill-in sub-pages: GeneralBarPage (Bar Height/Behaviour), GeneralDockPage (Dock visibility, auto-hide), GeneralDesktopLockPage (Bar Elements, Desktop, Overlays, Lock Screen)
 │       ├── LauncherSettingsPanel.qml # Launcher & dsearch settings hub + sub-pages (+ DsearchConfig.js, ListEditor, TextRow)
 │       └── BarLayoutEditor.qml # Interactive 3-zone bar module layout editor
 │

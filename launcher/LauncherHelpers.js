@@ -567,7 +567,7 @@ function markBrokenIcon(url) {
 }
 
 const FILE_FORMAT_TABLE = {
-    pdf:      { icon: "application-pdf",        fb: "x-office-document",     glyph: "󰈦" },
+    pdf:      { icon: "x-office-document",      fb: "",                      glyph: "󰈬" },
     md:       { icon: "text-x-markdown",        fb: "text-x-generic",        glyph: "󰍔" },
     markdown: { icon: "text-x-markdown",        fb: "text-x-generic",        glyph: "󰍔" },
     rst:      { icon: "text-x-generic",         fb: "",                      glyph: "󰍔" },

@@ -30,10 +30,32 @@ Rectangle {
     signal stackUnstackRequested()
     signal closeWidgetRequested()
 
+    readonly property real menuIconWidth: Math.max(20, Math.ceil(Theme.sf(15) * 1.25))
+    readonly property var rowLabels: {
+        const out = [{ text: menu.isExpanded ? "Collapse widget" : "Expand widget", bold: false }];
+        if (menu.customActionLabel.length > 0) out.push({ text: menu.customActionLabel, bold: false });
+        if (menu.customAction2Label.length > 0) out.push({ text: menu.customAction2Label, bold: false });
+        if (menu.widgetId.length > 0) out.push({ text: "Permissions…", bold: false });
+        if (menu.stackCount > 1) {
+            out.push({ text: "Next widget in stack", bold: false });
+            for (let i = 0; i < menu.stackMemberNames.length; i++) {
+                out.push({ text: String(menu.stackMemberNames[i] || ""), bold: i === menu.stackIndex });
+            }
+            out.push({ text: "Unstack this widget", bold: false });
+        }
+        out.push({ text: "Hide widget", bold: true });
+        return out;
+    }
+    readonly property real fittedWidth: Math.ceil(Math.max(
+        rowMetrics.widest + menu.menuIconWidth + 46,
+        titleMetrics.widest + menu.menuIconWidth + 40
+    ))
+    readonly property real maxMenuWidth: parent ? Math.max(140, parent.width - 24) : 360
+
     onVisibleChanged: if (!visible) hoveredRow = null
 
     z: 100210
-    width: 244
+    width: Math.min(menu.maxMenuWidth, Math.max(140, menu.fittedWidth))
     height: menuCol.implicitHeight + 16
     radius: Theme.popupRadius
     color: Theme.isExpressive ? Theme.surfaceContainer : Theme.surface
@@ -41,6 +63,20 @@ Rectangle {
     border.color: Theme.popupBorderColor
     Accessible.role: Accessible.PopupMenu
     Accessible.name: menu.widgetTitle + " widget menu"
+
+    ContextMenuMetrics {
+        id: rowMetrics
+        labels: menu.rowLabels
+        pixelSize: Theme.fontSizeSmall
+    }
+
+    ContextMenuMetrics {
+        id: titleMetrics
+        labels: [menu.widgetTitle]
+        pixelSize: Theme.sf(10)
+        bold: true
+        letterSpacing: 0.8
+    }
 
     Column {
         id: menuCol
@@ -56,6 +92,7 @@ Rectangle {
 
             M3Icon {
                 Layout.leftMargin: 8
+                Layout.preferredWidth: menu.menuIconWidth
                 icon: menu.widgetIcon
                 size: Theme.sf(14)
                 color: Theme.primary
@@ -198,6 +235,7 @@ Rectangle {
             spacing: 10
 
             M3Icon {
+                Layout.preferredWidth: menu.menuIconWidth
                 icon: mRow.icon
                 size: Theme.sf(15)
                 color: mRow.toneColor.a > 0 ? mRow.toneColor

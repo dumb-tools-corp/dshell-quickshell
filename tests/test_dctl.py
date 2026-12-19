@@ -23,6 +23,7 @@ class DctlTests(unittest.TestCase):
             os.environ,
             XDG_DATA_HOME=os.path.join(self.td, "data"),
             XDG_CONFIG_HOME=os.path.join(self.td, "cfg"),
+            XDG_CACHE_HOME=os.path.join(self.td, "cache"),
             XDG_RUNTIME_DIR=os.path.join(self.td, "run"),
         )
         os.makedirs(self.env["XDG_RUNTIME_DIR"], exist_ok=True)
@@ -163,6 +164,89 @@ class DctlTests(unittest.TestCase):
         self.assertEqual(pd.get("total"), 2)
         self.assertTrue(any(it["name"] == "sub" and it["isDir"] is True for it in pd["items"]))
         self.assertTrue(all(not it["name"].startswith(".") for it in pd["items"]))
+
+    def test_thumbnail_persistent_cache(self):
+        mg = shutil.which("magick") or shutil.which("convert")
+        if not mg:
+            self.skipTest("ImageMagick not installed")
+        src = os.path.join(self.td, "thumb-source.webp")
+        subprocess.run([mg, "-size", "16x16", "xc:#445566", src], check=True)
+
+        r = self.run_ctl("thumbnail", "--scale", "128", src)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        doc = json.loads(r.stdout)
+        self.assertTrue(doc.get("ok"), doc)
+        item = doc["items"][0]
+        self.assertEqual(item["kind"], "image")
+        thumb = item["thumbPath"]
+        cache_dir = os.path.join(self.env["XDG_CACHE_HOME"], "dshell", "thumbs")
+        self.assertTrue(thumb.startswith(cache_dir + os.sep), thumb)
+        self.assertTrue(os.path.isfile(thumb))
+        first_mtime = os.stat(thumb).st_mtime_ns
+
+        # Thumbnails must survive runtime-cache cleanup (the old /tmp/qs-dock-thumbs path).
+        shutil.rmtree(os.path.join(self.env["XDG_RUNTIME_DIR"], "qs-thumbs"), ignore_errors=True)
+        r2 = self.run_ctl("thumbnail", "--scale", "128", src)
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        item2 = json.loads(r2.stdout)["items"][0]
+        self.assertEqual(item2["thumbPath"], thumb)
+        self.assertEqual(os.stat(thumb).st_mtime_ns, first_mtime)
+
+    def test_thumbnail_pdf_native_persistent(self):
+        pdf = os.path.join(self.td, "native.pdf")
+        content = b"0 0 1 rg 10 10 180 80 re f"
+        objs = [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R >>",
+            b"<< /Length " + str(len(content)).encode() + b" >>\nstream\n" + content + b"\nendstream",
+        ]
+        out = bytearray(b"%PDF-1.4\n")
+        offsets = []
+        for idx, obj in enumerate(objs, 1):
+            offsets.append(len(out))
+            out += f"{idx} 0 obj\n".encode() + obj + b"\nendobj\n"
+        xref = len(out)
+        out += f"xref\n0 {len(objs) + 1}\n".encode()
+        out += b"0000000000 65535 f \n"
+        for off in offsets:
+            out += f"{off:010d} 00000 n \n".encode()
+        out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+        with open(pdf, "wb") as f:
+            f.write(out)
+
+        # No external PDF CLI tools on PATH: rendering must be native to dctl.
+        empty_bin = os.path.join(self.td, "emptybin")
+        os.makedirs(empty_bin)
+        env = dict(self.env, PATH=empty_bin)
+
+        def run_no_path(*args):
+            return subprocess.run([BIN_PATH, *args], text=True, capture_output=True, env=env)
+
+        r = run_no_path("thumbnail", "--scale", "128", pdf)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        item = json.loads(r.stdout)["items"][0]
+        self.assertEqual(item["kind"], "pdf")
+        thumb = item["thumbPath"]
+        cache_dir = os.path.join(self.env["XDG_CACHE_HOME"], "dshell", "thumbs")
+        self.assertTrue(thumb.startswith(cache_dir + os.sep), thumb)
+        with open(thumb, "rb") as f:
+            self.assertEqual(f.read(8), b"\x89PNG\r\n\x1a\n")
+        first_mtime = os.stat(thumb).st_mtime_ns
+
+        # Survives runtime cache cleanup / reboot and reuses the persisted cache.
+        shutil.rmtree(os.path.join(self.env["XDG_RUNTIME_DIR"], "qs-thumbs"), ignore_errors=True)
+        r2 = run_no_path("thumbnail", "--scale", "128", pdf)
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        item2 = json.loads(r2.stdout)["items"][0]
+        self.assertEqual(item2["thumbPath"], thumb)
+        self.assertEqual(os.stat(thumb).st_mtime_ns, first_mtime)
+
+        r3 = run_no_path("doc-preview", "file", pdf)
+        self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+        doc = json.loads(r3.stdout)
+        self.assertEqual(doc.get("kind"), "pdf")
+        self.assertEqual(doc.get("pageCount"), 1)
 
     def test_sample_color_and_webp_doc_preview(self):
         mg = shutil.which("magick") or shutil.which("convert")
