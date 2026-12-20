@@ -131,11 +131,22 @@ Repeater {
             item.groupDragEnded.connect(function () { desk.finishGroupDrag(); });
             item.stackShuffleRequested.connect(function (delta) {
                 const info = desk.findStackForWidgetOnScreen(wid);
-                if (info) Config.shuffleStack(info.stack.id, delta);
+                if (info) {
+                    const dirs = Object.assign({}, desk.stackSwitchDirs || {});
+                    dirs[String(info.stack.id || "")] = (Number(delta) < 0) ? -1 : 1;
+                    desk.stackSwitchDirs = dirs;
+                    Config.shuffleStack(info.stack.id, delta);
+                }
             });
             item.stackSelectRequested.connect(function (idx) {
                 const info = desk.findStackForWidgetOnScreen(wid);
-                if (info) Config.setStackActiveIndex(info.stack.id, idx);
+                if (info) {
+                    const curIdx = Number(info.stack.activeIndex) || 0;
+                    const dirs = Object.assign({}, desk.stackSwitchDirs || {});
+                    dirs[String(info.stack.id || "")] = (Number(idx) < curIdx) ? -1 : 1;
+                    desk.stackSwitchDirs = dirs;
+                    Config.setStackActiveIndex(info.stack.id, idx);
+                }
             });
             item.stackUnstackRequested.connect(function () {
                 desk.pushDesktopUndo("Unstack " + (widgetLoader.modelData.name || wid));
@@ -148,7 +159,7 @@ Repeater {
                 desk.openWidgetContextMenu(widgetLoader.item, gx, gy);
             });
             item.closeRequested.connect(function () {
-                desk.pushDesktopUndo("Hide " + (widgetLoader.modelData.name || wid));
+                desk.pushDesktopUndo("Remove " + (widgetLoader.modelData.name || wid));
                 Config.updateWidgetForScreen(desk.screenName, wid, { enabled: false });
             });
             item.geometryCommitted.connect(function (gx, gy, gw, gh, gExp) {

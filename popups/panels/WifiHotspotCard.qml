@@ -17,7 +17,7 @@ Rectangle {
     implicitHeight: hsActiveCol.implicitHeight + 20
     radius: Config.cornerRadius
     color: Theme.surface_variant
-    border.color: Theme.alpha(Theme.warning, 0.55)
+    border.color: Theme.alpha(Theme.primary, 0.55)
     border.width: 1
 
     ColumnLayout {
@@ -26,25 +26,17 @@ Rectangle {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: 10
-        spacing: 7
+        spacing: 8
 
-        // Header row: status dot + glyph + SSID + badge + QR / Settings / Stop
+        // Row 1: Hotspot icon + full SSID + compact QR / Settings / Stop actions
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            Rectangle {
-                implicitWidth: 8
-                implicitHeight: 8
-                radius: Config.cornerRadius
-                color: Theme.warning
-            }
-
-            Text {
-                text: Theme.icon("󰀂")
-                font.family: Theme.iconFontFor("󰀂")
-                font.pixelSize: Theme.fontSizeLarge
-                color: Theme.warning
+            M3Icon {
+                icon: "wifi_tethering"
+                size: Theme.sf(16)
+                color: Theme.primary
             }
 
             Text {
@@ -58,35 +50,33 @@ Rectangle {
             }
 
             Rectangle {
-                implicitWidth: hsBadgeLbl.implicitWidth + 10
-                implicitHeight: 17
-                radius: Math.min(4, Config.cornerRadius)
-                color: Theme.alpha(Theme.warning, 0.22)
+                implicitWidth: 44
+                implicitHeight: 24
+                radius: Config.cornerRadius
+                color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName)
+                    ? Theme.primary
+                    : (hsQrM.containsMouse ? Theme.surface_variant : Theme.surface)
                 border.width: 1
-                border.color: Theme.alpha(Theme.warning, 0.6)
-
-                Text {
-                    id: hsBadgeLbl
-                    anchors.centerIn: parent
-                    text: WifiState.hotspotConcurrent ? "Concurrent" : "Active"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.max(8, root.fontSizeMicro - 1)
-                    font.bold: true
-                    color: Theme.warning
-                }
-            }
-
-            Rectangle {
-                implicitWidth: 42; implicitHeight: 24; radius: Config.cornerRadius
-                color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName) ? Theme.primary : (hsQrM.containsMouse ? Theme.surface_variant : Theme.surface)
-                border.width: 1; border.color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName) ? Theme.primary : Theme.outline_variant
+                border.color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName)
+                    ? Theme.primary
+                    : Theme.outline_variant
                 Accessible.role: Accessible.Button
                 Accessible.name: "Show hotspot QR code"
-                Text {
+                RowLayout {
                     anchors.centerIn: parent
-                    text: "󰐲 QR"
-                    font.family: Theme.fontFamily; font.pixelSize: root.fontSizeMicro; font.bold: true
-                    color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName) ? Theme.on_primary : Theme.foreground
+                    spacing: 3
+                    M3Icon {
+                        icon: "qr_code_2"
+                        size: Theme.sf(12)
+                        color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName) ? Theme.on_primary : Theme.foreground
+                    }
+                    Text {
+                        text: "QR"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: root.fontSizeMicro
+                        font.bold: true
+                        color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName) ? Theme.on_primary : Theme.foreground
+                    }
                 }
                 MouseArea {
                     id: hsQrM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -95,16 +85,21 @@ Rectangle {
             }
 
             Rectangle {
-                implicitWidth: 26; implicitHeight: 24; radius: Config.cornerRadius
-                color: root.hotspotSettingsOpen ? Theme.warning : (hsGearM.containsMouse ? Theme.surface_variant : Theme.surface)
-                border.width: 1; border.color: root.hotspotSettingsOpen ? Theme.warning : Theme.outline_variant
+                implicitWidth: 26
+                implicitHeight: 24
+                radius: Config.cornerRadius
+                color: root.hotspotSettingsOpen
+                    ? Theme.primary
+                    : (hsGearM.containsMouse ? Theme.surface_variant : Theme.surface)
+                border.width: 1
+                border.color: root.hotspotSettingsOpen ? Theme.primary : Theme.outline_variant
                 Accessible.role: Accessible.Button
                 Accessible.name: root.hotspotSettingsOpen ? "Close hotspot settings" : "Open hotspot settings"
-                Text {
+                M3Icon {
                     anchors.centerIn: parent
-                    text: Theme.icon("󰒓")
-                    font.family: Theme.iconFontFor("󰒓"); font.pixelSize: Theme.fontSizeSmall + 2
-                    color: root.hotspotSettingsOpen ? Theme.on_warning : Theme.foreground
+                    icon: "tune"
+                    size: Theme.sf(13)
+                    color: root.hotspotSettingsOpen ? Theme.on_primary : Theme.foreground
                 }
                 MouseArea {
                     id: hsGearM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -113,16 +108,21 @@ Rectangle {
             }
 
             Rectangle {
-                implicitWidth: WifiState.hotspotBusy ? 62 : 46; implicitHeight: 24; radius: Config.cornerRadius
+                implicitWidth: WifiState.hotspotBusy ? 62 : 46
+                implicitHeight: 24
+                radius: Config.cornerRadius
                 opacity: WifiState.hotspotBusy ? 0.65 : 1.0
                 color: hsMouse.containsMouse ? Theme.error : Theme.surface
-                border.width: 1; border.color: hsMouse.containsMouse ? Theme.error : Theme.outline_variant
+                border.width: 1
+                border.color: hsMouse.containsMouse ? Theme.error : Theme.outline_variant
                 Accessible.role: Accessible.Button
                 Accessible.name: "Stop Wi-Fi hotspot"
                 Text {
                     anchors.centerIn: parent
                     text: WifiState.hotspotBusy ? "Working…" : "Stop"
-                    font.family: Theme.fontFamily; font.pixelSize: root.fontSizeMicro; font.bold: true
+                    font.family: Theme.fontFamily
+                    font.pixelSize: root.fontSizeMicro
+                    font.bold: true
                     color: hsMouse.containsMouse ? Theme.on_error : Theme.foreground
                 }
                 MouseArea {
@@ -135,7 +135,50 @@ Rectangle {
             }
         }
 
-        // Live connection metadata line (clients · gateway IP · channel/band · interface)
+        // Row 2: Mode badge + upstream source (clean single line, no duplication)
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Rectangle {
+                implicitWidth: hsBadgeLbl.implicitWidth + 10
+                implicitHeight: 18
+                radius: Config.cornerRadius
+                color: Theme.alpha(Theme.primary, 0.16)
+                border.width: 1
+                border.color: Theme.alpha(Theme.primary, 0.5)
+
+                Text {
+                    id: hsBadgeLbl
+                    anchors.centerIn: parent
+                    text: WifiState.extendingWifi ? "EXTENDING" : (WifiState.hotspotConcurrent ? "CONCURRENT" : "HOTSPOT")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Math.max(8, root.fontSizeMicro - 1)
+                    font.bold: true
+                    font.letterSpacing: 0.6
+                    color: Theme.primary
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: {
+                    if (WifiState.isConnected && WifiState.wiredConnected)
+                        return "Wired + " + WifiState.ssid;
+                    if (WifiState.extendingWifi)
+                        return "via " + WifiState.ssid;
+                    if (WifiState.wiredConnected)
+                        return "via " + (WifiState.wiredConnection || WifiState.wiredInterface || "Ethernet");
+                    return "Local AP";
+                }
+                font.family: Theme.fontFamily
+                font.pixelSize: root.fontSizeMicro
+                color: Theme.on_surface_variant
+            }
+        }
+
+        // Row 3: Live connection metadata line (clients · gateway IP · channel/band · interface)
         Text {
             Layout.fillWidth: true
             text: {
@@ -150,86 +193,77 @@ Rectangle {
             elide: Text.ElideRight
             font.family: Theme.fontFamily
             font.pixelSize: root.fontSizeMicro
-            color: Theme.on_surface_variant
-        }
-
-        // Upstream link line when sharing active Wi-Fi or Wired Ethernet
-        Text {
-            visible: text.length > 0
-            Layout.fillWidth: true
-            elide: Text.ElideRight
-            text: {
-                if (WifiState.isConnected && WifiState.wiredConnected)
-                    return "Sharing Wired + " + WifiState.ssid;
-                if (WifiState.isConnected && WifiState.hotspotConcurrent)
-                    return "Sharing Wi-Fi: " + WifiState.ssid;
-                if (WifiState.wiredConnected)
-                    return "Sharing Wired: " + (WifiState.wiredConnection || WifiState.wiredInterface || "Ethernet");
-                return "";
-            }
-            font.family: Theme.fontFamily
-            font.pixelSize: root.fontSizeMicro
             color: Theme.outline
         }
 
-        // Quick password peek & copy row (when settings drawer is closed)
-        RowLayout {
+        // Row 4: Framed quick password peek & copy bar (when settings drawer is closed)
+        Rectangle {
             visible: !root.hotspotSettingsOpen && WifiState.hotspotPassword.length > 0
             Layout.fillWidth: true
-            spacing: 6
+            implicitHeight: 28
+            radius: Config.cornerRadius
+            color: Theme.surface
+            border.width: 1
+            border.color: Theme.outline_variant
 
-            Text {
-                text: Theme.icon("󰌾")
-                font.family: Theme.iconFontFor("󰌾")
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.outline
-            }
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 4
+                spacing: 6
 
-            Text {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: root.hotspotShowPass ? WifiState.hotspotPassword : "••••••••••••"
-                font.family: Theme.fontFamily
-                font.pixelSize: root.fontSizeMicro
-                font.bold: root.hotspotShowPass
-                color: root.hotspotShowPass ? Theme.foreground : Theme.on_surface_variant
-            }
+                M3Icon {
+                    icon: "key"
+                    size: Theme.sf(13)
+                    color: Theme.outline
+                }
 
-            Rectangle {
-                implicitWidth: 24; implicitHeight: 22; radius: Config.cornerRadius
-                color: hsPeekM.containsMouse ? Theme.surface : "transparent"
-                border.width: 1; border.color: Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: root.hotspotShowPass ? "Hide hotspot password" : "Show hotspot password"
                 Text {
-                    anchors.centerIn: parent
-                    text: Theme.icon(root.hotspotShowPass ? "󰈉" : "󰈈")
-                    color: Theme.on_surface_variant
-                    font.family: Theme.iconFontFor(root.hotspotShowPass ? "󰈉" : "󰈈")
-                    font.pixelSize: Theme.fontSizeSmall
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: root.hotspotShowPass ? WifiState.hotspotPassword : "••••••••••••"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: root.fontSizeMicro
+                    font.bold: root.hotspotShowPass
+                    color: root.hotspotShowPass ? Theme.foreground : Theme.on_surface_variant
                 }
-                MouseArea {
-                    id: hsPeekM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: root.hotspotShowPass = !root.hotspotShowPass
-                }
-            }
 
-            Rectangle {
-                implicitWidth: 24; implicitHeight: 22; radius: Config.cornerRadius
-                color: hsCopyM.containsMouse ? Theme.warning : Theme.surface
-                border.width: 1; border.color: hsCopyM.containsMouse ? Theme.warning : Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: "Copy hotspot password"
-                Text {
-                    anchors.centerIn: parent
-                    text: Theme.icon("󰆏")
-                    color: hsCopyM.containsMouse ? Theme.on_warning : Theme.foreground
-                    font.family: Theme.iconFontFor("󰆏")
-                    font.pixelSize: Theme.fontSizeSmall
+                Rectangle {
+                    implicitWidth: 22
+                    implicitHeight: 20
+                    radius: Config.cornerRadius
+                    color: hsPeekM.containsMouse ? Theme.surface_variant : "transparent"
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.hotspotShowPass ? "Hide hotspot password" : "Show hotspot password"
+                    M3Icon {
+                        anchors.centerIn: parent
+                        icon: root.hotspotShowPass ? "visibility_off" : "visibility"
+                        size: Theme.sf(13)
+                        color: hsPeekM.containsMouse ? Theme.foreground : Theme.on_surface_variant
+                    }
+                    MouseArea {
+                        id: hsPeekM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: root.hotspotShowPass = !root.hotspotShowPass
+                    }
                 }
-                MouseArea {
-                    id: hsCopyM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: root.copyWifiPassword(WifiState.hotspotPassword, "Copied hotspot password")
+
+                Rectangle {
+                    implicitWidth: 22
+                    implicitHeight: 20
+                    radius: Config.cornerRadius
+                    color: hsCopyM.containsMouse ? Theme.primary : "transparent"
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Copy hotspot password"
+                    M3Icon {
+                        anchors.centerIn: parent
+                        icon: "content_copy"
+                        size: Theme.sf(12)
+                        color: hsCopyM.containsMouse ? Theme.on_primary : Theme.on_surface_variant
+                    }
+                    MouseArea {
+                        id: hsCopyM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: root.copyWifiPassword(WifiState.hotspotPassword, "Copied hotspot password")
+                    }
                 }
             }
         }
@@ -253,11 +287,10 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 6
 
-                    Text {
-                        text: Theme.icon("󰄜")
-                        font.family: Theme.iconFontFor("󰄜")
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.warning
+                    M3Icon {
+                        icon: "devices"
+                        size: Theme.sf(12)
+                        color: Theme.primary
                     }
 
                     Text {

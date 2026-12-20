@@ -43,6 +43,7 @@ PanelWindow {
     readonly property var sigils: Constants.SIGILS
     readonly property var bangConfig: bangCalc.bangConfig
     readonly property var sysCommands: Constants.SYS_COMMANDS
+    readonly property var settingsCatalog: Constants.SETTINGS_CATALOG
 
     // Expose the search header to the extracted .pragma library controllers.
     property alias searchHeaderItem: searchHeader
@@ -101,9 +102,9 @@ PanelWindow {
     readonly property var wallpaperData: wallpaperProvider.wallpaperData
     readonly property string activeWallpaperPath: wallpaperProvider.activeWallpaperPath
     readonly property string wallpaperTargetMonitor: wallpaperProvider.wallpaperTargetMonitor
-    readonly property bool wallpaperLoading: wallpaperProvider.loading
+    readonly property bool wallpaperLoading: wallpaperProvider.loading || wallpaperProvider.searching
     readonly property var previewData: previewController.previewData
-    readonly property bool busy: fileProvider.busy || wallpaperProvider.loading || launcherStore.busy || sysActions.pasteBusy
+    readonly property bool busy: fileProvider.busy || wallpaperProvider.loading || wallpaperProvider.searching || launcherStore.busy || sysActions.pasteBusy
 
     // ------------------------------------------------------------------ providers & controllers
     DsearchProvider {
@@ -167,6 +168,7 @@ PanelWindow {
     LauncherWallpaperProvider {
         id: wallpaperProvider
         runCaptureFn: sysActions.runCapture
+        dsearchBin: root.dsearchBin
         onUpdated: root.providerRevision++
         onSelectIndexRequested: (idx) => { root.selected = idx; }
         onDismissRequested: root.dismiss()
@@ -176,6 +178,8 @@ PanelWindow {
         id: previewController
         showPreview: root.showPreview
         currentItem: root.current
+        results: root.results
+        currentIndex: root.selected
         runCaptureFn: sysActions.runCapture
         dsearch: dsearch
         clipboardProvider: clipboardProvider
@@ -246,7 +250,13 @@ PanelWindow {
 
     function pasteIntoPreviousApp(text, skipHistory) { ModeLogic.pasteIntoPreviousApp(root, text, skipHistory); }
 
-    function dispatchDsearchForQuery(rawQuery) { fileProvider.dispatchDsearchForQuery(rawQuery, mode, bangCalc); }
+    function dispatchDsearchForQuery(rawQuery) {
+        if (mode === "wallpapers") {
+            wallpaperProvider.scheduleSearch(rawQuery);
+            return;
+        }
+        fileProvider.dispatchDsearchForQuery(rawQuery, mode, bangCalc);
+    }
     function currentBangType() { return bangCalc.currentBangType(query); }
     function loadPreview() { previewController.load(); }
     function tilde(p) { return p.indexOf(homeDir) === 0 ? "~" + p.slice(homeDir.length) : p; }

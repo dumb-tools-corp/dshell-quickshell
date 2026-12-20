@@ -59,7 +59,8 @@ Scope {
             deleteConfirmArmed: host.deleteConfirmArmed
             onHoverChanged: (hov) => {
                 host.studio.toastHovered = hov;
-                if (!hov && host.studio.toastVisible) host.studio.restartToastAutoHide();
+                if (hov) host.studio.pauseToastAutoHide();
+                else if (host.studio.toastVisible) host.studio.restartToastAutoHide();
             }
             onDismissed: host.studio.toastVisible = false
             onPreviewClicked: {
@@ -74,6 +75,10 @@ Scope {
                 else if (a === "pin") host.studio.pinImage(host.studio.toastPath);
                 else if (a === "ocr") host.studio.runOcr(host.studio.toastPath);
                 else if (a === "copy") host.studio.copyImageToClipboard(host.studio.toastPath);
+                else if (a === "copy_path") {
+                    Quickshell.execDetached(["wl-copy", host.studio.toastPath]);
+                    Notify.status("Copied path to clipboard");
+                }
                 else if (a === "open") { host.studio.toastVisible = false; Quickshell.execDetached(["xdg-open", host.studio.toastPath]); }
                 else if (a === "gif") { host.studio.convertVideoToGif(host.studio.toastPath); }
                 else if (a === "folder") {

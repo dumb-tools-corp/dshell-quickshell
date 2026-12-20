@@ -4,7 +4,7 @@ import Quickshell
 import "../.."
 import ".."
 
-// Sub-pages of AppearancePanel: Design Style & Motion ("style"), Window & Compositor ("window"),
+// Sub-pages of AppearancePanel: Typography & Motion ("style"), Window & Compositor ("window"),
 // and Wallpaper & Slideshow ("wallpaper").
 ColumnLayout {
     id: pgs
@@ -16,167 +16,13 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 12
 
-    readonly property var stylePresets: [
-        { id: "brutalist",  label: "Brutalist",             desc: "Sharp 0px geometry & crisp outlines",   cardR: 0,  pillR: 0 },
-        { id: "subtle",     label: "Subtle",                desc: "Balanced 6px corners & quiet elevation", cardR: 5,  pillR: 4 },
-        { id: "expressive", label: "Material 3 Expressive", desc: "Tonal surfaces, calibrated shape & springs", cardR: 10, pillR: 99 }
-    ]
-
-    function applyUiStyle(styleId) {
-        const r = styleId === "brutalist" ? 0 : (styleId === "subtle" ? 6 : 12);
-        HyprSettings.setConfig("uiStyle", styleId, "UI style");
-        HyprSettings.setConfig("cornerRadius", r, "Corner radius");
-    }
-
     // =========================================================================
-    // SUB-PAGE: DESIGN STYLE & MOTION
+    // SUB-PAGE: TYPOGRAPHY & MOTION
     // =========================================================================
     ColumnLayout {
         visible: pgs.root.page === "style"
         Layout.fillWidth: true
         spacing: 12
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 8
-
-            SectionLabel {
-                title: "DESIGN STYLE"
-                detail: Config.uiStyle === "expressive" ? "M3 Expressive" : (Config.uiStyle === "subtle" ? "Subtle" : "Brutalist")
-            }
-
-            Repeater {
-                model: pgs.stylePresets
-                delegate: Rectangle {
-                    id: sCard
-                    required property var modelData
-                    readonly property bool sel: Config.uiStyle === modelData.id
-
-                    Layout.fillWidth: true
-                    implicitHeight: 60
-                    radius: Theme.cardRadius
-                    color: sel ? (Theme.isExpressive ? Theme.primaryContainer : Theme.alpha(Theme.primary, 0.14))
-                               : (scM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
-                    border.width: sel ? 2 : 1
-                    border.color: sel ? Theme.primary : (scM.containsMouse ? Theme.alpha(Theme.primary, 0.55) : Theme.outline_variant)
-                    scale: scM.pressed ? 0.98 : 1.0
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.checked: sel
-                    Accessible.name: sCard.modelData.label
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: Theme.motionFastSpatialDuration
-                            easing.type: Theme.motionSpatialEasing
-                            easing.overshoot: Theme.motionFastOvershoot
-                        }
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        spacing: 10
-
-                        // Mini silhouette preview
-                        Rectangle {
-                            Layout.preferredWidth: 68
-                            Layout.fillHeight: true
-                            radius: sCard.modelData.cardR
-                            color: Theme.background
-                            border.width: sCard.modelData.id === "expressive" ? 0 : 1
-                            border.color: Theme.outline_variant
-                            clip: true
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 6
-                                spacing: 4
-                                Rectangle {
-                                    Layout.preferredWidth: 16
-                                    Layout.fillHeight: true
-                                    radius: Math.min(sCard.modelData.cardR, 6)
-                                    color: Theme.surfaceContainerHigh
-                                    border.width: sCard.modelData.id === "brutalist" ? 1 : 0
-                                    border.color: Theme.outline_variant
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    spacing: 4
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 11
-                                        radius: Math.min(sCard.modelData.pillR, 6)
-                                        color: Theme.primary
-                                    }
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 3
-                                        Rectangle {
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 10
-                                            radius: Math.min(sCard.modelData.pillR, 5)
-                                            color: Theme.surfaceContainerHighest
-                                        }
-                                        Rectangle {
-                                            Layout.preferredWidth: 12
-                                            Layout.preferredHeight: 10
-                                            radius: Math.min(sCard.modelData.pillR, 5)
-                                            color: Theme.secondary
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Text {
-                                Layout.fillWidth: true
-                                text: sCard.modelData.label
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.bold: true
-                                color: sCard.sel && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: sCard.modelData.desc
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(10)
-                                color: sCard.sel && Theme.isExpressive ? Theme.alpha(Theme.on_primary_container, 0.82) : Theme.on_surface_variant
-                            }
-                        }
-
-                        Rectangle {
-                            visible: sCard.sel
-                            Layout.preferredWidth: 20
-                            Layout.preferredHeight: 20
-                            radius: Theme.isBrutalist ? 0 : 10
-                            color: Theme.primary
-
-                            M3Icon {
-                                anchors.centerIn: parent
-                                icon: "check"
-                                size: Theme.sf(12)
-                                color: Theme.on_primary
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        id: scM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: pgs.applyUiStyle(sCard.modelData.id)
-                    }
-                }
-            }
-        }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -199,7 +45,7 @@ ColumnLayout {
 
                 SettingRow {
                     label: "Animations"
-                    hint: "Window & shell spring motion"
+                    hint: "Window & shell motion"
                     type: "bool"
                     value: HyprSettings.animationsEnabled
                     onChangedTo: (v) => HyprSettings.setHypr("animations.enabled", v, "Animations")
@@ -251,6 +97,28 @@ ColumnLayout {
                 Divider { subtle: true }
 
                 SettingRow {
+                    label: "Dim inactive windows"
+                    type: "bool"
+                    value: HyprSettings.dimInactive
+                    onChangedTo: (v) => HyprSettings.setHypr("decoration.dim_inactive", v, "Dim inactive windows")
+                }
+
+                Divider { subtle: true }
+
+                SettingRow {
+                    label: "Dim strength"
+                    type: "int"
+                    unit: "%"
+                    min: 0; max: 50; step: 5
+                    enabled: HyprSettings.dimInactive
+                    value: Math.round(Number(HyprSettings.dimStrength || 0.05) * 100)
+                    onChangedTo: (v) => HyprSettings.setHypr("decoration.dim_strength", Math.round(v) / 100.0, "Dim strength")
+                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                }
+
+                Divider { subtle: true }
+
+                SettingRow {
                     label: "Window blur"
                     type: "choice"
                     value: !HyprSettings.blurEnabled ? "off" : (HyprSettings.blurSize >= 10 ? "heavy" : "std")
@@ -273,6 +141,30 @@ ColumnLayout {
                         }
                     }
                 }
+
+                Divider { subtle: true }
+
+                SettingRow {
+                    label: "Blur radius"
+                    type: "int"
+                    min: 1; max: 20; step: 1
+                    enabled: HyprSettings.blurEnabled
+                    value: HyprSettings.blurSize
+                    onChangedTo: (v) => HyprSettings.setHypr("decoration.blur.size", v, "Blur radius")
+                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                }
+
+                Divider { subtle: true }
+
+                SettingRow {
+                    label: "Blur passes"
+                    type: "int"
+                    min: 1; max: 4; step: 1
+                    enabled: HyprSettings.blurEnabled
+                    value: HyprSettings.blurPasses
+                    onChangedTo: (v) => HyprSettings.setHypr("decoration.blur.passes", v, "Blur passes")
+                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                }
             }
         }
 
@@ -280,7 +172,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            SectionLabel { title: "WINDOW GAPS" }
+            SectionLabel { title: "GAPS & BORDERS" }
 
             SectionCard {
                 SettingRow {
@@ -304,6 +196,65 @@ ColumnLayout {
                     onChangedTo: (v) => HyprSettings.setHypr("general.gaps_out", v, "Outer gaps")
                     onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
                 }
+
+                Divider { subtle: true }
+
+                SettingRow {
+                    label: "Border width"
+                    type: "int"
+                    unit: "px"
+                    min: 0; max: 6; step: 1
+                    value: HyprSettings.borderSize
+                    onChangedTo: (v) => HyprSettings.setHypr("general.border_size", v, "Border width")
+                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                }
+
+                Divider { subtle: true }
+
+                SettingRow {
+                    label: "Window rounding"
+                    type: "int"
+                    unit: "px"
+                    min: 0; max: 20; step: 1
+                    value: HyprSettings.rounding
+                    onChangedTo: (v) => HyprSettings.setHypr("decoration.rounding", v, "Window rounding")
+                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            SectionLabel { title: "LAYOUT & FOCUS" }
+
+            SectionCard {
+                SettingRow {
+                    label: "Tiling layout"
+                    type: "choice"
+                    value: String(HyprSettings.layout || "dwindle")
+                    choices: [
+                        { val: "dwindle", label: "Dwindle" },
+                        { val: "master",  label: "Master" }
+                    ]
+                    onChangedTo: (v) => HyprSettings.setHypr("general.layout", v, "Tiling layout")
+                }
+
+                Divider { subtle: true }
+
+                SettingRow {
+                    label: "Mouse focus"
+                    hint: "How pointer movement changes focused window"
+                    type: "choice"
+                    value: Number(HyprSettings.followMouse)
+                    choices: [
+                        { val: 0, label: "Click" },
+                        { val: 1, label: "Follow" },
+                        { val: 2, label: "Loose" }
+                    ]
+                    onChangedTo: (v) => HyprSettings.setHypr("input.follow_mouse", v, "Mouse focus")
+                }
             }
         }
 
@@ -311,9 +262,9 @@ ColumnLayout {
             visible: Object.keys(HyprSettings.overrides || {}).length > 0
             Layout.fillWidth: true
             implicitHeight: 32
-            radius: Theme.isExpressive ? 16 : Theme.controlRadius
+            radius: Theme.controlRadius
             color: rstHyprM.containsMouse ? Theme.alpha(Theme.error, 0.18) : Theme.surfaceContainerHigh
-            border.width: Theme.isExpressive ? 0 : 1
+            border.width: 1
             border.color: rstHyprM.containsMouse ? Theme.error : Theme.outline_variant
             Accessible.role: Accessible.Button
             Accessible.name: "Reset Hyprland overrides"
@@ -350,9 +301,9 @@ ColumnLayout {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 34
-                radius: Theme.isExpressive ? 17 : Theme.controlRadius
+                radius: Theme.controlRadius
                 color: pickWpM.containsMouse ? Theme.primary : Theme.primaryContainer
-                border.width: Theme.isExpressive ? 0 : 1
+                border.width: 1
                 border.color: Theme.primary
                 Accessible.role: Accessible.Button
                 Accessible.name: "Open wallpaper picker"
@@ -379,9 +330,9 @@ ColumnLayout {
             Rectangle {
                 Layout.preferredWidth: 104
                 implicitHeight: 34
-                radius: Theme.isExpressive ? 17 : Theme.controlRadius
+                radius: Theme.controlRadius
                 color: randWpM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
-                border.width: Theme.isExpressive ? 0 : 1
+                border.width: 1
                 border.color: randWpM.containsMouse ? Theme.primary : Theme.outline_variant
                 Accessible.role: Accessible.Button
                 Accessible.name: "Apply random wallpaper"

@@ -167,7 +167,7 @@ GridLayout {
         showFocusRing: gridRoot.keyboardNavActive
         glyph: "󰒓"
         title: "Bar & Shell"
-        subtitle: Config.autoHideBar ? "Auto-hide" : (Config.barHeight + "px bar")
+        subtitle: Config.barHeight + "px bar"
         active: false
         hasDetail: true
         onClicked: gridRoot.openViewRequested("general")

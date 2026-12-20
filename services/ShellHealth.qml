@@ -13,6 +13,7 @@ Singleton {
     property var missingTools: []
     property var issues: []           // [{ id, message, severity, ts }]
     property string pendingSettingsView: ""
+    property string pendingSettingsPage: ""
     readonly property bool hasIssues: issues.length > 0
     readonly property int issueCount: issues.length
     readonly property int alertCount: HealthHelper.countAlerts(issues)

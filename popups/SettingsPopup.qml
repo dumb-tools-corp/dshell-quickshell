@@ -195,26 +195,34 @@ PopupBase {
     Shortcut { sequence: "0"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("launcher") }
     Shortcut { sequence: "P"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("power") }
 
-    Component.onCompleted: Brightness.refresh()
+    function applyOpenState() {
+        root.keyboardNavActive = false;
+        const targetView = String(ShellHealth.pendingSettingsView || "");
+        if (targetView.length > 0) {
+            ShellHealth.pendingSettingsView = "";
+            root.activeView = targetView;
+        } else {
+            ShellHealth.pendingSettingsPage = "";
+            root.activeView = "main";
+        }
+        root.viewAnim = 1.0;
+        viewScroll.contentY = 0;
+        Caffeine.refresh();
+        Battery.refreshPowerProfile();
+        Brightness.refresh();
+        ShellHealth.refreshMemory();
+        if (!usbScanProc.running) usbScanProc.running = true;
+        Qt.callLater(() => { if (root.open && root.activeView === "main") quickGrid.focusPrimaryTile(); });
+    }
+
+    Component.onCompleted: {
+        Brightness.refresh();
+        if (root.open) root.applyOpenState();
+    }
 
     onOpenChanged: {
         if (open) {
-            root.keyboardNavActive = false;
-            const targetView = String(ShellHealth.pendingSettingsView || "");
-            if (targetView.length > 0) {
-                ShellHealth.pendingSettingsView = "";
-                root.activeView = targetView;
-            } else {
-                root.activeView = "main";
-            }
-            root.viewAnim = 1.0;
-            viewScroll.contentY = 0;
-            Caffeine.refresh();
-            Battery.refreshPowerProfile();
-            Brightness.refresh();
-            ShellHealth.refreshMemory();
-            if (!usbScanProc.running) usbScanProc.running = true;
-            Qt.callLater(() => { if (root.open && root.activeView === "main") quickGrid.focusPrimaryTile(); });
+            root.applyOpenState();
         } else {
             root.keyboardNavActive = false;
         }

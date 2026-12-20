@@ -248,10 +248,14 @@ function syncStackVisuals(root, ctx) {
                 const meta = ctx.widgetRegistry.byId(String(st.members[m]));
                 names.push(meta ? meta.name : String(st.members[m]));
             }
-            ldr.item.stackId = String(st.id || "");
+            const sid = String(st.id || "");
+            const dirMap = root.stackSwitchDirs || {};
+            const dir = dirMap[sid] ? Number(dirMap[sid]) : ((activeIdx < Number(ldr.item.stackIndex)) ? -1 : 1);
+            ldr.item.stackId = sid;
             ldr.item.stackCount = st.members.length;
             ldr.item.stackIndex = activeIdx;
             ldr.item.stackMemberNames = names;
+            ldr.item.stackSwitchDir = dir;
             ldr.item.isStackTop = isTop;
             if (isTop) {
                 if (ldr.z < root.topZ) bringToFront(root, ctx, ldr);

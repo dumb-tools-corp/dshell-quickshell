@@ -22,7 +22,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: 1
-        color: Theme.alpha(Theme.warning, 0.35)
+        color: Theme.alpha(Theme.primary, 0.35)
     }
 
     Text {
@@ -31,7 +31,7 @@ ColumnLayout {
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
         font.bold: true
-        color: Theme.warning
+        color: Theme.primary
     }
 
     // Concurrent virtual AP toggle when upstream Wi-Fi is connected
@@ -95,7 +95,7 @@ ColumnLayout {
         radius: Config.cornerRadius
         color: Theme.surface
         border.width: 1
-        border.color: hsEditSsidField.activeFocus ? Theme.warning : Theme.outline_variant
+        border.color: hsEditSsidField.activeFocus ? Theme.primary : Theme.outline_variant
 
         TextInput {
             id: hsEditSsidField
@@ -132,7 +132,7 @@ ColumnLayout {
             radius: Config.cornerRadius
             color: Theme.surface
             border.width: 1
-            border.color: hsEditPwField.activeFocus ? Theme.warning : Theme.outline_variant
+            border.color: hsEditPwField.activeFocus ? Theme.primary : Theme.outline_variant
 
             TextInput {
                 id: hsEditPwField
@@ -191,9 +191,9 @@ ColumnLayout {
                 Layout.fillWidth: true
                 implicitHeight: 24
                 radius: Config.cornerRadius
-                color: sel ? Theme.warning : (ebdM.containsMouse && !locked ? Theme.surface : "transparent")
+                color: sel ? Theme.primary : (ebdM.containsMouse && !locked ? Theme.surface : "transparent")
                 border.width: 1
-                border.color: sel ? Theme.warning : Theme.outline_variant
+                border.color: sel ? Theme.primary : Theme.outline_variant
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: "Hotspot band " + modelData.label
 
@@ -201,7 +201,7 @@ ColumnLayout {
                     anchors.centerIn: parent
                     text: editBandChip.modelData.label
                     font.family: Theme.fontFamily; font.pixelSize: root.fontSizeMicro; font.bold: editBandChip.sel
-                    color: editBandChip.sel ? Theme.on_warning : Theme.foreground
+                    color: editBandChip.sel ? Theme.on_primary : Theme.foreground
                 }
                 MouseArea {
                     id: ebdM
@@ -245,13 +245,13 @@ ColumnLayout {
             readonly property bool canApply: !WifiState.hotspotBusy && hsEditSsidField.text.trim().length > 0 && validPw
             implicitWidth: 112; implicitHeight: 26; radius: Config.cornerRadius
             opacity: canApply ? 1.0 : 0.5
-            color: Theme.warning
+            color: Theme.primary
             Accessible.role: Accessible.Button
             Accessible.name: "Apply hotspot settings and restart"
             Text {
                 anchors.centerIn: parent
                 text: WifiState.hotspotBusy ? "Applying…" : "Apply & Restart"
-                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.on_warning
+                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.on_primary
             }
             MouseArea { anchors.fill: parent; enabled: applyHsBtn.canApply; cursorShape: Qt.PointingHandCursor; onClicked: root.submitHotspotSettings() }
         }

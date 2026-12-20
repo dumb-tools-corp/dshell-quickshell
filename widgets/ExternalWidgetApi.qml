@@ -71,8 +71,8 @@ QtObject {
         controlRadius: Theme.controlRadius,
         popupRadius: Theme.popupRadius,
         radiusSm: Theme.radiusSm,
-        isBrutalist: Theme.isBrutalist,
-        isExpressive: Theme.isExpressive,
+        isBrutalist: true,
+        isExpressive: false,
         isDark: Theme.isDark,
         wallpaperRevision: Theme.wallpaperRevision
     })

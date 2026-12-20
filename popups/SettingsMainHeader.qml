@@ -28,9 +28,9 @@ RowLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 110
         height: 30
-        radius: Theme.isExpressive ? 15 : Theme.controlRadius
-        color: (userPillMouse.containsMouse || focusRing) ? Theme.surfaceContainerHigh : (Theme.isExpressive ? Theme.surfaceContainerLow : "transparent")
-        border.width: focusRing ? 2 : (Theme.isExpressive ? 0 : 1)
+        radius: Theme.controlRadius
+        color: (userPillMouse.containsMouse || focusRing) ? Theme.surfaceContainerHigh : "transparent"
+        border.width: focusRing ? 2 : 1
         border.color: focusRing ? Theme.primary : Theme.outline_variant
 
         Keys.onReturnPressed: hdrRoot.openViewRequested("status")
@@ -120,9 +120,9 @@ RowLayout {
         Accessible.name: "Power options"
         width: 30
         height: 30
-        radius: Theme.isExpressive ? 15 : Theme.controlRadius
-        color: (powerBtnMouse.containsMouse || focusRing) ? Theme.alpha(Theme.error, 0.22) : (Theme.isExpressive ? Theme.surfaceContainerLow : "transparent")
-        border.width: focusRing ? 2 : (Theme.isExpressive ? 0 : 1)
+        radius: Theme.controlRadius
+        color: (powerBtnMouse.containsMouse || focusRing) ? Theme.alpha(Theme.error, 0.22) : "transparent"
+        border.width: focusRing ? 2 : 1
         border.color: focusRing ? Theme.primary : Theme.outline_variant
 
         Keys.onReturnPressed: hdrRoot.openViewRequested("power")

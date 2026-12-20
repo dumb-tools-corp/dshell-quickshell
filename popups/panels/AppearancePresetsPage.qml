@@ -71,10 +71,10 @@ ColumnLayout {
                 // Mini UI preview bar
                 Rectangle {
                     x: 8; y: 8; width: parent.width - 16; height: 7
-                    radius: Theme.isBrutalist ? 0 : 3.5
+                    radius: 0
                     color: pCard.modelData.surf
-                    Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 3; radius: Theme.isBrutalist ? 0 : 1.5; color: pCard.modelData.acc }
-                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 3; radius: Theme.isBrutalist ? 0 : 1.5; color: Theme.alpha(pCard.modelData.fg, 0.55) }
+                    Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 3; radius: 0; color: pCard.modelData.acc }
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 3; radius: 0; color: Theme.alpha(pCard.modelData.fg, 0.55) }
                 }
 
                 // Mini surface & accent swatch pair
@@ -90,19 +90,19 @@ ColumnLayout {
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 24
-                        radius: Theme.isBrutalist ? 0 : 4
+                        radius: 0
                         color: pCard.modelData.surf
                         Column {
                             x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                            Rectangle { width: 28; height: 3; radius: Theme.isBrutalist ? 0 : 1.5; color: Theme.alpha(pCard.modelData.fg, 0.86) }
-                            Rectangle { width: 20; height: 2.5; radius: Theme.isBrutalist ? 0 : 1; color: Theme.alpha(pCard.modelData.fg, 0.36) }
+                            Rectangle { width: 28; height: 3; radius: 0; color: Theme.alpha(pCard.modelData.fg, 0.86) }
+                            Rectangle { width: 20; height: 2.5; radius: 0; color: Theme.alpha(pCard.modelData.fg, 0.36) }
                         }
                     }
 
                     Row {
                         spacing: 4
-                        Rectangle { width: 18; height: 24; radius: Theme.isBrutalist ? 0 : 4; color: pCard.modelData.acc }
-                        Rectangle { width: 18; height: 24; radius: Theme.isBrutalist ? 0 : 4; color: pCard.modelData.acc2 }
+                        Rectangle { width: 18; height: 24; radius: 0; color: pCard.modelData.acc }
+                        Rectangle { width: 18; height: 24; radius: 0; color: pCard.modelData.acc2 }
                     }
                 }
 
@@ -130,7 +130,7 @@ ColumnLayout {
                         visible: pCard.sel
                         Layout.preferredWidth: 16
                         Layout.preferredHeight: 16
-                        radius: Theme.isBrutalist ? 0 : 8
+                        radius: 0
                         color: Theme.primary
 
                         M3Icon {
@@ -188,13 +188,12 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: 32
-        radius: Theme.isExpressive ? 16 : Theme.controlRadius
+        radius: Theme.controlRadius
         color: reapBtnM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
-        border.width: Theme.isExpressive ? 0 : 1
+        border.width: 1
         border.color: reapBtnM.containsMouse ? Theme.primary : Theme.outline_variant
         Accessible.role: Accessible.Button
         Accessible.name: "Reapply theme palette"
-
 
         Row {
             anchors.centerIn: parent
@@ -203,7 +202,7 @@ ColumnLayout {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "refresh"
                 size: Theme.fontSize
-                color: reapBtnM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.primary
+                color: Theme.primary
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -211,7 +210,7 @@ ColumnLayout {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
-                color: reapBtnM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground
+                color: Theme.foreground
             }
         }
 

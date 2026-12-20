@@ -28,7 +28,6 @@ function collect(ctx) {
             pulse: true,
             title: "Starting Recording",
             detail: "in " + ctx.recordCountdownRemaining + "s",
-            tooltip: "Recording in " + ctx.recordCountdownRemaining + "s",
             quickAction: "cancel_countdown",
             actions: [
                 { id: "cancel_countdown", icon: "close", label: "Cancel countdown", tone: "error" }
@@ -48,13 +47,12 @@ function collect(ctx) {
             pulse: !paused,
             title: paused ? "Recording Paused" : "Screen Recording",
             detail: ctx.recordingTime + markSuffix,
-            tooltip: (paused ? "Recording paused · " : "Recording · ") + ctx.recordingTime + markSuffix,
             quickAction: "stop_recording",
             actions: [
                 paused
                     ? { id: "resume_recording", icon: "play_arrow", label: "Resume recording", tone: "primary" }
                     : { id: "pause_recording", icon: "pause", label: "Pause recording", tone: "default" },
-                { id: "add_record_mark", icon: "bookmark_add", label: "Add mark at " + ctx.recordingTime, tone: "default" },
+                { id: "add_record_mark", icon: "bookmark_add", label: "Add mark", tone: "default" },
                 { id: "stop_recording", icon: "cancel", label: "Stop recording", tone: "error" }
             ]
         });
@@ -69,7 +67,6 @@ function collect(ctx) {
             pulse: false,
             title: "Scroll Capture",
             detail: ctx.scrollFrames + " frames",
-            tooltip: "Scroll capture · " + ctx.scrollFrames + " frames",
             quickAction: "finish_scroll",
             actions: [
                 { id: "finish_scroll", icon: "check", label: "Finish & stitch", tone: "primary" },
@@ -88,7 +85,6 @@ function collect(ctx) {
             pulse: false,
             title: "Camera Active",
             detail: apps.length > 0 ? apps.join(", ") : "In use",
-            tooltip: apps.length > 0 ? ("Camera: " + apps.join(", ")) : "Camera in use",
             quickAction: "open_status",
             actions: [
                 { id: "open_status", icon: "info", label: "Inspect in System Status", tone: "default" }
@@ -106,7 +102,6 @@ function collect(ctx) {
             pulse: true,
             title: "Screen Sharing",
             detail: apps.length > 0 ? apps.join(", ") : "Active",
-            tooltip: apps.length > 0 ? ("Screen share: " + apps.join(", ")) : "Screen sharing active",
             quickAction: "open_status",
             actions: [
                 { id: "open_status", icon: "info", label: "Inspect in System Status", tone: "default" }
@@ -124,7 +119,6 @@ function collect(ctx) {
             pulse: false,
             title: ctx.micMuted ? "Microphone Muted" : "Microphone Active",
             detail: apps.length > 0 ? apps.join(", ") : (ctx.micMuted ? "Muted" : "Listening"),
-            tooltip: (apps.length > 0 ? ("Microphone: " + apps.join(", ")) : "Microphone in use") + (ctx.micMuted ? " (Muted)" : ""),
             quickAction: "toggle_mic",
             actions: [
                 { id: "toggle_mic", icon: ctx.micMuted ? "mic" : "mic_off", label: ctx.micMuted ? "Unmute microphone" : "Mute microphone", tone: ctx.micMuted ? "primary" : "warning" },
@@ -142,7 +136,6 @@ function collect(ctx) {
             pulse: true,
             title: "Installing Updates",
             detail: ctx.updatesStage || "In progress…",
-            tooltip: ctx.updatesStage || "Installing system updates…",
             quickAction: "open_status",
             actions: [
                 { id: "open_status", icon: "info", label: "View update progress", tone: "primary" }
@@ -161,7 +154,6 @@ function collect(ctx) {
             pulse: false,
             title: "Shell Health",
             detail: summary,
-            tooltip: "Health: " + summary,
             quickAction: "open_status",
             actions: [
                 { id: "open_status", icon: "settings", label: "Inspect in System Status", tone: tone }
@@ -191,7 +183,6 @@ function collect(ctx) {
             pulse: false,
             title: ctx.modeLabel || "Focus Mode",
             detail: "Active mode",
-            tooltip: (ctx.modeLabel || "Focus") + " active",
             quickAction: "exit_mode",
             actions: modeActions
         });
@@ -207,7 +198,6 @@ function collect(ctx) {
             pulse: false,
             title: ctx.timerLabel || "Timer",
             detail: ctx.timerRemaining,
-            tooltip: (ctx.timerLabel || "Timer") + " · " + ctx.timerRemaining,
             quickAction: isFocus ? "stop_timer" : "toggle_timer",
             actions: [
                 isFocus
@@ -218,14 +208,4 @@ function collect(ctx) {
     }
 
     return items;
-}
-
-function buildTooltip(items) {
-    if (!Array.isArray(items) || items.length === 0) return "";
-    const lines = [];
-    for (let i = 0; i < items.length; i++) {
-        if (items[i] && items[i].tooltip) lines.push(items[i].tooltip);
-    }
-    lines.push("Click for actions");
-    return lines.join("\n");
 }

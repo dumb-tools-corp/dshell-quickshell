@@ -13,7 +13,7 @@ Rectangle {
 
     implicitWidth: 26
     implicitHeight: 26
-    radius: Theme.isExpressive ? Theme.shapeFull : Theme.controlRadius
+    radius: Theme.controlRadius
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: root.accessibleName.length > 0 ? root.accessibleName : root.glyph

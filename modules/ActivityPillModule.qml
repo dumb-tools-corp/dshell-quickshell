@@ -46,7 +46,6 @@ Rectangle {
     })
 
     readonly property var primaryEntry: entries.length > 0 ? entries[0] : null
-    readonly property string tooltipText: ActivityHelper.buildTooltip(entries)
     readonly property bool isActive: !!parentBar && parentBar.activePopup === "activity"
     readonly property bool isHovered: parentBar ? parentBar.containsPointer(root) : actMouse.containsMouse
 
@@ -83,24 +82,6 @@ Rectangle {
     Accessible.name: primaryEntry ? (primaryEntry.title + (entries.length > 1 ? (" (+" + (entries.length - 1) + " more)") : "")) : "Activity status"
 
     Behavior on color { ColorAnimation { duration: 120 } }
-
-    onIsHoveredChanged: {
-        if (!parentBar || !parentBar.showTooltip) return;
-        if (isHovered && visible && !isActive && parentBar.activePopup === "" && tooltipText.length > 0) {
-            parentBar.showTooltip(root, tooltipText);
-        } else {
-            parentBar.hideTooltip(root);
-        }
-    }
-    onTooltipTextChanged: {
-        if (isHovered && parentBar && parentBar.updateTooltip) parentBar.updateTooltip(root, tooltipText);
-    }
-    onVisibleChanged: {
-        if (!visible && parentBar && parentBar.hideTooltip) parentBar.hideTooltip(root);
-    }
-    Component.onDestruction: {
-        if (parentBar && parentBar.hideTooltip) parentBar.hideTooltip(root);
-    }
 
     Rectangle {
         visible: root.isActive && !Config.barTransparent
@@ -154,7 +135,6 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: (mouse) => {
-            if (root.parentBar && root.parentBar.hideTooltip) root.parentBar.hideTooltip(root);
             if (mouse.button === Qt.MiddleButton) {
                 root.runQuickAction();
             } else if (root.parentBar) {

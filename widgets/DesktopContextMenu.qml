@@ -17,7 +17,6 @@ Rectangle {
     signal equalizeStacksRequested()
     signal unstackAllRequested()
     signal pickerRequested()
-    signal toggleAutoHideRequested()
     signal wallpaperRequested()
     signal openConfigRequested()
     signal editConfigFilesRequested()
@@ -33,7 +32,6 @@ Rectangle {
             out.push({ text: "Equalize stack sizes", bold: false });
             out.push({ text: "Unstack all widgets", bold: false });
         }
-        out.push({ text: Config.autoHideBar ? "Pin bar" : "Auto-hide bar", bold: false });
         out.push({ text: "Change wallpaper…", bold: false });
         out.push({ text: "Control Center…", bold: false });
         out.push({ text: "Edit config files in editor", bold: false });
@@ -46,7 +44,7 @@ Rectangle {
     width: Math.min(menu.maxMenuWidth, Math.max(140, menu.fittedWidth))
     height: menuColumn.implicitHeight + 16
     radius: Theme.popupRadius
-    color: Theme.isExpressive ? Theme.surfaceContainer : Theme.surface
+    color: Theme.surface
     border.width: Theme.popupBorderWidth
     border.color: Theme.popupBorderColor
     Accessible.role: Accessible.PopupMenu
@@ -106,12 +104,6 @@ Rectangle {
             onClicked: menu.unstackAllRequested()
         }
 
-        MenuRow {
-            icon: Config.autoHideBar ? "vertical_align_top" : "vertical_align_bottom"
-            label: Config.autoHideBar ? "Pin bar" : "Auto-hide bar"
-            onClicked: menu.toggleAutoHideRequested()
-        }
-
         Rectangle {
             width: parent.width
             height: 1
@@ -169,7 +161,7 @@ Rectangle {
                 icon: mRow.icon
                 size: Theme.sf(15)
                 color: mRow.toneColor.a > 0 ? mRow.toneColor
-                     : (mRow.accent ? (mRow.isHovered && Theme.isExpressive ? Theme.on_primary_container : Theme.primary)
+                     : (mRow.accent ? Theme.primary
                      : (mRow.muted ? Theme.on_surface_variant : Theme.foreground))
             }
 
@@ -178,7 +170,7 @@ Rectangle {
                 text: mRow.label
                 elide: Text.ElideRight
                 color: mRow.toneColor.a > 0 ? mRow.toneColor
-                     : (mRow.accent ? (mRow.isHovered && Theme.isExpressive ? Theme.on_primary_container : Theme.primary)
+                     : (mRow.accent ? Theme.primary
                      : (mRow.muted ? Theme.on_surface_variant : Theme.foreground))
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

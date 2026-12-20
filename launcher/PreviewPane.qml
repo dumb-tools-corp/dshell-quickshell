@@ -62,7 +62,7 @@ Rectangle {
                         Layout.preferredWidth: 40
                         Layout.preferredHeight: 40
                         Layout.alignment: Qt.AlignTop
-                        radius: Theme.isBrutalist ? 0 : 10
+                        radius: 0
                         color: Theme.alpha(Theme.primary, 0.14)
                         border.width: 1
                         border.color: Theme.alpha(Theme.primary, 0.30)
@@ -150,7 +150,7 @@ Rectangle {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: linkUrlRow.implicitHeight + 12
-                    radius: Theme.isBrutalist ? 0 : 6
+                    radius: 0
                     color: Theme.alpha(Theme.background, 0.55)
                     border.width: 1
                     border.color: Theme.outline_variant
@@ -201,7 +201,7 @@ Rectangle {
                 source: pane.showImageBlock ? String(pane.previewData.source || "") : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                cache: false
+                cache: true
                 sourceSize.width: 640
                 sourceSize.height: 640
             }

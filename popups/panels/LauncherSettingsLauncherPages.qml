@@ -45,8 +45,118 @@ ColumnLayout {
             spacing: 6
             SectionLabel { title: "WEB SEARCH" }
             SectionCard {
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 3
+                    columnSpacing: 6
+                    rowSpacing: 6
+
+                    Repeater {
+                        model: [
+                            { label: "DuckDuckGo", domain: "duckduckgo.com",   url: "https://duckduckgo.com/?q=" },
+                            { label: "Google",     domain: "google.com",       url: "https://www.google.com/search?q=" },
+                            { label: "Brave",      domain: "search.brave.com", url: "https://search.brave.com/search?q=" },
+                            { label: "Startpage",  domain: "startpage.com",    url: "https://www.startpage.com/do/search?q=" },
+                            { label: "Kagi",       domain: "kagi.com",         url: "https://kagi.com/search?q=" },
+                            { label: "Perplexity", domain: "perplexity.ai",    url: "https://www.perplexity.ai/search?q=" }
+                        ]
+                        delegate: Rectangle {
+                            id: engCard
+                            required property var modelData
+                            readonly property bool sel: String(Config.launcherSearchUrl || "").trim() === engCard.modelData.url
+
+                            Layout.fillWidth: true
+                            implicitHeight: 68
+                            radius: Theme.controlRadius
+                            color: sel ? Theme.primaryContainer
+                                       : (engM.containsMouse ? Theme.surfaceContainerHighest : Theme.surface)
+                            border.width: sel ? 2 : 1
+                            border.color: sel ? Theme.primary
+                                              : (engM.containsMouse ? Theme.alpha(Theme.primary, 0.55) : Theme.outline_variant)
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.checked: sel
+                            Accessible.name: engCard.modelData.label + " search engine"
+
+                            Behavior on color { ColorAnimation { duration: 100 } }
+                            Behavior on border.color { ColorAnimation { duration: 100 } }
+
+                            // Selected check badge
+                            Rectangle {
+                                visible: engCard.sel
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.topMargin: 4
+                                anchors.rightMargin: 4
+                                width: 14
+                                height: 14
+                                radius: 0
+                                color: Theme.primary
+
+                                M3Icon {
+                                    anchors.centerIn: parent
+                                    icon: "check"
+                                    size: Theme.sf(10)
+                                    color: Theme.on_primary
+                                }
+                            }
+
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                width: parent.width - 10
+                                spacing: 5
+
+                                Item {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    width: 24
+                                    height: 24
+
+                                    Image {
+                                        id: engIcon
+                                        anchors.fill: parent
+                                        source: "https://icons.duckduckgo.com/ip3/" + engCard.modelData.domain + ".ico"
+                                        sourceSize: Qt.size(48, 48)
+                                        fillMode: Image.PreserveAspectFit
+                                        smooth: true
+                                        mipmap: true
+                                        asynchronous: true
+                                        cache: true
+                                        visible: status === Image.Ready
+                                    }
+
+                                    M3Icon {
+                                        anchors.centerIn: parent
+                                        visible: !engIcon.visible
+                                        icon: "language"
+                                        size: Theme.sf(18)
+                                        color: engCard.sel ? Theme.primary : Theme.on_surface_variant
+                                    }
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: engCard.modelData.label
+                                    elide: Text.ElideRight
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.sf(10)
+                                    font.bold: engCard.sel
+                                    color: Theme.foreground
+                                }
+                            }
+
+                            MouseArea {
+                                id: engM
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Config.set("launcherSearchUrl", engCard.modelData.url)
+                            }
+                        }
+                    }
+                }
+                Divider { subtle: true }
                 TextRow {
-                    label: "Search engine URL"
+                    label: "Custom search URL"
                     hint: "The search query is appended to this address"
                     placeholder: "https://duckduckgo.com/?q="
                     value: Config.launcherSearchUrl

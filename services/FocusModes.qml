@@ -48,7 +48,7 @@ Singleton {
             id: "focus",
             label: "Focus",
             icon: "󰔟",
-            desc: "DND on · Auto-hide bar · Minimal widgets · 25m timer"
+            desc: "DND on · Minimal widgets · 25m timer"
         },
         presentation: {
             id: "presentation",
@@ -72,7 +72,6 @@ Singleton {
         const nd = ShellState.notificationDaemon;
         return {
             dnd: nd ? !!nd.dnd : false,
-            autoHideBar: !!Config.autoHideBar,
             desktopWidgetsEnabled: !!Config.desktopWidgetsEnabled,
             nightLightEnabled: !!NightLight.enabled,
             nightLightTemp: String(NightLight.temp || "3400K"),
@@ -90,7 +89,6 @@ Singleton {
 
         const nd = ShellState.notificationDaemon;
         if (nd) nd.dnd = !!snap.dnd;
-        Config.set("autoHideBar", !!snap.autoHideBar);
         if (snap.desktopSnap) {
             Config.restoreDesktopSnapshot(snap.desktopSnap);
         }
@@ -147,7 +145,6 @@ Singleton {
 
         if (m === "focus") {
             if (nd) nd.dnd = true;
-            Config.set("autoHideBar", true);
             if (Config.autoPresetOnFocusMode) {
                 Config.applyLayoutPreset("Focus", "");
             } else {

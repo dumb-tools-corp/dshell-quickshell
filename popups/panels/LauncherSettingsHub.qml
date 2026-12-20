@@ -27,6 +27,8 @@ ColumnLayout {
             NavRow {
                 glyph: "󰍉"
                 title: "General"
+                shortcut: "G"
+                shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: (Config.launcherCollapsible ? "Collapsible" : "Always expanded") + " · " + hub.root.searchHost()
                 onClicked: hub.root.navigate("launcher")
             }
@@ -34,6 +36,8 @@ ColumnLayout {
             NavRow {
                 glyph: "󰏌"
                 title: "Opening Files"
+                shortcut: "O"
+                shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: hub.root.editorSummary()
                 onClicked: hub.root.navigate("open")
             }
@@ -41,6 +45,8 @@ ColumnLayout {
             NavRow {
                 glyph: "󰈲"
                 title: "Result Filters"
+                shortcut: "R"
+                shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: hub.root.filterSummary()
                 onClicked: hub.root.navigate("filters")
             }
@@ -61,6 +67,8 @@ ColumnLayout {
             NavRow {
                 glyph: "󰉋"
                 title: "Folders & Exclusions"
+                shortcut: "F"
+                shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: hub.root.dsearchLoaded
                     ? (hub.root.listFor("paths.roots").length + " folders · " + hub.root.listFor("search.excluded_directories").length + " excluded")
                     : "Loading…"
@@ -70,6 +78,8 @@ ColumnLayout {
             NavRow {
                 glyph: "󰜏"
                 title: "Search & Watcher"
+                shortcut: "S"
+                shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: hub.root.dsearchLoaded
                     ? ("Limit " + hub.root.numVal("search.default_limit", 20)
                        + " · " + (hub.root.boolVal("indexing.embeddings_enabled") ? "Semantic" : "Lexical")
@@ -81,6 +91,8 @@ ColumnLayout {
             NavRow {
                 glyph: "󰈙"
                 title: "PDFs & Notes"
+                shortcut: "P"
+                shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: hub.root.dsearchLoaded
                     ? ("PDF " + (hub.root.boolVal("indexing.pdf.enabled") ? (hub.root.boolVal("indexing.pdf.ocr_scanned_pages") ? "OCR" : "on") : "off")
                        + " · Notes " + (hub.root.boolVal("indexing.notes.enabled") ? (hub.root.boolVal("indexing.notes.ocr_pages") ? "OCR" : "on") : "off"))
@@ -91,6 +103,8 @@ ColumnLayout {
             NavRow {
                 glyph: "󰋩"
                 title: "Documents & Images"
+                shortcut: "D"
+                shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: hub.root.dsearchLoaded
                     ? ("Docs " + (hub.root.boolVal("indexing.documents.enabled") ? "on" : "off")
                        + " · Images " + (hub.root.boolVal("indexing.images.enabled") ? (hub.root.boolVal("indexing.images.ocr") ? "OCR" : "on") : "off"))
@@ -101,6 +115,8 @@ ColumnLayout {
             NavRow {
                 glyph: "󰍛"
                 title: "Models & Resources"
+                shortcut: "M"
+                shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: hub.root.dsearchLoaded
                     ? (hub.root.numVal("models.inference_threads", 2) + " threads"
                        + (hub.root.boolVal("resources.pause_on_battery") ? " · Battery pause" : ""))

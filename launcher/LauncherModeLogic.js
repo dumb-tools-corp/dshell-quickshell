@@ -18,25 +18,29 @@ function enterMode(root, m) {
     if (m === "clipboard") root.clipboardProviderItem.refresh();
     else if (m === "files" || m === "all") root.fileProviderItem.ensureFileCache();
     else if (m === "emoji") root.emojiSnippetItem.loadEmoji();
-    else if (m === "wallpapers") root.wallpaperProviderItem.load(root.mode, root.query);
+    else if (m === "wallpapers") {
+        root.wallpaperProviderItem.clearSearch();
+        root.wallpaperProviderItem.load(root.mode, root.query);
+    }
 }
 
 function setMode(root, m, api) {
     const nextMode = normalizeMode(root, m, api);
     if (root.mode === "dmenu" && nextMode !== "dmenu" && root.dmenuOutPath) finishDmenu(root, "");
     const changed = nextMode !== root.mode;
-    root.mode = nextMode;
     if (changed) {
+        root.previewControllerItem.clear();
         root.query = "";
         root.searchHeaderItem.clearText();
-        root.previewControllerItem.clear();
     }
+    root.mode = nextMode;
     root.selected = 0;
     root.actionsOpen = false;
     root.widgetDataCtxOpen = false;
     root.confirmKey = "";
     enterMode(root, root.mode);
     if (root.mode === "clipboard") root.clipboardRefreshTimerItem.restart();
+    if (root.showPreview && root.current) root.previewControllerItem.schedule();
     root.focusTimerItem.restart();
 }
 
@@ -62,6 +66,7 @@ function present(root, m, api) {
     enterMode(root, root.mode);
     root._openedAtMs = Date.now();
     root.open = true;
+    if (root.showPreview && root.current) root.previewControllerItem.schedule();
     root.focusTimerItem.restart();
     if (wasOpen) return;
     root.sysActionsItem.captureActiveWindow();

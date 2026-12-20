@@ -24,7 +24,7 @@ Rectangle {
     Layout.fillWidth: true
     Layout.preferredWidth: 1            // equal column widths
     implicitHeight: 52
-    radius: (active && Theme.isExpressive) ? Theme.shapeLarge : Theme.cardRadius
+    radius: Theme.cardRadius
     color: active ? (bodyMouse.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary)
                   : ((bodyMouse.containsMouse || focusHighlighted) ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
     border.color: focusHighlighted ? (active ? Theme.foreground : Theme.primary)

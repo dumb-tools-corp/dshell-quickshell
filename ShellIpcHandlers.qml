@@ -22,9 +22,6 @@ Scope {
 
     IpcHandler {
         target: "bar"
-        function toggle() { ipc.shellRoot.barVisible = !ipc.shellRoot.barVisible; }
-        function toggleAutoHide() { Config.set("autoHideBar", !Config.autoHideBar); }
-        function setAutoHide(enabled: bool) { Config.set("autoHideBar", enabled); }
         function toggleTransparent() {
             const next = !Config.barTransparent;
             Config.set("barTransparent", next);
@@ -57,6 +54,26 @@ Scope {
         function close(): void {
             const list = ipc.bars ? ipc.bars.instances : [];
             for (let i = 0; i < list.length; i++) list[i].activePopup = "";
+        }
+        function openSettings(view: string, page: string): void {
+            if (ShellState.screenLocked) return;
+            ShellHealth.pendingSettingsView = String(view || "");
+            ShellHealth.pendingSettingsPage = String(page || "");
+            const target = ipc.focusedBar();
+            const list = ipc.bars ? ipc.bars.instances : [];
+            for (let i = 0; i < list.length; i++) {
+                const b = list[i];
+                if (b === target) {
+                    if (b.activePopup === "settings") {
+                        b.activePopup = "";
+                        Qt.callLater(() => { b.activePopup = "settings"; });
+                    } else {
+                        b.activePopup = "settings";
+                    }
+                } else {
+                    b.activePopup = "";
+                }
+            }
         }
     }
 

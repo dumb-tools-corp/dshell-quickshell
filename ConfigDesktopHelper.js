@@ -198,12 +198,13 @@ function findFreeDesktopSpot(root, screenList, w, h, excludeId, screenName, pref
     );
 }
 
-function toggleWidget(root, screenList, id) {
-    const cur = getWidgetConfig(root, id);
-    const nextEnabled = !cur.enabled;
+function toggleWidget(root, screenList, id, screenName) {
+    const sName = String(screenName || "");
+    const cur = sName ? getWidgetConfigForScreen(root, sName, id) : getWidgetConfig(root, id);
+    const nextEnabled = !(root.desktopWidgetsEnabled && cur.enabled);
     if (nextEnabled) {
         if (!root.desktopWidgetsEnabled) root.desktopWidgetsEnabled = true;
-        const spot = findFreeDesktopSpot(root, screenList, cur.width || cur.compactWidth, cur.height || cur.compactHeight, id, "", cur.x, cur.y);
+        const spot = findFreeDesktopSpot(root, screenList, cur.width || cur.compactWidth, cur.height || cur.compactHeight, id, sName, cur.x, cur.y);
         updateWidget(root, id, { enabled: true, x: spot.x, y: spot.y });
     } else {
         updateWidget(root, id, { enabled: false });

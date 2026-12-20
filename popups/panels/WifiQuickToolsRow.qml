@@ -12,6 +12,7 @@ RowLayout {
 
     signal toggleHiddenRequested()
     signal toggleHotspotRequested()
+    signal extendWifiRequested()
 
     Layout.fillWidth: true
     spacing: 6
@@ -40,6 +41,35 @@ RowLayout {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: toolsRow.toggleHiddenRequested()
+        }
+    }
+
+    Rectangle {
+        visible: !WifiState.hotspotActive && WifiState.isConnected && WifiState.hotspotSupportsConcurrent
+        Layout.fillWidth: true
+        implicitHeight: 28
+        radius: Config.cornerRadius
+        opacity: WifiState.hotspotBusy ? 0.65 : 1.0
+        color: extBtnM.containsMouse ? Theme.surface_variant : Theme.surface
+        border.width: 1
+        border.color: Theme.outline_variant
+        Accessible.role: Accessible.Button
+        Accessible.name: "Extend current Wi-Fi range"
+
+        Text {
+            anchors.centerIn: parent
+            text: WifiState.hotspotBusy ? "Extending…" : "Extend Wi-Fi"
+            font.family: Theme.fontFamily; font.pixelSize: toolsRow.root.fontSizeMicro; font.bold: false
+            color: Theme.foreground
+        }
+
+        MouseArea {
+            id: extBtnM
+            anchors.fill: parent
+            enabled: !WifiState.hotspotBusy
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: toolsRow.extendWifiRequested()
         }
     }
 

@@ -51,7 +51,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 width: countLbl.implicitWidth + 10
                 height: 18
-                radius: Theme.isBrutalist ? 0 : 9
+                radius: 0
                 color: Theme.alpha(Theme.foreground, 0.08)
 
                 Text {

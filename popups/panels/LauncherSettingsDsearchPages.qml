@@ -163,16 +163,6 @@ ColumnLayout {
                     onChangedTo: (v) => dsearchPages.root.writeSetting("indexing.notes.page_limit", v)
                 }
                 Divider { subtle: true }
-                TextRow {
-                    label: "Note converter"
-                    hint: "Program that extracts text from note pages"
-                    placeholder: "scrvn2write"
-                    value: dsearchPages.root.strVal("indexing.notes.binary")
-                    enabled: dsearchPages.root.dsearchLoaded && dsearchPages.root.boolVal("indexing.notes.enabled")
-                    onEditFocusChanged: (ed, active) => dsearchPages.root.setEditing(ed, active)
-                    onCommitted: (v) => dsearchPages.root.writeSetting("indexing.notes.binary", v)
-                }
-                Divider { subtle: true }
                 ListEditor {
                     label: "Note file types"
                     hint: "Extensions treated as handwritten notes"
@@ -291,11 +281,7 @@ ColumnLayout {
                     gateKey: "indexing.images.enabled"
                     rows: [
                         { key: "indexing.images.enabled", label: "Index images", type: "bool", isGate: true },
-                        { key: "indexing.images.ocr", label: "OCR images", type: "bool" },
-                        { key: "indexing.images.min_dimension", label: "Min dimension", type: "int", unit: "px", min: 16, max: 4096, step: 16, def: 128 },
-                        { key: "indexing.images.min_file_bytes", label: "Min file size", type: "int", unit: "KB", min: 1, max: 1048576, step: 1, scale: 1024, def: 10240 },
-                        { key: "indexing.images.max_file_bytes", label: "Max file size", type: "int", unit: "MB", min: 1, max: 1024, step: 1, scale: 1048576, def: 26214400 },
-                        { key: "indexing.images.batch_size", label: "Batch size", type: "int", min: 1, max: 4, step: 1, def: 2 }
+                        { key: "indexing.images.ocr", label: "OCR images", type: "bool" }
                     ]
                 }
                 Divider { subtle: true }

@@ -294,11 +294,15 @@ Scope {
 
     Timer {
         id: toastAutoHide
-        interval: 8000
+        interval: 12000
         repeat: false
         onTriggered: {
             if (!root.toastHovered) root.toastVisible = false;
         }
+    }
+
+    function pauseToastAutoHide() {
+        toastAutoHide.stop();
     }
 
     function restartToastAutoHide() {

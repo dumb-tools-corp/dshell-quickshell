@@ -51,10 +51,10 @@ Item {
         Rectangle {
             Layout.preferredWidth: 30
             Layout.preferredHeight: 30
-            radius: Theme.isExpressive ? 15 : Theme.controlRadius
-            color: glyphMouse.containsMouse ? Theme.surfaceContainerHigh : (Theme.isExpressive ? Theme.surfaceContainerLow : "transparent")
+            radius: Theme.controlRadius
+            color: glyphMouse.containsMouse ? Theme.surfaceContainerHigh : "transparent"
             border.color: root.focusHighlighted ? Theme.primary : Theme.outline_variant
-            border.width: root.focusHighlighted ? 2 : (Theme.isExpressive ? 0 : 1)
+            border.width: root.focusHighlighted ? 2 : 1
 
             Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
@@ -96,9 +96,9 @@ Item {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width
-                height: Theme.isExpressive ? 8 : 4
-                radius: Theme.isBrutalist ? 0 : (height / 2)
-                color: Theme.isExpressive ? Theme.surfaceContainerHighest : Theme.outline_variant
+                height: 4
+                radius: 0
+                color: Theme.outline_variant
 
                 Rectangle {
                     width: parent.width * track.shown
@@ -114,20 +114,20 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 x: Math.round(track.width * (1.0 / root.safeMax)) - 1
                 width: 2
-                height: Theme.isExpressive ? 12 : 10
-                radius: Theme.isBrutalist ? 0 : 1
+                height: 10
+                radius: 0
                 color: Theme.outline
                 opacity: 0.75
             }
 
             Rectangle {
-                width: Theme.isExpressive ? (root.focusHighlighted ? 6 : 5) : (root.focusHighlighted ? 16 : 14)
-                height: Theme.isExpressive ? (root.focusHighlighted ? 22 : 18) : (root.focusHighlighted ? 16 : 14)
-                radius: Theme.isBrutalist ? 0 : (Theme.isExpressive ? 3 : Math.min(Theme.controlRadius, 7))
+                width: root.focusHighlighted ? 16 : 14
+                height: root.focusHighlighted ? 16 : 14
+                radius: 0
                 anchors.verticalCenter: parent.verticalCenter
                 x: (track.width - width) * track.shown
-                color: Theme.isExpressive ? (track.overAmplified ? Theme.warning : Theme.primary) : Theme.foreground
-                border.color: Theme.isExpressive ? Theme.surface : (track.overAmplified ? Theme.warning : Theme.primary)
+                color: Theme.foreground
+                border.color: track.overAmplified ? Theme.warning : Theme.primary
                 border.width: 2
             }
 
@@ -141,6 +141,13 @@ Item {
                 }
                 onPressed: (m) => emitAt(m.x)
                 onPositionChanged: (m) => { if (pressed) emitAt(m.x); }
+                onWheel: (w) => {
+                    const dy = w.angleDelta.y;
+                    if (dy === 0) return;
+                    w.accepted = true;
+                    const dir = dy > 0 ? 1 : -1;
+                    root.moved(Math.max(0, Math.min(root.safeMax, root.value + dir * root.keyStep)));
+                }
             }
         }
 

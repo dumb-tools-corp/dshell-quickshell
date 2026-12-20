@@ -31,8 +31,7 @@ Singleton {
     // Appearance & Material 3 Expressive / Brutalist Style
     property string fontFamily: "JetBrainsMono Nerd Font Propo"
     property real fontScale: 1.0
-    property string uiStyle: "brutalist"  // "brutalist" | "subtle" | "expressive"
-    property int cornerRadius: 0
+    readonly property int cornerRadius: 0
     property bool themeMatchWallpaper: true
 
     // Bar
@@ -46,13 +45,17 @@ Singleton {
     property var bar: BarLayout.defaultBarCopy()
     readonly property bool showLayout: barZoneOf("layout") !== ""
     readonly property bool showActivityPill: barZoneOf("activity") !== ""
-    property bool autoHideBar: false
     property bool showDock: true
     property bool dockAutoHide: false
-    property bool dockEdgeToEdge: false
+    property bool dockDodgeWindows: true
+    property bool dockOffset: true
     property string dockPosition: "bottom"   // "bottom" | "left" | "right"
     property string dockAlignment: "center"  // "left" | "center" | "right"
-    property bool dockDisplaceWindows: false
+    property int dockIconSize: 40
+    property bool dockTransparent: false
+    property real dockOpacity: 1.0
+    property bool dockDynamicOpacity: true
+    property bool dockShowTooltips: true
     property var dockPinnedApps: ["helium-browser", "com.mitchellh.ghostty", "org.gnome.Nautilus"]
     property var dockPinnedFiles: []
     property bool barTransparent: false
@@ -145,8 +148,11 @@ Singleton {
 
     // Keys persisted to settings.json (legacy bar keys, transient snoozes & widget content are excluded).
     readonly property var persistedKeys: [
-        "fontFamily", "fontScale", "uiStyle", "cornerRadius", "themeMatchWallpaper",
-        "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar", "autoHideBar", "showDock", "dockAutoHide", "dockEdgeToEdge", "dockPosition", "dockAlignment", "dockDisplaceWindows", "dockPinnedApps", "dockPinnedFiles", "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
+        "fontFamily", "fontScale", "themeMatchWallpaper",
+        "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar",
+        "showDock", "dockAutoHide", "dockDodgeWindows", "dockOffset", "dockPosition", "dockAlignment",
+        "dockIconSize", "dockTransparent", "dockOpacity", "dockDynamicOpacity", "dockShowTooltips", "dockPinnedApps", "dockPinnedFiles",
+        "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
         "trayCollapsible", "trayHiddenApps",
         "notificationSounds", "clockFormat",
         "floatSnapEnabled", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
@@ -227,8 +233,8 @@ Singleton {
     function findFreeDesktopSpot(w, h, excludeId, screenName, preferredX, preferredY) {
         return DesktopHelper.findFreeDesktopSpot(root, Quickshell.screens, w, h, excludeId, screenName, preferredX, preferredY);
     }
-    function toggleWidget(id) {
-        DesktopHelper.toggleWidget(root, Quickshell.screens, id);
+    function toggleWidget(id, screenName) {
+        DesktopHelper.toggleWidget(root, Quickshell.screens, id, screenName);
     }
     function findFolderIndexByPath(rawPath) {
         return DesktopHelper.findFolderIndexByPath(root, rawPath);

@@ -100,16 +100,16 @@ Rectangle {
             visible: children.length > 0
         }
 
-        // Stack indicator dot pill (click dot to jump, click pill / scroll to shuffle, right-click to unstack)
+        // Stack indicator bar (click segment to jump, click / scroll to shuffle, right-click to unstack)
         Rectangle {
             id: stackPill
             visible: headerBar.frame.stackCount > 1
             Layout.preferredWidth: stackDotsRow.implicitWidth + 10
             Layout.preferredHeight: 18
-            radius: 9
-            color: stackPillHover.hovered ? Theme.alpha(Theme.primary, 0.22) : Theme.alpha(Theme.surface_variant, 0.72)
+            radius: 0
+            color: stackPillHover.hovered ? Theme.surfaceContainerHigh : Theme.surface
             border.width: 1
-            border.color: stackPillHover.hovered ? Theme.primary : Theme.alpha(Theme.outline, 0.45)
+            border.color: stackPillHover.hovered ? Theme.primary : Theme.outline_variant
 
             HoverHandler {
                 id: stackPillHover
@@ -146,10 +146,10 @@ Rectangle {
 
                         Rectangle {
                             anchors.centerIn: parent
-                            width: dotSlot.isCur ? 9 : 5
-                            height: 5
-                            radius: 2.5
-                            color: dotSlot.isCur ? Theme.primary : Theme.alpha(Theme.on_surface_variant, 0.55)
+                            width: dotSlot.isCur ? 12 : 5
+                            height: 4
+                            radius: 0
+                            color: dotSlot.isCur ? Theme.primary : Theme.alpha(Theme.on_surface_variant, 0.45)
                             Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                             Behavior on color { ColorAnimation { duration: 140 } }
                         }

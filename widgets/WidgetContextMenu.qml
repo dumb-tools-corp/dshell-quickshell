@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import ".."
 
 // Dedicated right-click context menu for desktop widgets (Expand/Collapse,
-// Permissions, Stack switcher & Unstack, widget-specific actions, and Hide).
+// Permissions, Stack switcher & Unstack, widget-specific actions, and Remove).
 Rectangle {
     id: menu
 
@@ -43,7 +43,7 @@ Rectangle {
             }
             out.push({ text: "Unstack this widget", bold: false });
         }
-        out.push({ text: "Hide widget", bold: true });
+        out.push({ text: "Remove widget", bold: true });
         return out;
     }
     readonly property real fittedWidth: Math.ceil(Math.max(
@@ -58,7 +58,7 @@ Rectangle {
     width: Math.min(menu.maxMenuWidth, Math.max(140, menu.fittedWidth))
     height: menuCol.implicitHeight + 16
     radius: Theme.popupRadius
-    color: Theme.isExpressive ? Theme.surfaceContainer : Theme.surface
+    color: Theme.surface
     border.width: Theme.popupBorderWidth
     border.color: Theme.popupBorderColor
     Accessible.role: Accessible.PopupMenu
@@ -203,7 +203,7 @@ Rectangle {
 
         WMenuRow {
             icon: "close"
-            label: "Hide widget"
+            label: "Remove widget"
             toneColor: Theme.error
             onClicked: { menu.closeWidgetRequested(); menu.dismissed(); }
         }

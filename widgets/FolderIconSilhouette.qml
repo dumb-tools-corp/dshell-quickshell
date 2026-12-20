@@ -46,7 +46,7 @@ Item {
             y: 11
             width: 46
             height: 4
-            radius: Theme.isBrutalist ? 0 : 1
+            radius: 0
             color: Qt.rgba(silhouette.glyphOnFolder.r, silhouette.glyphOnFolder.g, silhouette.glyphOnFolder.b, 0.45)
         }
 
@@ -68,7 +68,7 @@ Item {
                 anchors.right: parent.right
                 anchors.margins: 1
                 height: 2
-                radius: Theme.isBrutalist ? 0 : 1
+                radius: 0
                 color: Qt.rgba(silhouette.glyphOnFolder.r, silhouette.glyphOnFolder.g, silhouette.glyphOnFolder.b, 0.25)
             }
 
@@ -88,7 +88,7 @@ Item {
                 anchors.margins: 2
                 width: 12
                 height: 12
-                radius: Theme.isBrutalist ? 0 : 2
+                radius: 0
                 color: Qt.rgba(0, 0, 0, 0.35)
 
                 Text {
@@ -124,7 +124,7 @@ Item {
                 anchors.right: parent.right
                 width: 11
                 height: 11
-                radius: Theme.isBrutalist ? 0 : 1
+                radius: 0
                 color: Qt.darker(silhouette.accentColor, 1.32)
             }
 
@@ -136,7 +136,7 @@ Item {
                 anchors.margins: 1
                 anchors.rightMargin: 12
                 height: 2
-                radius: Theme.isBrutalist ? 0 : 1
+                radius: 0
                 color: Qt.rgba(silhouette.glyphOnFolder.r, silhouette.glyphOnFolder.g, silhouette.glyphOnFolder.b, 0.28)
             }
 
@@ -156,7 +156,7 @@ Item {
                 anchors.margins: 2
                 width: 12
                 height: 12
-                radius: Theme.isBrutalist ? 0 : 2
+                radius: 0
                 color: Qt.rgba(0, 0, 0, 0.35)
 
                 Text {

@@ -298,11 +298,6 @@ function loadFromJson(root, raw, runtimeState, startupTimer) {
             root.dockPosition = (dockPos === "left" || dockPos === "right") ? dockPos : "bottom";
             const dockAlign = String(root.dockAlignment || "center").toLowerCase();
             root.dockAlignment = (dockAlign === "left" || dockAlign === "right") ? dockAlign : "center";
-            if (!parsed.hasOwnProperty("uiStyle")) {
-                if (root.cornerRadius <= 0) root.uiStyle = "brutalist";
-                else if (root.cornerRadius >= 12) root.uiStyle = "expressive";
-                else root.uiStyle = "subtle";
-            }
             for (let j = 0; j < root.legacyReadKeys.length; j++) {
                 const lk = root.legacyReadKeys[j];
                 if (parsed.hasOwnProperty(lk)) {

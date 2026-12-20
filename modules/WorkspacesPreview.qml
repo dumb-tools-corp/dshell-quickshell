@@ -48,7 +48,7 @@ LazyLoader {
             visible: loader.wsRoot.previewOpen
             anchors.fill: parent
             radius: Theme.popupRadius
-            color: Theme.alpha(Theme.isExpressive ? Theme.surfaceContainer : Theme.surface, 0.96)
+            color: Theme.alpha(Theme.surface, 0.96)
             border.width: Theme.popupBorderWidth
             border.color: Theme.popupBorderColor
 

@@ -8,7 +8,6 @@ BarIconModule {
     popupName: "appearance"
     glyph: "󰏘"
     glyphColor: isActive ? Theme.primary : fgColor
-    tooltipText: (Theme.isDark ? "Dark mode" : "Light mode") + " · Click for Appearance · Right-click to toggle theme"
     acceptedButtons: Qt.LeftButton | Qt.RightButton
 
     onClicked: (mouse) => {

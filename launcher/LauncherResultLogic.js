@@ -77,6 +77,8 @@ function itemCtx(root, api) {
         desktopEntries: api.desktopEntries.applications.values,
         store: root.launcherStoreItem.store,
         sysCommands: root.sysCommands,
+        settingsCatalog: root.settingsCatalog,
+        openSettings: (view, page) => api.quickshell.execDetached(["quickshell", "ipc", "call", "popup", "openSettings", String(view || ""), String(page || "")]),
         openWindows: root.sysActionsItem.openWindows,
         dmenuLines: root.dmenuLines,
         dmenuPrompt: root.dmenuPrompt,

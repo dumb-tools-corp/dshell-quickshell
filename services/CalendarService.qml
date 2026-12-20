@@ -5,7 +5,7 @@ import Quickshell.Io
 import ".."
 
 // Lightweight background calendar companion for proactive reminders (10 min before events)
-// and live next-event preview on the top bar Clock tooltip.
+// and live next-event tracking for the Calendar popup.
 Singleton {
     id: root
 

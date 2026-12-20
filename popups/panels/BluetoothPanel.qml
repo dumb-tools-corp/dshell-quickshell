@@ -354,9 +354,9 @@ ColumnLayout {
 
                         Text {
                             anchors.centerIn: parent
-                            text: devRow.armedForget ? "Forget" : Theme.icon("󰆴")
-                            font.family: devRow.armedForget ? Theme.fontFamily : Theme.iconFontFor("󰆴")
-                            font.pixelSize: devRow.armedForget ? Math.max(9, Math.round(9 * Config.fontScale)) : Theme.iconPx("󰆴", Math.max(10, Math.round(12 * Config.fontScale)))
+                            text: devRow.armedForget ? "Forget" : "󰆴"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: devRow.armedForget ? Math.max(9, Math.round(9 * Config.fontScale)) : Math.max(12, Math.round(14 * Config.fontScale))
                             font.bold: devRow.armedForget
                             color: devRow.armedForget ? Theme.on_error
                                  : (fgMouse.containsMouse ? Theme.error : Theme.on_surface_variant)

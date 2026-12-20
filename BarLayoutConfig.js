@@ -8,7 +8,8 @@ var BAR_MODULE_CATALOG = [
     { id: "mpris",    label: "Media",         shortLabel: "Media",  icon: "󰎈", legacyKey: "showMpris",             repeatable: false },
     { id: "activity", label: "Activity",      shortLabel: "Active", icon: "󰑊", legacyKey: "showActivityPill",      repeatable: false },
     { id: "clock",    label: "Clock",         shortLabel: "Clock",  icon: "󰥔", legacyKey: "showClock",             repeatable: false },
-    { id: "tray",     label: "System Tray",   shortLabel: "Tray",   icon: "󰇄", legacyKey: "showTray",              repeatable: false },
+    { id: "tray",             label: "System Tray",      shortLabel: "Tray",  icon: "󰇄", legacyKey: "showTray", repeatable: false },
+    { id: "tray_collapsible", label: "Collapsible Tray", shortLabel: "CTray", icon: "󰇄", legacyKey: "",         repeatable: false },
     { id: "bt",       label: "Bluetooth",     shortLabel: "BT",     icon: "󰂯", legacyKey: "showBluetooth",         repeatable: false },
     { id: "caffeine", label: "Caffeine",      shortLabel: "Caf",    icon: "󰅶", legacyKey: "showCaffeine",          repeatable: false },
     { id: "net",      label: "Wi-Fi",         shortLabel: "Wi-Fi",  icon: "󰤨", legacyKey: "showNetwork",           repeatable: false },
@@ -28,7 +29,7 @@ var DEFAULT_BAR = {
 
 var DEFAULT_BAR_LEFT_ORDER = ["ws", "layout", "activity", "mpris"];
 var DEFAULT_BAR_RIGHT_ORDER = ["tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"];
-var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "bt", "caffeine", "net", "vol", "bell", "bat", "appearance", "settings", "sep"];
+var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "tray_collapsible", "bt", "caffeine", "net", "vol", "bell", "bat", "appearance", "settings", "sep"];
 
 function defaultBarCopy() {
     return {
@@ -186,9 +187,10 @@ function barInsertAt(barObj, zone, id, targetIndex) {
 
     if (k !== "sep") {
         var oldIdxInTarget = targetArrBefore.indexOf(k);
-        zones.left = zones.left.filter(function (x) { return x !== k; });
-        zones.center = zones.center.filter(function (x) { return x !== k; });
-        zones.right = zones.right.filter(function (x) { return x !== k; });
+        var altTray = (k === "tray") ? "tray_collapsible" : (k === "tray_collapsible" ? "tray" : "");
+        zones.left = zones.left.filter(function (x) { return x !== k && x !== altTray; });
+        zones.center = zones.center.filter(function (x) { return x !== k && x !== altTray; });
+        zones.right = zones.right.filter(function (x) { return x !== k && x !== altTray; });
         if (oldIdxInTarget >= 0 && oldIdxInTarget < idx) idx--;
     }
 

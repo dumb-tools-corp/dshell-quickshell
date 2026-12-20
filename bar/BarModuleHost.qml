@@ -37,6 +37,7 @@ Item {
         if (id === "activity") return compActivity;
         if (id === "clock") return compClock;
         if (id === "tray") return compTray;
+        if (id === "tray_collapsible") return compTrayCollapsible;
         if (id === "bt") return compBt;
         if (id === "caffeine") return compCaffeine;
         if (id === "net") return compNet;
@@ -54,7 +55,8 @@ Item {
     Component { id: compMpris; MprisModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("mpris"); mutedColor: host.parentBarWindow.modMuted("mpris"); hoverColor: host.parentBarWindow.modHover("mpris") } }
     Component { id: compActivity; ActivityPillModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("activity"); hoverColor: host.parentBarWindow.modHover("activity") } }
     Component { id: compClock; ClockModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("clock"); hoverColor: host.parentBarWindow.modHover("clock"); onWidthChanged: if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false) } }
-    Component { id: compTray; SystemTrayModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("tray"); hoverColor: host.parentBarWindow.modHover("tray") } }
+    Component { id: compTray; SystemTrayModule { parentBar: host.parentBarWindow; collapsible: false; fgColor: host.parentBarWindow.modFg("tray"); hoverColor: host.parentBarWindow.modHover("tray") } }
+    Component { id: compTrayCollapsible; SystemTrayModule { parentBar: host.parentBarWindow; collapsible: true; fgColor: host.parentBarWindow.modFg("tray_collapsible"); hoverColor: host.parentBarWindow.modHover("tray_collapsible") } }
     Component { id: compBt; BluetoothModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("bt"); mutedColor: host.parentBarWindow.modMuted("bt"); hoverColor: host.parentBarWindow.modHover("bt") } }
     Component { id: compCaffeine; CaffeineModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("caffeine"); mutedColor: host.parentBarWindow.modMuted("caffeine"); hoverColor: host.parentBarWindow.modHover("caffeine") } }
     Component { id: compNet; NetworkModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("net"); mutedColor: host.parentBarWindow.modMuted("net"); hoverColor: host.parentBarWindow.modHover("net") } }

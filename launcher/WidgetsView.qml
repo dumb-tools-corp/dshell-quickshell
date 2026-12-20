@@ -136,7 +136,7 @@ Item {
         if (!meta) return false;
         if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
             if (ctrl && meta.hasSettings) view.openWidgetSettings(meta.id);
-            else Config.toggleWidget(meta.id);
+            else Config.toggleWidget(meta.id, view.activeScreenName);
             return true;
         }
         if (ctrl && (ev.key === Qt.Key_B || ev.key === Qt.Key_K)) {
@@ -149,11 +149,11 @@ Item {
     function openWidgetContext(meta) {
         if (!meta) return;
         const cfg = view.widgetState(meta.id);
-        const isOn = !!cfg.enabled;
+        const isOn = Config.desktopWidgetsEnabled && !!cfg.enabled;
         const isExp = !!cfg.expanded;
         const acts = [{
             label: isOn ? "Remove from Desktop" : "Add to Desktop",
-            run: () => Config.toggleWidget(meta.id)
+            run: () => Config.toggleWidget(meta.id, view.activeScreenName)
         }];
         if (isOn) {
             acts.push({
@@ -230,13 +230,16 @@ Item {
         if (autoSave) saveSchemaDraft(false);
     }
 
+    readonly property string activeScreenName: ShellState.focusedScreen ? String(ShellState.focusedScreen.name || "") : ""
+
     readonly property int activeWidgetCount: {
         const _rev = Config.desktopLayoutRevision;
         const _wrev = WidgetRegistry.revision;
+        if (!Config.desktopWidgetsEnabled) return 0;
         let c = 0;
         const list = WidgetRegistry.approvedWidgets;
         for (let i = 0; i < list.length; i++) {
-            if (Config.getWidgetConfig(list[i].id).enabled) c++;
+            if (Config.getWidgetConfigForScreen(view.activeScreenName, list[i].id).enabled) c++;
         }
         return c;
     }
@@ -277,7 +280,7 @@ Item {
 
     function widgetState(id) {
         const _rev = Config.desktopLayoutRevision;
-        return Config.getWidgetConfig(id);
+        return Config.getWidgetConfigForScreen(view.activeScreenName, id);
     }
 
     function categoryLabel(cat) {
@@ -294,7 +297,7 @@ Item {
         for (let i = 0; i < list.length; i++) {
             const w = list[i];
             if (cat === "Active") {
-                if (!Config.getWidgetConfig(w.id).enabled) continue;
+                if (!Config.desktopWidgetsEnabled || !Config.getWidgetConfigForScreen(view.activeScreenName, w.id).enabled) continue;
             } else if (cat === "External") {
                 if (w.source === "builtin") continue;
             } else if (cat !== "All" && w.category !== cat) {
@@ -377,7 +380,7 @@ Item {
                             onHovered: (rowIndex) => view.selectedIndex = rowIndex
                             onToggled: (rowIndex, wid) => {
                                 view.selectedIndex = rowIndex;
-                                Config.toggleWidget(wid);
+                                Config.toggleWidget(wid, view.activeScreenName);
                             }
                             onContextRequested: (rowIndex, meta) => {
                                 view.selectedIndex = rowIndex;

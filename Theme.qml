@@ -45,48 +45,42 @@ Singleton {
     // Fixed width of every icon module on the right (like Waybar)
     readonly property int moduleWidth: 31
 
-    // ---- Material 3 Expressive & Brutalist Style Tokens ----
-    readonly property bool isBrutalist: Config.uiStyle === "brutalist" || Config.cornerRadius <= 0
-    readonly property bool isExpressive: !isBrutalist && (Config.uiStyle === "expressive" || Config.cornerRadius >= 10)
-
-    // Calibrated M3 Expressive Shape Scale (https://m3.material.io/styles/shape) — refined, never over-rounded
+    // ---- Brutalist Shape & Motion Tokens (sharp 0px geometry, crisp outlines) ----
     readonly property int shapeNone: 0
-    readonly property int shapeExtraSmall: isBrutalist ? 0 : (isExpressive ? 4 : Math.min(3, Config.cornerRadius))
-    readonly property int shapeSmall: isBrutalist ? 0 : (isExpressive ? 6 : Math.min(4, Config.cornerRadius))
-    readonly property int shapeMedium: isBrutalist ? 0 : (isExpressive ? 10 : Math.min(6, Config.cornerRadius))
-    readonly property int shapeLarge: isBrutalist ? 0 : (isExpressive ? 14 : Math.min(8, Config.cornerRadius))
-    readonly property int shapeExtraLarge: isBrutalist ? 0 : (isExpressive ? 18 : Math.min(12, Config.cornerRadius + 2))
-    readonly property int shapeFull: isBrutalist ? 0 : 999
-    // Safe micro-radius for icon silhouettes (desktop folders/files never warp into pills)
-    readonly property int iconMicroRadius: isBrutalist ? 0 : 3
-    // OSD and Notifications preserve their original unrounded / crisp silhouette
+    readonly property int shapeExtraSmall: 0
+    readonly property int shapeSmall: 0
+    readonly property int shapeMedium: 0
+    readonly property int shapeLarge: 0
+    readonly property int shapeExtraLarge: 0
+    readonly property int shapeFull: 0
+    readonly property int iconMicroRadius: 0
     readonly property int notifRadius: 0
     readonly property int osdRadius: 0
 
-    readonly property int barRadius: shapeSmall
-    readonly property int popupRadius: shapeLarge
-    readonly property int dialogRadius: shapeExtraLarge
-    readonly property int radiusLg: shapeLarge
-    readonly property int cardRadius: shapeMedium
-    readonly property int radiusMd: shapeMedium
-    readonly property int controlRadius: shapeSmall
-    readonly property int radiusSm: shapeExtraSmall
-    readonly property int navRadius: isExpressive ? shapeFull : shapeSmall
+    readonly property int barRadius: 0
+    readonly property int popupRadius: 0
+    readonly property int dialogRadius: 0
+    readonly property int radiusLg: 0
+    readonly property int cardRadius: 0
+    readonly property int radiusMd: 0
+    readonly property int controlRadius: 0
+    readonly property int radiusSm: 0
+    readonly property int navRadius: 0
     readonly property bool navAccentBar: true
-    readonly property int trackRadius: shapeFull
-    readonly property int toggleRadius: shapeFull
-    readonly property int radiusPill: shapeFull
-    readonly property int moduleRadius: isExpressive ? shapeSmall : shapeExtraSmall
+    readonly property int trackRadius: 0
+    readonly property int toggleRadius: 0
+    readonly property int radiusPill: 0
+    readonly property int moduleRadius: 0
 
-    // M3 Expressive Motion Tokens (Spatial Springs vs Effects)
-    readonly property int motionFastSpatialDuration: isExpressive ? 240 : 140
-    readonly property int motionDefaultSpatialDuration: isExpressive ? 320 : 185
-    readonly property int motionSlowSpatialDuration: isExpressive ? 420 : 240
-    readonly property int motionFastEffectsDuration: isExpressive ? 150 : 100
-    readonly property int motionDefaultEffectsDuration: isExpressive ? 220 : 150
-    readonly property int motionSpatialEasing: isExpressive ? Easing.OutBack : Easing.OutCubic
-    readonly property real motionFastOvershoot: isExpressive ? 1.15 : 0.0
-    readonly property real motionDefaultOvershoot: isExpressive ? 0.65 : 0.0
+    // Crisp Motion Tokens
+    readonly property int motionFastSpatialDuration: 140
+    readonly property int motionDefaultSpatialDuration: 185
+    readonly property int motionSlowSpatialDuration: 240
+    readonly property int motionFastEffectsDuration: 100
+    readonly property int motionDefaultEffectsDuration: 150
+    readonly property int motionSpatialEasing: Easing.OutCubic
+    readonly property real motionFastOvershoot: 0.0
+    readonly property real motionDefaultOvershoot: 0.0
 
     // M3 Tonal Surface Containers
     function mix(c1, c2, t) {

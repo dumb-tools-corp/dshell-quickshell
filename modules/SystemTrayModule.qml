@@ -8,13 +8,14 @@ Row {
     id: root
 
     property var parentBar: null
+    property bool collapsible: Config.trayCollapsible
     property bool expanded: false
     property color fgColor: Theme.foreground
     property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
 
     readonly property int iconSize: 16
     readonly property int expanderWidth: 24
-    readonly property bool entriesShown: !Config.trayCollapsible || root.expanded
+    readonly property bool entriesShown: !root.collapsible || root.expanded
 
     readonly property int visibleTrayCount: {
         const _hidden = Config.trayHiddenApps;
@@ -53,17 +54,8 @@ Row {
         readonly property var item: modelData
 
         readonly property string appKey: item ? String(item.id || item.title || "").trim() : ""
-        readonly property string tooltipText: {
-            if (!item) return "";
-            const title = String(item.tooltipTitle || item.title || item.id || "").trim();
-            const desc = String(item.tooltipDescription || "").trim();
-            if (title.length > 0 && desc.length > 0 && desc !== title) {
-                return title + "\n" + desc;
-            }
-            return title || desc;
-        }
         Accessible.role: Accessible.Button
-        Accessible.name: tooltipText || appKey || "System tray item"
+        Accessible.name: (item && (item.title || item.id)) ? String(item.title || item.id) : (appKey || "System tray item")
         readonly property bool hiddenByUser: {
             const _h = Config.trayHiddenApps;
             return Config.isTrayAppHidden(appKey);
@@ -71,24 +63,6 @@ Row {
 
         readonly property bool isHovered: (trayRoot && trayRoot.parentBar) ? trayRoot.parentBar.containsPointer(entry) : trayMouse.containsMouse
         readonly property bool isActive: !!trayRoot && !!trayRoot.parentBar && trayRoot.parentBar.activePopup === "traymenu" && trayRoot.parentBar.trayItem === entry.item
-
-        onIsHoveredChanged: {
-            const bar = entry.trayRoot ? entry.trayRoot.parentBar : null;
-            if (!bar || !bar.showTooltip) return;
-            if (isHovered && !isActive && bar.activePopup === "" && tooltipText.length > 0) {
-                bar.showTooltip(entry, tooltipText);
-            } else {
-                bar.hideTooltip(entry);
-            }
-        }
-        onTooltipTextChanged: {
-            const bar = entry.trayRoot ? entry.trayRoot.parentBar : null;
-            if (isHovered && bar && bar.updateTooltip) bar.updateTooltip(entry, tooltipText);
-        }
-        Component.onDestruction: {
-            const bar = entry.trayRoot ? entry.trayRoot.parentBar : null;
-            if (bar && bar.hideTooltip) bar.hideTooltip(entry);
-        }
 
         visible: !hiddenByUser
         width: (trayRoot && trayRoot.entriesShown && !hiddenByUser) ? Theme.moduleWidth : 0
@@ -105,7 +79,6 @@ Row {
         function openMenu() {
             const bar = entry.trayRoot ? entry.trayRoot.parentBar : null;
             if (!bar || !entry.item) return;
-            if (bar.hideTooltip) bar.hideTooltip(entry);
             const same = bar.activePopup === "traymenu" && bar.trayItem === entry.item;
             bar.trayItem = entry.item;
             bar.trayAnchor = entry;
@@ -158,8 +131,8 @@ Row {
     // Uses crisp filled sharp-cornered SVG icons for both collapsed and expanded states.
     Rectangle {
         id: expanderBtn
-        visible: Config.trayCollapsible
-        width: Config.trayCollapsible ? root.expanderWidth : 0
+        visible: root.collapsible
+        width: root.collapsible ? root.expanderWidth : 0
         height: Theme.barHeight
         radius: Theme.moduleRadius
         Accessible.role: Accessible.Button

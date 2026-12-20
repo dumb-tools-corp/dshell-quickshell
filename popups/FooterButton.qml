@@ -11,13 +11,13 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: 30
-    radius: Theme.isExpressive ? 15 : Theme.controlRadius
+    radius: Theme.controlRadius
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: root.label
-    color: (mouse.containsMouse || activeFocus) ? Theme.surfaceContainerHigh : (Theme.isExpressive ? Theme.surfaceContainerLow : "transparent")
+    color: (mouse.containsMouse || activeFocus) ? Theme.surfaceContainerHigh : "transparent"
     border.color: activeFocus ? Theme.primary : Theme.outline_variant
-    border.width: activeFocus ? 2 : (Theme.isExpressive ? 0 : 1)
+    border.width: activeFocus ? 2 : 1
 
     Keys.onReturnPressed: root.clicked()
     Keys.onSpacePressed: root.clicked()

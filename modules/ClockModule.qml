@@ -18,27 +18,6 @@ Rectangle {
     readonly property bool isHovered: parentBar ? parentBar.containsPointer(root) : mouseArea.containsMouse
     readonly property bool isActive: !!parentBar && parentBar.activePopup === popupName
     readonly property var clockFormats: ["time", "weekday", "short", "long"]
-    readonly property string tooltipText: {
-        const now = sysClock.date;
-        const fullDate = root.dayNames[now.getDay()] + ", " + root.ordinal(now.getDate()) + " "
-                       + root.monthNames[now.getMonth()] + " " + now.getFullYear();
-        if (CalendarService.nextEventSummary.length > 0) {
-            return fullDate + "\n" + CalendarService.nextEventSummary;
-        }
-        return fullDate + "\nClick for calendar · Right-click to cycle format";
-    }
-
-    onIsHoveredChanged: {
-        if (!parentBar || !parentBar.showTooltip) return;
-        if (isHovered && !isActive && parentBar.activePopup === "") {
-            parentBar.showTooltip(root, tooltipText);
-        } else {
-            parentBar.hideTooltip(root);
-        }
-    }
-    onTooltipTextChanged: {
-        if (isHovered && parentBar && parentBar.updateTooltip) parentBar.updateTooltip(root, tooltipText);
-    }
 
     height: Theme.barHeight
     width: clockText.implicitWidth + 22

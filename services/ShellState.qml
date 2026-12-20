@@ -44,6 +44,7 @@ Singleton {
 
     // ---- Visible dock bottom inset per screen (lets OSD & toasts stack above the dock) ----
     property var dockInsets: ({})
+    property real dockDynamicOpacity: 0.0
 
     function setDockInset(screenName, inset) {
         const key = String(screenName || "");
@@ -89,6 +90,8 @@ Singleton {
     property bool activeWindowFullscreen: false
     property var occludedMonitors: ({})
     property var hyprClients: []
+    property var dockClients: []
+    property string activeWindowAddress: ""
     property int specialWindowCount: 0
     property string specialWorkspaceName: ""
 
@@ -228,6 +231,8 @@ Singleton {
             const parsed = StateHelper.parseOcclusionBatch(raw);
             if (!parsed) return;
             root.hyprClients = parsed.hyprClients;
+            root.dockClients = parsed.dockClients || [];
+            root.activeWindowAddress = parsed.activeWindowAddress || "";
             root.specialWindowCount = parsed.specialWindowCount;
             root.specialWorkspaceName = parsed.specialWorkspaceName;
             root.activeWindowFullscreen = parsed.activeWindowFullscreen;
@@ -253,7 +258,7 @@ Singleton {
 
     Timer {
         id: occlusionDebounce
-        interval: 120
+        interval: 60
         repeat: false
         onTriggered: {
             if (occlusionProc.running) {
@@ -261,6 +266,28 @@ Singleton {
                 return;
             }
             occlusionProc.running = true;
+        }
+    }
+
+    // Secondary settle refresh after openwindow so Flatpak/GTK4/Electron apps
+    // that populate class/mapped slightly after window creation are never missed.
+    Timer {
+        id: openWindowSettleTimer
+        interval: 350
+        repeat: false
+        onTriggered: root.scheduleOcclusionRefresh()
+    }
+
+    // Low-frequency safety net in case Hyprland's event socket drops/restarts.
+    Timer {
+        id: clientSyncSafetyTimer
+        interval: 2000
+        repeat: true
+        running: !root.screenLocked
+        onTriggered: {
+            if (!occlusionProc.running && !occlusionDebounce.running) {
+                occlusionProc.running = true;
+            }
         }
     }
 
@@ -282,7 +309,11 @@ Singleton {
             }
             if (StateHelper.isOcclusionEvent(name)) {
                 root.scheduleOcclusionRefresh();
+                if (name === "openwindow") openWindowSettleTimer.restart();
             }
+        }
+        function onActiveToplevelChanged() {
+            root.scheduleOcclusionRefresh();
         }
     }
 

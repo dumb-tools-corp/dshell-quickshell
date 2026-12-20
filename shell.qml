@@ -14,7 +14,6 @@ import "dock"
 // Entry point for the desktop shell (see docs/ARCHITECTURE.md).
 ShellRoot {
     id: root
-    property bool barVisible: true
     property string pendingLauncherAction: ""
     property var pendingLauncherArgs: []
     property string pendingCaptureAction: ""
@@ -324,7 +323,6 @@ ShellRoot {
         id: bars
         model: Quickshell.screens
         Bar {
-            visible: root.barVisible
             notifications: notificationDaemon
         }
     }

@@ -1,10 +1,9 @@
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import ".."
 import "../popups"
 
-// Lazy-loaded popup host & shared hover tooltip overlay extracted from Bar.qml.
+// Lazy-loaded popup host extracted from Bar.qml.
 Item {
     id: host
 
@@ -112,60 +111,6 @@ Item {
             parentBar: host.parentBarWindow
             anchorItem: host.cornerHotspot
             open: host.parentBarWindow.activePopup === "power"
-        }
-    }
-
-    // Shared bar icon hover tooltip (lazy-loaded, non-interactive click-through overlay)
-    LazyLoader {
-        active: host.parentBarWindow.tooltipVisible && host.parentBarWindow.tooltipAnchor !== null && host.parentBarWindow.tooltipText.length > 0
-
-        PanelWindow {
-            id: tooltipWin
-            screen: host.parentBarWindow.screen
-            anchors {
-                top: true
-                left: true
-            }
-            margins.top: host.parentBarWindow.margins.top + host.parentBarWindow.height + Theme.popupGapTop
-            margins.left: {
-                if (!host.parentBarWindow.tooltipAnchor) return Theme.popupGapLeft;
-                const p = host.parentBarWindow.tooltipAnchor.mapToItem(null, 0, 0);
-                const screenW = host.parentBarWindow.width + host.parentBarWindow.margins.left + host.parentBarWindow.margins.right;
-                const desired = p.x + host.parentBarWindow.margins.left + host.parentBarWindow.tooltipAnchor.width / 2 - implicitWidth / 2;
-                return Math.round(Math.max(Theme.popupGapLeft, Math.min(screenW - implicitWidth - Theme.popupGapRight, desired)));
-            }
-
-            readonly property int contentW: Math.min(280, Math.ceil(tipMeasure.implicitWidth))
-            implicitWidth: contentW + 20
-            implicitHeight: Math.ceil(tipText.implicitHeight) + 14
-            color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "quickshell-tooltip"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            mask: Region {}
-
-            Text { id: tipMeasure; visible: false; text: host.parentBarWindow.tooltipText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.cardRadius
-                color: Theme.alpha(Theme.surfaceContainerHigh, 0.96)
-                border.width: Theme.popupBorderWidth
-                border.color: Theme.popupBorderColor
-
-                Text {
-                    id: tipText
-                    anchors.centerIn: parent
-                    width: tooltipWin.contentW
-                    text: host.parentBarWindow.tooltipText
-                    wrapMode: Text.WordWrap
-                    lineHeight: 1.25
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.foreground
-                }
-            }
         }
     }
 }

@@ -102,6 +102,7 @@ Singleton {
     signal actionCompleted(bool ok, string message)
 
     readonly property bool anyVpnActive: vpnActive || tailscaleActive
+    readonly property bool extendingWifi: hotspotActive && hotspotConcurrent && isConnected
     readonly property bool hasInternet: wiredConnected || isConnected
     readonly property string primaryLinkType: wiredConnected ? "wired" : (isConnected ? "wifi" : "none")
     readonly property string primaryLabel: {
@@ -117,30 +118,6 @@ Singleton {
         if (!isConnected) return "󰤯";
         return signalGlyph(signalStrength);
     }
-
-    readonly property string tooltipText: WifiHelper.buildTooltipText({
-        wiredConnected: wiredConnected,
-        wiredIp: wiredIp,
-        wiredSpeed: wiredSpeed,
-        wiredConnection: wiredConnection,
-        wiredInterface: wiredInterface,
-        isConnected: isConnected,
-        signalStrength: signalStrength,
-        wifiIp: wifiIp,
-        ssid: ssid,
-        wifiOn: wifiOn,
-        captivePortal: captivePortal,
-        hotspotActive: hotspotActive,
-        hotspotSsid: hotspotSsid,
-        hotspotName: hotspotName,
-        hotspotClientCount: hotspotClientCount,
-        hotspotConcurrent: hotspotConcurrent,
-        vpnActive: vpnActive,
-        activeVpnName: activeVpnName,
-        tailscaleActive: tailscaleActive,
-        tailscaleIp: tailscaleIp,
-        tailscaleExitNode: tailscaleExitNode
-    })
 
     readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
 
@@ -341,6 +318,54 @@ Singleton {
         return true;
     }
 
+    function extendWifi(customSsid, customPassword) {
+        if (actionProc.running) return false;
+        if (!root.isConnected) {
+            root.actionCompleted(false, "Connect to a Wi-Fi network first to extend it");
+            return false;
+        }
+        if (!root.hotspotSupportsConcurrent) {
+            root.actionCompleted(false, "This Wi-Fi adapter does not support simultaneous Wi-Fi + AP mode");
+            return false;
+        }
+        let baseName = String(customSsid || "").trim();
+        if (!baseName) {
+            const up = String(root.ssid || "WiFi").trim();
+            baseName = (up.length > 28 ? up.slice(0, 28) : up) + "-Ext";
+        }
+        const explicitPw = String(customPassword || "").trim();
+        if (explicitPw.length > 0) {
+            return root.startHotspot(baseName, explicitPw, "", true);
+        }
+        // Try reusing the upstream Wi-Fi passphrase so nearby devices can connect seamlessly.
+        const connName = String(root.ssid || "");
+        const fallbackPw = String(root.hotspotPassword || "");
+        _runAction(
+            [
+                "sh", "-c",
+                'pw="$HS_FALLBACK_PW"; '
+                + 'if [ -n "$HS_UPSTREAM" ]; then '
+                + '  u=$(nmcli -s -g 802-11-wireless-security.psk connection show "$HS_UPSTREAM" 2>/dev/null | head -n1); '
+                + '  if [ ${#u} -ge 8 ]; then pw="$u"; fi; '
+                + 'fi; '
+                + 'HS_SSID="$HS_TARGET_SSID" HS_PASS="$pw" HS_BAND="" HS_MODE="concurrent" HS_IFNAME="$HS_STA_IF" exec "$HS_HELPER" hotspot-ctl start'
+            ],
+            {
+                HS_UPSTREAM: connName,
+                HS_FALLBACK_PW: fallbackPw,
+                HS_TARGET_SSID: baseName,
+                HS_STA_IF: _staIfname(),
+                HS_HELPER: root.helperBin
+            },
+            {
+                hotspotBusy: true,
+                okMsg: "Extending Wi-Fi as " + baseName,
+                failMsg: "Failed to extend Wi-Fi"
+            }
+        );
+        return true;
+    }
+
     function stopHotspot() {
         if (!hotspotActive || actionProc.running) return;
         _runAction(
@@ -387,6 +412,19 @@ Singleton {
 
     Process {
         id: actionProc
+        stdout: SplitParser {
+            onRead: (line) => {
+                const trimmed = String(line || "").trim();
+                if (trimmed.startsWith("{")) {
+                    try {
+                        const obj = JSON.parse(trimmed);
+                        if (obj && obj.ok === false && obj.error && root._lastActionStderr.length === 0) {
+                            root._lastActionStderr = String(obj.error);
+                        }
+                    } catch (e) {}
+                }
+            }
+        }
         stderr: SplitParser {
             onRead: (line) => {
                 const trimmed = String(line || "").trim();

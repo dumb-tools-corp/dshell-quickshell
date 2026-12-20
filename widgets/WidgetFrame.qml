@@ -55,6 +55,80 @@ Rectangle {
     property bool isStackTop: true
     property bool stackPeeking: false
     property bool stackDropTarget: false
+    property int stackSwitchDir: 1
+    property bool _stackAnimArmed: false
+    property real _stackShiftY: 0
+    property real _stackScale: 1.0
+
+    Component.onCompleted: Qt.callLater(() => { frame._stackAnimArmed = true; })
+
+    onIsStackTopChanged: {
+        stackEnterAnim.stop();
+        stackExitAnim.stop();
+        if (!frame._stackAnimArmed || frame.stackCount <= 1) {
+            frame._stackShiftY = 0;
+            frame._stackScale = 1.0;
+            return;
+        }
+        const dir = frame.stackSwitchDir < 0 ? -1 : 1;
+        if (frame.isStackTop) {
+            frame._stackShiftY = 16 * dir;
+            frame._stackScale = 0.96;
+            stackEnterAnim.restart();
+        } else {
+            stackExitShift.to = -14 * dir;
+            stackExitAnim.restart();
+        }
+    }
+
+    ParallelAnimation {
+        id: stackEnterAnim
+        NumberAnimation {
+            target: frame
+            property: "_stackShiftY"
+            to: 0
+            duration: 210
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: frame
+            property: "_stackScale"
+            to: 1.0
+            duration: 210
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    ParallelAnimation {
+        id: stackExitAnim
+        NumberAnimation {
+            id: stackExitShift
+            target: frame
+            property: "_stackShiftY"
+            to: -14
+            duration: 170
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: frame
+            property: "_stackScale"
+            to: 0.96
+            duration: 170
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    transform: [
+        Scale {
+            origin.x: frame.width * 0.5
+            origin.y: frame.height * 0.5
+            xScale: frame._stackScale
+            yScale: frame._stackScale
+        },
+        Translate {
+            y: frame._stackShiftY
+        }
+    ]
 
     function releaseFocus() {}
 
@@ -83,18 +157,18 @@ Rectangle {
     signal stackUnstackRequested()
     signal dragEnded()
 
-    visible: frame.isStackTop || frame.stackPeeking
+    visible: frame.isStackTop || frame.stackPeeking || frame.opacity > 0.01
     enabled: frame.isStackTop
     opacity: frame.isStackTop ? 1.0 : 0.0
     radius: Theme.popupRadius
-    color: Theme.alpha(Theme.isExpressive ? Theme.surfaceContainer : Theme.surface, hovered || dragging || resizing || selected || stackDropTarget ? 0.94 : 0.88)
+    color: Theme.alpha(Theme.surface, hovered || dragging || resizing || selected || stackDropTarget ? 0.94 : 0.88)
     border.width: (selected || stackDropTarget) ? 2 : 1
     border.color: (dragging || resizing || selected || stackDropTarget)
         ? Theme.primary
         : (hovered ? Theme.alpha(Theme.outline, 0.9) : Theme.outline_variant)
     clip: true
 
-    Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: 185; easing.type: Easing.OutCubic } }
     Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
     Behavior on width {
@@ -224,25 +298,28 @@ Rectangle {
     Item {
         id: bodyContainer
         anchors.fill: parent
-        anchors.bottomMargin: frame.stackCount > 1 ? 14 : 0
+        anchors.bottomMargin: frame.stackCount > 1 ? 20 : 0
         z: 1
         clip: true
     }
 
-    // Minimal bottom-center stack dot indicator (click/scroll to switch stacked widgets; right-click for full menu)
+    // Crisp Brutalist bottom-center stack switcher (click/scroll to switch stacked widgets; right-click for menu)
     Rectangle {
         id: stackDotBar
         visible: frame.stackCount > 1
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 4
-        width: stackDotsRow.implicitWidth + 10
-        height: 12
-        radius: 6
+        anchors.bottomMargin: 5
+        width: stackDotsRow.implicitWidth + 12
+        height: 16
+        radius: 0
         z: 6
-        color: stackDotHover.hovered ? Theme.alpha(Theme.primary, 0.20) : Theme.alpha(Theme.surface_variant, 0.72)
+        color: stackDotHover.hovered ? Theme.surfaceContainerHigh : Theme.alpha(Theme.surface, 0.92)
         border.width: 1
-        border.color: stackDotHover.hovered ? Theme.primary : Theme.alpha(Theme.outline, 0.35)
+        border.color: stackDotHover.hovered ? Theme.primary : Theme.outline_variant
+
+        Behavior on border.color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: 120 } }
 
         HoverHandler {
             id: stackDotHover
@@ -259,25 +336,63 @@ Rectangle {
         Row {
             id: stackDotsRow
             anchors.centerIn: parent
-            spacing: 3
+            spacing: 4
+
+            M3Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "chevron_left"
+                size: Theme.sf(11)
+                color: prevStackM.containsMouse ? Theme.primary : Theme.on_surface_variant
+                MouseArea {
+                    id: prevStackM
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: frame.stackShuffleRequested(-1)
+                }
+            }
+
             Repeater {
                 model: Math.min(8, Math.max(0, frame.stackCount))
                 delegate: Rectangle {
                     required property int index
                     readonly property bool isCur: index === frame.stackIndex
-                    width: isCur ? 10 : 5
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: isCur ? 14 : 6
                     height: 4
-                    radius: 2
-                    color: isCur ? Theme.primary : Theme.alpha(Theme.on_surface_variant, 0.55)
+                    radius: 0
+                    color: isCur ? Theme.primary : (segM.containsMouse ? Theme.foreground : Theme.alpha(Theme.on_surface_variant, 0.45))
+
+                    Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 120 } }
+
                     MouseArea {
+                        id: segM
                         anchors.fill: parent
-                        anchors.margins: -3
+                        anchors.margins: -4
+                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             if (parent.isCur) frame.stackShuffleRequested(1);
                             else frame.stackSelectRequested(parent.index);
                         }
                     }
+                }
+            }
+
+            M3Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "chevron_right"
+                size: Theme.sf(11)
+                color: nextStackM.containsMouse ? Theme.primary : Theme.on_surface_variant
+                MouseArea {
+                    id: nextStackM
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: frame.stackShuffleRequested(1)
                 }
             }
         }

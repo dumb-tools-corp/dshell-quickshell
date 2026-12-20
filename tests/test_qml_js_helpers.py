@@ -188,6 +188,88 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertEqual(out["stop70"], 0.70)
         self.assertEqual(out["stop100"], 1.0)
 
+    def test_shell_state_dock_clients_and_active_address(self):
+        out = _run_qml_js(
+            "services/ShellStateHelper.js",
+            r"""
+            const monitors = [{
+                id: 0, name: "eDP-1", width: 1920, height: 1080, scale: 1.0,
+                transform: 0, reserved: [0, 22, 0, 0], focused: true,
+                activeWorkspace: { id: 1, name: "1" }
+            }];
+            const clients = [
+                {
+                    address: "0x55E5FCB505A0", mapped: true, hidden: false,
+                    class: "spotifast", initialClass: "spotifast", title: "Music",
+                    workspace: { id: 2, name: "2" }, monitor: 0, floating: true,
+                    fullscreen: 0, at: [12, 34], size: [1200, 800], focusHistoryID: 2
+                },
+                {
+                    address: "55e5fac5abe0", mapped: true, hidden: false,
+                    class: "com.t3tools.T3Code", initialClass: "com.t3tools.T3Code", title: "T3",
+                    workspace: { id: 1, name: "1" }, monitor: 0, floating: false,
+                    fullscreen: 0, at: [0, 22], size: [1920, 1058], focusHistoryID: 0
+                },
+                {
+                    address: "0xabc123", mapped: true, hidden: true,
+                    class: "org.gnome.Nautilus", initialClass: "org.gnome.Nautilus", title: "Files",
+                    workspace: { id: -99, name: "special:minimized" }, monitor: 0, floating: true,
+                    fullscreen: 0, at: [50, 50], size: [800, 600], focusHistoryID: 1
+                }
+            ];
+            const active = { address: "55E5FAC5ABE0", fullscreen: 0 };
+            const raw = JSON.stringify(monitors) + "\n" + JSON.stringify(clients) + "\n" + JSON.stringify(active);
+            return parseOcclusionBatch(raw);
+            """,
+        )
+        self.assertEqual(out["activeWindowAddress"], "0x55e5fac5abe0")
+        self.assertEqual(len(out["dockClients"]), 3)
+        self.assertEqual(out["dockClients"][0]["address"], "0x55e5fac5abe0")
+        self.assertEqual(out["dockClients"][0]["monitorName"], "eDP-1")
+        self.assertEqual(out["dockClients"][1]["address"], "0xabc123")
+        self.assertTrue(out["dockClients"][1]["minimized"])
+        self.assertEqual(out["dockClients"][2]["address"], "0x55e5fcb505a0")
+        self.assertEqual(len(out["hyprClients"]), 2)
+
+    def test_launcher_settings_search_deep_links(self):
+        out = _run_qml_js(
+            "launcher/LauncherItemsBuilder.js",
+            r"""
+            const catalog = [
+                { id: "general-dock", title: "Dock Settings", subtitle: "Bar & Shell › Dock", view: "general", page: "dock", glyph: "󰘔", kw: "dock dodge windows icon size pinned apps" },
+                { id: "launcher-folders", title: "Folders & Exclusions", subtitle: "Launcher › dsearch", view: "launcher", page: "folders", glyph: "󰉋", kw: "folders excluded ignored file types extensions" },
+                { id: "display", title: "Display & Monitors", subtitle: "Control Center", view: "display", page: "", glyph: "󰍹", kw: "display monitor refresh rate night light" }
+            ];
+            const opened = [];
+            const ctx = {
+                settingsCatalog: catalog,
+                helpers: {
+                    scoreText: (txt, terms) => {
+                        const low = String(txt || "").toLowerCase();
+                        for (let i = 0; i < terms.length; i++) if (low.indexOf(terms[i]) < 0) return null;
+                        return { s: 400, hits: [] };
+                    }
+                },
+                isPinned: () => false,
+                togglePinned: () => {},
+                frecencyBoost: () => 0,
+                openSettings: (v, p) => opened.push([v, p])
+            };
+            const byTitle = settingsItems(["dock"], 6, ctx);
+            const byKw = settingsItems(["ignored", "file"], 6, ctx);
+            byTitle[0].actions[0].run();
+            byKw[0].actions[0].run();
+            return {
+                titleMatch: byTitle.map(x => x.key),
+                kwMatch: byKw.map(x => x.key),
+                opened: opened
+            };
+            """,
+        )
+        self.assertEqual(out["titleMatch"], ["setting:general-dock"])
+        self.assertEqual(out["kwMatch"], ["setting:launcher-folders"])
+        self.assertEqual(out["opened"], [["general", "dock"], ["launcher", "folders"]])
+
 
 if __name__ == "__main__":
     unittest.main()

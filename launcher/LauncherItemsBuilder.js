@@ -222,6 +222,58 @@ function commandItems(terms, limit, ctx) {
     return out.slice(0, limit);
 }
 
+function buildSettingEntry(st, s, hits, ctx) {
+    const key = "setting:" + st.id;
+    const pinnedState = ctx.isPinned(key);
+    return {
+        key: key,
+        section: "Settings",
+        title: st.title,
+        subtitle: st.subtitle || "Control Center",
+        glyph: st.glyph || "󰒓",
+        badge: "Setting",
+        pinned: pinnedState,
+        hits: hits || [],
+        score: s || 0,
+        actions: [
+            { label: "Open in Control Center", run: () => ctx.openSettings(st.view, st.page) },
+            {
+                label: pinnedState ? "Unpin Favorite (Alt+P)" : "Pin Favorite (Alt+P)",
+                keepOpen: true,
+                run: () => ctx.togglePinned(key)
+            }
+        ]
+    };
+}
+
+function settingsItems(terms, limit, ctx) {
+    const catalog = ctx.settingsCatalog || [];
+    if (!terms || terms.length === 0 || catalog.length === 0) return [];
+    const out = [];
+    for (let i = 0; i < catalog.length; i++) {
+        const st = catalog[i];
+        const m = ctx.helpers.scoreText(st.title, terms, true);
+        let s;
+        let hits = [];
+        if (m) {
+            s = m.s;
+            hits = m.hits;
+        } else {
+            const hay = ((st.subtitle || "") + " " + (st.kw || "")).toLowerCase();
+            let ok = true;
+            for (let t = 0; t < terms.length; t++) {
+                if (hay.indexOf(terms[t]) < 0) { ok = false; break; }
+            }
+            if (!ok) continue;
+            s = 120;
+        }
+        const boost = ctx.frecencyBoost("setting:" + st.id);
+        out.push(buildSettingEntry(st, s + boost, hits, ctx));
+    }
+    out.sort((a, b) => (b.score - a.score) || a.title.localeCompare(b.title));
+    return out.slice(0, limit || 6);
+}
+
 function dmenuItems(terms, ctx) {
     const out = [];
     const dmenuLines = ctx.dmenuLines || [];
@@ -283,6 +335,9 @@ function rootItems(q, terms, ctx) {
             const cmdByKey = {};
             const sysCommands = ctx.sysCommands || [];
             for (let i = 0; i < sysCommands.length; i++) cmdByKey["cmd:" + sysCommands[i].id] = sysCommands[i];
+            const settingByKey = {};
+            const settingsCatalog = ctx.settingsCatalog || [];
+            for (let i = 0; i < settingsCatalog.length; i++) settingByKey["setting:" + settingsCatalog[i].id] = settingsCatalog[i];
             for (let i = 0; i < pinKeys.length; i++) {
                 const k = pinKeys[i];
                 if (appByKey[k]) {
@@ -290,6 +345,11 @@ function rootItems(q, terms, ctx) {
                     pinnedAppSet[k] = true;
                 } else if (cmdByKey[k]) {
                     const entry = buildCommandEntry(cmdByKey[k], 1000, [], ctx);
+                    entry.section = "Pinned";
+                    entry.pinned = true;
+                    out.push(entry);
+                } else if (settingByKey[k]) {
+                    const entry = buildSettingEntry(settingByKey[k], 1000, [], ctx);
                     entry.section = "Pinned";
                     entry.pinned = true;
                     out.push(entry);
@@ -309,22 +369,25 @@ function rootItems(q, terms, ctx) {
     const topApps = apps.slice(0, 6);
     const wins = windowItems(terms, 4, ctx);
     const cmds = commandItems(terms, 4, ctx);
+    const settings = settingsItems(terms, 6, ctx);
     // Include dsearch fast lexical/BM25 matches in All mode.
     const files = q.length >= 2 ? ctx.fileItemsFromCache(terms, 24) : [];
 
-    // Score-aware ranking: strong app/window/command matches come first, while exact/prefix
+    // Score-aware ranking: strong app/window/setting/command matches come first, while exact/prefix
     // filename matches rank ahead of weak fuzzy app/command hits so exact files aren't buried.
     const strongApps = topApps.filter(a => (a.score - (a.boost || 0)) >= 250);
     const weakApps = topApps.filter(a => (a.score - (a.boost || 0)) < 250);
     const strongWins = wins.filter(w => w.score >= 250);
     const weakWins = wins.filter(w => w.score < 250);
+    const strongSettings = settings.filter(s => s.score >= 250);
+    const weakSettings = settings.filter(s => s.score < 250);
     const strongCmds = cmds.filter(c => c.score >= 250);
     const weakCmds = cmds.filter(c => c.score < 250);
     const exactFiles = files.filter(f => f.score >= 1400);
     const otherFiles = files.filter(f => f.score < 1400);
 
     let out = pinned.slice();
-    out = out.concat(strongApps, strongWins, strongCmds, exactFiles, weakApps, weakWins, weakCmds, otherFiles);
+    out = out.concat(strongApps, strongWins, strongSettings, strongCmds, exactFiles, weakApps, weakWins, weakSettings, weakCmds, otherFiles);
     if (!url) out = out.concat(webItems(q, ctx));
     return out;
 }

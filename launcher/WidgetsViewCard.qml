@@ -13,7 +13,7 @@ Rectangle {
     property bool isSel: false
     property string confirmCardUninstallId: ""
 
-    readonly property bool isOn: !!(cfg && cfg.enabled)
+    readonly property bool isOn: Config.desktopWidgetsEnabled && !!(cfg && cfg.enabled)
     readonly property bool isExp: !!(cfg && cfg.expanded)
     readonly property bool configurable: !!modelData.hasSettings
 

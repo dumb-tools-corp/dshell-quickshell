@@ -1,6 +1,6 @@
 .pragma library
 
-// Pure NetworkManager, hotspot, VPN, Tailscale parsing, tooltip formatting, and probe script for WifiState.qml.
+// Pure NetworkManager, hotspot, VPN, Tailscale parsing, and probe script for WifiState.qml.
 
 var DETAILS_PROBE_SCRIPT =
     "nmcli -t -f GENERAL.DEVICE,GENERAL.TYPE,GENERAL.STATE,GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,CAPABILITIES.SPEED device show 2>/dev/null; " +
@@ -8,10 +8,14 @@ var DETAILS_PROBE_SCRIPT =
     "nmcli -t -f NAME,UUID,TYPE,ACTIVE connection show 2>/dev/null; " +
     "echo '===SECTION==='; " +
     "hs_state=''; " +
-    "if [ -f /run/dshell-hotspot/state.tab ] && [ -f /run/dshell-hotspot/hostapd.pid ]; then " +
-    "  hpid=$(cat /run/dshell-hotspot/hostapd.pid 2>/dev/null); " +
-    "  if [ -n \"$hpid\" ] && [ -r \"/proc/$hpid/comm\" ] && [ \"$(cat \"/proc/$hpid/comm\" 2>/dev/null)\" = \"hostapd\" ]; then " +
+    "if [ -f /run/dshell-hotspot/state.tab ]; then " +
+    "  if systemctl is-active --quiet dshell-ap0-hostapd.service 2>/dev/null; then " +
     "    hs_state=$(cat /run/dshell-hotspot/state.tab 2>/dev/null); " +
+    "  elif [ -f /run/dshell-hotspot/hostapd.pid ]; then " +
+    "    hpid=$(cat /run/dshell-hotspot/hostapd.pid 2>/dev/null); " +
+    "    if [ -n \"$hpid\" ] && [ -r \"/proc/$hpid/comm\" ] && [ \"$(cat \"/proc/$hpid/comm\" 2>/dev/null)\" = \"hostapd\" ]; then " +
+    "      hs_state=$(cat /run/dshell-hotspot/state.tab 2>/dev/null); " +
+    "    fi; " +
     "  fi; " +
     "fi; " +
     "if [ -z \"$hs_state\" ]; then " +
@@ -67,42 +71,6 @@ function formatChannelInfo(channel, band) {
     if (channel <= 0) return "";
     var bandLabel = band === "a" ? "5 GHz" : (band === "bg" ? "2.4 GHz" : "");
     return bandLabel ? ("Ch " + channel + " (" + bandLabel + ")") : ("Ch " + channel);
-}
-
-function buildTooltipText(st) {
-    var lines = [];
-    if (st.wiredConnected) {
-        var wMeta = [];
-        if (st.wiredIp) wMeta.push(st.wiredIp);
-        if (st.wiredSpeed) wMeta.push(st.wiredSpeed);
-        lines.push("Wired: " + (st.wiredConnection || st.wiredInterface || "Ethernet")
-            + (wMeta.length > 0 ? (" (" + wMeta.join(" · ") + ")") : ""));
-    }
-    if (st.isConnected) {
-        var meta = [Math.round(st.signalStrength * 100) + "%"];
-        if (st.wifiIp) meta.push(st.wifiIp);
-        lines.push("Wi-Fi: " + st.ssid + " (" + meta.join(" · ") + ")");
-    } else if (!st.wiredConnected) {
-        lines.push(st.wifiOn ? "Wi-Fi: Disconnected" : "Wi-Fi: Off");
-    }
-    if (st.captivePortal) {
-        lines.push("Sign-in required (Captive Portal)");
-    }
-    if (st.hotspotActive) {
-        var hsLabel = st.hotspotSsid || st.hotspotName || "Active";
-        var hsMeta = [];
-        hsMeta.push(st.hotspotClientCount === 1 ? "1 client" : (st.hotspotClientCount + " clients"));
-        if (st.hotspotConcurrent) hsMeta.push("Concurrent");
-        lines.push("Hotspot: " + hsLabel + " (" + hsMeta.join(" · ") + ")");
-    }
-    if (st.vpnActive) {
-        lines.push("VPN: " + st.activeVpnName);
-    }
-    if (st.tailscaleActive) {
-        lines.push("Tailscale: " + (st.tailscaleIp || "Connected")
-            + (st.tailscaleExitNode ? (" · Exit " + st.tailscaleExitNode) : ""));
-    }
-    return lines.join("\n");
 }
 
 function isRelevantNmEvent(line) {

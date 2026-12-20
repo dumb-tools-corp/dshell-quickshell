@@ -4,6 +4,7 @@ import Quickshell
 import QtQuick.Effects
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Services.SystemTray
 import Quickshell.Wayland
 import ".."
 
@@ -13,9 +14,8 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
-    // Dock layout mode: either a full-width bottom edge-to-edge bar, or an offset dock
-    // that can sit along the bottom, left, or right edge.
-    readonly property bool edgeToEdge: !!Config.dockEdgeToEdge
+    // Mode & orientation
+    readonly property bool edgeToEdge: false
     readonly property string dockPosition: {
         const p = String(Config.dockPosition || "bottom").toLowerCase();
         return (p === "left" || p === "right") ? p : "bottom";
@@ -24,7 +24,40 @@ PanelWindow {
         const a = String(Config.dockAlignment || "center").toLowerCase();
         return (a === "left" || a === "right") ? a : "center";
     }
-    readonly property bool vertical: !dockWindow.edgeToEdge && dockWindow.dockPosition !== "bottom"
+    readonly property bool vertical: dockWindow.dockPosition !== "bottom"
+    readonly property bool offsetEnabled: !!Config.dockOffset
+
+    // Tuning constants
+    readonly property int baseIconSize: Math.max(28, Math.min(56, Math.round(Number(Config.dockIconSize) || 40)))
+    readonly property int maxIconSize: Math.round(dockWindow.baseIconSize * 1.45)
+    readonly property real magnifyRadius: Math.max(96, dockWindow.baseIconSize * 2.75)
+    readonly property int dockThickness: dockWindow.baseIconSize + 14
+    readonly property real baseBgAlpha: Math.max(0.0, Math.min(1.0, Number(Config.dockOpacity !== undefined ? Config.dockOpacity : 1.0)))
+    readonly property bool dynamicOpacityActive: Config.dockTransparent && Config.dockDynamicOpacity
+    readonly property real targetDynamicAlpha: {
+        if (!dockWindow.dynamicOpacityActive) return dockWindow.baseBgAlpha;
+        const monName = dockWindow.screen ? String(dockWindow.screen.name || "") : "";
+        const occluded = dockWindow.hasBlockingWindow || (monName.length > 0 && ShellState.isMonitorOccluded(monName));
+        if (dockWindow.contextMenuItem !== null || dockWindow.pointerInside || occluded) return 0.7;
+        const barDyn = (Theme.barSmartState && Theme.barSmartState.dynamicOpacity !== undefined)
+            ? Number(Theme.barSmartState.dynamicOpacity)
+            : 0.0;
+        return barDyn >= 0.35 ? 0.35 : 0.0;
+    }
+    property real dynamicBgAlpha: targetDynamicAlpha
+    Behavior on dynamicBgAlpha { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+    readonly property real surfaceOpacity: dockWindow.dynamicOpacityActive ? dockWindow.dynamicBgAlpha : dockWindow.baseBgAlpha
+
+    onTargetDynamicAlphaChanged: {
+        if (!ShellState.focusedScreen || dockWindow.screen === ShellState.focusedScreen) {
+            ShellState.dockDynamicOpacity = dockWindow.targetDynamicAlpha;
+        }
+    }
+
+    // Status bar clearance: when displacing (ExclusionMode.Normal on Top layer),
+    // Hyprland already offsets us below Bar.qml; when overlaying (ExclusionMode.Ignore),
+    // we add Theme.barHeight + Theme.barMargin manually.
+    readonly property int barTopClearance: Theme.barHeight + Theme.barMargin
 
     anchors {
         top: dockWindow.vertical
@@ -32,22 +65,23 @@ PanelWindow {
         left: !dockWindow.vertical || dockWindow.dockPosition === "left"
         right: !dockWindow.vertical || dockWindow.dockPosition === "right"
     }
+    margins.top: dockWindow.vertical ? dockWindow.barTopClearance : 0
     margins.bottom: 0
+    margins.left: 0
+    margins.right: 0
 
-    // Enough headroom for magnified icons + floating labels in either orientation.
-    implicitWidth: dockWindow.vertical ? 112 : 0
-    implicitHeight: dockWindow.vertical ? 0 : 112
+    // Wide enough on vertical docks so hover tooltips never clip (extra area is click-through via dockHitbox)
+    implicitWidth: dockWindow.vertical ? Math.max(260, dockWindow.maxIconSize + dockWindow.windowOffset + 180) : 0
+    implicitHeight: dockWindow.vertical ? 0 : Math.max(112, dockWindow.maxIconSize + dockWindow.windowOffset + 44)
     color: "transparent"
 
-    // Offset for the floating dock derives from live window gaps / Hyprland gaps_out;
-    // edge-to-edge mode is always flush with the bottom edge.
+    // Offset for floating dock derives from live window gaps / Hyprland gaps_out
     readonly property int sideGapSetting: dockWindow.vertical
         ? (dockWindow.dockPosition === "left" ? Theme.windowGapLeft : Theme.windowGapRight)
         : Theme.windowGapBottom
     readonly property int minSideOffset: Math.max(12, dockWindow.sideGapSetting + Theme.windowBorderSize * 2, Config.floatSnapGap)
     readonly property int measuredWindowGap: {
-        const _r = dockWindow._hyprRev;
-        const list = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
+        const list = ShellState.dockClients || [];
         const wsId = dockWindow.activeWsId;
         const monW = dockWindow.screen ? dockWindow.screen.width : 0;
         const monH = dockWindow.screen ? dockWindow.screen.height : 0;
@@ -56,18 +90,17 @@ PanelWindow {
         if (monW <= 0 || monH <= 0) return -1;
         let best = -1;
         for (let i = 0; i < list.length; i++) {
-            const tl = list[i];
-            const ipc = tl ? tl.lastIpcObject : null;
-            if (!ipc || ipc.floating || ipc.fullscreen) continue;
-            if (wsId > 0 && ipc.workspace && Number(ipc.workspace.id) !== wsId) continue;
-            if (ipc.at && ipc.size) {
+            const c = list[i];
+            if (!c || c.floating || c.fullscreen || c.minimized) continue;
+            if (wsId > 0 && Number(c.wsId) !== wsId) continue;
+            if (c.at && c.size) {
                 let gap;
                 if (dockWindow.vertical && dockWindow.dockPosition === "left") {
-                    gap = Math.round(Number(ipc.at[0]) - monX);
+                    gap = Math.round(Number(c.at[0]) - monX);
                 } else if (dockWindow.vertical) {
-                    gap = Math.round((monX + monW) - (Number(ipc.at[0]) + Number(ipc.size[0])));
+                    gap = Math.round((monX + monW) - (Number(c.at[0]) + Number(c.size[0])));
                 } else {
-                    gap = Math.round((monY + monH) - (Number(ipc.at[1]) + Number(ipc.size[1])));
+                    gap = Math.round((monY + monH) - (Number(c.at[1]) + Number(c.size[1])));
                 }
                 if (gap >= 0 && gap <= 48 && (best < 0 || gap < best)) best = gap;
             }
@@ -75,7 +108,7 @@ PanelWindow {
         return best;
     }
     readonly property int windowOffset: {
-        if (dockWindow.edgeToEdge) return 0;
+        if (!dockWindow.offsetEnabled) return 0;
         if (dockWindow.activeWsFullscreen) return dockWindow.minSideOffset;
         if (dockWindow.measuredWindowGap > 0) return Math.max(dockWindow.measuredWindowGap, dockWindow.minSideOffset);
         return dockWindow.minSideOffset;
@@ -84,6 +117,7 @@ PanelWindow {
     Component.onCompleted: {
         refreshFileThumbs();
         fsProc.running = true;
+        ShellState.scheduleOcclusionRefresh();
         publishDockInset();
     }
     Component.onDestruction: {
@@ -109,13 +143,12 @@ PanelWindow {
 
     readonly property int activeWsId: (hyprMonitor && hyprMonitor.activeWorkspace) ? hyprMonitor.activeWorkspace.id : -1
 
-    // Re-evaluate window/fullscreen state on Hyprland events
     property int _hyprRev: 0
     property bool activeWsFullscreen: false
 
     Process {
         id: fsProc
-        command: ["sh", "-c", "hyprctl activeworkspace -j 2>/dev/null || echo '{}'"]
+        command: ["sh", "-c", "hyprctl activeworkspace -j 2>/dev/null || echo \"{}\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -132,27 +165,17 @@ PanelWindow {
             const n = event ? String(event.name || "") : "";
             if (n === "configreloaded" && !fsProc.running) fsProc.running = true;
             if (n === "fullscreen" || n === "openwindow" || n === "closewindow" || n === "movewindow"
-                || n === "workspace" || n === "workspacev2" || n === "activewindow" || n === "changefloatingmode") {
-                Hyprland.refreshToplevels();
+                || n === "movewindowv2" || n === "workspace" || n === "workspacev2"
+                || n === "activewindow" || n === "activewindowv2" || n === "changefloatingmode") {
                 if (!fsProc.running) fsProc.running = true;
                 dockWindow._hyprRev++;
             }
         }
     }
 
-    // Tuning constants
-    readonly property int baseIconSize: 40
-    readonly property int maxIconSize: 58
-    readonly property real magnifyRadius: 110
-    readonly property int dockThickness: dockWindow.baseIconSize + 14
-
-    // True when a fullscreen or overlapping window occupies the active workspace.
-    // In displace mode tiled windows are moved out of the dock's reserved band, so they
-    // do not count as blocking (only floating/fullscreen overlap still auto-hides).
     readonly property bool hasBlockingWindow: {
-        const _r = dockWindow._hyprRev;
         if (dockWindow.activeWsFullscreen) return true;
-        const list = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
+        const list = ShellState.dockClients || [];
         const wsId = dockWindow.activeWsId;
         const monName = dockWindow.screen ? dockWindow.screen.name : "";
         const monW = dockWindow.screen ? dockWindow.screen.width : 0;
@@ -160,31 +183,27 @@ PanelWindow {
         const monX = Number(dockWindow.screen && dockWindow.screen.x) || 0;
         const monY = Number(dockWindow.screen && dockWindow.screen.y) || 0;
         if (monW <= 0 || monH <= 0) return false;
-        const displacing = Config.dockDisplaceWindows && !Config.dockAutoHide;
         const offset = dockWindow.windowOffset;
         const thickness = dockWindow.dockThickness;
-        const bandBottom = monH - thickness - (dockWindow.edgeToEdge ? 0 : offset);
-        const bandLeft = thickness + (dockWindow.edgeToEdge ? 0 : offset);
+        const bandBottom = monH - thickness - offset;
+        const bandSide = thickness + offset;
         for (let i = 0; i < list.length; i++) {
-            const tl = list[i];
-            const ipc = tl ? tl.lastIpcObject : null;
-            if (!ipc) continue;
-            const onWs = (wsId > 0 && ipc.workspace && Number(ipc.workspace.id) === wsId)
-                || (wsId <= 0 && monName && tl.monitor && tl.monitor.name === monName);
+            const c = list[i];
+            if (!c || c.minimized) continue;
+            const onWs = (wsId > 0 && Number(c.wsId) === wsId)
+                || (wsId <= 0 && monName && c.monitorName === monName);
             if (!onWs) continue;
-            const fs = ipc.fullscreen === true || Number(ipc.fullscreen || 0) > 0;
-            if (fs) return true;
-            if (displacing && !ipc.floating) continue;
-            if (!ipc.at || !ipc.size) continue;
-            const wx = Number(ipc.at[0]) - monX;
-            const wy = Number(ipc.at[1]) - monY;
-            const ww = Number(ipc.size[0]);
-            const wh = Number(ipc.size[1]);
+            if (c.fullscreen) return true;
+            if (!c.at || !c.size) continue;
+            const wx = Number(c.at[0]) - monX;
+            const wy = Number(c.at[1]) - monY;
+            const ww = Number(c.size[0]);
+            const wh = Number(c.size[1]);
             if (dockWindow.vertical) {
                 if (dockWindow.dockPosition === "left") {
-                    if (wx < bandLeft) return true;
+                    if (wx < bandSide) return true;
                 } else {
-                    if (wx + ww > monW - bandLeft) return true;
+                    if (wx + ww > monW - bandSide) return true;
                 }
             } else if (wy + wh > bandBottom) {
                 return true;
@@ -193,14 +212,12 @@ PanelWindow {
         return false;
     }
 
-    readonly property bool autoHideActive: Config.dockAutoHide || dockWindow.hasBlockingWindow
-    readonly property bool reservesSpace: Config.dockDisplaceWindows && !dockWindow.autoHideActive
-    readonly property int reservedEdgeSpace: dockWindow.reservesSpace
-        ? (dockWindow.dockThickness + (dockWindow.edgeToEdge ? 0 : dockWindow.windowOffset))
-        : 0
+    readonly property bool autoHideActive: Config.dockAutoHide
+        || dockWindow.activeWsFullscreen
+        || (Config.dockDodgeWindows && dockWindow.hasBlockingWindow)
 
-    exclusionMode: dockWindow.reservesSpace ? ExclusionMode.Normal : ExclusionMode.Ignore
-    exclusiveZone: dockWindow.reservedEdgeSpace
+    exclusionMode: ExclusionMode.Ignore
+    exclusiveZone: 0
     WlrLayershell.layer: (autoHideActive || activeWsFullscreen) ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "quickshell-dock"
 
@@ -212,7 +229,7 @@ PanelWindow {
     readonly property bool softwareRendering: String(Quickshell.env("QT_QUICK_BACKEND") || "").trim().toLowerCase() === "software"
         || GraphicsInfo.api === GraphicsInfo.Software
 
-    // Drag-to-reorder state (committed on release so Repeater doesn't destroy the active grab)
+    // Drag-to-reorder state
     property string draggingKind: ""
     property int draggingIndex: -1
     property int dragTargetIndex: -1
@@ -224,7 +241,7 @@ PanelWindow {
 
     property bool dockShown: !autoHideActive
 
-    // Publish the visible dock's bottom reserve so OSD and notifications stack above it.
+    // Publish the visible bottom dock inset so OSD and notifications stack above it.
     readonly property int dockReservedBottom: (dockWindow.dockShown && !dockWindow.vertical)
         ? (dockWindow.windowOffset + dockWindow.dockThickness + 8)
         : 0
@@ -340,7 +357,6 @@ PanelWindow {
         return DesktopEntries.heuristicLookup(appId) || null;
     }
 
-    // Canonical dedup key so "helium-browser" and window class "helium" resolve to the same app
     function canonicalKey(raw, entry) {
         if (entry) {
             if (entry.id) return normalizeId(entry.id);
@@ -349,8 +365,6 @@ PanelWindow {
         return normalizeId(raw);
     }
 
-    // Extra aliases help match desktop IDs/classes that differ by vendor prefix
-    // (e.g. pinned "t3code" vs window class "com.t3tools.T3Code").
     function appAliasKeys(raw, entry) {
         const out = [];
         function add(value) {
@@ -486,21 +500,32 @@ PanelWindow {
         Config.set(key, cur);
     }
 
-    // Group running Hyprland windows by matching app aliases
+    function formatHyprAddr(raw) {
+        const hex = String(raw || "").trim().replace(/^0x/i, "").replace(/[^0-9a-fA-F]/g, "").toLowerCase();
+        return hex.length > 0 ? ("0x" + hex) : "";
+    }
+
     readonly property var runningGroups: {
-        const _r = dockWindow._hyprRev;
         const map = {};
         const groups = [];
-        const list = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
-        const focusedAddr = Hyprland.activeToplevel ? Hyprland.activeToplevel.address : "";
+        const list = ShellState.dockClients || [];
+        const focusedAddr = formatHyprAddr(ShellState.activeWindowAddress);
+
         for (let i = 0; i < list.length; i++) {
-            const tl = list[i];
-            if (!tl || !tl.lastIpcObject) continue;
-            const cls = tl.lastIpcObject.class || tl.lastIpcObject.initialClass || "";
-            const entry = resolveEntry(cls);
+            const c = list[i];
+            if (!c) continue;
+            const cls = c.className || c.initialClass || c.title || "";
+            if (!cls) continue;
+            const entry = resolveEntry(cls) || (c.initialClass && c.initialClass !== cls ? resolveEntry(c.initialClass) : null);
             const key = canonicalKey(cls, entry);
             if (!key) continue;
             const aliases = appAliasKeys(cls, entry);
+            if (c.initialClass && c.initialClass !== cls) {
+                const initAliases = appAliasKeys(c.initialClass, entry);
+                for (let k = 0; k < initAliases.length; k++) {
+                    if (aliases.indexOf(initAliases[k]) < 0) aliases.push(initAliases[k]);
+                }
+            }
             let group = null;
             for (let a = 0; a < aliases.length && !group; a++) {
                 if (map[aliases[a]]) group = map[aliases[a]];
@@ -514,8 +539,10 @@ PanelWindow {
                 }
             }
             for (let a = 0; a < aliases.length; a++) map[aliases[a]] = group;
-            group.windows.push(tl);
-            if (tl.address === focusedAddr) group.focused = true;
+            group.windows.push(c);
+            if (focusedAddr.length > 0 && formatHyprAddr(c.address) === focusedAddr) {
+                group.focused = true;
+            }
         }
         return groups;
     }
@@ -528,7 +555,37 @@ PanelWindow {
         return null;
     }
 
-    // Combined list: pinned apps -> unpinned running apps -> pinned files/documents
+    readonly property var runningTrayItems: {
+        const vals = (SystemTray.items && SystemTray.items.values) ? SystemTray.items.values : [];
+        const out = [];
+        for (let i = 0; i < vals.length; i++) {
+            const it = vals[i];
+            if (!it) continue;
+            const rawId = String(it.id || "").trim();
+            const rawTitle = String(it.title || "").trim();
+            const primary = rawId || rawTitle;
+            if (!primary) continue;
+            const entry = resolveEntry(primary) || (rawTitle && rawTitle !== primary ? resolveEntry(rawTitle) : null);
+            const aliases = appAliasKeys(primary, entry);
+            if (rawTitle && rawTitle !== primary) {
+                const ta = appAliasKeys(rawTitle, entry);
+                for (let k = 0; k < ta.length; k++) {
+                    if (aliases.indexOf(ta[k]) < 0) aliases.push(ta[k]);
+                }
+            }
+            out.push({ item: it, aliases: aliases });
+        }
+        return out;
+    }
+
+    function trayItemForAliases(aliases) {
+        const list = dockWindow.runningTrayItems || [];
+        for (let i = 0; i < list.length; i++) {
+            if (aliasSetsOverlap(list[i].aliases || [], aliases)) return list[i].item;
+        }
+        return null;
+    }
+
     readonly property var dockItems: {
         const _tr = dockWindow._thumbRev;
         const pinned = Config.dockPinnedApps || [];
@@ -556,6 +613,7 @@ PanelWindow {
             markSeen(aliases);
             const run = dockWindow.runningGroupForAliases(aliases);
             if (run) markSeen(run.aliases || [run.key]);
+            const trayIt = !run ? dockWindow.trayItemForAliases(aliases) : null;
             out.push({
                 kind: "app",
                 key: key,
@@ -563,9 +621,10 @@ PanelWindow {
                 name: entry ? entry.name : raw,
                 entry: entry,
                 icon: resolveIcon(raw, entry),
-                running: !!run,
+                running: !!run || !!trayIt,
                 focused: !!(run && run.focused),
                 windows: run ? run.windows : [],
+                trayItem: trayIt,
                 pinned: true,
                 pinnedIndex: i
             });
@@ -621,15 +680,89 @@ PanelWindow {
         return combined;
     }
 
+    // Strip Quickshell-only service env vars (especially QT_QUICK_BACKEND=software,
+    // which crashes GPU/Skia QtQuick apps like Scrivano) before launching child apps.
+    readonly property var _scrubEnvArgs: [
+        "env",
+        "-u", "QT_QUICK_BACKEND",
+        "-u", "QSG_RENDER_LOOP",
+        "-u", "QT_LOGGING_RULES",
+        "-u", "MALLOC_CONF",
+        "-u", "MALLOC_TRIM_THRESHOLD_",
+        "-u", "MEMORY_PRESSURE_WATCH",
+        "-u", "MEMORY_PRESSURE_WRITE",
+        "--"
+    ]
+
+    function terminalExecArgs(cmd) {
+        const term = String(Config.terminalCmd || "ghostty").trim() || "ghostty";
+        const base = term.slice(term.lastIndexOf("/") + 1).toLowerCase();
+        if (base === "wezterm") return [term, "start", "--"].concat(cmd);
+        if (base === "kitty") return [term, "--"].concat(cmd);
+        return [term, "-e"].concat(cmd);
+    }
+
+    function spawnScoped(args, workDir) {
+        if (!args || args.length === 0) return;
+        const cmd = ["systemd-run", "--user", "--scope", "--slice=app.slice", "--collect"];
+        if (workDir && String(workDir).length > 0) cmd.push("--working-directory=" + String(workDir));
+        cmd.push("--");
+        for (let i = 0; i < dockWindow._scrubEnvArgs.length; i++) cmd.push(dockWindow._scrubEnvArgs[i]);
+        for (let i = 0; i < args.length; i++) cmd.push(String(args[i]));
+        Quickshell.execDetached(cmd);
+    }
+
     function launchApp(item) {
         if (item.kind === "file") {
-            Quickshell.execDetached(["xdg-open", item.path]);
+            dockWindow.spawnScoped([
+                "sh", "-c",
+                'if command -v gio >/dev/null 2>&1; then exec gio open "$1"; else exec xdg-open "$1"; fi',
+                "_", String(item.path)
+            ]);
             return;
         }
-        if (item.entry && item.entry.execute) {
-            item.entry.execute();
+        const entry = item.entry || dockWindow.resolveEntry(item.appId);
+        const cmd = (entry && entry.command && entry.command.length > 0) ? Array.from(entry.command) : null;
+        if (cmd) {
+            dockWindow.spawnScoped(entry.runInTerminal ? dockWindow.terminalExecArgs(cmd) : cmd, entry.workingDirectory || "");
         } else {
-            Quickshell.execDetached(["gtk-launch", item.appId]);
+            dockWindow.spawnScoped(["gtk-launch", String(item.appId || "")]);
+        }
+    }
+
+    function focusWindowAddr(addr, isMin) {
+        const cleanAddr = formatHyprAddr(addr);
+        if (!cleanAddr) return;
+        if (isMin) {
+            Quickshell.execDetached([
+                "hyprctl", "eval",
+                "if hypr_floating_layout and hypr_floating_layout.restore_minimized then "
+                    + "hypr_floating_layout.restore_minimized('" + cleanAddr + "') "
+                    + "else hl.dispatch(hl.dsp.focus({ window = 'address:" + cleanAddr + "' })); "
+                    + "hl.dispatch(hl.dsp.window.bring_to_top()) end"
+            ]);
+        } else {
+            Quickshell.execDetached([
+                "hyprctl", "eval",
+                "hl.dispatch(hl.dsp.focus({ window = 'address:" + cleanAddr + "' })); "
+                    + "hl.dispatch(hl.dsp.window.bring_to_top())"
+            ]);
+        }
+        ShellState.scheduleOcclusionRefresh();
+    }
+
+    function closeAppWindows(item) {
+        if (!item || !item.windows || item.windows.length === 0) return;
+        const cmds = [];
+        for (let i = 0; i < item.windows.length; i++) {
+            const cleanAddr = formatHyprAddr(item.windows[i] ? item.windows[i].address : "");
+            if (cleanAddr) {
+                cmds.push("hl.dispatch(hl.dsp.window.close({ window = 'address:" + cleanAddr + "' }))");
+            }
+        }
+        if (cmds.length > 0) {
+            Quickshell.execDetached(["hyprctl", "eval", cmds.join("; ")]);
+            ShellState.scheduleOcclusionRefresh();
         }
     }
 
@@ -638,7 +771,7 @@ PanelWindow {
 
     Timer {
         id: activationCommitTimer
-        interval: 32
+        interval: 24
         repeat: false
         onTriggered: {
             const addr = dockWindow._pendingFocusAddr;
@@ -646,52 +779,44 @@ PanelWindow {
             dockWindow._pendingFocusAddr = "";
             dockWindow._pendingFocusMinimized = false;
             if (!addr) return;
-            if (isMin) {
-                Quickshell.execDetached([
-                    "hyprctl", "eval",
-                    "if hypr_floating_layout and hypr_floating_layout.restore_minimized then hypr_floating_layout.restore_minimized('" + addr + "') end"
-                ]);
-            } else {
-                // Focus through Hyprland's Lua dispatcher (switches workspace when needed)
-                // and raise stacked floating windows, matching WindowSwitcher.
-                Quickshell.execDetached([
-                    "hyprctl", "eval",
-                    "hl.dispatch(hl.dsp.focus({ window = 'address:" + addr + "' })); hl.dispatch(hl.dsp.window.bring_to_top())"
-                ]);
-            }
+            dockWindow.focusWindowAddr(addr, isMin);
         }
     }
 
-    function activateItem(item) {
+    function activateItem(item, deferForMenu) {
         if (item.kind === "file") {
             Quickshell.execDetached(["xdg-open", item.path]);
             return;
         }
         if (item.windows && item.windows.length > 0) {
-            const focusedAddr = Hyprland.activeToplevel ? Hyprland.activeToplevel.address : "";
+            const focusedAddr = formatHyprAddr(ShellState.activeWindowAddress);
             let idx = 0;
             for (let i = 0; i < item.windows.length; i++) {
-                if (item.windows[i] && item.windows[i].address === focusedAddr) {
+                if (item.windows[i] && formatHyprAddr(item.windows[i].address) === focusedAddr) {
                     idx = (i + 1) % item.windows.length;
                     break;
                 }
             }
             const target = item.windows[idx];
             if (target) {
-                const ipc = target.lastIpcObject || null;
-                const rawAddr = target.address || (ipc ? ipc.address : "");
-                const addr = String(rawAddr || "").replace(/[^0-9a-fxA-FX]/g, "");
+                const addr = formatHyprAddr(target.address);
                 if (addr.length > 0) {
-                    const wsName = (ipc && ipc.workspace && ipc.workspace.name !== undefined)
-                        ? String(ipc.workspace.name)
-                        : "";
-                    const minimized = wsName === "special:minimized" || !!(ipc && ipc.hidden);
-                    dockWindow._pendingFocusAddr = addr;
-                    dockWindow._pendingFocusMinimized = minimized;
-                    activationCommitTimer.restart();
+                    const minimized = !!target.minimized;
+                    if (deferForMenu) {
+                        dockWindow._pendingFocusAddr = addr;
+                        dockWindow._pendingFocusMinimized = minimized;
+                        activationCommitTimer.restart();
+                    } else {
+                        dockWindow.focusWindowAddr(addr, minimized);
+                    }
                     return;
                 }
             }
+        }
+        if (item.trayItem && typeof item.trayItem.activate === "function") {
+            item.trayItem.activate();
+            ShellState.scheduleOcclusionRefresh();
+            return;
         }
         launchApp(item);
     }
@@ -712,16 +837,10 @@ PanelWindow {
         const cmd = (action.command && action.command.length > 0) ? Array.from(action.command) : null;
         if (cmd) {
             const entry = item.entry || dockWindow.resolveEntry(item.appId);
-            if (entry && entry.runInTerminal) {
-                const term = String(Config.terminalCmd || "ghostty").trim() || "ghostty";
-                const base = term.slice(term.lastIndexOf("/") + 1).toLowerCase();
-                let argv = [term, "-e"].concat(cmd);
-                if (base === "wezterm") argv = [term, "start", "--"].concat(cmd);
-                else if (base === "kitty") argv = [term, "--"].concat(cmd);
-                Quickshell.execDetached(argv);
-            } else {
-                Quickshell.execDetached(cmd);
-            }
+            dockWindow.spawnScoped(
+                (entry && entry.runInTerminal) ? dockWindow.terminalExecArgs(cmd) : cmd,
+                (entry && entry.workingDirectory) ? entry.workingDirectory : ""
+            );
         } else if (action.execute) {
             action.execute();
         }
@@ -739,7 +858,12 @@ PanelWindow {
         if (item.kind !== "app") return [];
         const entry = item.entry || dockWindow.resolveEntry(item.appId);
         const pinId = (entry && entry.id) ? entry.id : item.appId;
-        out.push({ label: "Open", icon: "open_in_new", run: () => dockWindow.activateItem(item) });
+        if (item.running) {
+            out.push({ label: "Focus", icon: "open_in_new", run: () => dockWindow.activateItem(item, true) });
+            out.push({ label: "New Window", icon: "add_box", run: () => dockWindow.launchApp(item) });
+        } else {
+            out.push({ label: "Open", icon: "open_in_new", run: () => dockWindow.launchApp(item) });
+        }
         const da = (entry && entry.actions) ? entry.actions : [];
         for (let i = 0; i < da.length; i++) {
             const action = da[i];
@@ -750,6 +874,12 @@ PanelWindow {
                 run: () => dockWindow.runAppAction(item, action)
             });
         }
+        if (item.running) {
+            const closeLabel = (item.windows && item.windows.length > 1)
+                ? ("Close All (" + item.windows.length + ")")
+                : "Close";
+            out.push({ label: closeLabel, icon: "close", run: () => dockWindow.closeAppWindows(item) });
+        }
         if (item.pinned) {
             out.push({ label: "Unpin from Dock", icon: "push_pin", run: () => dockWindow.togglePinApp(pinId) });
         } else {
@@ -758,30 +888,41 @@ PanelWindow {
         return out;
     }
 
-    // Input mask region: either the dock pill (or full-width bar) while shown,
-    // or a 4px reveal strip along the configured screen edge while hidden.
+    // Input mask region: either the visible dock surface (with tooltip headroom) or a 4px reveal strip
     Item {
         id: dockHitbox
-        x: !dockWindow.dockShown
-            ? ((dockWindow.vertical && dockWindow.dockPosition === "right") ? parent.width - 4 : 0)
-            : (dockWindow.vertical
-                ? 0
-                : Math.max(0, Math.min(parent.width - width, dockPill.x - 8)))
-        y: !dockWindow.dockShown
-            ? (dockWindow.vertical ? 0 : parent.height - 4)
-            : (dockWindow.vertical
-                ? Math.max(0, Math.min(parent.height - height, dockPill.y - 8))
-                : 0)
-        width: !dockWindow.dockShown
-            ? (dockWindow.vertical ? 4 : parent.width)
-            : (dockWindow.vertical
-                ? parent.width
-                : (dockWindow.edgeToEdge ? parent.width : Math.min(parent.width, dockPill.width + 16)))
-        height: !dockWindow.dockShown
-            ? (dockWindow.vertical ? parent.height : 4)
-            : (dockWindow.vertical
-                ? Math.min(parent.height, dockPill.height + 16)
-                : parent.height)
+        x: {
+            if (!dockWindow.dockShown) {
+                return (dockWindow.vertical && dockWindow.dockPosition === "right") ? parent.width - 4 : 0;
+            }
+            if (!dockWindow.vertical) {
+                return dockWindow.edgeToEdge ? 0 : Math.max(0, Math.min(parent.width - width, dockPill.x - 8));
+            }
+            return dockWindow.dockPosition === "left" ? 0 : Math.max(0, parent.width - width);
+        }
+        y: {
+            if (!dockWindow.dockShown) {
+                return dockWindow.vertical ? 0 : parent.height - 4;
+            }
+            if (dockWindow.vertical) {
+                return dockWindow.edgeToEdge ? 0 : Math.max(0, Math.min(parent.height - height, dockPill.y - 8));
+            }
+            return Math.max(0, parent.height - height);
+        }
+        width: {
+            if (!dockWindow.dockShown) return dockWindow.vertical ? 4 : parent.width;
+            if (dockWindow.vertical) {
+                return dockWindow.edgeToEdge ? dockPill.width : Math.min(parent.width, dockPill.width + dockWindow.windowOffset + 22);
+            }
+            return dockWindow.edgeToEdge ? parent.width : Math.min(parent.width, dockPill.width + 16);
+        }
+        height: {
+            if (!dockWindow.dockShown) return dockWindow.vertical ? parent.height : 4;
+            if (dockWindow.vertical) {
+                return dockWindow.edgeToEdge ? parent.height : Math.min(parent.height, dockPill.height + 16);
+            }
+            return dockWindow.edgeToEdge ? dockPill.height : Math.min(parent.height, dockPill.height + dockWindow.windowOffset + 22);
+        }
         z: 10
 
         HoverHandler {
@@ -790,6 +931,7 @@ PanelWindow {
                 if (hovered) {
                     hideTimer.stop();
                     dockWindow.dockShown = true;
+                    ShellState.scheduleOcclusionRefresh();
                 } else if (dockWindow.autoHideActive) {
                     hideTimer.restart();
                 }
@@ -797,14 +939,14 @@ PanelWindow {
         }
     }
 
-    // Dock pill / edge-to-edge bar surface
+    // Dock surface (Windows 11-style edge-to-edge bar OR floating pill)
     Rectangle {
         id: dockPill
         width: dockWindow.vertical
             ? dockWindow.dockThickness
             : (dockWindow.edgeToEdge ? dockWindow.width : iconRow.implicitWidth + 16)
         height: dockWindow.vertical
-            ? iconColumn.implicitHeight + 16
+            ? (dockWindow.edgeToEdge ? dockWindow.height : iconColumn.implicitHeight + 16)
             : dockWindow.dockThickness
         x: {
             if (!dockWindow.vertical) {
@@ -820,18 +962,31 @@ PanelWindow {
         }
         y: {
             if (!dockWindow.vertical) return dockWindow.height - height - dockWindow.windowOffset;
+            if (dockWindow.edgeToEdge) return 0;
             const off = dockWindow.windowOffset;
             if (dockWindow.dockAlignment === "left") return off;
             if (dockWindow.dockAlignment === "right") return Math.max(off, dockWindow.height - height - off);
             return Math.round((dockWindow.height - height) / 2);
         }
-        radius: dockWindow.edgeToEdge ? 0 : Theme.popupRadius
-        color: Theme.isBrutalist
-            ? Theme.surfaceContainer
-            : Theme.alpha(Theme.surfaceContainerLow, 0.94)
-        border.width: dropArea.containsDrag ? Theme.popupBorderWidth + 1 : Theme.popupBorderWidth
-        border.color: dropArea.containsDrag ? Theme.primary : Theme.popupBorderColor
+        radius: 0
+        color: Theme.alpha(Theme.surfaceContainer, dockWindow.surfaceOpacity)
+        border.width: dockWindow.edgeToEdge
+            ? (dropArea.containsDrag ? Theme.popupBorderWidth + 1 : 0)
+            : (dropArea.containsDrag ? Theme.popupBorderWidth + 1 : Theme.popupBorderWidth)
+        border.color: dropArea.containsDrag
+            ? Theme.primary
+            : (dockWindow.surfaceOpacity < 0.05 ? "transparent" : Theme.popupBorderColor)
         opacity: dockWindow.dockShown ? 1.0 : 0.0
+
+        // Inner edge hairline for Windows 11-style edge-to-edge dock
+        Rectangle {
+            visible: dockWindow.edgeToEdge && !dropArea.containsDrag
+            color: Theme.popupBorderColor
+            x: (dockWindow.vertical && dockWindow.dockPosition === "left") ? parent.width - 1 : 0
+            y: 0
+            width: dockWindow.vertical ? 1 : parent.width
+            height: dockWindow.vertical ? parent.height : 1
+        }
 
         transform: Translate {
             x: dockWindow.dockShown ? 0 : (dockWindow.vertical
@@ -855,7 +1010,6 @@ PanelWindow {
         }
         Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
 
-        // Drag-and-drop files, folders, or .desktop entries onto the dock to pin them
         DropArea {
             id: dropArea
             anchors.fill: parent
@@ -869,7 +1023,6 @@ PanelWindow {
             }
         }
 
-        // Clicking empty pill space dismisses an open context menu
         MouseArea {
             anchors.fill: parent
             enabled: dockWindow.contextMenuItem !== null
@@ -877,6 +1030,7 @@ PanelWindow {
             onClicked: dockWindow.closeContextMenu()
         }
 
+        // Delegate: NO anchors.* on root `slot` so Row and Column never warn or break.
         Component {
             id: dockItemComponent
 
@@ -885,7 +1039,6 @@ PanelWindow {
                 required property var modelData
                 readonly property bool isDivider: modelData.kind === "divider"
 
-                // Cosine magnification along the dock's main axis (X horizontal, Y vertical)
                 readonly property real pointerPos: dockWindow.vertical ? dockWindow.pointerY : dockWindow.pointerX
                 readonly property real centerPosInHitbox: {
                     const _px = dockWindow.pointerX;
@@ -897,6 +1050,7 @@ PanelWindow {
                 }
                 readonly property real targetSize: {
                     if (isDivider) return 10;
+                    if (dockWindow.edgeToEdge) return dockWindow.baseIconSize;
                     if (!dockWindow.pointerInside || pointerPos < 0) return dockWindow.baseIconSize;
                     const dist = Math.abs(pointerPos - centerPosInHitbox);
                     if (dist >= dockWindow.magnifyRadius) return dockWindow.baseIconSize;
@@ -907,11 +1061,6 @@ PanelWindow {
                     && dockWindow.pointerInside
                     && Math.abs(pointerPos - centerPosInHitbox) < ((dockWindow.vertical ? height : width) * 0.52)
 
-                width: dockWindow.vertical ? (isDivider ? dockWindow.baseIconSize : animatedSize) : animatedSize
-                height: dockWindow.vertical ? animatedSize : (isDivider ? dockWindow.baseIconSize : animatedSize)
-                anchors.right: dockWindow.vertical
-                anchors.bottom: !dockWindow.vertical
-
                 property real animatedSize: targetSize
                 Behavior on animatedSize {
                     NumberAnimation {
@@ -920,7 +1069,18 @@ PanelWindow {
                     }
                 }
 
-                // Divider (vertical in a horizontal dock, horizontal in a vertical dock)
+                width: dockWindow.vertical ? (isDivider ? dockWindow.baseIconSize : animatedSize) : animatedSize
+                height: dockWindow.vertical ? animatedSize : (isDivider ? dockWindow.baseIconSize : animatedSize)
+
+                // Edge alignment via x/y (safe inside Row and Column)
+                x: dockWindow.vertical
+                    ? (dockWindow.dockPosition === "left" ? 0 : (iconColumn.width - width))
+                    : 0
+                y: dockWindow.vertical
+                    ? 0
+                    : (iconRow.height - height)
+
+                // Divider
                 Rectangle {
                     visible: slot.isDivider
                     anchors.centerIn: parent
@@ -929,30 +1089,31 @@ PanelWindow {
                     color: Theme.outline_variant
                 }
 
-                // Floating name tooltip beside/above the hovered icon
+                // Floating tooltip positioned via x/y
                 Rectangle {
-                    visible: slot.isHovered && dockWindow.draggingIndex < 0
-                    anchors.horizontalCenter: !dockWindow.vertical
-                    anchors.bottom: !dockWindow.vertical
-                    anchors.bottomMargin: 8
-                    anchors.verticalCenter: dockWindow.vertical
-                    anchors.left: dockWindow.vertical && dockWindow.dockPosition === "left"
-                    anchors.leftMargin: 8
-                    anchors.right: dockWindow.vertical && dockWindow.dockPosition === "right"
-                    anchors.rightMargin: 8
+                    visible: Config.dockShowTooltips && slot.isHovered && dockWindow.draggingIndex < 0
                     width: tipText.implicitWidth + 14
                     height: 22
-                    radius: Theme.isBrutalist ? 0 : Theme.radiusSm
-                    color: Theme.isBrutalist
-                        ? Theme.surfaceContainer
-                        : Theme.alpha(Theme.surfaceContainerHigh, 0.96)
+                    x: dockWindow.vertical
+                        ? (dockWindow.dockPosition === "left" ? (slot.width + 8) : -(width + 8))
+                        : Math.round((slot.width - width) / 2)
+                    y: dockWindow.vertical
+                        ? Math.round((slot.height - height) / 2)
+                        : -(height + 8)
+                    radius: 0
+                    color: Theme.surfaceContainer
                     border.width: Theme.popupBorderWidth
                     border.color: Theme.popupBorderColor
+                    z: 30
 
                     Text {
                         id: tipText
                         anchors.centerIn: parent
-                        text: slot.isDivider ? "" : slot.modelData.name
+                        text: {
+                            if (slot.isDivider) return "";
+                            const winCount = (slot.modelData.windows && slot.modelData.windows.length) ? slot.modelData.windows.length : 0;
+                            return winCount > 1 ? (slot.modelData.name + " (" + winCount + ")") : slot.modelData.name;
+                        }
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(10)
                         color: Theme.foreground
@@ -971,23 +1132,12 @@ PanelWindow {
                     y: dockWindow.vertical ? ((dockWindow.dragTargetIndex < dockWindow.draggingIndex) ? -3 : (parent.height + 1)) : 4
                     width: dockWindow.vertical ? parent.width - 8 : 2
                     height: dockWindow.vertical ? 2 : parent.height - 8
-                    radius: Theme.isBrutalist ? 0 : Theme.shapeExtraSmall
+                    radius: 0
                     color: Theme.primary
                     z: 20
                 }
 
-                // Grounded bottom shadow (suppressed in the flat brutalist style)
-                Rectangle {
-                    visible: !slot.isDivider && !Theme.isBrutalist
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: iconTile.y + 2
-                    width: iconTile.width
-                    height: iconTile.height
-                    radius: iconTile.radius
-                    color: Theme.alpha(Theme.background, Theme.isDark ? 0.34 : 0.18)
-                }
-
-                // Themed icon tile (sharp + outlined in brutalist, rounded in expressive)
+                // Themed icon tile
                 Rectangle {
                     id: iconTile
                     visible: !slot.isDivider
@@ -1002,7 +1152,7 @@ PanelWindow {
                                 ? Theme.mix(Theme.surfaceContainerHigh, Theme.primary, Theme.isDark ? 0.16 : 0.12)
                                 : (slotIconImg.status === Image.Ready ? Theme.surfaceContainerHigh : Theme.primaryContainer)))
                         : (slotIconImg.status === Image.Ready ? Theme.surfaceContainerHigh : Theme.primaryContainer)
-                    border.width: Theme.isBrutalist ? Theme.popupBorderWidth : 0
+                    border.width: Theme.popupBorderWidth
                     border.color: slot.modelData.focused ? Theme.primary : Theme.outline_variant
                     opacity: (dockWindow.draggingIndex === slot.modelData.pinnedIndex
                             && dockWindow.draggingKind === slot.modelData.kind)
@@ -1014,20 +1164,6 @@ PanelWindow {
                         && (dockWindow.isImageFile(slot.modelData.path)
                             || !!(dockWindow.fileThumbCache && dockWindow.fileThumbCache[slot.modelData.path]))
 
-                    // Top-down lighting gradient on the backplate (tonal styles only)
-                    Rectangle {
-                        visible: !Theme.isBrutalist
-                        anchors.fill: parent
-                        anchors.margins: Theme.popupBorderWidth
-                        radius: Math.max(0, iconTile.radius - 1)
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: Theme.alpha(Theme.foreground, Theme.isDark ? 0.10 : 0.05) }
-                            GradientStop { position: 0.5; color: Theme.alpha(Theme.foreground, 0.0) }
-                            GradientStop { position: 1.0; color: Theme.alpha(Theme.background, Theme.isDark ? 0.12 : 0.08) }
-                        }
-                    }
-
-                    // Mask for edge-to-edge file thumbnails (only active when needed)
                     Rectangle {
                         id: thumbMask
                         anchors.fill: parent
@@ -1037,7 +1173,6 @@ PanelWindow {
                         layer.enabled: iconTile.isEdgeToEdgeThumb && !dockWindow.softwareRendering
                     }
 
-                    // Inset app/folder icon
                     Image {
                         id: slotIconImg
                         visible: !slot.isDivider && status === Image.Ready && !iconTile.isEdgeToEdgeThumb
@@ -1052,10 +1187,8 @@ PanelWindow {
                         asynchronous: true
                     }
 
-                    // Edge-to-edge clipped file thumbnail (images, PDFs, videos)
                     Image {
                         id: thumbSourceImg
-                        // Software rendering cannot run MultiEffect, so draw the raw crop there.
                         visible: iconTile.isEdgeToEdgeThumb && dockWindow.softwareRendering
                         anchors.fill: parent
                         anchors.margins: 1
@@ -1079,7 +1212,6 @@ PanelWindow {
                         maskSpreadAtMin: 1.0
                     }
 
-                    // Fallback glyphs / monograms
                     M3Icon {
                         visible: !slot.isDivider && slotIconImg.status !== Image.Ready && thumbSourceImg.status !== Image.Ready && slot.modelData.kind === "file"
                         anchors.centerIn: parent
@@ -1099,17 +1231,27 @@ PanelWindow {
                     }
                 }
 
-                // Active / focused indicator only (no underline on inactive icons)
+                // Active / running indicator (dot for running, pill for focused)
                 Rectangle {
-                    visible: !slot.isDivider && slot.modelData.focused
-                    x: dockWindow.vertical ? parent.width + 1 : Math.round((parent.width - width) / 2)
+                    readonly property bool isRunning: !slot.isDivider && !!slot.modelData.running
+                    readonly property bool isFocused: !slot.isDivider && !!slot.modelData.focused
+                    readonly property bool multiWin: isRunning && slot.modelData.windows && slot.modelData.windows.length > 1
+                    visible: isRunning
+                    x: dockWindow.vertical
+                        ? (dockWindow.dockPosition === "left" ? -4 : parent.width + 1)
+                        : Math.round((parent.width - width) / 2)
                     y: dockWindow.vertical ? Math.round((parent.height - height) / 2) : parent.height + 1
-                    width: dockWindow.vertical ? (Theme.isBrutalist ? 2 : 3) : 10
-                    height: dockWindow.vertical ? 10 : (Theme.isBrutalist ? 2 : 3)
-                    radius: Theme.isBrutalist ? 0 : Theme.shapeExtraSmall
-                    color: Theme.primary
+                    width: dockWindow.vertical
+                        ? 2
+                        : (isFocused ? (dockWindow.edgeToEdge ? 14 : 12) : (multiWin ? 8 : 5))
+                    height: dockWindow.vertical
+                        ? (isFocused ? 16 : (multiWin ? 10 : 5))
+                        : 2
+                    radius: 0
+                    color: isFocused ? Theme.primary : Theme.alpha(Theme.foreground, 0.65)
                     Behavior on width { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
                     Behavior on height { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                 }
 
                 MouseArea {
@@ -1188,39 +1330,50 @@ PanelWindow {
             }
         }
 
+        // Horizontal icon strip (Bottom dock)
         Row {
             id: iconRow
             visible: !dockWindow.vertical
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 6
-            anchors.horizontalCenter: !dockWindow.edgeToEdge || dockWindow.dockAlignment === "center"
-            anchors.left: dockWindow.edgeToEdge && dockWindow.dockAlignment === "left"
-            anchors.right: dockWindow.edgeToEdge && dockWindow.dockAlignment === "right"
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            spacing: 4
+            height: dockWindow.edgeToEdge ? dockWindow.baseIconSize : dockWindow.maxIconSize
+            x: {
+                if (!dockWindow.edgeToEdge) return 8;
+                if (dockWindow.dockAlignment === "left") return 10;
+                if (dockWindow.dockAlignment === "right") return Math.max(10, dockPill.width - implicitWidth - 10);
+                return Math.round((dockPill.width - implicitWidth) / 2);
+            }
+            y: dockPill.height - height - (dockWindow.edgeToEdge ? 7 : 6)
+            spacing: dockWindow.edgeToEdge ? 6 : 4
 
             Repeater {
-                model: dockWindow.dockItems
+                model: dockWindow.vertical ? [] : dockWindow.dockItems
                 delegate: dockItemComponent
             }
         }
 
+        // Vertical icon strip (Left / Right dock)
         Column {
             id: iconColumn
             visible: dockWindow.vertical
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
+            width: dockWindow.edgeToEdge ? dockWindow.baseIconSize : dockWindow.maxIconSize
+            x: dockWindow.dockPosition === "left"
+                ? (dockWindow.edgeToEdge ? 7 : 6)
+                : (dockPill.width - width - (dockWindow.edgeToEdge ? 7 : 6))
+            y: {
+                if (!dockWindow.edgeToEdge) return 8;
+                if (dockWindow.dockAlignment === "left") return 10;
+                if (dockWindow.dockAlignment === "right") return Math.max(10, dockPill.height - implicitHeight - 10);
+                return Math.round((dockPill.height - implicitHeight) / 2);
+            }
+            spacing: dockWindow.edgeToEdge ? 6 : 4
 
             Repeater {
-                model: dockWindow.dockItems
+                model: dockWindow.vertical ? dockWindow.dockItems : []
                 delegate: dockItemComponent
             }
         }
     }
 
-    // Right-click app context menu (desktop actions + pin/unpin)
+    // Right-click app context menu
     LazyLoader {
         id: contextMenuLoader
         active: dockWindow.contextMenuItem !== null
@@ -1235,16 +1388,17 @@ PanelWindow {
                 left: !dockWindow.vertical || dockWindow.dockPosition === "left"
                 right: dockWindow.vertical && dockWindow.dockPosition === "right"
             }
-            margins.left: dockWindow.vertical
-                ? ((dockWindow.dockPosition === "left")
-                    ? dockWindow.windowOffset + dockWindow.dockThickness + 8
-                    : 0)
-                : {
-                    const sw = dockWindow.width > 0 ? dockWindow.width : (screen ? screen.width : 0);
-                    const w = contextMenuWin.implicitWidth;
-                    const maxX = Math.max(8, sw - w - 8);
-                    return Math.round(Math.max(8, Math.min(maxX, dockWindow.contextMenuX - w / 2)));
+            margins.left: {
+                if (dockWindow.vertical) {
+                    return (dockWindow.dockPosition === "left")
+                        ? (dockWindow.windowOffset + dockWindow.dockThickness + 8)
+                        : 0;
                 }
+                const sw = dockWindow.width > 0 ? dockWindow.width : (screen ? screen.width : 0);
+                const w = contextMenuWin.implicitWidth;
+                const maxX = Math.max(8, sw - w - 8);
+                return Math.round(Math.max(8, Math.min(maxX, dockWindow.contextMenuX - w / 2)));
+            }
             margins.right: (dockWindow.vertical && dockWindow.dockPosition === "right")
                 ? dockWindow.windowOffset + dockWindow.dockThickness + 8
                 : 0
@@ -1252,8 +1406,9 @@ PanelWindow {
                 if (!dockWindow.vertical) return 0;
                 const sh = screen ? screen.height : 0;
                 const h = contextMenuWin.implicitHeight;
-                const maxY = Math.max(8, sh - h - 8);
-                return Math.round(Math.max(8, Math.min(maxY, dockWindow.contextMenuY - h / 2)));
+                const minY = dockWindow.barTopClearance + 8;
+                const maxY = Math.max(minY, sh - h - 8);
+                return Math.round(Math.max(minY, Math.min(maxY, dockWindow.contextMenuY + dockWindow.barTopClearance - h / 2)));
             }
             margins.bottom: dockWindow.vertical
                 ? 0
@@ -1302,7 +1457,7 @@ PanelWindow {
                     id: menuCard
                     anchors.fill: parent
                     radius: Theme.popupRadius
-                    color: Theme.isBrutalist ? Theme.surfaceContainer : Theme.surfaceContainerHigh
+                    color: Theme.surfaceContainer
                     border.width: Theme.popupBorderWidth
                     border.color: Theme.popupBorderColor
 

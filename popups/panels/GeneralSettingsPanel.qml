@@ -83,44 +83,11 @@ ColumnLayout {
         glyph: (root.pageMeta[root.page] && root.pageMeta[root.page].glyph) || "dashboard"
         title: (root.pageMeta[root.page] && root.pageMeta[root.page].title) || "Bar & Shell"
         subtitle: root.page === ""
-            ? ("BAR · " + Config.barHeight + "PX" + (Config.autoHideBar ? " · AUTO-HIDE" : "")).toUpperCase()
+            ? ("BAR · " + Config.barHeight + "PX").toUpperCase()
             : ((root.pageMeta[root.page] && root.pageMeta[root.page].subtitle) || "")
         onBackClicked: root.goBack()
 
-        Rectangle {
-            visible: HyprSettings.history.length > 0
-            implicitWidth: undoRow.implicitWidth + 14
-            implicitHeight: 26
-            radius: Theme.isExpressive ? 13 : Theme.controlRadius
-            color: undoM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
-            border.width: Theme.isExpressive ? 0 : 1
-            border.color: undoM.containsMouse ? Theme.primary : Theme.outline_variant
-            Accessible.role: Accessible.Button
-            Accessible.name: "Undo last setting change"
-
-            Row {
-                id: undoRow
-                anchors.centerIn: parent
-                spacing: 4
-                M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "undo"; size: Theme.sf(13); color: Theme.primary }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: String(HyprSettings.history.length)
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    font.bold: true
-                    color: undoM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground
-                }
-            }
-
-            MouseArea {
-                id: undoM
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: if (HyprSettings.history.length > 0) HyprSettings.undoOne(HyprSettings.history[0].id)
-            }
-        }
+        UndoButton {}
     }
 
     Divider {}
@@ -139,15 +106,18 @@ ColumnLayout {
             NavRow {
                 glyph: "dashboard"
                 title: "Bar & Behaviour"
+                shortcut: "B"
+                shortcutActive: root.active && root.page === "" && !root.editingText
                 subtitle: Config.barHeight + "px"
                     + (Config.barTransparent ? (Config.barDynamicOpacity ? " · Dynamic opacity" : " · Transparent") : " · Solid")
-                    + (Config.autoHideBar ? " · Auto-hide" : "")
                 onClicked: root.navigate("bar")
             }
             Divider { subtle: true }
             NavRow {
                 glyph: "view_quilt"
                 title: "Bar Elements"
+                shortcut: "E"
+                shortcutActive: root.active && root.page === "" && !root.editingText
                 badge: String(root.activeModuleCount)
                 subtitle: root.hiddenTrayCount > 0
                     ? ("Edit all zones · " + root.hiddenTrayCount + " hidden tray app" + (root.hiddenTrayCount === 1 ? "" : "s"))
@@ -158,12 +128,12 @@ ColumnLayout {
             NavRow {
                 glyph: "dock_to_bottom"
                 title: "Dock"
+                shortcut: "D"
+                shortcutActive: root.active && root.page === "" && !root.editingText
                 subtitle: Config.showDock
-                    ? ((Config.dockEdgeToEdge
-                        ? "Edge-to-edge"
-                        : String(Config.dockPosition || "bottom").charAt(0).toUpperCase() + String(Config.dockPosition || "bottom").slice(1)
-                            + (Config.dockDisplaceWindows && !Config.dockAutoHide ? " · Reserve space" : " · Overlay"))
-                        + (Config.dockAutoHide ? " · Auto-hide" : ""))
+                    ? (String(Config.dockPosition || "bottom").charAt(0).toUpperCase() + String(Config.dockPosition || "bottom").slice(1)
+                        + " · " + Config.dockIconSize + "px"
+                        + (Config.dockAutoHide ? " · Auto-hide" : (Config.dockDodgeWindows ? " · Dodge windows" : " · Always visible")))
                     : "Hidden"
                 onClicked: root.navigate("dock")
             }
@@ -171,6 +141,8 @@ ColumnLayout {
             NavRow {
                 glyph: "widgets"
                 title: "Desktop & Overlays"
+                shortcut: "O"
+                shortcutActive: root.active && root.page === "" && !root.editingText
                 subtitle: "Widgets " + (Config.desktopWidgetsEnabled ? "on" : "off")
                     + " · OSD " + (Config.nativeOsdEnabled ? "on" : "off")
                     + " · Snap " + (Config.floatSnapEnabled ? "on" : "off")
@@ -180,6 +152,8 @@ ColumnLayout {
             NavRow {
                 glyph: "lock"
                 title: "Lock Screen"
+                shortcut: "L"
+                shortcutActive: root.active && root.page === "" && !root.editingText
                 subtitle: (Config.lockScreenPrivacy ? "Private" : "Standard")
                     + " · " + Config.lockScreenGraceSeconds + "s grace"
                     + (Config.lockScreenAllowPowerActions ? " · Power actions" : "")

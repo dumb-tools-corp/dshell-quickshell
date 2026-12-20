@@ -2,8 +2,7 @@
 
 // Complete catalog of the built-in Quickshell desktop widgets.
 var CATEGORIES = [
-    "All", "Active", "Core", "Productivity",
-    "Time", "Utilities"
+    "All", "Active", "Core", "Productivity", "Time"
 ];
 
 var FOLDER_ICONS = [
@@ -105,19 +104,6 @@ var WIDGETS = [
       settingsSchema: [
           { key: "showSeconds",  label: "Show Seconds Hand", type: "toggle", fallback: true },
           { key: "showNumerals", label: "Show Quarter Labels", type: "toggle", fallback: true }
-      ] },
-
-    // =========================================================================
-    // UTILITIES (2)
-    // =========================================================================
-    { id: "quicklaunch",  name: "Quick Dock",        category: "Utilities",    icon: "󰀻", file: "QuickLaunchWidget.qml",
-      desc: "Clean one-click launcher dock for Terminal, Browser, Files, Wallpapers, Lock & Snip.",
-      cw: 284, ch: 138, ew: 376, eh: 214, x: 640, y: 450, defOn: false },
-    { id: "bookmarks",    name: "Quick Links",       category: "Utilities",    icon: "󰌷", file: "BookmarksWidget.qml",
-      desc: "Customizable one-click quick links to your favorite web apps, docs & tools.",
-      cw: 276, ch: 172, ew: 360, eh: 256, x: 1240, y: 84, defOn: false, hasSettings: true,
-      settingsSchema: [
-          { key: "links", label: "Links (Label|URL, comma-separated)", type: "text", fallback: "dsearch|http://127.0.0.1:17891, GitHub|https://github.com, Arch Wiki|https://wiki.archlinux.org, Hyprland|https://wiki.hypr.land, YouTube|https://youtube.com, ChatGPT|https://chatgpt.com" }
       ] }
 ];
 

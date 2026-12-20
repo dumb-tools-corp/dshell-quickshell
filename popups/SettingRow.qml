@@ -123,7 +123,7 @@ RowLayout {
                 readonly property bool canDec: row.enabled && (Number(row.value) / row.scale) > row.min
                 Layout.preferredWidth: Theme.sf(24)
                 Layout.fillHeight: true
-                radius: Math.max(Config.cornerRadius - 1, 2)
+                radius: Theme.controlRadius
                 color: (decM.containsMouse && canDec) ? Theme.surface_variant : "transparent"
 
                 M3Icon {
@@ -194,7 +194,7 @@ RowLayout {
                 readonly property bool canInc: row.enabled && (Number(row.value) / row.scale) < row.max
                 Layout.preferredWidth: Theme.sf(24)
                 Layout.fillHeight: true
-                radius: Math.max(Config.cornerRadius - 1, 2)
+                radius: Theme.controlRadius
                 color: (incM.containsMouse && canInc) ? Theme.surface_variant : "transparent"
 
                 M3Icon {

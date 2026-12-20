@@ -7,7 +7,6 @@ BarIconModule {
     popupName: "wifi"
     glyph: WifiState.networkIcon
     glyphColor: (WifiState.hasInternet || WifiState.hotspotActive) ? fgColor : mutedColor
-    tooltipText: WifiState.tooltipText
     onClicked: togglePopup()
 
     // Subtle VPN / Tailscale indicator dot in top-right corner when a tunnel is active.

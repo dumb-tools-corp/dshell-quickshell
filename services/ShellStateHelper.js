@@ -85,6 +85,11 @@ function splitJsonSequence(raw) {
     return items;
 }
 
+function normalizeHyprAddress(raw) {
+    var hex = String(raw || "").trim().replace(/^0x/i, "").replace(/[^0-9a-fA-F]/g, "").toLowerCase();
+    return hex.length > 0 ? ("0x" + hex) : "";
+}
+
 function parseOcclusionBatch(raw) {
     var chunks = splitJsonSequence(raw);
     if (chunks.length < 2) return null;
@@ -93,13 +98,18 @@ function parseOcclusionBatch(raw) {
     var activeWin = chunks.length >= 3 ? JSON.parse(chunks[2]) : {};
 
     var actFs = false;
+    var activeWindowAddress = "";
     if (activeWin && typeof activeWin === "object") {
         var fsVal = Number(activeWin.fullscreen);
         var fsClient = Number(activeWin.fullscreenClient);
         actFs = (fsVal > 0) || (fsClient > 0);
+        if (activeWin.address && activeWin.address !== "0x0") {
+            activeWindowAddress = normalizeHyprAddress(activeWin.address);
+        }
     }
 
     var monByWs = {};
+    var monNameById = {};
     var nextOccluded = {};
     var tiledAreaByMon = {};
     if (Array.isArray(monitors)) {
@@ -107,6 +117,9 @@ function parseOcclusionBatch(raw) {
             var m = monitors[i];
             if (!m || !m.name) continue;
             var name = String(m.name);
+            if (m.id !== undefined && m.id !== null) {
+                monNameById[Number(m.id)] = name;
+            }
             nextOccluded[name] = false;
             tiledAreaByMon[name] = 0;
             var scale = Math.max(0.25, Number(m.scale) || 1.0);
@@ -131,15 +144,48 @@ function parseOcclusionBatch(raw) {
     }
 
     var mappedClients = [];
+    var dockClients = [];
     var spCount = 0;
     var spName = "";
     if (Array.isArray(clients)) {
         for (var j = 0; j < clients.length; j++) {
             var c = clients[j];
-            if (!c || c.mapped === false || c.hidden === true) continue;
+            if (!c || c.mapped === false) continue;
             var cWsId = (c.workspace && c.workspace.id !== undefined) ? Number(c.workspace.id) : -999998;
             var wname = c.workspace ? String(c.workspace.name || "") : "";
-            if (c.address && c.address !== "0x0") {
+            var normAddr = (c.address && c.address !== "0x0") ? normalizeHyprAddress(c.address) : "";
+            var cFsVal = Number(c.fullscreen) || 0;
+            var cFsClient = Number(c.fullscreenClient) || 0;
+            var isFs = (cFsVal > 0) || (cFsClient > 0);
+            var focusHist = (c.focusHistoryID !== undefined) ? Number(c.focusHistoryID) : 999;
+
+            if (normAddr) {
+                var cMonId = (c.monitor !== undefined && c.monitor !== null) ? Number(c.monitor) : -1;
+                var cAt = (Array.isArray(c.at) && c.at.length >= 2) ? [Number(c.at[0]) || 0, Number(c.at[1]) || 0] : null;
+                var cSize = (Array.isArray(c.size) && c.size.length >= 2) ? [Number(c.size[0]) || 0, Number(c.size[1]) || 0] : null;
+                var isMin = (wname === "special:minimized") || !!c.hidden;
+                dockClients.push({
+                    address: normAddr,
+                    className: String(c.class || ""),
+                    initialClass: String(c.initialClass || ""),
+                    title: String(c.title || c.initialTitle || c.class || "Window"),
+                    wsId: cWsId,
+                    wsName: wname,
+                    monitorId: cMonId,
+                    monitorName: monNameById[cMonId] || "",
+                    floating: !!c.floating,
+                    fullscreen: isFs,
+                    hidden: !!c.hidden,
+                    minimized: isMin,
+                    at: cAt,
+                    size: cSize,
+                    focusHistoryID: focusHist
+                });
+            }
+
+            if (c.hidden === true) continue;
+
+            if (normAddr) {
                 if (cWsId < 0 || wname.indexOf("special:") === 0) {
                     spCount++;
                     if (!spName && wname.indexOf("special:") === 0) {
@@ -147,11 +193,11 @@ function parseOcclusionBatch(raw) {
                     }
                 } else if (cWsId > 0) {
                     mappedClients.push({
-                        address: String(c.address),
+                        address: normAddr,
                         title: String(c.title || c.initialTitle || c.class || "Window"),
                         className: String(c.class || ""),
                         wsId: cWsId,
-                        focusHistoryID: (c.focusHistoryID !== undefined) ? Number(c.focusHistoryID) : 999
+                        focusHistoryID: focusHist
                     });
                 }
             }
@@ -159,9 +205,7 @@ function parseOcclusionBatch(raw) {
             var mon = monByWs[cWsId];
             if (!mon) continue;
 
-            var cFsVal = Number(c.fullscreen) || 0;
-            var cFsClient = Number(c.fullscreenClient) || 0;
-            if (cFsVal > 0 || cFsClient > 0) {
+            if (isFs) {
                 nextOccluded[mon.name] = true;
                 if (mon.focused) actFs = true;
                 continue;
@@ -177,9 +221,12 @@ function parseOcclusionBatch(raw) {
         }
     }
     mappedClients.sort(function (a, b) { return a.focusHistoryID - b.focusHistoryID; });
+    dockClients.sort(function (a, b) { return a.focusHistoryID - b.focusHistoryID; });
 
     return {
         hyprClients: mappedClients,
+        dockClients: dockClients,
+        activeWindowAddress: activeWindowAddress,
         specialWindowCount: spCount,
         specialWorkspaceName: spName,
         activeWindowFullscreen: actFs,
@@ -188,6 +235,7 @@ function parseOcclusionBatch(raw) {
 }
 
 var OCCLUSION_EVENTS = {
+    activewindow: true,
     activewindowv2: true,
     workspace: true,
     workspacev2: true,

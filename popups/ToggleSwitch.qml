@@ -8,8 +8,8 @@ Rectangle {
     property bool interactive: true
     signal toggled()
 
-    implicitWidth: Theme.isExpressive ? 48 : 44
-    implicitHeight: Theme.isExpressive ? 26 : 22
+    implicitWidth: 44
+    implicitHeight: 22
     radius: Theme.toggleRadius
     activeFocusOnTab: root.interactive
     Accessible.role: Accessible.CheckBox
@@ -26,12 +26,12 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     Rectangle {
-        readonly property int knobSz: Theme.isExpressive ? (root.checked ? 20 : 14) : 16
+        readonly property int knobSz: 16
         width: knobSz
         height: knobSz
         radius: Theme.toggleRadius
         anchors.verticalCenter: parent.verticalCenter
-        x: root.checked ? (root.width - width - 3) : (Theme.isExpressive ? 5 : 3)
+        x: root.checked ? (root.width - width - 3) : 3
         color: root.checked ? Theme.on_primary : Theme.on_surface_variant
 
         Behavior on x { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }

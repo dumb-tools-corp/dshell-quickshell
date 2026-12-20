@@ -36,15 +36,14 @@ ColumnLayout {
     }
 
     readonly property var pageMeta: ({
-        "":        { title: "Appearance",            glyph: "palette",   subtitle: "" },
-        presets:   { title: "Theme Presets",         glyph: "palette",   subtitle: "APPEARANCE" },
-        style:     { title: "Design Style & Motion", glyph: "style",     subtitle: "APPEARANCE" },
-        window:    { title: "Window & Compositor",   glyph: "layers",    subtitle: "HYPRLAND" },
-        wallpaper: { title: "Wallpaper & Schedule",  glyph: "wallpaper", subtitle: "APPEARANCE" }
+        "":        { title: "Appearance",          glyph: "palette",     subtitle: "" },
+        presets:   { title: "Theme Presets",       glyph: "palette",     subtitle: "APPEARANCE" },
+        style:     { title: "Typography & Motion", glyph: "text_fields", subtitle: "APPEARANCE" },
+        window:    { title: "Window & Compositor", glyph: "layers",      subtitle: "HYPRLAND" },
+        wallpaper: { title: "Wallpaper & Schedule", glyph: "wallpaper",  subtitle: "APPEARANCE" }
     })
 
     readonly property string modeValue: Config.autoThemeSchedule ? "auto" : (Theme.isDark ? "dark" : "light")
-    readonly property string styleLabel: Config.uiStyle === "expressive" ? "M3 Expressive" : (Config.uiStyle === "subtle" ? "Subtle" : "Brutalist")
 
     spacing: 12
     transform: Translate { x: Math.round((1.0 - root.pageAnim) * 16 * root.pageDir) }
@@ -80,39 +79,8 @@ ColumnLayout {
             : ((root.pageMeta[root.page] && root.pageMeta[root.page].subtitle) || "")
         onBackClicked: root.goBack()
 
-        Rectangle {
-            visible: HyprSettings.history.length > 0
-            implicitWidth: undoRow.implicitWidth + 14
-            implicitHeight: 26
-            radius: Theme.isExpressive ? 13 : Theme.controlRadius
-            color: undoM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
-            border.width: Theme.isExpressive ? 0 : 1
-            border.color: undoM.containsMouse ? Theme.primary : Theme.outline_variant
-            Accessible.role: Accessible.Button
-            Accessible.name: "Undo last appearance change"
-
-            Row {
-                id: undoRow
-                anchors.centerIn: parent
-                spacing: 4
-                M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "undo"; size: Theme.sf(13); color: Theme.primary }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: String(HyprSettings.history.length)
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    font.bold: true
-                    color: undoM.containsMouse && Theme.isExpressive ? Theme.on_primary_container : Theme.foreground
-                }
-            }
-
-            MouseArea {
-                id: undoM
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: if (HyprSettings.history.length > 0) HyprSettings.undoOne(HyprSettings.history[0].id)
-            }
+        UndoButton {
+            accessibleName: "Undo last appearance change"
         }
 
         IconButton {
@@ -163,9 +131,9 @@ ColumnLayout {
 
                         Layout.fillWidth: true
                         implicitHeight: 32
-                        radius: Theme.isExpressive ? 16 : Theme.controlRadius
+                        radius: Theme.controlRadius
                         color: sel ? Theme.primary : (modeM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
-                        border.width: Theme.isExpressive && !sel ? 0 : 1
+                        border.width: 1
                         border.color: sel ? Theme.primary : Theme.outline_variant
                         scale: modeM.pressed ? 0.96 : 1.0
                         Accessible.role: Accessible.RadioButton
@@ -226,28 +194,33 @@ ColumnLayout {
 
             SectionLabel {
                 title: "CUSTOMIZE"
-                detail: root.styleLabel
             }
 
             SectionCard {
                 NavRow {
                     glyph: "palette"
                     title: "Theme Presets"
+                    shortcut: "P"
+                    shortcutActive: root.active && root.page === "" && !root.editingText
                     badge: "14"
                     subtitle: Theme.inspiration + (Config.themeMatchWallpaper ? " · Match wallpaper" : " · Keep wallpaper")
                     onClicked: root.navigate("presets")
                 }
                 Divider { subtle: true }
                 NavRow {
-                    glyph: "style"
-                    title: "Design Style & Motion"
-                    subtitle: root.styleLabel + " · " + Math.round(Number(Config.fontScale || 1.0) * 100) + "%" + (HyprSettings.animationsEnabled ? " · Springs on" : " · Motion off")
+                    glyph: "text_fields"
+                    title: "Typography & Motion"
+                    shortcut: "T"
+                    shortcutActive: root.active && root.page === "" && !root.editingText
+                    subtitle: Math.round(Number(Config.fontScale || 1.0) * 100) + "% font scale" + (HyprSettings.animationsEnabled ? " · Animations on" : " · Animations off")
                     onClicked: root.navigate("style")
                 }
                 Divider { subtle: true }
                 NavRow {
                     glyph: "layers"
                     title: "Window & Compositor"
+                    shortcut: "W"
+                    shortcutActive: root.active && root.page === "" && !root.editingText
                     subtitle: Math.round(Number(HyprSettings.activeOpacity || 0.98) * 100) + "% · Blur "
                         + (!HyprSettings.blurEnabled ? "off" : (HyprSettings.blurSize >= 10 ? "heavy" : "std"))
                         + " · Gaps " + HyprSettings.gapsIn + "/" + HyprSettings.gapsOut
@@ -257,6 +230,8 @@ ColumnLayout {
                 NavRow {
                     glyph: "wallpaper"
                     title: "Wallpaper & Schedule"
+                    shortcut: "S"
+                    shortcutActive: root.active && root.page === "" && !root.editingText
                     subtitle: (Config.wallpaperSlideshowMinutes > 0 ? ("Every " + Config.wallpaperSlideshowMinutes + "m") : "Static")
                         + (Config.autoThemeSchedule ? (" · Auto " + Config.dayThemeHour + "h/" + Config.nightThemeHour + "h") : "")
                     onClicked: root.navigate("wallpaper")

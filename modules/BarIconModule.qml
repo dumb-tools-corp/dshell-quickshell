@@ -2,14 +2,13 @@ import QtQuick
 import ".."
 
 // Shared icon-pill base for right-side status bar modules (Battery, Network, Bluetooth, Volume, Caffeine).
-// Handles bar hover state, hover tooltips, active popup highlight, smart-contrast outline halo, click & wheel signals.
+// Handles bar hover state, active popup highlight, smart-contrast outline halo, click & wheel signals.
 Rectangle {
     id: root
 
     property var parentBar: null
     property string popupName: ""
     property string glyph: ""
-    property string tooltipText: ""
     property color fgColor: Theme.foreground
     property color mutedColor: Theme.color7
     property color glyphColor: fgColor
@@ -28,24 +27,8 @@ Rectangle {
     readonly property bool isActive: popupName.length > 0 && !!parentBar && parentBar.activePopup === popupName
 
     function togglePopup() {
-        if (parentBar && parentBar.hideTooltip) parentBar.hideTooltip(root);
         if (parentBar && popupName.length > 0) {
             parentBar.activePopup = (parentBar.activePopup === popupName ? "" : popupName);
-        }
-    }
-
-    onIsHoveredChanged: {
-        if (!parentBar || !parentBar.showTooltip) return;
-        if (isHovered && tooltipText.length > 0 && !isActive && parentBar.activePopup === "") {
-            parentBar.showTooltip(root, tooltipText);
-        } else {
-            parentBar.hideTooltip(root);
-        }
-    }
-
-    onTooltipTextChanged: {
-        if (isHovered && parentBar && parentBar.updateTooltip) {
-            parentBar.updateTooltip(root, tooltipText);
         }
     }
 
@@ -54,10 +37,7 @@ Rectangle {
     color: (isHovered || isActive) ? root.hoverColor : "transparent"
     radius: Theme.moduleRadius
     Accessible.role: Accessible.Button
-    Accessible.name: {
-        const tt = String(root.tooltipText || "").split("\n")[0].trim();
-        return tt.length > 0 ? tt : (root.popupName || "Status button");
-    }
+    Accessible.name: root.popupName || "Status button"
 
     Rectangle {
         visible: root.useScrim && !root.isHovered && !root.isActive
@@ -89,7 +69,6 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: root.acceptedButtons
         onClicked: (mouse) => {
-            if (parentBar && parentBar.hideTooltip) parentBar.hideTooltip(root);
             root.clicked(mouse);
         }
         onWheel: (wheel) => root.wheelScrolled(wheel)

@@ -38,6 +38,23 @@ Item {
     signal dismissRequested()
     signal resetScrollRequested()
 
+    function consumePendingPage(item) {
+        if (!item) return;
+        const p = String(ShellHealth.pendingSettingsPage || "");
+        if (p.length > 0) {
+            ShellHealth.pendingSettingsPage = "";
+            item.page = p;
+        }
+    }
+
+    function applyPendingPageForActiveView() {
+        if (subRoot.activeView === "general" && generalLoader.item) consumePendingPage(generalLoader.item);
+        else if (subRoot.activeView === "launcher" && launcherLoader.item) consumePendingPage(launcherLoader.item);
+        else if (subRoot.activeView === "appearance" && appearanceLoader.item) consumePendingPage(appearanceLoader.item);
+    }
+
+    onActiveViewChanged: Qt.callLater(subRoot.applyPendingPageForActiveView)
+
     Loader {
         id: statusLoader
         width: subRoot.width
@@ -57,6 +74,7 @@ Item {
         width: subRoot.width
         active: subRoot.popupOpen && subRoot.activeView === "general"
         visible: active
+        onLoaded: subRoot.consumePendingPage(item)
         sourceComponent: GeneralSettingsPanel {
             width: generalLoader.width
             showBack: true
@@ -71,6 +89,7 @@ Item {
         width: subRoot.width
         active: subRoot.popupOpen && subRoot.activeView === "launcher"
         visible: active
+        onLoaded: subRoot.consumePendingPage(item)
         sourceComponent: LauncherSettingsPanel {
             width: launcherLoader.width
             showBack: true
@@ -85,6 +104,7 @@ Item {
         width: subRoot.width
         active: subRoot.popupOpen && subRoot.activeView === "appearance"
         visible: active
+        onLoaded: subRoot.consumePendingPage(item)
         sourceComponent: AppearancePanel {
             width: appearanceLoader.width
             showBack: true

@@ -135,7 +135,7 @@ ColumnLayout {
             visible: Battery.healthModeSupported
             width: 2
             height: 14
-            radius: Theme.isBrutalist ? 0 : Math.min(Math.floor(height / 2), Theme.toggleRadius)
+            radius: 0
             anchors.verticalCenter: parent.verticalCenter
             x: Math.round(barTrack.width * (Battery.chargeLimitPercent / 100.0)) - 1
             color: root.saverPolicyOn ? Theme.foreground : Theme.outline
@@ -390,12 +390,12 @@ ColumnLayout {
                         Rectangle {
                             Layout.fillWidth: true
                             height: 4
-                            radius: Theme.isBrutalist ? 0 : Math.min(Math.floor(height / 2), Theme.toggleRadius)
+                            radius: 0
                             color: Theme.outline_variant
                             Rectangle {
                                 width: Math.round(parent.width * (periphRow.pct / 100.0))
                                 height: parent.height
-                                radius: Theme.isBrutalist ? 0 : Math.min(Math.floor(height / 2), Theme.toggleRadius)
+                                radius: 0
                                 color: periphRow.isLow ? Theme.error : Theme.primary
                             }
                         }

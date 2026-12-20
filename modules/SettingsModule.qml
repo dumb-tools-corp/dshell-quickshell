@@ -9,7 +9,6 @@ BarIconModule {
     popupName: "settings"
     glyph: "󰒓"
     glyphColor: isActive ? Theme.primary : fgColor
-    tooltipText: "Control Center · Click to open\nRight-click: Bar & Shell · Middle-click: Appearance"
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
     onClicked: (mouse) => {

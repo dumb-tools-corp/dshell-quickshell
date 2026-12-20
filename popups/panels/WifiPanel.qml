@@ -441,11 +441,17 @@ ColumnLayout {
             panel: root
         }
 
-        // Quick Wi-Fi Tools: Join Hidden Network & Start Hotspot toggles
+        // Quick Wi-Fi Tools: Join Hidden Network, Extend Wi-Fi & Start Hotspot
         WifiQuickToolsRow {
             panel: root
             onToggleHiddenRequested: root.toggleHiddenForm()
             onToggleHotspotRequested: root.toggleHotspotForm()
+            onExtendWifiRequested: {
+                root.hotspotOpen = false;
+                root.hiddenOpen = false;
+                root.setStatus("Starting Wi-Fi extender…", false);
+                WifiState.extendWifi("", "");
+            }
         }
 
         // Collapsible Join Hidden Network form (extracted to WifiHiddenForm.qml)

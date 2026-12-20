@@ -25,8 +25,8 @@ PanelWindow {
     implicitHeight: Theme.barHeight
     color: "transparent"
 
-    exclusionMode: Config.autoHideBar ? ExclusionMode.Ignore : ExclusionMode.Auto
-    WlrLayershell.layer: Config.autoHideBar ? WlrLayer.Overlay : WlrLayer.Top
+    exclusionMode: ExclusionMode.Auto
+    WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "quickshell"
 
     mask: Region { item: inputMaskItem }
@@ -52,50 +52,7 @@ PanelWindow {
 
     function isPopupClosing(name) { return !!(barWindow._closingPopups && barWindow._closingPopups[name]); }
 
-    // ---- Shared lightweight bar hover tooltip host ----
-    property var tooltipAnchor: null
-    property string tooltipText: ""
-    property bool tooltipVisible: false
-
-    Timer {
-        id: tooltipDelay
-        interval: 320
-        repeat: false
-        onTriggered: {
-            if (barWindow.tooltipAnchor && barWindow.tooltipText.length > 0 && barWindow.activePopup === "" && barWindow.pointerInsideBar) {
-                barWindow.tooltipVisible = true;
-            }
-        }
-    }
-
-    function showTooltip(anchor, text) {
-        if (!anchor || !text || barWindow.activePopup !== "") { hideTooltip(anchor); return; }
-        const alreadyShowing = barWindow.tooltipVisible;
-        barWindow.tooltipAnchor = anchor;
-        barWindow.tooltipText = String(text);
-        if (alreadyShowing) { tooltipDelay.stop(); barWindow.tooltipVisible = true; }
-        else tooltipDelay.restart();
-    }
-    function updateTooltip(anchor, text) {
-        if (barWindow.tooltipAnchor === anchor) {
-            barWindow.tooltipText = String(text || "");
-            if (barWindow.tooltipText.length === 0) barWindow.tooltipVisible = false;
-        }
-    }
-    function hideTooltip(anchor) {
-        if (anchor && barWindow.tooltipAnchor && barWindow.tooltipAnchor !== anchor) return;
-        tooltipDelay.stop();
-        barWindow.tooltipVisible = false;
-        barWindow.tooltipAnchor = null;
-    }
-    onPointerInsideBarChanged: if (!pointerInsideBar) hideTooltip(null)
-
-    property bool barShown: !Config.autoHideBar
-    readonly property int revealHeight: 2
-
-    readonly property real baseBgAlpha: Config.autoHideBar
-        ? Math.min(0.95, Math.max(0.0, Config.barOpacity))
-        : Math.max(0.0, Math.min(1.0, Config.barOpacity))
+    readonly property real baseBgAlpha: Math.max(0.0, Math.min(1.0, Config.barOpacity))
     readonly property bool dynamicOpacityActive: Config.barTransparent && Config.barDynamicOpacity
     readonly property bool wallpaperSamplingActive: (Config.barTransparent || baseBgAlpha < 0.75) && (Config.barDynamicOpacity || !Theme.isDark)
 
@@ -227,29 +184,14 @@ PanelWindow {
     Connections {
         target: Config
         function onBarChanged() { if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(true); }
-        function onAutoHideBarChanged() {
-            if (!Config.autoHideBar) { hideTimer.stop(); barWindow.barShown = true; }
-            else if (!hoverSensor.hovered && barWindow.activePopup === "") hideTimer.restart();
-        }
     }
 
     Item {
         id: inputMaskItem
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        width: barWindow.width
-        height: (Config.autoHideBar && !barWindow.barShown) ? barWindow.revealHeight : barWindow.height
-    }
-
-    Timer {
-        id: hideTimer
-        interval: 380; repeat: false
-        onTriggered: if (Config.autoHideBar && !hoverSensor.hovered && barWindow.activePopup === "") barWindow.barShown = false
+        anchors.fill: parent
     }
 
     Component.onCompleted: {
-        if (Config.autoHideBar) { barShown = false; hideTimer.start(); }
         if (wallpaperSamplingActive) scheduleContrastSample(true);
     }
 
@@ -269,7 +211,6 @@ PanelWindow {
 
     onActivePopupChanged: {
         if (activePopup !== "") {
-            hideTooltip(null);
             if (barWindow.notifications && barWindow.notifications.centerOpen) barWindow.notifications.closeCenter();
         }
         const prev = _prevActivePopup; _prevActivePopup = activePopup;
@@ -287,25 +228,16 @@ PanelWindow {
             if (soonest > 0) { popupUnloadTimer.interval = Math.max(30, soonest); popupUnloadTimer.restart(); }
             else popupUnloadTimer.stop();
         }
-        if (activePopup !== "") { hideTimer.stop(); barWindow.barShown = true; }
-        else if (Config.autoHideBar && !hoverSensor.hovered) hideTimer.restart();
     }
 
     MouseArea { anchors.fill: parent; z: -1; onClicked: barWindow.activePopup = "" }
 
     Item {
         id: hoverSensorHost
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: (Config.autoHideBar && !barWindow.barShown) ? barWindow.revealHeight : parent.height
+        anchors.fill: parent
         z: 10
         HoverHandler {
             id: hoverSensor
-            onHoveredChanged: {
-                if (hovered) { hideTimer.stop(); barWindow.barShown = true; }
-                else if (Config.autoHideBar && barWindow.activePopup === "") hideTimer.restart();
-            }
         }
     }
 
@@ -313,18 +245,13 @@ PanelWindow {
         id: barContent
         width: parent.width
         height: parent.height
-        y: (Config.autoHideBar && !barWindow.barShown) ? -Theme.barHeight : 0
-        opacity: (Config.autoHideBar && !barWindow.barShown) ? 0.0 : 1.0
-
-        Behavior on y { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.4 } }
-        Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
 
         // Minimal edge-to-edge Bar Surface
         Rectangle {
             anchors.fill: parent
             radius: Theme.barMargin > 0 ? Theme.barRadius : 0
             color: Theme.alpha(Theme.surface, barWindow.effectiveBgAlpha)
-            border.width: (Config.autoHideBar && barWindow.effectiveBgAlpha > 0.15) ? 1 : 0
+            border.width: 0
             border.color: Theme.popupBorderColor
             Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
         }

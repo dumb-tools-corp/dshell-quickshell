@@ -539,7 +539,7 @@ function isHtmlName(p) {
 }
 
 function isRichDocName(p) {
-    return /\.(pdf|ps|eps|docx|odt|pptx|odp|xlsx|ods|odg|odf|epub|rtf|scrvn|xopp|rnote|svgz|html?|xhtml)$/i.test(String(p || ""));
+    return /\.(pdf|ps|eps|docx|odt|pptx|odp|xlsx|ods|odg|odf|epub|rtf|scrvn|xopp|excalidraw|rnote|svgz|html?|xhtml)$/i.test(String(p || ""));
 }
 
 const TERMINAL_CLASSES = ["ghostty", "kitty", "alacritty", "foot", "wezterm", "konsole", "tmux"];
@@ -695,12 +695,12 @@ function isFilePathAllowed(filePath, excl, allow) {
 }
 
 const SEARCH_TYPE_TOKENS = {
-    notes:       ["scrvn", "xopp", "rnote", "svgz"],
-    note:        ["scrvn", "xopp", "rnote", "svgz"],
-    handwriting: ["scrvn", "xopp", "rnote", "svgz"],
-    doc:         ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "rnote", "svgz"],
-    docs:        ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "rnote", "svgz"],
-    document:    ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "rnote", "svgz"],
+    notes:       ["scrvn", "xopp", "excalidraw", "rnote", "svgz"],
+    note:        ["scrvn", "xopp", "excalidraw", "rnote", "svgz"],
+    handwriting: ["scrvn", "xopp", "excalidraw", "rnote", "svgz"],
+    doc:         ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "excalidraw", "rnote", "svgz"],
+    docs:        ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "excalidraw", "rnote", "svgz"],
+    document:    ["pdf", "md", "markdown", "txt", "docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf", "rtf", "org", "rst", "tex", "epub", "csv", "scrvn", "xopp", "excalidraw", "rnote", "svgz"],
     office:      ["docx", "pptx", "xlsx", "odt", "ods", "odp", "odg", "odf"],
     ebook:       ["epub"],
     book:        ["epub"],

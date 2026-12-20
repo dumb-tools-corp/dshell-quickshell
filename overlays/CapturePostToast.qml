@@ -21,10 +21,16 @@ PanelWindow {
     signal previewClicked()
 
     screen: targetScreen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
+    readonly property string screenName: screen ? String(screen.name || "") : ""
+    readonly property string fileName: {
+        const p = String(toastWin.toastPath || "");
+        const idx = p.lastIndexOf("/");
+        return idx >= 0 ? p.slice(idx + 1) : p;
+    }
     anchors { bottom: true; right: true }
-    margins.bottom: 18
+    margins.bottom: 18 + ShellState.dockInsetFor(screenName)
     margins.right: 18
-    implicitWidth: 320
+    implicitWidth: 348
     implicitHeight: toastCol.implicitHeight + 20
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -88,7 +94,7 @@ PanelWindow {
             Rectangle {
                 visible: toastWin.toastKind !== "video"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 132
+                Layout.preferredHeight: 152
                 radius: Config.cornerRadius
                 color: Theme.alpha(Theme.background, 0.7)
                 border.width: 1; border.color: Theme.outline_variant
@@ -108,6 +114,81 @@ PanelWindow {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: toastWin.previewClicked()
+                }
+            }
+
+            // Saved filename + quick copy path & open row
+            RowLayout {
+                visible: toastWin.fileName.length > 0
+                Layout.fillWidth: true
+                spacing: 6
+
+                Text {
+                    Layout.fillWidth: true
+                    text: toastWin.fileName
+                    elide: Text.ElideMiddle
+                    color: Theme.on_surface_variant
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(10)
+                }
+
+                Rectangle {
+                    implicitWidth: cpPathLbl.implicitWidth + 10
+                    implicitHeight: 20
+                    radius: Config.cornerRadius
+                    color: cpPathM.containsMouse ? Theme.surface_variant : "transparent"
+                    border.width: 1
+                    border.color: cpPathM.containsMouse ? Theme.primary : Theme.outline_variant
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Copy saved file path"
+
+                    Text {
+                        id: cpPathLbl
+                        anchors.centerIn: parent
+                        text: "Copy Path"
+                        color: cpPathM.containsMouse ? Theme.primary : Theme.on_surface_variant
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(9)
+                        font.bold: true
+                    }
+
+                    MouseArea {
+                        id: cpPathM
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: toastWin.actionRequested("copy_path")
+                    }
+                }
+
+                Rectangle {
+                    visible: toastWin.toastKind === "image" || toastWin.toastKind === "scroll"
+                    implicitWidth: openLbl.implicitWidth + 10
+                    implicitHeight: 20
+                    radius: Config.cornerRadius
+                    color: openM.containsMouse ? Theme.surface_variant : "transparent"
+                    border.width: 1
+                    border.color: openM.containsMouse ? Theme.primary : Theme.outline_variant
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Open in default viewer"
+
+                    Text {
+                        id: openLbl
+                        anchors.centerIn: parent
+                        text: "Open"
+                        color: openM.containsMouse ? Theme.primary : Theme.on_surface_variant
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(9)
+                        font.bold: true
+                    }
+
+                    MouseArea {
+                        id: openM
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: toastWin.actionRequested("open")
+                    }
                 }
             }
 

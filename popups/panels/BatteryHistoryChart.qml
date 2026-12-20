@@ -63,7 +63,7 @@ ColumnLayout {
                             height: barSlot.entry.hasData
                                     ? Math.max(3, Math.round(parent.height * (barSlot.entry.level / 100.0)))
                                     : 3
-                            radius: Theme.isBrutalist ? 0 : Math.min(2, Theme.shapeExtraSmall)
+                            radius: 0
                             color: {
                                 if (!barSlot.entry.hasData) return Theme.alpha(Theme.outline_variant, 0.35);
                                 if (barSlot.hovered) return Qt.lighter(Theme.primary, 1.15);
@@ -82,7 +82,7 @@ ColumnLayout {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         height: 3
-                        radius: Theme.isBrutalist ? 0 : Math.min(Math.floor(height / 2), Theme.toggleRadius)
+                        radius: 0
                         color: barSlot.entry.charging
                                ? Theme.primary
                                : Theme.alpha(Theme.outline_variant, 0.55)

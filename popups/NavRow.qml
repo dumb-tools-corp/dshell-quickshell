@@ -10,7 +10,15 @@ Rectangle {
     property string title: ""
     property string subtitle: ""
     property string badge: ""
+    property string shortcut: ""
+    property bool shortcutActive: false
     signal clicked()
+
+    Shortcut {
+        sequence: nav.shortcut
+        enabled: nav.shortcut.length > 0 && nav.shortcutActive && nav.visible && nav.enabled
+        onActivated: nav.clicked()
+    }
 
     Layout.fillWidth: true
     implicitHeight: Theme.sf(44)
@@ -37,16 +45,16 @@ Rectangle {
         Rectangle {
             Layout.preferredWidth: Theme.sf(30)
             Layout.preferredHeight: Theme.sf(30)
-            radius: Theme.isExpressive ? Math.round(Theme.sf(30) / 2) : Theme.controlRadius
-            color: Theme.isExpressive ? Theme.primaryContainer : Theme.surface
-            border.width: Theme.isExpressive ? 0 : 1
+            radius: Theme.controlRadius
+            color: Theme.surface
+            border.width: 1
             border.color: Theme.outline_variant
 
             M3Icon {
                 anchors.centerIn: parent
                 icon: nav.glyph
                 size: Theme.sf(15)
-                color: Theme.isExpressive ? Theme.on_primary_container : Theme.primary
+                color: Theme.primary
             }
         }
 
@@ -78,9 +86,9 @@ Rectangle {
             visible: nav.badge.length > 0
             implicitWidth: badgeTxt.implicitWidth + 12
             implicitHeight: Theme.sf(18)
-            radius: Theme.isExpressive ? Math.round(Theme.sf(18) / 2) : Theme.radiusSm
+            radius: Theme.radiusSm
             color: Theme.surfaceContainerHighest
-            border.width: Theme.isExpressive ? 0 : 1
+            border.width: 1
             border.color: Theme.outline_variant
 
             Text {
@@ -91,6 +99,26 @@ Rectangle {
                 font.pixelSize: Theme.sf(9)
                 font.bold: true
                 color: Theme.on_surface_variant
+            }
+        }
+
+        Rectangle {
+            visible: nav.shortcut.length > 0
+            implicitWidth: Math.max(Theme.sf(18), keyTxt.implicitWidth + 8)
+            implicitHeight: Theme.sf(18)
+            radius: Theme.radiusSm
+            color: navM.containsMouse ? Theme.primaryContainer : Theme.surface
+            border.width: 1
+            border.color: navM.containsMouse ? Theme.primary : Theme.outline_variant
+
+            Text {
+                id: keyTxt
+                anchors.centerIn: parent
+                text: nav.shortcut.toUpperCase()
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
+                color: navM.containsMouse ? Theme.primary : Theme.on_surface_variant
             }
         }
 

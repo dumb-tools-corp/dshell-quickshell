@@ -19,8 +19,8 @@ Rectangle {
     visible: mediaCard.hasMedia
     implicitHeight: 54
     radius: Theme.cardRadius
-    color: Theme.isExpressive ? Theme.surfaceContainerHigh : Theme.surface_variant
-    border.width: Theme.isExpressive ? 0 : 1
+    color: Theme.surface_variant
+    border.width: 1
     border.color: Theme.outline_variant
 
     RowLayout {

@@ -360,10 +360,41 @@ Singleton {
 
     // ---- Stream Routing & Helpers ----
 
+    function _prettifyNodeName(raw) {
+        const s = String(raw || "").trim();
+        if (!s || s.indexOf(".") < 0 || /\s/.test(s)) return s;
+        // Clean dotted PipeWire filter-chain / DSP IDs such as "spotifast.soloist.2eb9691f50d06e8.output"
+        const parts = s.split(".").filter(seg => seg.length > 0);
+        if (parts.length < 2) return s;
+        const cleaned = [];
+        for (let i = 0; i < parts.length; i++) {
+            const seg = parts[i];
+            const low = seg.toLowerCase();
+            if (i === parts.length - 1 && (low === "output" || low === "input" || low === "playback" || low === "capture" || low === "sink" || low === "source")) continue;
+            if (/^[0-9a-f]{6,}$/i.test(seg) || /^\d+$/.test(seg)) continue;
+            cleaned.push(seg.charAt(0).toUpperCase() + seg.slice(1));
+        }
+        return cleaned.length > 0 ? cleaned.join(" ") : s;
+    }
+
     function nodeLabel(node, fallback) {
         if (!node) return fallback;
         const p = node.properties || ({});
-        return String(p["application.name"] || node.nickname || node.description || node.name || fallback);
+        const raw = String(p["application.name"] || node.nickname || node.description || node.name || fallback);
+        return _prettifyNodeName(raw) || fallback;
+    }
+
+    function streamTargetSink(streamNode) {
+        if (!streamNode) return root.sink;
+        const lgs = root.allLinkGroups;
+        for (let i = 0; i < lgs.length; i++) {
+            const lg = lgs[i];
+            if (!lg || !lg.source || !lg.target) continue;
+            if (lg.source.id === streamNode.id && lg.target.isSink && !lg.target.isStream) {
+                return lg.target;
+            }
+        }
+        return root.sink;
     }
 
     // Resolve an application icon (file path / image URL) for a PipeWire stream node, or "".

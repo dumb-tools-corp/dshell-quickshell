@@ -66,6 +66,7 @@ PanelWindow {
 
     // Stackable widget drop target & hydration tracking
     property string stackDropTargetId: ""
+    property var stackSwitchDirs: ({})
     property var _prevHasData: ({})
 
     // Forwarded aliases for selection / undo / contrast state
@@ -360,7 +361,6 @@ PanelWindow {
             Notify.status("Unstacked all widgets");
         }
         onPickerRequested: { root.releaseDesktopFocus(); root.pickerRequested(); }
-        onToggleAutoHideRequested: { Config.set("autoHideBar", !Config.autoHideBar); root.menuOpen = false; }
         onWallpaperRequested: { root.releaseDesktopFocus(); root.wallpaperRequested(); }
         onOpenConfigRequested: {
             root.releaseDesktopFocus();

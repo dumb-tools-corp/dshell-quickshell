@@ -5,7 +5,7 @@
 const MODE_ORDER = ["all", "files", "clipboard", "emoji", "wallpapers", "widgets"];
 
 const MODE_META = {
-    all:        { label: "All",         shortLabel: "All",     sigil: "",  glyph: "󰍉", hint: "Search Apps, Files, Commands…" },
+    all:        { label: "All",         shortLabel: "All",     sigil: "",  glyph: "󰍉", hint: "Search Apps, Files, Settings, Commands…" },
     files:      { label: "Files",       shortLabel: "Files",   sigil: "/", glyph: "󰈔", hint: "Search Files…" },
     clipboard:  { label: "Clipboard",   shortLabel: "Clip",    sigil: ";", glyph: "󰅌", hint: "Search Clipboard…" },
     emoji:      { label: "Emoji",       shortLabel: "Emoji",   sigil: "'", glyph: "󰞅", hint: "Search Emoji…" },
@@ -50,6 +50,44 @@ const SYS_COMMANDS = [
     { id: "m-files",      title: "Search Files",                           kw: "files find search vector content",                          glyph: "󰈔", mode: "files" },
     { id: "m-clip",       title: "Clipboard History",                      kw: "clipboard history paste copy",                              glyph: "󰅌", mode: "clipboard" },
     { id: "m-emoji",      title: "Emoji Picker",                           kw: "emoji emoticon smiley",                                     glyph: "󰞅", mode: "emoji" }
+];
+
+// Searchable Control Center settings catalog (opens directly to view + sub-page).
+const SETTINGS_CATALOG = [
+    // Bar & Shell
+    { id: "general",          title: "Bar & Shell",             subtitle: "Control Center",                  view: "general",    page: "",          glyph: "󰕮", kw: "bar shell settings general dock lock desktop overlays" },
+    { id: "general-bar",      title: "Bar & Behaviour",         subtitle: "Bar & Shell",                     view: "general",    page: "bar",       glyph: "󰕮", kw: "bar height transparent opacity dynamic top bar status bar" },
+    { id: "general-elements", title: "Bar Elements",            subtitle: "Bar & Shell",                     view: "general",    page: "elements",  glyph: "󰕮", kw: "bar modules elements zones reorder layout hidden tray apps system tray clock workspaces" },
+    { id: "general-dock",     title: "Dock Settings",           subtitle: "Bar & Shell › Dock",              view: "general",    page: "dock",      glyph: "󰘔", kw: "dock show position bottom left right alignment icon size offset opacity auto-hide dodge windows workspace indicators tooltips pinned apps files" },
+    { id: "general-desktop",  title: "Desktop & Overlays",      subtitle: "Bar & Shell",                     view: "general",    page: "desktop",   glyph: "󰕮", kw: "desktop widgets grid snap auto-color folder names native osd suppress fullscreen window snap overlays" },
+    { id: "general-lock",     title: "Lock Screen Settings",    subtitle: "Bar & Shell › Lock Screen",       view: "general",    page: "lock",      glyph: "󰌾", kw: "lock screen privacy mode power actions grace period hyprlock" },
+
+    // Appearance
+    { id: "appearance",           title: "Appearance",              subtitle: "Control Center",              view: "appearance", page: "",          glyph: "󰏘", kw: "appearance theme mode light dark auto schedule colors" },
+    { id: "appearance-presets",   title: "Theme Presets",           subtitle: "Appearance",                  view: "appearance", page: "presets",   glyph: "󰏘", kw: "theme presets palette colors match wallpaper accent blend vercel catppuccin nord tokyo night gruvbox rose pine dracula kanagawa everforest one dark solarized monokai ayu oxocarbon" },
+    { id: "appearance-style",     title: "Typography & Motion",     subtitle: "Appearance",                  view: "appearance", page: "style",     glyph: "󰛖", kw: "font scale size typography animations motion hyprland" },
+    { id: "appearance-window",    title: "Window & Compositor",     subtitle: "Appearance › Hyprland",       view: "appearance", page: "window",    glyph: "󰖯", kw: "window compositor active inactive opacity blur inner outer gaps hyprland overrides" },
+    { id: "appearance-wallpaper", title: "Wallpaper & Schedule",    subtitle: "Appearance",                  view: "appearance", page: "wallpaper", glyph: "󰸉", kw: "wallpaper picker random slideshow rotation interval pause battery auto day night schedule" },
+
+    // Launcher & Search (dsearch)
+    { id: "launcher",          title: "Launcher & Search",       subtitle: "Control Center",                 view: "launcher",   page: "",          glyph: "󰍉", kw: "launcher dsearch search index settings" },
+    { id: "launcher-general",  title: "Launcher General",        subtitle: "Launcher",                       view: "launcher",   page: "launcher",  glyph: "󰍉", kw: "launcher collapsible search url web engine terminal command" },
+    { id: "launcher-open",     title: "Opening Files",           subtitle: "Launcher",                       view: "launcher",   page: "open",      glyph: "󰏌", kw: "open files editor neovim terminal pdf viewer command" },
+    { id: "launcher-filters",  title: "Result Filters",          subtitle: "Launcher",                       view: "launcher",   page: "filters",   glyph: "󰈲", kw: "result filters excluded allowed extensions hidden files" },
+    { id: "launcher-folders",  title: "Folders & Exclusions",    subtitle: "Launcher › dsearch",             view: "launcher",   page: "folders",   glyph: "󰉋", kw: "folders index excluded directories ignored file types extensions dsearch" },
+    { id: "launcher-search",   title: "Search & Watcher",        subtitle: "Launcher › dsearch",             view: "launcher",   page: "search",    glyph: "󰜏", kw: "semantic visual search embeddings hidden files result limit scan depth watcher debounce poll rescan" },
+    { id: "launcher-pdfnotes", title: "PDFs & Notes Indexing",   subtitle: "Launcher › dsearch",             view: "launcher",   page: "pdfnotes",  glyph: "󰈙", kw: "pdf ocr scanned pages page limit handwritten notes scrivano" },
+    { id: "launcher-media",    title: "Documents & Images",      subtitle: "Launcher › dsearch",             view: "launcher",   page: "media",     glyph: "󰋩", kw: "documents images ocr captions indexing vision" },
+    { id: "launcher-models",   title: "Models & Resources",      subtitle: "Launcher › dsearch",             view: "launcher",   page: "models",    glyph: "󰍛", kw: "models inference threads cpu load battery pause idle timeout dsearch" },
+
+    // System Panels
+    { id: "wifi",      title: "Wi-Fi & Network",          subtitle: "Control Center", view: "wifi",      page: "", glyph: "󰖩", kw: "wifi wi-fi network internet ethernet wired hotspot extend repeater range extender vpn tailscale captive portal" },
+    { id: "bluetooth", title: "Bluetooth Settings",       subtitle: "Control Center", view: "bluetooth", page: "", glyph: "󰂯", kw: "bluetooth devices pair connect headphones audio" },
+    { id: "audio",     title: "Sound & Audio",            subtitle: "Control Center", view: "audio",     page: "", glyph: "󰕾", kw: "sound audio volume speaker output microphone input mixer streams over-amplification boost" },
+    { id: "display",   title: "Display & Monitors",       subtitle: "Control Center", view: "display",   page: "", glyph: "󰍹", kw: "display monitor screen resolution refresh rate scale rotation vrr hdr night light brightness arrangement" },
+    { id: "battery",   title: "Battery & Power Profile",  subtitle: "Control Center", view: "battery",   page: "", glyph: "󰁹", kw: "battery power profile balanced performance saver auto threshold charging history" },
+    { id: "status",    title: "System Status & Health",   subtitle: "Control Center", view: "status",    page: "", glyph: "󰄬", kw: "system status health diagnostics cpu memory ram disk updates privacy camera mic" },
+    { id: "power",     title: "Power & Session",          subtitle: "Control Center", view: "power",     page: "", glyph: "󰐥", kw: "power session shutdown reboot restart sleep suspend lock logout" }
 ];
 
 function emptyText(opts) {

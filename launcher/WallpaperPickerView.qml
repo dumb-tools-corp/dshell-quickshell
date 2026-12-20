@@ -92,7 +92,7 @@ ColumnLayout {
                             anchors.margins: 5
                             width: activeTag.implicitWidth + 12
                             height: 18
-                            radius: Theme.isExpressive ? 9 : Theme.radiusSm
+                            radius: Theme.radiusSm
                             color: Theme.primary
 
                             Text {
@@ -113,7 +113,7 @@ ColumnLayout {
                         Layout.rightMargin: 4
                         text: String(wCell.modelData.title || "")
                         elide: Text.ElideRight
-                        color: wCell.isSel && Theme.isExpressive ? Theme.on_primary_container : (wCell.isSel ? Theme.foreground : Theme.on_surface_variant)
+                        color: wCell.isSel ? Theme.foreground : Theme.on_surface_variant
                         font.family: Theme.fontFamily
                         font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
                         font.bold: wCell.isSel
