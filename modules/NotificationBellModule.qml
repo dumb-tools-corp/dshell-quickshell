@@ -25,7 +25,8 @@ Rectangle {
     onIsOpenChanged: {
         if (!isOpen) _lastClosedAtMs = Date.now();
     }
-    readonly property bool isHovered: bellMouse.containsMouse && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool barHoverTarget: true
+    readonly property bool isHovered: parentBar ? (parentBar.hoveredItem === root) : bellMouse.containsMouse
 
     width: (unread > 0 && !isDnd) ? Math.max(Theme.moduleWidth, bellRow.implicitWidth + 14) : Theme.moduleWidth
     height: Theme.barHeight

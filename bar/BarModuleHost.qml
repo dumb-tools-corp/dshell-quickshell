@@ -135,6 +135,7 @@ Item {
             ? Math.max(0, Math.floor(centerZone.x - 8))
             : Math.max(0, Math.floor(host.width - rightZone.width - 14))
         clip: true
+        onWidthChanged: if (host.parentBarWindow.pointerInsideBar) host.parentBarWindow.updateHoveredItem()
 
         Row {
             id: leftZone
@@ -142,7 +143,11 @@ Item {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             height: Theme.barHeight
-            onWidthChanged: if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false)
+            onWidthChanged: {
+                if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false);
+                if (host.parentBarWindow.pointerInsideBar) host.parentBarWindow.updateHoveredItem();
+            }
+            onXChanged: if (host.parentBarWindow.pointerInsideBar) host.parentBarWindow.updateHoveredItem()
 
             Repeater {
                 model: Array.isArray(host.barCfg.left) ? host.barCfg.left : []
@@ -157,7 +162,11 @@ Item {
         objectName: "center"
         anchors.centerIn: parent
         height: Theme.barHeight
-        onWidthChanged: if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false)
+        onWidthChanged: {
+            if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false);
+            if (host.parentBarWindow.pointerInsideBar) host.parentBarWindow.updateHoveredItem();
+        }
+        onXChanged: if (host.parentBarWindow.pointerInsideBar) host.parentBarWindow.updateHoveredItem()
 
         Repeater {
             model: Array.isArray(host.barCfg.center) ? host.barCfg.center : []
@@ -176,6 +185,7 @@ Item {
             ? Math.max(0, Math.floor(host.width - 2 - (centerZone.x + centerZone.width) - 8))
             : Math.max(0, Math.floor(host.width - 8))
         clip: true
+        onWidthChanged: if (host.parentBarWindow.pointerInsideBar) host.parentBarWindow.updateHoveredItem()
 
         Row {
             id: rightZone
@@ -183,7 +193,11 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             height: Theme.barHeight
-            onWidthChanged: if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false)
+            onWidthChanged: {
+                if (host.parentBarWindow.wallpaperSamplingActive) host.parentBarWindow.scheduleContrastSample(false);
+                if (host.parentBarWindow.pointerInsideBar) host.parentBarWindow.updateHoveredItem();
+            }
+            onXChanged: if (host.parentBarWindow.pointerInsideBar) host.parentBarWindow.updateHoveredItem()
 
             Repeater {
                 model: Array.isArray(host.barCfg.right) ? host.barCfg.right : []

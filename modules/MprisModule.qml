@@ -23,7 +23,8 @@ Rectangle {
     readonly property var activePlayer: ((Media.isPlaying || popupOpen) && Media.title.length > 0) ? Media.activePlayer : null
 
     readonly property bool hasMedia: activePlayer !== null
-    readonly property bool isHovered: mouseArea.containsMouse && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool barHoverTarget: true
+    readonly property bool isHovered: parentBar ? (parentBar.hoveredItem === root) : mouseArea.containsMouse
     property double _lastWheelMs: 0
     visible: hasMedia || popupOpen
     height: Theme.barHeight

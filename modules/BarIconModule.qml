@@ -23,7 +23,8 @@ Rectangle {
     signal clicked(var mouse)
     signal wheelScrolled(var wheel)
 
-    readonly property bool isHovered: mouseArea.containsMouse && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool barHoverTarget: true
+    readonly property bool isHovered: parentBar ? (parentBar.hoveredItem === root) : mouseArea.containsMouse
     readonly property bool isActive: popupName.length > 0 && !!parentBar && parentBar.activePopup === popupName
 
     function togglePopup() {

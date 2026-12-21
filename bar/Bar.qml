@@ -38,14 +38,75 @@ PanelWindow {
     property var trayItem: null
     property var trayAnchor: null
     readonly property bool pointerInsideBar: hoverSensor.hovered
+    property Item hoveredItem: null
+
+    function _itemContainsPoint(item, px, py) {
+        if (!item || !item.visible || item.opacity <= 0 || item.width <= 0 || item.height <= 0) return false;
+        let cur = item;
+        while (cur && cur !== barContent) {
+            if (!cur.visible || cur.opacity <= 0) return false;
+            if (cur === item || cur.clip) {
+                const pt = hoverSensorHost.mapToItem(cur, px, py);
+                if (pt.x < 0 || pt.y < 0 || pt.x >= cur.width || pt.y >= cur.height) return false;
+            }
+            cur = cur.parent;
+        }
+        return cur === barContent;
+    }
+
+    function _findHoverTarget(container, px, py) {
+        if (!container || !container.visible || container.opacity <= 0) return null;
+        if (container.hasOwnProperty("barHoverTarget") && container.barHoverTarget) {
+            return _itemContainsPoint(container, px, py) ? container : null;
+        }
+        if (container.clip) {
+            if (container.width <= 0 || container.height <= 0) return null;
+            const cpt = hoverSensorHost.mapToItem(container, px, py);
+            if (cpt.x < 0 || cpt.y < 0 || cpt.x >= container.width || cpt.y >= container.height) return null;
+        }
+        const kids = container.children;
+        if (!kids || kids.length === 0) return null;
+        for (let i = kids.length - 1; i >= 0; i--) {
+            const child = kids[i];
+            if (!child || !child.visible || child.opacity <= 0) continue;
+            if (child.width > 0 && child.height > 0) {
+                const pt = hoverSensorHost.mapToItem(child, px, py);
+                if (pt.x < 0 || pt.y < 0 || pt.x >= child.width || pt.y >= child.height) continue;
+            } else if (child.clip || (child.hasOwnProperty("barHoverTarget") && child.barHoverTarget)) {
+                continue;
+            }
+            const hit = _findHoverTarget(child, px, py);
+            if (hit) return hit;
+        }
+        return null;
+    }
+
+    function updateHoveredItem() {
+        if (!hoverSensor.hovered || !barWindow.visible) {
+            if (barWindow.hoveredItem !== null) barWindow.hoveredItem = null;
+            return;
+        }
+        const px = hoverSensor.point.position.x;
+        const py = hoverSensor.point.position.y;
+        if (px < 0 || py < 0 || px >= barContent.width || py >= barContent.height) {
+            if (barWindow.hoveredItem !== null) barWindow.hoveredItem = null;
+            return;
+        }
+        if (barWindow.hoveredItem && _itemContainsPoint(barWindow.hoveredItem, px, py)) {
+            return;
+        }
+        const next = barModuleHost ? _findHoverTarget(barModuleHost, px, py) : null;
+        if (barWindow.hoveredItem !== next) {
+            barWindow.hoveredItem = next;
+        }
+    }
 
     function containsPointer(item) {
-        if (!barWindow.pointerInsideBar || !item || !item.visible) return false;
+        if (!barWindow.pointerInsideBar) return false;
         const px = hoverSensor.point.position.x;
         const py = hoverSensor.point.position.y;
         if (px < 0 || py < 0) return false;
-        const pt = hoverSensorHost.mapToItem(item, px, py);
-        return pt.x >= 0 && pt.x < item.width && pt.y >= 0 && pt.y < item.height;
+        return _itemContainsPoint(item, px, py);
     }
 
     function isPopupClosing(name) { return !!(barWindow._closingPopups && barWindow._closingPopups[name]); }
@@ -95,6 +156,7 @@ PanelWindow {
         next[id] = item;
         barWindow.loadedModules = next;
         barWindow.loadedModulesRevision++;
+        if (barWindow.pointerInsideBar) barWindow.updateHoveredItem();
         if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(false);
     }
     function unregisterModule(id, item) {
@@ -104,6 +166,7 @@ PanelWindow {
         delete next[id];
         barWindow.loadedModules = next;
         barWindow.loadedModulesRevision++;
+        if (barWindow.pointerInsideBar) barWindow.updateHoveredItem();
         if (barWindow.wallpaperSamplingActive) barWindow.scheduleContrastSample(false);
     }
     function moduleItem(id) {
@@ -177,7 +240,21 @@ PanelWindow {
     onWallpaperSamplingActiveChanged: if (wallpaperSamplingActive) scheduleContrastSample(true); else recomputeDynamicOpacity()
     onDynamicOpacityActiveChanged: recomputeDynamicOpacity()
     onBaseBgAlphaChanged: if (wallpaperSamplingActive) recomputeDynamicOpacity()
-    onWidthChanged: if (wallpaperSamplingActive) scheduleContrastSample(true)
+    onWidthChanged: {
+        if (wallpaperSamplingActive) scheduleContrastSample(true);
+        if (pointerInsideBar) updateHoveredItem();
+    }
+    onVisibleChanged: if (!visible) hoveredItem = null
+
+    Connections {
+        target: barWindow.hoveredItem
+        ignoreUnknownSignals: true
+        function onVisibleChanged() { barWindow.updateHoveredItem(); }
+        function onWidthChanged() { barWindow.updateHoveredItem(); }
+        function onHeightChanged() { barWindow.updateHoveredItem(); }
+        function onXChanged() { barWindow.updateHoveredItem(); }
+        function onYChanged() { barWindow.updateHoveredItem(); }
+    }
 
     Connections {
         target: Config
@@ -240,6 +317,8 @@ PanelWindow {
         z: 10
         HoverHandler {
             id: hoverSensor
+            onHoveredChanged: barWindow.updateHoveredItem()
+            onPointChanged: barWindow.updateHoveredItem()
         }
     }
 
@@ -259,6 +338,7 @@ PanelWindow {
         }
 
         BarModuleHost {
+            id: barModuleHost
             parentBarWindow: barWindow
         }
 

@@ -162,7 +162,8 @@ Row {
             readonly property bool isUrgent: !!(wsObj && wsObj.urgent)
             readonly property bool isOccupied: wsObj !== null
             readonly property bool isPersistent: root.persistentWorkspaces.indexOf(wsId) !== -1
-            readonly property bool isHovered: wsMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
+            readonly property bool barHoverTarget: true
+            readonly property bool isHovered: root.parentBar ? (root.parentBar.hoveredItem === wsBtn) : wsMouse.containsMouse
 
             onIsHoveredChanged: {
                 if (isHovered && wsBtn.isOccupied) root.requestPreview(wsBtn.wsId, wsBtn);
@@ -229,7 +230,8 @@ Row {
     Rectangle {
         id: specialPill
         visible: root.specialCount > 0
-        readonly property bool isHovered: spMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
+        readonly property bool barHoverTarget: true
+        readonly property bool isHovered: root.parentBar ? (root.parentBar.hoveredItem === specialPill) : spMouse.containsMouse
         width: visible ? (spRow.implicitWidth + 14) : 0
         height: Theme.barHeight
         radius: Theme.moduleRadius

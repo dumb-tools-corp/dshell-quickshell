@@ -87,7 +87,8 @@ Rectangle {
         return { id: k, label: labelBase.charAt(0).toUpperCase() + labelBase.slice(1), glyph: "󰕰", desc: "Custom layout" };
     }
 
-    readonly property bool isHovered: layMouse.containsMouse && (!parentBar || parentBar.pointerInsideBar)
+    readonly property bool barHoverTarget: true
+    readonly property bool isHovered: parentBar ? (parentBar.hoveredItem === root) : layMouse.containsMouse
     property double _lastWheelMs: 0
 
     visible: Config.showLayout
