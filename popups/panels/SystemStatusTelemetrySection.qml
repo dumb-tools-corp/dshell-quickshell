@@ -244,9 +244,11 @@ ColumnLayout {
         Layout.preferredHeight: 26
 
         Repeater {
-            model: telemetry.root.corePercents.slice(0, 16)
+            model: Math.min(16, telemetry.root.corePercents.length)
             delegate: Rectangle {
-                required property real modelData
+                id: coreBar
+                required property int index
+                readonly property real pct: Number(telemetry.root.corePercents[index]) || 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: 2
@@ -256,9 +258,9 @@ ColumnLayout {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    height: Math.max(2, parent.height * Math.min(1, parent.modelData / 100))
+                    height: Math.max(2, parent.height * Math.min(1, coreBar.pct / 100))
                     radius: 2
-                    color: telemetry.root.usageColor(parent.modelData)
+                    color: telemetry.root.usageColor(coreBar.pct)
                     Behavior on height { NumberAnimation { duration: 250 } }
                 }
             }

@@ -22,8 +22,11 @@ ColumnLayout {
         return home.length > 0 ? ("file://" + home + "/.face?v=" + ShellState.avatarRevision) : "";
     }
 
+    property bool _ownsFilePicker: false
+
     function pickAvatar() {
         if (avatarPickProc.running || avatarSetProc.running) return;
+        root._ownsFilePicker = true;
         ShellState.filePickerOpen = true;
         avatarPickProc.running = true;
     }
@@ -32,7 +35,12 @@ ColumnLayout {
         id: pickerReleaseTimer
         interval: 350
         repeat: false
-        onTriggered: ShellState.filePickerOpen = false
+        onTriggered: {
+            if (root._ownsFilePicker) {
+                root._ownsFilePicker = false;
+                ShellState.filePickerOpen = false;
+            }
+        }
     }
 
     Process {
@@ -68,10 +76,12 @@ ColumnLayout {
                 } catch (e) {}
                 if (ok) {
                     ShellState.avatarRevision += 1;
-                    // Also sync .png copy for SDDM greeter
+                    // Also sync .png copy for SDDM greeter safely (no fixed tmp path or symlink follow)
                     Quickshell.execDetached(["sh", "-c",
-                        "if [ -d /var/lib/sddm-quickshell ] && [ -w /var/lib/sddm-quickshell ] && [ -f \"$HOME/.face\" ]; then " +
-                        "cp -f \"$HOME/.face\" /var/lib/sddm-quickshell/face.png.tmp && chmod 664 /var/lib/sddm-quickshell/face.png.tmp && mv -f /var/lib/sddm-quickshell/face.png.tmp /var/lib/sddm-quickshell/face.png; fi"
+                        "DIR=/var/lib/sddm-quickshell; " +
+                        "if [ -d \"$DIR\" ] && [ ! -L \"$DIR\" ] && [ -w \"$DIR\" ] && [ -f \"$HOME/.face\" ] && [ ! -L \"$HOME/.face\" ]; then " +
+                        "TMP=$(mktemp \"$DIR/.face.XXXXXX\") || exit 0; trap 'rm -f \"$TMP\"' EXIT; " +
+                        "cp -f -- \"$HOME/.face\" \"$TMP\" && chmod 664 \"$TMP\" && mv -f -- \"$TMP\" \"$DIR/face.png\" && trap - EXIT; fi"
                     ]);
                     Notify.status("Updated lockscreen & SDDM avatar");
                 } else {
@@ -215,7 +225,7 @@ ColumnLayout {
     }
 
     function refreshAll() {
-        ShellHealth.runProbe();
+        if (!ShellHealth.checked) ShellHealth.runProbe();
         ShellHealth.refreshMemory();
         ShellHealth.refreshServices();
         root.pollSysStats();
@@ -227,6 +237,14 @@ ColumnLayout {
 
     Component.onCompleted: {
         if (root.active) root.refreshAll();
+    }
+
+    Component.onDestruction: {
+        pickerReleaseTimer.stop();
+        if (root._ownsFilePicker) {
+            root._ownsFilePicker = false;
+            ShellState.filePickerOpen = false;
+        }
     }
 
     spacing: 12

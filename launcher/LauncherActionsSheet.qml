@@ -29,7 +29,7 @@ Item {
 
     ContextMenuMetrics {
         id: actionMetrics
-        labels: sheet.actionLabels
+        labels: sheet.open ? sheet.actionLabels : []
         pixelSize: Theme.fontSize
     }
 

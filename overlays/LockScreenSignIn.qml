@@ -115,7 +115,7 @@ Item {
                 }
 
                 Connections {
-                    target: root
+                    target: signIn.lockRoot
                     function onShakeNonceChanged() {
                         shakeAnim.restart();
                         passInput.forceActiveFocus();
@@ -182,7 +182,7 @@ Item {
                             }
 
                             Connections {
-                                target: root
+                                target: signIn.lockRoot
                                 function onPasswordTextChanged() {
                                     if (passInput.text !== lockRoot.passwordText) {
                                         passInput.text = lockRoot.passwordText;

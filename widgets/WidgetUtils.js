@@ -36,8 +36,11 @@ function browserLaunchCmd(configuredBrowser) {
     return [
         "sh", "-c",
         "if [ -n \"$1\" ] && command -v \"$1\" >/dev/null 2>&1; then exec \"$1\"; " +
-        "elif [ -n \"$BROWSER\" ]; then exec sh -c \"exec $BROWSER\"; " +
-        "elif command -v xdg-open >/dev/null 2>&1; then exec xdg-open https://; " +
+        "elif [ -n \"$BROWSER\" ]; then " +
+        "  b=\"${BROWSER%%:*}\"; " +
+        "  if [ -n \"$b\" ] && command -v \"$b\" >/dev/null 2>&1; then exec \"$b\"; fi; " +
+        "fi; " +
+        "if command -v xdg-open >/dev/null 2>&1; then exec xdg-open https://; " +
         "else exec firefox; fi",
         "_", cfg
     ];

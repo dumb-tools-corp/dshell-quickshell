@@ -140,13 +140,22 @@ Item {
         Quickshell.execDetached(cmd);
     }
 
-    function openUrl(u) { sys.openFile(u); }
+    function openUrl(u) {
+        const s = String(u || "").trim();
+        if (!s) return;
+        const shellDocsPrefix = "file://" + Quickshell.shellPath("");
+        if (!/^https?:\/\//i.test(s) && s.indexOf(shellDocsPrefix) !== 0) {
+            console.warn("launcher: blocked non-http(s) URL:", s);
+            return;
+        }
+        sys.openFile(s);
+    }
 
     function openFile(p) {
         if (!p) return;
         sys.spawnScoped([
             "sh", "-c",
-            'if command -v gio >/dev/null 2>&1; then exec gio open "$1"; else exec xdg-open "$1"; fi',
+            'if command -v gio >/dev/null 2>&1; then exec gio open -- "$1"; else exec xdg-open "$1"; fi',
             "_", String(p)
         ]);
     }
@@ -162,7 +171,7 @@ Item {
     function openInNeovim(filePath, line) {
         if (!filePath) return;
         const ln = Number(line) > 0 ? Number(line) : 1;
-        const cmd = ln > 1 ? ["nvim", "+" + ln, String(filePath)] : ["nvim", String(filePath)];
+        const cmd = ln > 1 ? ["nvim", "+" + ln, "--", String(filePath)] : ["nvim", "--", String(filePath)];
         sys.spawnScoped(sys.editorInTerminal ? sys.terminalExecArgs(cmd) : cmd);
     }
 

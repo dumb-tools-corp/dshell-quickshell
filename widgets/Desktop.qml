@@ -269,6 +269,13 @@ PanelWindow {
                 selCtrl.clearSelection();
             }
         }
+        onCanceled: {
+            dragged = false;
+            if (selCtrl.marqueeActive) {
+                selCtrl.marqueeActive = false;
+                selCtrl.syncSelectionVisuals();
+            }
+        }
     }
 
     // Left-click or right-click outside dismisses open desktop or widget context menus.

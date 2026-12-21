@@ -13,6 +13,13 @@ Scope {
 
     readonly property var targetScreen: ShellState.focusedScreen
 
+    Connections {
+        target: ShellState
+        function onScreenLockedChanged() {
+            if (ShellState.screenLocked) BluetoothPower.rejectAllPairing();
+        }
+    }
+
     LazyLoader {
         active: !ShellState.screenLocked && BluetoothPower.pairingRequest !== null
 
@@ -41,6 +48,16 @@ Scope {
             readonly property bool isInputMode: isPin || isPasskeyInput
             readonly property bool isDisplay: reqType === "display_passkey"
             readonly property bool isAuthorize: reqType === "authorize"
+            // Short arming guard prevents a stray keypress from accidentally confirming
+            // an unsolicited nearby Bluetooth pairing/authorization request.
+            property bool acceptArmed: isInputMode
+
+            Timer {
+                id: armTimer
+                interval: 450
+                repeat: false
+                onTriggered: win.acceptArmed = true
+            }
 
             readonly property string formattedPasskey: {
                 const p = passkeyStr.trim();
@@ -51,11 +68,11 @@ Scope {
             readonly property bool canAccept: {
                 if (isDisplay) return false;
                 if (isInputMode) return body.codeText.trim().length > 0;
-                return true;
+                return win.acceptArmed;
             }
 
             function accept() {
-                if (!win.req || win.isDisplay) return;
+                if (!win.req || win.isDisplay || !win.canAccept) return;
                 if (win.isInputMode) {
                     const val = body.codeText.trim();
                     if (val.length === 0) return;
@@ -73,10 +90,14 @@ Scope {
 
             onReqChanged: {
                 if (win.req && win.isInputMode) {
+                    armTimer.stop();
+                    win.acceptArmed = true;
                     body.clearInput();
                     Qt.callLater(() => body.focusInput());
                 } else if (win.req) {
-                    Qt.callLater(() => keyRoot.forceActiveFocus());
+                    win.acceptArmed = false;
+                    armTimer.restart();
+                    Qt.callLater(() => rejectBtn.forceActiveFocus());
                 }
             }
 
@@ -94,9 +115,12 @@ Scope {
 
                 Component.onCompleted: {
                     enterAnim.start();
+                    if (!win.isInputMode) {
+                        win.acceptArmed = false;
+                        armTimer.restart();
+                    }
                     Qt.callLater(() => {
                         if (win.isInputMode) body.focusInput();
-                        else if (!win.isDisplay) acceptBtn.forceActiveFocus();
                         else rejectBtn.forceActiveFocus();
                     });
                 }
@@ -106,11 +130,11 @@ Scope {
                     ev.accepted = true;
                 }
                 Keys.onReturnPressed: (ev) => {
-                    if (win.canAccept) win.accept();
+                    if (win.isInputMode && win.canAccept) win.accept();
                     ev.accepted = true;
                 }
                 Keys.onEnterPressed: (ev) => {
-                    if (win.canAccept) win.accept();
+                    if (win.isInputMode && win.canAccept) win.accept();
                     ev.accepted = true;
                 }
 

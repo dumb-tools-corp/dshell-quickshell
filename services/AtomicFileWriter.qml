@@ -15,8 +15,18 @@ QtObject {
     property string _activePayload: ""
     property string _queuedPayload: ""
     property bool _hasQueued: false
+    property bool _draining: false
 
     signal finished(bool ok, int exitCode)
+
+    function _startNext() {
+        if (_proc.running || !writer._hasQueued) return;
+        writer._hasQueued = false;
+        writer._activePayload = writer._queuedPayload;
+        writer._queuedPayload = "";
+        _proc.stdinEnabled = true;
+        _proc.running = true;
+    }
 
     function write(payload) {
         if (!writer.targetPath) return;
@@ -39,16 +49,17 @@ QtObject {
             _proc.stdinEnabled = false;
         }
         onExited: function (exitCode) {
+            writer._draining = true;
             if (exitCode !== 0 && writer.label.length > 0) {
                 console.warn(writer.label + ": atomic_write failed with exit", exitCode);
             }
             writer.finished(exitCode === 0, exitCode);
-            if (writer._hasQueued) {
-                writer._hasQueued = false;
-                writer._activePayload = writer._queuedPayload;
-                writer._queuedPayload = "";
-                _proc.stdinEnabled = true;
-                _proc.running = true;
+            writer._startNext();
+            writer._draining = false;
+        }
+        onRunningChanged: {
+            if (!running && !writer._draining && writer._hasQueued) {
+                Qt.callLater(writer._startNext);
             }
         }
     }

@@ -87,7 +87,11 @@ function presentDmenu(root, prompt, inPath, outPath, api) {
     root.actionsOpen = false;
     root.widgetDataCtxOpen = false;
     root.confirmKey = "";
-    root.sysActionsItem.runCapture(["cat", String(inPath || "")], function (raw) {
+    root.sysActionsItem.runCapture([
+        "sh", "-c",
+        "[ -f \"$1\" ] && [ ! -L \"$1\" ] && head -c 2097152 -- \"$1\"",
+        "_", String(inPath || "")
+    ], function (raw) {
         root.dmenuLines = String(raw || "").split("\n").filter(l => l.length > 0);
         root.open = true;
         root.focusTimerItem.restart();
@@ -99,7 +103,10 @@ function finishDmenu(root, value) {
     root.dmenuOutPath = "";
     root.dmenuLines = [];
     if (out) {
-        root.sysActionsItem.sh("mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$2\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"", [out, String(value || "")]);
+        root.sysActionsItem.sh(
+            "d=$(dirname -- \"$1\") && mkdir -p -- \"$d\" && tmp=$(mktemp \"$d/.dmenu.XXXXXX\") && trap 'rm -f -- \"$tmp\"' EXIT && printf '%s' \"$2\" > \"$tmp\" && mv -f -- \"$tmp\" \"$1\" && trap - EXIT",
+            [out, String(value || "")]
+        );
     }
     root.open = false;
     root.actionsOpen = false;

@@ -15,52 +15,42 @@ Singleton {
     readonly property var allNodes: (Pipewire.nodes && Pipewire.nodes.values) ? Pipewire.nodes.values : []
     readonly property var allLinkGroups: (Pipewire.linkGroups && Pipewire.linkGroups.values) ? Pipewire.linkGroups.values : []
 
-    readonly property var outputDevices: {
-        const out = [];
-        for (let i = 0; i < allNodes.length; i++) {
-            const n = allNodes[i];
-            if (n && n.audio && n.isSink && !n.isStream) out.push(n);
-        }
-        return out;
-    }
-
-    readonly property var inputDevices: {
-        const out = [];
-        for (let i = 0; i < allNodes.length; i++) {
-            const n = allNodes[i];
-            if (n && n.audio && !n.isSink && !n.isStream) out.push(n);
-        }
-        return out;
-    }
-
-    readonly property var appStreams: {
-        const out = [];
-        for (let i = 0; i < allNodes.length; i++) {
-            const n = allNodes[i];
-            if (n && n.audio && n.isStream && n.isSink) out.push(n);
-        }
-        return out;
-    }
-
-    readonly property var inputStreams: {
-        const out = [];
-        for (let i = 0; i < allNodes.length; i++) {
-            const n = allNodes[i];
-            if (n && n.audio && n.isStream && !n.isSink) out.push(n);
-        }
-        return out;
-    }
-
-    readonly property var videoNodes: {
-        const out = [];
-        for (let i = 0; i < allNodes.length; i++) {
-            const n = allNodes[i];
+    readonly property var _categorizedNodes: {
+        const outputs = [];
+        const inputs = [];
+        const appStreams = [];
+        const inputStreams = [];
+        const videos = [];
+        const list = allNodes;
+        for (let i = 0; i < list.length; i++) {
+            const n = list[i];
             if (!n) continue;
+            if (n.audio) {
+                if (n.isStream) {
+                    if (n.isSink) appStreams.push(n);
+                    else inputStreams.push(n);
+                } else {
+                    if (n.isSink) outputs.push(n);
+                    else inputs.push(n);
+                }
+            }
             const isVideo = ((n.type & PwNodeType.Video) !== 0);
-            if (isVideo || (n.isStream && !n.audio)) out.push(n);
+            if (isVideo || (n.isStream && !n.audio)) videos.push(n);
         }
-        return out;
+        return {
+            outputs: outputs,
+            inputs: inputs,
+            appStreams: appStreams,
+            inputStreams: inputStreams,
+            videos: videos
+        };
     }
+
+    readonly property var outputDevices: _categorizedNodes.outputs
+    readonly property var inputDevices: _categorizedNodes.inputs
+    readonly property var appStreams: _categorizedNodes.appStreams
+    readonly property var inputStreams: _categorizedNodes.inputStreams
+    readonly property var videoNodes: _categorizedNodes.videos
 
     readonly property var trackedNodes: {
         const out = [];
@@ -216,9 +206,9 @@ Singleton {
 
     // ---- Volume & Device Properties ----
 
-    readonly property real sinkVolume: (sink && sink.audio) ? sink.audio.volume : 0.0
+    readonly property real sinkVolume: (sink && sink.audio && Number.isFinite(sink.audio.volume)) ? sink.audio.volume : 0.0
     readonly property bool sinkMuted: !!(sink && sink.audio && sink.audio.muted)
-    readonly property real sourceVolume: (source && source.audio) ? source.audio.volume : 0.0
+    readonly property real sourceVolume: (source && source.audio && Number.isFinite(source.audio.volume)) ? source.audio.volume : 0.0
     readonly property bool sourceMuted: !!(source && source.audio && source.audio.muted)
 
     readonly property string volumeIcon: {
@@ -272,7 +262,7 @@ Singleton {
             root._queuedProfile = { card: card, prof: prof };
             return;
         }
-        profileProc.command = ["pactl", "set-card-profile", card, prof];
+        profileProc.command = ["pactl", "--", "set-card-profile", card, prof];
         profileProc.running = true;
     }
 
@@ -341,7 +331,7 @@ Singleton {
             if (root._queuedProfile) {
                 const next = root._queuedProfile;
                 root._queuedProfile = null;
-                profileProc.command = ["pactl", "set-card-profile", next.card, next.prof];
+                profileProc.command = ["pactl", "--", "set-card-profile", next.card, next.prof];
                 profileProc.running = true;
                 return;
             }
@@ -397,6 +387,9 @@ Singleton {
         return root.sink;
     }
 
+    property var _iconCache: ({})
+    property int _iconCacheCount: 0
+
     // Resolve an application icon (file path / image URL) for a PipeWire stream node, or "".
     function nodeIcon(node) {
         if (!node) return "";
@@ -405,6 +398,10 @@ Singleton {
             p["application.icon_name"], p["application.process.binary"], p["application.name"],
             p["application.id"], p["node.name"], node.nickname, node.description
         ];
+        const cacheKey = raw.map(v => String(v || "").trim()).join("\x1f");
+        if (cacheKey.length > 0 && root._iconCache.hasOwnProperty(cacheKey)) {
+            return root._iconCache[cacheKey];
+        }
         const seen = {};
         const cands = [];
         function addCandidate(v) {
@@ -422,6 +419,7 @@ Singleton {
             if (c.indexOf(".") >= 0) addCandidate(c.split(".").pop());
             addCandidate(c.toLowerCase().split(/[\s_-]/)[0]);
         }
+        let resolved = "";
         // Prefer desktop-entry lookup first (resolves e.g. Helium Browser -> helium-browser).
         for (let i = 0; i < cands.length; i++) {
             try {
@@ -429,16 +427,26 @@ Singleton {
                     const entry = DesktopEntries.heuristicLookup(cands[i]);
                     if (entry && entry.icon) {
                         const ep = Quickshell.iconPath(String(entry.icon), true);
-                        if (ep && ep.length > 0) return ep;
+                        if (ep && ep.length > 0) { resolved = ep; break; }
                     }
                 }
             } catch (e) {}
         }
-        for (let i = 0; i < cands.length; i++) {
-            const ip = Quickshell.iconPath(cands[i], true);
-            if (ip && ip.length > 0) return ip;
+        if (!resolved) {
+            for (let i = 0; i < cands.length; i++) {
+                const ip = Quickshell.iconPath(cands[i], true);
+                if (ip && ip.length > 0) { resolved = ip; break; }
+            }
         }
-        return "";
+        if (cacheKey.length > 0) {
+            if (root._iconCacheCount >= 128) {
+                root._iconCache = ({});
+                root._iconCacheCount = 0;
+            }
+            root._iconCache[cacheKey] = resolved;
+            root._iconCacheCount++;
+        }
+        return resolved;
     }
 
     function moveStreamToSink(streamId, sinkName) {
@@ -468,13 +476,15 @@ Singleton {
             resolvedSink = String(sinkName || "").trim();
         }
         if (!resolvedStream || !resolvedSink) return false;
-        Quickshell.execDetached(["pactl", "move-sink-input", resolvedStream, resolvedSink]);
+        Quickshell.execDetached(["pactl", "--", "move-sink-input", resolvedStream, resolvedSink]);
         return true;
     }
 
     function setNodeVolume(node, v) {
         if (!node || !node.audio) return;
-        const clamped = Math.max(0.0, Math.min(root.effectiveMaxVolume, Number(v)));
+        const num = Number(v);
+        if (!Number.isFinite(num)) return;
+        const clamped = Math.max(0.0, Math.min(root.effectiveMaxVolume, num));
         if (clamped > 0) node.audio.muted = false;
         node.audio.volume = clamped;
     }
@@ -486,8 +496,10 @@ Singleton {
 
     function stepSinkVolume(delta) {
         if (!sink || !sink.audio) return;
-        const d = Number(delta) || 0;
-        const next = Math.max(0.0, Math.min(root.effectiveMaxVolume, sink.audio.volume + d));
+        const d = Number(delta);
+        if (!Number.isFinite(d) || d === 0) return;
+        const cur = Number.isFinite(sink.audio.volume) ? sink.audio.volume : 0.0;
+        const next = Math.max(0.0, Math.min(root.effectiveMaxVolume, cur + d));
         if (d > 0 && next > 0 && sink.audio.muted) {
             sink.audio.muted = false;
         }

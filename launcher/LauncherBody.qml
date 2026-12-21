@@ -69,7 +69,7 @@ RowLayout {
             delegate: ResultDelegate {
                 width: listView.width
                 selectedIndex: body.selected
-                showSectionHeader: index === 0 || body.results[index - 1].section !== modelData.section
+                showSectionHeader: index === 0 || !body.results[index - 1] || !modelData || body.results[index - 1].section !== modelData.section
                 highlightFn: body.highlightFn
                 iconSrcFn: body.iconSrcFn
                 onHovered: (rowIndex) => body.itemHovered(rowIndex)

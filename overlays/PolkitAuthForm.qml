@@ -139,8 +139,6 @@ ColumnLayout {
                 focus: true
                 activeFocusOnTab: true
                 enabled: !form.isBusy
-                KeyNavigation.tab: cancelBtn
-                KeyNavigation.backtab: authBtn
                 echoMode: (form.showPw || form.responseVisible) ? TextInput.Normal : TextInput.Password
                 passwordCharacter: "•"
                 color: Theme.foreground
@@ -227,8 +225,6 @@ ColumnLayout {
             height: 32
             radius: Config.cornerRadius
             activeFocusOnTab: true
-            KeyNavigation.tab: authBtn
-            KeyNavigation.backtab: pwIn
             color: (cM.containsMouse || activeFocus) ? Theme.surface_variant : "transparent"
             border.width: activeFocus ? 1.5 : 1
             border.color: activeFocus ? Theme.primary : Theme.outline_variant
@@ -259,8 +255,6 @@ ColumnLayout {
             height: 32
             radius: Config.cornerRadius
             activeFocusOnTab: true
-            KeyNavigation.tab: pwIn
-            KeyNavigation.backtab: cancelBtn
             opacity: form.isBusy ? 0.72 : 1.0
             color: (aM.containsMouse || activeFocus) ? Qt.lighter(Theme.primary, 1.1) : Theme.primary
             border.width: activeFocus ? 1.5 : 0

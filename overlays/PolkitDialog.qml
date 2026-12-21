@@ -109,6 +109,17 @@ Scope {
         }
     }
 
+    Connections {
+        target: ShellState
+        function onScreenLockedChanged() {
+            if (!ShellState.screenLocked) return;
+            root.busy = false;
+            root.showPw = false;
+            if (ShellHealth.passwordPromptActive) ShellHealth.cancelPasswordPrompt();
+            if (agent.flow) agent.flow.cancelAuthenticationRequest();
+        }
+    }
+
     LazyLoader {
         active: !ShellState.screenLocked && (root.hasPolkitFlow || ShellHealth.passwordPromptActive)
 
@@ -130,6 +141,15 @@ Scope {
             readonly property bool isError: win.customMode
                 ? (ShellHealth.passwordPromptError.length > 0)
                 : (!!win.flow && (win.flow.failed || win.flow.supplementaryIsError))
+
+            onCustomModeChanged: {
+                root.showPw = false;
+                authForm.clearInput();
+            }
+            onFlowChanged: {
+                root.showPw = false;
+                authForm.clearInput();
+            }
 
             function selectIdentity(item) {
                 if (win.customMode || !win.flow || !item) return;

@@ -114,11 +114,6 @@ Item {
         else emojiFile.reload();
     }
 
-    function loadSnippets() {
-        snippetsFile.reload();
-        refreshClipboardPreview();
-    }
-
     function refreshClipboardPreview() {
         clipReadComp.createObject(provider, {
             command: ["wl-paste", "-n"],

@@ -8,10 +8,14 @@ import Quickshell.Services.Mpris
 Singleton {
     id: root
 
-    readonly property var players: (Mpris.players && Mpris.players.values) ? Mpris.players.values : []
+    property bool _destroying: false
+    readonly property var players: (!root._destroying && Mpris.players && Mpris.players.values) ? Mpris.players.values : []
     property string selectedDbusName: ""
 
+    Component.onDestruction: root._destroying = true
+
     readonly property var activePlayer: {
+        if (root._destroying) return null;
         const list = root.players;
         if (!list || list.length === 0) return null;
 
@@ -42,8 +46,16 @@ Singleton {
     readonly property string album: activePlayer ? String(activePlayer.trackAlbum || "") : ""
     readonly property string artUrl: activePlayer ? String(activePlayer.trackArtUrl || "") : ""
     readonly property string identity: activePlayer ? String(activePlayer.identity || "") : ""
-    readonly property real position: activePlayer ? Number(activePlayer.position || 0) : 0
-    readonly property real length: activePlayer ? Number(activePlayer.length || 0) : 0
+    readonly property real position: {
+        if (root._destroying || !activePlayer) return 0.0;
+        const v = Number(activePlayer.position);
+        return Number.isFinite(v) ? v : 0.0;
+    }
+    readonly property real length: {
+        if (root._destroying || !activePlayer) return 0.0;
+        const v = Number(activePlayer.length);
+        return Number.isFinite(v) ? v : 0.0;
+    }
     readonly property bool hasMedia: activePlayer !== null && (isPlaying || title.length > 0 || artist.length > 0 || album.length > 0)
 
     readonly property bool canGoNext: !!(activePlayer && activePlayer.canGoNext)

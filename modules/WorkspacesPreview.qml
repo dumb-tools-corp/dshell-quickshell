@@ -82,7 +82,7 @@ LazyLoader {
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideRight
                         text: loader.wsRoot.previewClients.length + " window" + (loader.wsRoot.previewClients.length === 1 ? "" : "s")
-                              + (previewWin.countShown >= 2 ? " · Right-click to move" : "")
+                              + (previewWin.countShown >= 1 ? " · Middle-click to close" : "")
                         color: Theme.on_surface_variant
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(9)

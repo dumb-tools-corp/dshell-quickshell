@@ -163,8 +163,8 @@ Item {
             acts.push({
                 label: "Move to Free Space",
                 run: () => {
-                    const spot = Config.findFreeDesktopSpot(cfg.width || cfg.compactWidth, cfg.height || cfg.compactHeight, meta.id, "");
-                    Config.updateWidget(meta.id, { x: spot.x, y: spot.y });
+                    const spot = Config.findFreeDesktopSpot(cfg.width || cfg.compactWidth, cfg.height || cfg.compactHeight, meta.id, view.activeScreenName);
+                    Config.updateWidgetForScreen(view.activeScreenName, meta.id, { x: spot.x, y: spot.y });
                     Notify.status("Moved " + meta.name + " to free space");
                 }
             });
@@ -185,7 +185,7 @@ Item {
 
     function setWidgetExpanded(widgetId, nextE) {
         const def = Config.defaultWidgetConfig(widgetId);
-        Config.updateWidget(widgetId, {
+        Config.updateWidgetForScreen(view.activeScreenName, widgetId, {
             expanded: nextE,
             width: nextE ? def.expandedWidth : def.compactWidth,
             height: nextE ? def.expandedHeight : def.compactHeight
@@ -288,10 +288,13 @@ Item {
     }
 
     readonly property var filteredWidgets: {
-        const _rev = Config.desktopLayoutRevision;
         const _wrev = WidgetRegistry.revision;
         const q = searchQuery.trim().toLowerCase();
         const cat = activeCategory;
+        if (cat === "Active") {
+            const _rev = Config.desktopLayoutRevision;
+            void _rev;
+        }
         const out = [];
         const list = WidgetRegistry.approvedWidgets;
         for (let i = 0; i < list.length; i++) {

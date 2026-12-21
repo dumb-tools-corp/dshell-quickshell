@@ -365,6 +365,7 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.rightMargin: 20
                         hoverEnabled: true
+                        preventStealing: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                         property real pressX: 0
@@ -397,6 +398,10 @@ ColumnLayout {
                                 moved = false;
                                 root.commitDrag();
                             }
+                        }
+                        onCanceled: {
+                            moved = false;
+                            root.clearDrag();
                         }
                         onClicked: (mouse) => {
                             if (mouse.button === Qt.RightButton) {
@@ -486,6 +491,7 @@ ColumnLayout {
                     id: pM
                     anchors.fill: parent
                     hoverEnabled: true
+                    preventStealing: true
                     cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                     property real pressX: 0
                     property real pressY: 0
@@ -515,6 +521,10 @@ ColumnLayout {
                             moved = false;
                             root.commitDrag();
                         }
+                    }
+                    onCanceled: {
+                        moved = false;
+                        root.clearDrag();
                     }
                     onClicked: {
                         if (!moved) Config.barAddModule(poolChip.modelData.id, root.activeZone);
@@ -552,6 +562,7 @@ ColumnLayout {
                 id: sepM
                 anchors.fill: parent
                 hoverEnabled: true
+                preventStealing: true
                 cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 property real pressX: 0
                 property real pressY: 0
@@ -582,6 +593,10 @@ ColumnLayout {
                         root.commitDrag();
                     }
                 }
+                onCanceled: {
+                    moved = false;
+                    root.clearDrag();
+                }
                 onClicked: {
                     if (!moved) Config.barAddModule("sep", root.activeZone);
                 }
@@ -590,37 +605,44 @@ ColumnLayout {
         }
     }
 
-    // Floating drag ghost
-    Rectangle {
-        visible: root.dragging && root.dragId.length > 0
-        readonly property var meta: Config.barMeta(root.dragId)
-        x: Math.round(root.dragGhostX - width / 2)
-        y: Math.round(root.dragGhostY - height / 2)
-        width: ghostRow.implicitWidth + 14
-        height: 26
-        radius: Theme.controlRadius
-        color: Theme.primaryContainer
-        border.width: 1
-        border.color: Theme.primary
+    // Floating drag ghost anchored outside ColumnLayout item positioning
+    Item {
+        id: dragGhostLayer
+        Layout.preferredWidth: 0
+        Layout.preferredHeight: 0
+        Layout.topMargin: -root.spacing
         z: 100
 
-        Row {
-            id: ghostRow
-            anchors.centerIn: parent
-            spacing: 5
-            M3Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: root.dragId === "sep" ? "more_vert" : parent.parent.meta.icon
-                size: Theme.sf(12)
-                color: Theme.primary
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: parent.parent.meta.label
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(10)
-                font.bold: true
-                color: Theme.foreground
+        Rectangle {
+            visible: root.dragging && root.dragId.length > 0
+            readonly property var meta: Config.barMeta(root.dragId)
+            x: Math.round(root.dragGhostX - width / 2)
+            y: Math.round(root.dragGhostY - dragGhostLayer.y - height / 2)
+            width: ghostRow.implicitWidth + 14
+            height: 26
+            radius: Theme.controlRadius
+            color: Theme.primaryContainer
+            border.width: 1
+            border.color: Theme.primary
+
+            Row {
+                id: ghostRow
+                anchors.centerIn: parent
+                spacing: 5
+                M3Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: root.dragId === "sep" ? "more_vert" : parent.parent.meta.icon
+                    size: Theme.sf(12)
+                    color: Theme.primary
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: parent.parent.meta.label
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(10)
+                    font.bold: true
+                    color: Theme.foreground
+                }
             }
         }
     }

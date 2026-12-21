@@ -269,7 +269,15 @@ Scope {
         active: root.mode !== "hidden"
 
         Variants {
-            model: Quickshell.screens
+            model: {
+                const all = Quickshell.screens;
+                if (!root.monitorName || root.monitorName.length === 0) return all;
+                const matched = [];
+                for (let i = 0; i < all.length; i++) {
+                    if (all[i] && all[i].name === root.monitorName) matched.push(all[i]);
+                }
+                return matched.length > 0 ? matched : all;
+            }
 
             PanelWindow {
                 id: win

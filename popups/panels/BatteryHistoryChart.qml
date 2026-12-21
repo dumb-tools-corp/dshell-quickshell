@@ -37,7 +37,7 @@ ColumnLayout {
             spacing: 3
 
             Repeater {
-                model: Battery.historyBars.length === 24 ? Battery.historyBars : 24
+                model: 24
                 delegate: Item {
                     id: barSlot
                     required property int index

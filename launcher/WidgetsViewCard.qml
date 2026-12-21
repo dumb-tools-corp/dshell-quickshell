@@ -199,7 +199,7 @@ Rectangle {
 
             ToggleSwitch {
                 checked: wCard.isOn
-                onToggled: Config.toggleWidget(wCard.modelData.id)
+                onToggled: wCard.toggled(wCard.index, wCard.modelData.id)
             }
         }
 

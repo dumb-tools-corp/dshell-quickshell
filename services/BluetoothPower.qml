@@ -11,6 +11,7 @@ Singleton {
     id: root
 
     property bool enabling: false
+    property bool _destroying: false
     property string busyAddress: ""
     property var _actionQueue: []
     property string _activeActionNotice: ""
@@ -194,7 +195,7 @@ Singleton {
             "sh", "-c",
             "ADDR=\"$1\"; bluetoothctl disconnect \"$ADDR\" >/dev/null 2>&1 || true; " +
             "bluetoothctl untrust \"$ADDR\" >/dev/null 2>&1 || true; " +
-            "bluetoothctl remove \"$ADDR\" >/dev/null 2>&1 || true",
+            "bluetoothctl remove \"$ADDR\" 2>&1",
             "sh", addr
         ], "Removed " + label, "Failed to remove " + label);
     }
@@ -301,6 +302,22 @@ Singleton {
         root.respondPairing(false, "");
     }
 
+    function rejectAllPairing() {
+        const pending = [];
+        if (root.pairingRequest) pending.push(root.pairingRequest);
+        if (Array.isArray(root.pairingQueue)) {
+            for (let i = 0; i < root.pairingQueue.length; i++) {
+                if (root.pairingQueue[i]) pending.push(root.pairingQueue[i]);
+            }
+        }
+        root.pairingQueue = [];
+        root.pairingRequest = null;
+        if (!agentProc.running) return;
+        for (let j = 0; j < pending.length; j++) {
+            agentProc.write(JSON.stringify({ id: Number(pending[j].id) || 0, accept: false, value: "" }) + "\n");
+        }
+    }
+
     function _handleAgentLine(rawLine) {
         const line = String(rawLine || "").trim();
         if (line.length === 0) return;
@@ -324,6 +341,13 @@ Singleton {
             }
             if (kind === "confirm_passkey" || kind === "request_pin" || kind === "request_passkey"
                     || kind === "display_passkey" || kind === "authorize") {
+                // Never queue unsolicited pairing/authorization prompts while locked.
+                if (ShellState.screenLocked) {
+                    if (agentProc.running) {
+                        agentProc.write(JSON.stringify({ id: Number(ev.id) || 0, accept: false, value: "" }) + "\n");
+                    }
+                    return;
+                }
                 const req = {
                     id: Number(ev.id) || 0,
                     type: kind,
@@ -373,12 +397,24 @@ Singleton {
         if (root.powered && !agentProc.running) agentProc.running = true;
     }
 
+    Component.onDestruction: {
+        root._destroying = true;
+        agentRestartTimer.stop();
+        profileRefreshDelay.stop();
+        nativeCheckTimer.stop();
+        refreshTimer.stop();
+        if (agentProc.running) agentProc.running = false;
+        if (btActionProc.running) btActionProc.running = false;
+        if (nativeEnableProc.running) nativeEnableProc.running = false;
+        if (unblockProc.running) unblockProc.running = false;
+    }
+
     Timer {
         id: agentRestartTimer
         interval: 4000
         repeat: false
         onTriggered: {
-            if (root.powered && !agentProc.running) {
+            if (!root._destroying && root.powered && !agentProc.running) {
                 agentProc.running = true;
             }
         }
@@ -394,6 +430,7 @@ Singleton {
         onExited: {
             root.pairingQueue = [];
             root.pairingRequest = null;
+            if (root._destroying) return;
             if (root.powered) {
                 if (root._agentRetries < 3) {
                     root._agentRetries += 1;
@@ -416,10 +453,14 @@ Singleton {
 
     Process {
         id: btActionProc
-        stdout: StdioCollector {
-            onStreamFinished: root._activeActionOutput = String(text || "").trim()
+        stdout: SplitParser {
+            onRead: (line) => {
+                const s = String(line || "").trim();
+                if (s.length > 0) root._activeActionOutput = root._activeActionOutput.length > 0 ? (root._activeActionOutput + "\n" + s) : s;
+            }
         }
         onExited: (exitCode) => {
+            if (root._destroying) return;
             const notice = root._activeActionNotice;
             const errNotice = root._activeActionError;
             const out = root._activeActionOutput;
@@ -453,9 +494,11 @@ Singleton {
             "if rfkill list bluetooth 2>/dev/null | grep -qi 'Soft blocked: yes'; then echo RFKILL_BLOCKED; exit 2; fi; " +
             "bluetoothctl power on 2>/dev/null"
         ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root._needsSudoUnblock = String(text || "").indexOf("RFKILL_BLOCKED") >= 0;
+        stdout: SplitParser {
+            onRead: (line) => {
+                if (String(line || "").indexOf("RFKILL_BLOCKED") >= 0) {
+                    root._needsSudoUnblock = true;
+                }
             }
         }
         onStarted: {
@@ -463,6 +506,7 @@ Singleton {
             root._needsSudoUnblock = false;
         }
         onExited: (code) => {
+            if (root._destroying) return;
             const adapter = Bluetooth.defaultAdapter;
             if (code !== 0 && !root._needsSudoUnblock && adapter && !adapter.enabled) {
                 adapter.enabled = true;

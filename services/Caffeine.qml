@@ -8,8 +8,8 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
-    readonly property string flagPath: runtimeDir + "/dshell_caffeine_on"
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ""
+    readonly property string flagPath: runtimeDir ? (runtimeDir + "/dshell_caffeine_on") : ""
     readonly property string scriptPath: Quickshell.env("HOME") + "/.config/hypr/scripts/caffeine.sh"
     property bool active: false
     property bool _pendingVerify: false
@@ -37,7 +37,7 @@ Singleton {
     }
 
     function refresh() {
-        flag.reload();
+        if (root.flagPath) flag.reload();
     }
 
     function _finishFlagSync(isOn) {
@@ -66,13 +66,16 @@ Singleton {
         repeat: false
         onTriggered: {
             // Trigger async reload; verification runs in onLoaded/onLoadFailed once I/O settles.
-            flag.reload();
+            if (root.flagPath) flag.reload();
         }
     }
 
     Process {
         id: toggleProc
         command: [root.scriptPath, "toggle"]
-        onExited: flag.reload()
+        onExited: {
+            fallbackTimer.stop();
+            if (root.flagPath) flag.reload();
+        }
     }
 }

@@ -76,7 +76,7 @@ Scope {
                 else if (a === "ocr") host.studio.runOcr(host.studio.toastPath);
                 else if (a === "copy") host.studio.copyImageToClipboard(host.studio.toastPath);
                 else if (a === "copy_path") {
-                    Quickshell.execDetached(["wl-copy", host.studio.toastPath]);
+                    Quickshell.execDetached(["wl-copy", "--", host.studio.toastPath]);
                     Notify.status("Copied path to clipboard");
                 }
                 else if (a === "open") { host.studio.toastVisible = false; Quickshell.execDetached(["xdg-open", host.studio.toastPath]); }
@@ -87,7 +87,7 @@ Scope {
                     Quickshell.execDetached(["xdg-open", dir]);
                 } else if (a === "delete") {
                     if (host.hasGioTrash) {
-                        Quickshell.execDetached(["gio", "trash", host.studio.toastPath]);
+                        Quickshell.execDetached(["gio", "trash", "--", host.studio.toastPath]);
                         host.studio.toastVisible = false;
                         Notify.status("Moved capture to Trash");
                     } else if (!host.deleteConfirmArmed) {
@@ -97,7 +97,7 @@ Scope {
                     } else {
                         host.deleteConfirmArmed = false;
                         deleteConfirmResetTimer.stop();
-                        Quickshell.execDetached(["rm", "-f", host.studio.toastPath]);
+                        Quickshell.execDetached(["rm", "-f", "--", host.studio.toastPath]);
                         host.studio.toastVisible = false;
                         Notify.status("Deleted capture");
                     }

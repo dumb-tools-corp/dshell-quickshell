@@ -61,7 +61,7 @@ Row {
             return Config.isTrayAppHidden(appKey);
         }
 
-        readonly property bool isHovered: (trayRoot && trayRoot.parentBar) ? trayRoot.parentBar.containsPointer(entry) : trayMouse.containsMouse
+        readonly property bool isHovered: trayMouse.containsMouse && (!trayRoot || !trayRoot.parentBar || trayRoot.parentBar.pointerInsideBar)
         readonly property bool isActive: !!trayRoot && !!trayRoot.parentBar && trayRoot.parentBar.activePopup === "traymenu" && trayRoot.parentBar.trayItem === entry.item
 
         visible: !hiddenByUser
@@ -137,7 +137,7 @@ Row {
         radius: Theme.moduleRadius
         Accessible.role: Accessible.Button
         Accessible.name: root.expanded ? "Collapse system tray" : "Expand system tray"
-        readonly property bool isHovered: root.parentBar ? root.parentBar.containsPointer(expanderBtn) : expanderMouse.containsMouse
+        readonly property bool isHovered: expanderMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
         color: isHovered ? root.hoverColor : "transparent"
 
         readonly property string collapsedIconUri: {
@@ -159,7 +159,7 @@ Row {
             width: 16
             height: 16
             sourceSize: Qt.size(32, 32)
-            source: expanderBtn.collapsedIconUri
+            source: root.collapsible ? expanderBtn.collapsedIconUri : ""
             smooth: true
             mipmap: true
             opacity: root.expanded ? 0.0 : 1.0
@@ -175,7 +175,7 @@ Row {
             width: 16
             height: 16
             sourceSize: Qt.size(32, 32)
-            source: expanderBtn.expandedIconUri
+            source: root.collapsible ? expanderBtn.expandedIconUri : ""
             smooth: true
             mipmap: true
             opacity: root.expanded ? 1.0 : 0.0

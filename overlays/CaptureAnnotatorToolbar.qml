@@ -275,6 +275,7 @@ Rectangle {
                 MouseArea {
                     id: xM
                     anchors.fill: parent
+                    enabled: !edToolbar.saving
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: edToolbar.closeRequested()

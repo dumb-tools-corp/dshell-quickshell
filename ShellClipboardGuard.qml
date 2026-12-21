@@ -19,7 +19,7 @@ Scope {
             "  if [ -n \"$(cliphist list 2>/dev/null | head -n 1)\" ]; then " +
             "    cliphist wipe >/dev/null 2>&1 || true; " +
             "    wl-copy --clear >/dev/null 2>&1 || true; " +
-            "    rm -rf \"${XDG_RUNTIME_DIR:-/tmp}/qs-launcher\" >/dev/null 2>&1 || true; " +
+            "    if [ -n \"$XDG_RUNTIME_DIR\" ]; then rm -rf \"$XDG_RUNTIME_DIR/qs-launcher\" >/dev/null 2>&1 || true; fi; " +
             "  fi; " +
             "fi"
         ]

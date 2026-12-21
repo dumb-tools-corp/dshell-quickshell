@@ -336,9 +336,11 @@ Item {
                 Layout.preferredHeight: 28
 
                 Repeater {
-                    model: root.corePercents.slice(0, 16)
+                    model: Math.min(16, root.corePercents.length)
                     delegate: Rectangle {
-                        required property real modelData
+                        id: coreSlot
+                        required property int index
+                        readonly property real pct: Number(root.corePercents[index]) || 0
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         radius: 2
@@ -348,9 +350,9 @@ Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            height: Math.max(2, parent.height * Math.min(1, parent.modelData / 100))
+                            height: Math.max(2, parent.height * Math.min(1, coreSlot.pct / 100))
                             radius: 2
-                            color: root.usageColor(parent.modelData)
+                            color: root.usageColor(coreSlot.pct)
                             Behavior on height { NumberAnimation { duration: 250 } }
                         }
                     }
@@ -377,28 +379,30 @@ Item {
             }
 
             Repeater {
-                model: root.topProcs.slice(0, root.bodyHeight > 300 ? 4 : 3)
+                model: Math.min(root.bodyHeight > 300 ? 4 : 3, root.topProcs.length)
                 delegate: RowLayout {
-                    required property var modelData
+                    id: procRow
+                    required property int index
+                    readonly property var procData: root.topProcs[index] || ({})
                     Layout.fillWidth: true
                     spacing: 6
                     Text {
                         Layout.fillWidth: true
-                        text: String(parent.modelData.name || "")
+                        text: String(procRow.procData.name || "")
                         elide: Text.ElideRight
                         color: root.th.foreground
                         font.family: root.th.fontFamily
                         font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     }
                     Text {
-                        text: String(parent.modelData.cpu || "0") + "% CPU"
+                        text: String(procRow.procData.cpu || "0") + "% CPU"
                         color: root.th.primary
                         font.family: root.th.fontFamily
                         font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                     }
                     Text {
                         visible: root.isWide
-                        text: String(parent.modelData.mem || "0") + "% MEM"
+                        text: String(procRow.procData.mem || "0") + "% MEM"
                         color: root.th.on_surface_variant
                         font.family: root.th.fontFamily
                         font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)

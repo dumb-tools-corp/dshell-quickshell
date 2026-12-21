@@ -28,7 +28,8 @@ WidgetFrame {
         if (!liveMeta || !Array.isArray(liveMeta.auditFlags)) return false;
         const f = liveMeta.auditFlags;
         return f.indexOf("quickshell_io") >= 0 || f.indexOf("direct_process") >= 0
-            || f.indexOf("direct_fileview") >= 0 || f.indexOf("exec_detached") >= 0;
+            || f.indexOf("direct_fileview") >= 0 || f.indexOf("exec_detached") >= 0
+            || f.indexOf("open_url_externally") >= 0;
     }
     readonly property bool blockedByAudit: requiresUnrestricted && !WidgetRegistry.hasPermission(host.widgetId, "unrestricted_qml")
     readonly property bool blockedByStatus: !liveMeta || liveMeta.status !== "approved"
@@ -105,7 +106,7 @@ WidgetFrame {
 
         onLoaded: {
             if (!item) return;
-            if (item.widgetApi !== undefined) item.widgetApi = api;
+            if (item.widgetApi !== undefined) item.widgetApi = api.publicApi;
             if (item.widgetMeta !== undefined) item.widgetMeta = host.liveMeta;
         }
     }

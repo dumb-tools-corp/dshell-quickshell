@@ -457,6 +457,34 @@ function linkDomain(url) {
     return host;
 }
 
+// Reject localhost, private/link-local IPs, IPv6 literals, single-label intranet hostnames,
+// and reserved local TLDs before auto-fetching link previews or sending domains to favicon services.
+function isPublicWebHost(rawHost) {
+    let h = String(rawHost || "").trim().toLowerCase();
+    if (!h) return false;
+    if (h.charAt(0) === "[" || h.indexOf(":") >= 0) {
+        // Strip port on IPv4/hostname; reject IPv6 literals outright
+        if (h.charAt(0) === "[") return false;
+        const parts = h.split(":");
+        if (parts.length > 2) return false;
+        h = parts[0];
+    }
+    h = h.replace(/\.+$/, "");
+    if (!h || h.indexOf(".") < 0) return false;
+    if (h === "localhost" || /\.(local|localhost|internal|lan|home|arpa|localdomain|intranet|corp)$/.test(h)) {
+        return false;
+    }
+    // Reject decimal/hex/octal/IPv4 literals (private, loopback, CGNAT, or raw IP)
+    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(h) || /^0x[0-9a-f]+$/.test(h) || /^\d+$/.test(h)) {
+        return false;
+    }
+    return /^[a-z0-9.-]+$/.test(h);
+}
+
+function encodeFileUriPath(filePath) {
+    return String(filePath || "").split("/").map(seg => encodeURIComponent(seg)).join("/");
+}
+
 function resolveLinkUrl(baseUrl, href) {
     const h = String(href || "").trim();
     if (h.length === 0) return "";
@@ -757,29 +785,30 @@ function buildJumpSpawnCmd(pathStr, jump, pdfViewerCmd, editorCmd, editorInTermi
     if (jump && jump.page && low.endsWith(".pdf")) {
         const vars = { file: pathStr, page: jump.page, line: jump.line || 1, find: jump.needle };
         if (Array.isArray(pdfViewerCmd) && pdfViewerCmd.length > 0) return fillCmd(pdfViewerCmd, vars);
+        const encodedUri = "file://" + encodeFileUriPath(pathStr) + "#page=" + encodeURIComponent(String(jump.page));
         return [
             "sh", "-c",
-            'f="$1"; pg="$2"; n="$3"; ' +
+            'f="$1"; pg="$2"; n="$3"; uri="$4"; ' +
             'd=$(xdg-mime query default application/pdf 2>/dev/null); ' +
             'case "$d" in ' +
-            '*zathura*) exec zathura -P "$pg" -f "$n" "$f" ;; ' +
-            '*okular*) exec okular --page "$pg" --find "$n" "$f" ;; ' +
-            '*Evince*|*evince*) exec evince --page-index="$pg" --find="$n" "$f" ;; ' +
-            '*xournalpp*) exec xournalpp --page="$pg" "$f" ;; ' +
+            '*zathura*) exec zathura -P "$pg" -f "$n" -- "$f" ;; ' +
+            '*okular*) exec okular --page "$pg" --find "$n" -- "$f" ;; ' +
+            '*Evince*|*evince*) exec evince --page-index="$pg" --find="$n" -- "$f" ;; ' +
+            '*xournalpp*) exec xournalpp --page="$pg" -- "$f" ;; ' +
             '*mupdf*) exec mupdf "$f" "$pg" ;; ' +
             '*helium*|*firefox*|*chrom*|*brave*|*vivaldi*|*zen*|*librewolf*|*edge*) ' +
-            '  command -v gtk-launch >/dev/null 2>&1 && exec gtk-launch "$d" "file://$f#page=$pg" ;; ' +
+            '  command -v gtk-launch >/dev/null 2>&1 && exec gtk-launch "$d" "$uri" ;; ' +
             'esac; ' +
-            'if command -v gio >/dev/null 2>&1; then exec gio open "$f"; else exec xdg-open "$f"; fi',
-            "_", pathStr, String(jump.page), jump.needle
+            'if command -v gio >/dev/null 2>&1; then exec gio open -- "$f"; else exec xdg-open "$f"; fi',
+            "_", pathStr, String(jump.page), jump.needle, encodedUri
         ];
     }
     if (jump && jump.page && low.endsWith(".xopp")) {
         return [
             "sh", "-c",
             'd=$(xdg-mime query default application/x-xopp 2>/dev/null); ' +
-            'case "$d" in *xournalpp*) exec xournalpp --page="$2" "$1" ;; esac; ' +
-            'if command -v gio >/dev/null 2>&1; then exec gio open "$1"; else exec xdg-open "$1"; fi',
+            'case "$d" in *xournalpp*) exec xournalpp --page="$2" -- "$1" ;; esac; ' +
+            'if command -v gio >/dev/null 2>&1; then exec gio open -- "$1"; else exec xdg-open "$1"; fi',
             "_", pathStr, String(jump.page)
         ];
     }

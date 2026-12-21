@@ -38,13 +38,11 @@ PanelWindow {
     property var trayItem: null
     property var trayAnchor: null
     readonly property bool pointerInsideBar: hoverSensor.hovered
-    readonly property real pointerX: hoverSensor.hovered ? hoverSensor.point.position.x : -1
-    readonly property real pointerY: hoverSensor.hovered ? hoverSensor.point.position.y : -1
 
     function containsPointer(item) {
         if (!barWindow.pointerInsideBar || !item || !item.visible) return false;
-        const px = barWindow.pointerX;
-        const py = barWindow.pointerY;
+        const px = hoverSensor.point.position.x;
+        const py = hoverSensor.point.position.y;
         if (px < 0 || py < 0) return false;
         const pt = hoverSensorHost.mapToItem(item, px, py);
         return pt.x >= 0 && pt.x < item.width && pt.y >= 0 && pt.y < item.height;
@@ -205,6 +203,10 @@ PanelWindow {
                 if (cur[key] > now) { next[key] = cur[key]; const rem = cur[key] - now; if (soonest === 0 || rem < soonest) soonest = rem; }
             }
             barWindow._closingPopups = next;
+            if (barWindow.activePopup !== "traymenu" && !next["traymenu"]) {
+                barWindow.trayItem = null;
+                barWindow.trayAnchor = null;
+            }
             if (soonest > 0) { popupUnloadTimer.interval = Math.max(30, soonest); popupUnloadTimer.restart(); }
         }
     }

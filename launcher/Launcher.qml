@@ -28,7 +28,7 @@ PanelWindow {
     property string terminal: Config.terminalCmd || "ghostty"
 
     readonly property string homeDir: Quickshell.env("HOME")
-    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ""
     readonly property string stateDir: homeDir + "/.local/state/quickshell-launcher"
     readonly property string dsearchStateDir: homeDir + "/.local/state/dsearch"
     readonly property string fileCachePath: dsearchStateDir + "/file-index.txt"
@@ -309,7 +309,6 @@ PanelWindow {
         if (selected >= results.length) selected = Math.max(0, results.length - 1);
         Qt.callLater(ensureVisible);
     }
-    onCurrentChanged: previewController.schedule()
     onSelectedChanged: ensureVisible()
     function ensureVisible() { launcherBody.ensureVisible(selected); }
 
@@ -440,7 +439,7 @@ PanelWindow {
     LauncherConfirmDialog {
         id: launcherConfirmOverlay
         active: root.open && root.confirmKey.length > 0
-        message: "" + root.confirmKey.slice(root.confirmKey.indexOf("|") + 1)
+        message: "" + root.confirmKey.slice(root.confirmKey.lastIndexOf("|") + 1)
         onCancelled: root.confirmKey = ""
         onConfirmed: root.confirmPendingAction()
     }

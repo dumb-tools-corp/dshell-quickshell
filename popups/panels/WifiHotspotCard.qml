@@ -12,6 +12,7 @@ Rectangle {
     readonly property var root: activeHotspotCard.panel
     property alias hsEditSsidField: settingsDrawer.hsEditSsidField
     property alias hsEditPwField: settingsDrawer.hsEditPwField
+    function resetEditEye() { settingsDrawer.resetEye(); }
     Layout.fillWidth: true
     visible: WifiState.hotspotActive
     implicitHeight: hsActiveCol.implicitHeight + 20

@@ -98,7 +98,7 @@ Item {
                     sourceSize.height: 32
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
-                    cache: false
+                    cache: true
                     smooth: true
                     onStatusChanged: if (status === Image.Error && source.toString() !== "") Helpers.markBrokenIcon(source.toString())
                 }

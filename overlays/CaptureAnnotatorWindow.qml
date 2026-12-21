@@ -119,7 +119,7 @@ PanelWindow {
             const alt = (ev.modifiers & Qt.AltModifier) !== 0;
 
             if (ev.key === Qt.Key_Escape) {
-                edWin.dismissed();
+                if (!edWin.saving) edWin.dismissed();
                 ev.accepted = true;
             } else if (ctrl && ((ev.key === Qt.Key_Z && shift) || ev.key === Qt.Key_Y)) {
                 edWin.redo();
@@ -191,6 +191,7 @@ PanelWindow {
                 id: edImg
                 anchors.fill: parent
                 source: edWin.editorPath ? ("file://" + edWin.editorPath + "?s=" + edWin.editorSeq) : ""
+                sourceSize: Qt.size(Math.round(stageBox.maxW), Math.round(stageBox.maxH))
                 cache: false
                 asynchronous: true
                 fillMode: Image.Stretch
@@ -278,8 +279,8 @@ PanelWindow {
                 anchors.fill: parent
                 cursorShape: Qt.CrossCursor
                 onPressed: (m) => {
-                    const nx = Math.max(0, Math.min(1, m.x / width));
-                    const ny = Math.max(0, Math.min(1, m.y / height));
+                    const nx = Math.round(Math.max(0, Math.min(1, m.x / width)) * 10000) / 10000;
+                    const ny = Math.round(Math.max(0, Math.min(1, m.y / height)) * 10000) / 10000;
                     if (edWin.activeTool === "text") {
                         edWin.textNormX = nx;
                         edWin.textNormY = ny;
@@ -307,10 +308,15 @@ PanelWindow {
                 }
                 onPositionChanged: (m) => {
                     if (!pressed || !edWin.draftOp) return;
-                    const nx = Math.max(0, Math.min(1, m.x / width));
-                    const ny = Math.max(0, Math.min(1, m.y / height));
+                    const nx = Math.round(Math.max(0, Math.min(1, m.x / width)) * 10000) / 10000;
+                    const ny = Math.round(Math.max(0, Math.min(1, m.y / height)) * 10000) / 10000;
                     if (edWin.draftOp.points) {
-                        edWin.draftOp.points.push([nx, ny]);
+                        const pts = edWin.draftOp.points;
+                        const last = pts[pts.length - 1];
+                        const dx = nx - last[0];
+                        const dy = ny - last[1];
+                        if ((dx * dx + dy * dy) < 0.000004) return;
+                        if (pts.length < 1200) pts.push([nx, ny]);
                     } else {
                         edWin.draftOp.x2 = nx;
                         edWin.draftOp.y2 = ny;

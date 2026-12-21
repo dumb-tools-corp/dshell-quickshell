@@ -231,6 +231,7 @@ Item {
                         overlay.updateSpacingRequested(startGap + delta);
                     }
                     onReleased: overlay.endSpacingRequested()
+                    onCanceled: if (overlay.spacingDragging) overlay.endSpacingRequested()
                 }
             }
 

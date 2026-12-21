@@ -25,7 +25,7 @@ import "LockScreenLogic.js" as LockScreenLogic
 Scope {
     id: root
 
-    readonly property string userName: Quickshell.env("USER") || "user"
+    readonly property string userName: Quickshell.env("USER") || ""
     readonly property string displayName: userName.length > 0 ? (userName.charAt(0).toUpperCase() + userName.slice(1)) : "User"
     readonly property string avatarPath: {
         const home = Quickshell.env("HOME") || "";
@@ -57,6 +57,7 @@ Scope {
     property int shakeNonce: 0
     property int focusNonce: 0
     property double lockedAtMs: 0
+    property bool _graceActive: false
     property date now: new Date()
 
     readonly property bool allowPowerActions: Config.lockScreenAllowPowerActions !== false
@@ -112,15 +113,59 @@ Scope {
         wpTranscodeProc.running = true;
     }
 
+    // Monotonic grace timer: immune to backward NTP/RTC clock steps on resume.
+    Timer {
+        id: graceTimer
+        repeat: false
+        onTriggered: root._graceActive = false
+    }
+
+    // Watchdog prevents permanent lockout if a PAM module stalls indefinitely.
+    Timer {
+        id: pamWatchdogTimer
+        interval: 20000
+        repeat: false
+        running: root.authenticating
+        onTriggered: {
+            if (!root.authenticating) return;
+            if (pam.active) pam.abort();
+            root.authenticating = false;
+            root.pendingPassword = "";
+            root.pamPromptText = "";
+            root.passwordText = "";
+            root.statusIsError = true;
+            root.statusMessage = "Authentication timed out. Please try again.";
+            root.shakeNonce++;
+            root.focusNonce++;
+            curtainIdleTimer.restart();
+        }
+    }
+
+    function abortAuthentication() {
+        if (!root.authenticating) return;
+        if (pam.active) pam.abort();
+        root.authenticating = false;
+        root.pendingPassword = "";
+        root.pamPromptText = "";
+        root.passwordText = "";
+        root.statusIsError = false;
+        root.statusMessage = "Authentication cancelled";
+        root.focusNonce++;
+        curtainIdleTimer.restart();
+    }
+
     function inGracePeriod() {
+        if (!sessionLock.locked || !root._graceActive) return false;
         const graceSec = Number(Config.lockScreenGraceSeconds || 0);
-        if (graceSec <= 0 || !sessionLock.locked || root.lockedAtMs <= 0) return false;
-        return (Date.now() - root.lockedAtMs) < (graceSec * 1000);
+        if (graceSec <= 0) return false;
+        return graceTimer.running;
     }
 
     function tryGraceUnlock() {
         if (!inGracePeriod()) return false;
         if (pam.active) pam.abort();
+        graceTimer.stop();
+        root._graceActive = false;
         root.authenticating = false;
         root.pendingPassword = "";
         root.passwordText = "";
@@ -152,9 +197,30 @@ Scope {
         root.authenticating = false;
         root.now = new Date();
         root.lockedAtMs = Date.now();
+        const graceSec = Math.max(0, Math.min(60, Number(Config.lockScreenGraceSeconds || 0)));
+        if (graceSec > 0) {
+            graceTimer.interval = Math.round(graceSec * 1000);
+            root._graceActive = true;
+            graceTimer.restart();
+        } else {
+            graceTimer.stop();
+            root._graceActive = false;
+        }
         refreshWallpaper();
         refreshLockLeds();
         sessionLock.locked = true;
+    }
+
+    function isLocked() {
+        return sessionLock.locked;
+    }
+
+    function testPam() {
+        return runPamProbe();
+    }
+
+    function lastProbe() {
+        return root.lastPamProbeResult;
     }
 
     function openSignIn(initialChar) {
@@ -279,6 +345,8 @@ Scope {
             if (code === 0) {
                 const cacheDir = (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/quickshell";
                 root._transcodedWallpaperUrl = "file://" + cacheDir + "/lockscreen-wp.png?v=" + Date.now();
+            } else {
+                root._transcodeSrcPath = "";
             }
         }
     }
@@ -437,6 +505,13 @@ Scope {
                 Component.onCompleted: {
                     fadeInAnim.start();
                     Qt.callLater(syncFocus);
+                }
+
+                Keys.onEscapePressed: (ev) => {
+                    if (root.authenticating) {
+                        root.abortAuthentication();
+                        ev.accepted = true;
+                    }
                 }
 
                 Connections {

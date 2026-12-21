@@ -182,9 +182,10 @@ function handleStop(root) {
 }
 
 function handleCancel(root) {
+    if (typeof root.cancelPendingWork === "function") root.cancelPendingWork();
     if (root.countdownActive) root.cancelRecordCountdown();
     if (root.scrollActive) root.cancelScrollCapture();
-    else if (root.recordActive) root.stopRecording();
+    if (root.recordActive) root.stopRecording();
     root.overlayOpen = false;
     root.recordModalOpen = false;
     root.editorOpen = false;

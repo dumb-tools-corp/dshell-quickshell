@@ -80,5 +80,11 @@ Item {
             f.expanded = isNowExpanded;
             f.geometryCommitted(f.x, f.y, f.width, f.height, f.expanded);
         }
+        onCanceled: {
+            const f = resizeHandle.frame;
+            if (!f.resizing) return;
+            f.resizing = false;
+            resized = false;
+        }
     }
 }

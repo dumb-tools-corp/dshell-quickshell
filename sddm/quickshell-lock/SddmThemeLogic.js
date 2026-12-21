@@ -52,7 +52,7 @@ function returnToCurtain(root, curtainIdleTimer) {
     Qt.callLater(root.syncFocus);
 }
 
-function submitPassword(root, curtainIdleTimer, sddm) {
+function submitPassword(root, curtainIdleTimer, authWatchdogTimer, sddm) {
     if (root.authenticating) return;
     if (root.passwordText.length === 0) return;
 
@@ -65,7 +65,13 @@ function submitPassword(root, curtainIdleTimer, sddm) {
     root.statusIsError = false;
 
     if (sddm) {
+        if (authWatchdogTimer) authWatchdogTimer.restart();
         sddm.login(root.userName, root.passwordText, root.currentSessionIdx);
+    } else {
+        root.authenticating = false;
+        root.statusIsError = true;
+        root.statusMessage = "SDDM backend unavailable.";
+        curtainIdleTimer.restart();
     }
 }
 
@@ -80,8 +86,15 @@ function triggerPowerAction(root, action, powerConfirmReset, sddm) {
     root.confirmPowerAction = "";
     powerConfirmReset.stop();
     if (sddm) {
-        if (action === "sleep") sddm.suspend();
-        else if (action === "reboot") sddm.reboot();
-        else if (action === "poweroff") sddm.powerOff();
+        if (action === "sleep") {
+            if (sddm.canSuspend !== false) sddm.suspend();
+            else { root.statusIsError = true; root.statusMessage = "Suspend is unavailable."; }
+        } else if (action === "reboot") {
+            if (sddm.canReboot !== false) sddm.reboot();
+            else { root.statusIsError = true; root.statusMessage = "Restart is unavailable."; }
+        } else if (action === "poweroff") {
+            if (sddm.canPowerOff !== false) sddm.powerOff();
+            else { root.statusIsError = true; root.statusMessage = "Shut down is unavailable."; }
+        }
     }
 }

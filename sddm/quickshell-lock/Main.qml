@@ -160,7 +160,7 @@ FocusScope {
     }
 
     function submitPassword() {
-        SddmThemeLogic.submitPassword(root, curtainIdleTimer, (typeof sddm !== "undefined") ? sddm : null);
+        SddmThemeLogic.submitPassword(root, curtainIdleTimer, authWatchdogTimer, (typeof sddm !== "undefined") ? sddm : null);
     }
 
     function triggerPowerAction(action) {
@@ -212,11 +212,15 @@ FocusScope {
     // SDDM authentication feedback
     Connections {
         target: (typeof sddm !== "undefined") ? sddm : null
+        ignoreUnknownSignals: true
         function onLoginSucceeded() {
+            authWatchdogTimer.stop();
+            root.passwordText = "";
             root.statusMessage = "Welcome";
             root.statusIsError = false;
         }
         function onLoginFailed() {
+            authWatchdogTimer.stop();
             root.authenticating = false;
             root.passwordText = "";
             root.statusIsError = true;
@@ -227,6 +231,30 @@ FocusScope {
         function onInformationMessage(message) {
             if (message && message.length > 0) {
                 root.statusMessage = message;
+            }
+        }
+        function onErrorMessage(message) {
+            authWatchdogTimer.stop();
+            root.authenticating = false;
+            root.passwordText = "";
+            root.statusIsError = true;
+            root.statusMessage = (message && message.length > 0) ? String(message) : "Authentication error. Try again.";
+            root.shakeNonce++;
+            curtainIdleTimer.restart();
+        }
+    }
+
+    Timer {
+        id: authWatchdogTimer
+        interval: 20000
+        repeat: false
+        onTriggered: {
+            if (root.authenticating) {
+                root.authenticating = false;
+                root.passwordText = "";
+                root.statusIsError = true;
+                root.statusMessage = "Authentication timed out. Try again.";
+                curtainIdleTimer.restart();
             }
         }
     }
@@ -298,7 +326,7 @@ FocusScope {
             anchors.fill: parent
             source: root.wallpaperUrl
             fillMode: Image.PreserveAspectCrop
-            asynchronous: false
+            asynchronous: true
             cache: false
             sourceSize: (container.width > 0 && container.height > 0)
                 ? Qt.size(Math.round(container.width), Math.round(container.height))
@@ -474,7 +502,13 @@ FocusScope {
                 root.confirmPowerAction = "";
                 curtainIdleTimer.restart();
             }
-            onPowerFocusChanged: (idx) => { root.powerFocusIndex = idx; }
+            onPowerFocusChanged: (idx) => {
+                root.powerFocusIndex = idx;
+                if (root.confirmPowerAction.length > 0) {
+                    root.confirmPowerAction = "";
+                    powerConfirmReset.stop();
+                }
+            }
             onPowerActionTriggered: (actionId) => root.triggerPowerAction(actionId)
             onPowerMenuClosed: {
                 root.powerMenuOpen = false;

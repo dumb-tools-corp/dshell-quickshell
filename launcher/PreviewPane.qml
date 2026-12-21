@@ -76,7 +76,7 @@ Rectangle {
                             sourceSize: Qt.size(44, 44)
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
-                            cache: false
+                            cache: true
                             visible: status === Image.Ready && source.toString().length > 0
                         }
                         M3Icon {
@@ -141,9 +141,10 @@ Rectangle {
                     visible: status === Image.Ready && source.toString().length > 0
                     source: linkCard.visible ? String(pane.previewData.image || "") : ""
                     sourceSize.width: 480
+                    sourceSize.height: 264
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    cache: false
+                    cache: true
                     clip: true
                 }
 

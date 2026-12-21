@@ -22,7 +22,9 @@ Singleton {
     }
 
     function set(p) {
-        const v = Math.max(1, Math.min(100, Math.round(p)));
+        const num = Number(p);
+        if (!Number.isFinite(num)) return;
+        const v = Math.max(1, Math.min(100, Math.round(num)));
         root.percent = v;
         if (setProc.running) {
             root.pending = v;
@@ -31,7 +33,11 @@ Singleton {
         run(v);
     }
 
-    function step(delta) { set(root.percent + delta); }
+    function step(delta) {
+        const d = Number(delta);
+        if (!Number.isFinite(d)) return;
+        set(root.percent + d);
+    }
 
     function parse(t) {
         // brightnessctl -m: device,class,current,percent%,max

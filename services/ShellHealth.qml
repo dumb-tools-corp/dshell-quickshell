@@ -60,6 +60,7 @@ Singleton {
     property string _pendingPassword: ""
     property var _pendingUpgradeFlags: []
     property bool _upgradeDoneReceived: false
+    property bool _authFailHandled: false
 
     function reportIssue(id, msg, severity) {
         const next = HealthHelper.upsertIssue(root.issues, id, msg, severity, Date.now());
@@ -171,6 +172,7 @@ Singleton {
         if (upgradeProc.running) return;
         root._pendingPassword = String(pw || "");
         root._upgradeDoneReceived = false;
+        root._authFailHandled = false;
         const script = Quickshell.env("HOME") + "/.config/quickshell/scripts/system-upgrade.py";
         upgradeProc.command = ["python3", script].concat(flags);
         upgradeProc.stdinEnabled = root._pendingPassword.length > 0;
@@ -188,6 +190,7 @@ Singleton {
             root.updatesStage = "Starting system upgrade…";
             root.updatesProgressLine = "";
         } else if (ev.kind === "auth_fail") {
+            root._authFailHandled = true;
             root.passwordPromptBusy = false;
             root.passwordPromptError = "Incorrect password. Please try again.";
             root.passwordPromptShakeNonce++;
@@ -278,11 +281,16 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const res = HealthHelper.parseUpdatesProbe(text);
+                const parsedAny = (res.hasPacman !== undefined)
+                    || (res.hasYay !== undefined)
+                    || (res.hasFlatpak !== undefined);
                 if (res.hasPacman !== undefined) { root.hasPacman = res.hasPacman; root.pacmanUpdates = res.pacmanUpdates; }
                 if (res.hasYay !== undefined) { root.hasYay = res.hasYay; root.yayUpdates = res.yayUpdates; }
                 if (res.hasFlatpak !== undefined) { root.hasFlatpak = res.hasFlatpak; root.flatpakUpdates = res.flatpakUpdates; }
-                root._lastUpdatesCheckMs = Date.now();
-                root.updatesChecked = true;
+                if (parsedAny) {
+                    root._lastUpdatesCheckMs = Date.now();
+                    root.updatesChecked = true;
+                }
                 root.updatesChecking = false;
             }
         }
@@ -303,7 +311,7 @@ Singleton {
         }
         onExited: (code) => {
             root._pendingPassword = "";
-            if (root.passwordPromptActive && root.passwordPromptBusy) {
+            if (root.passwordPromptActive && root.passwordPromptBusy && !root._authFailHandled) {
                 root.passwordPromptBusy = false;
                 root.passwordPromptError = "Authentication failed. Please try again.";
                 root.passwordPromptShakeNonce++;
@@ -317,6 +325,11 @@ Singleton {
                 root.refreshUpdates(true);
             }
         }
+    }
+
+    Component.onDestruction: {
+        root._pendingPassword = "";
+        if (upgradeProc.running) upgradeProc.running = false;
     }
 
     Process {

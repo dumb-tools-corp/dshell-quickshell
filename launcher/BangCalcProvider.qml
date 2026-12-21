@@ -141,7 +141,7 @@ Item {
         const actions = [{
             label: "Copy Result",
             run: () => {
-                Quickshell.execDetached(["wl-copy", txt]);
+                Quickshell.execDetached(["wl-copy", "--", txt]);
                 Notify.status("Copied " + txt);
             }
         }];
@@ -150,7 +150,7 @@ Item {
             actions.push({
                 label: "Copy Hex (" + hex + ")",
                 run: () => {
-                    Quickshell.execDetached(["wl-copy", hex]);
+                    Quickshell.execDetached(["wl-copy", "--", hex]);
                     Notify.status("Copied " + hex);
                 }
             });
@@ -182,35 +182,35 @@ Item {
                 {
                     label: "Copy Result (" + conv.resultText + ")",
                     run: () => {
-                        Quickshell.execDetached(["wl-copy", conv.resultText]);
+                        Quickshell.execDetached(["wl-copy", "--", conv.resultText]);
                         Notify.status("Copied " + conv.resultText);
                     }
                 },
                 {
                     label: "Copy Decimal (" + conv.dec + ")",
                     run: () => {
-                        Quickshell.execDetached(["wl-copy", conv.dec]);
+                        Quickshell.execDetached(["wl-copy", "--", conv.dec]);
                         Notify.status("Copied " + conv.dec);
                     }
                 },
                 {
                     label: "Copy Hex (" + conv.hex + ")",
                     run: () => {
-                        Quickshell.execDetached(["wl-copy", conv.hex]);
+                        Quickshell.execDetached(["wl-copy", "--", conv.hex]);
                         Notify.status("Copied " + conv.hex);
                     }
                 },
                 {
                     label: "Copy Binary (" + conv.bin + ")",
                     run: () => {
-                        Quickshell.execDetached(["wl-copy", conv.bin]);
+                        Quickshell.execDetached(["wl-copy", "--", conv.bin]);
                         Notify.status("Copied " + conv.bin);
                     }
                 },
                 {
                     label: "Copy Octal (" + conv.oct + ")",
                     run: () => {
-                        Quickshell.execDetached(["wl-copy", conv.oct]);
+                        Quickshell.execDetached(["wl-copy", "--", conv.oct]);
                         Notify.status("Copied " + conv.oct);
                     }
                 }
@@ -232,7 +232,7 @@ Item {
             actions: [{
                 label: "Copy Result",
                 run: () => {
-                    Quickshell.execDetached(["wl-copy", conv.resultText]);
+                    Quickshell.execDetached(["wl-copy", "--", conv.resultText]);
                     Notify.status("Copied " + conv.resultText);
                 }
             }]
@@ -389,7 +389,7 @@ Item {
                 actions: [
                     { label: "Run " + label, confirm: !!bang.confirm, run: () => provider.spawnScoped(["sh", "-c", script, "_", body]) },
                     { label: "Run in Terminal", confirm: !!bang.confirm, run: () => provider.spawnScoped(ctx.terminalExecArgs(["sh", "-c", script + "; echo; printf 'Press Enter to close…'; read _", "_", body])) },
-                    { label: "Copy Command", run: () => { Quickshell.execDetached(["wl-copy", shownCmd]); Notify.status("Copied command"); } }
+                    { label: "Copy Command", run: () => { Quickshell.execDetached(["wl-copy", "--", shownCmd]); Notify.status("Copied command"); } }
                 ]
             }];
         }
@@ -418,7 +418,7 @@ Item {
                 actions: [
                     { label: "Run", run: () => provider.spawnScoped(["sh", "-c", body]) },
                     { label: "Run in Terminal", run: () => provider.spawnScoped(ctx.terminalExecArgs(["sh", "-c", body + "; echo; printf 'Press Enter to close…'; read _"])) },
-                    { label: "Copy Command", run: () => { Quickshell.execDetached(["wl-copy", body]); Notify.status("Copied command"); } }
+                    { label: "Copy Command", run: () => { Quickshell.execDetached(["wl-copy", "--", body]); Notify.status("Copied command"); } }
                 ]
             }];
         }

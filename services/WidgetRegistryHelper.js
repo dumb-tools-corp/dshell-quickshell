@@ -46,7 +46,12 @@ function permissionGlyph(permId) {
 
 function isHighRiskPermission(permId) {
     var k = String(permId || "").toLowerCase();
-    return k === "unrestricted_qml" || k === "host_exec" || k === "exec" || k === "filesystem" || k === "setup";
+    return k === "unrestricted_qml" || k === "host_exec" || k === "exec" || k === "filesystem" || k === "setup" || k === "launch";
+}
+
+function isSafeToken(raw) {
+    var s = String(raw || "").trim();
+    return s.length > 0 && s.length <= 128 && /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(s);
 }
 
 function normalizeBuiltin(b) {
@@ -177,9 +182,19 @@ function buildPendingWidgets(externalWidgets) {
 }
 
 function buildAllWidgets(builtinList, externalWidgets) {
-    var out = builtinList.slice();
+    var out = [];
     var seen = {};
-    for (var i = 0; i < out.length; i++) seen[out[i].id] = true;
+    var builtinOverrides = {};
+    for (var i = 0; i < externalWidgets.length; i++) {
+        var ew = externalWidgets[i];
+        if (ew && ew.id && ew.source === "builtin") builtinOverrides[ew.id] = ew;
+    }
+    for (var b = 0; b < builtinList.length; b++) {
+        var bi = builtinList[b];
+        if (!bi || !bi.id || seen[bi.id]) continue;
+        out.push(builtinOverrides[bi.id] || bi);
+        seen[bi.id] = true;
+    }
     for (var j = 0; j < externalWidgets.length; j++) {
         var w = externalWidgets[j];
         if (w && w.id && !seen[w.id]) {
@@ -242,7 +257,9 @@ function buildSaveSettingsShell(settingsObj) {
     var cmds = [];
     for (var i = 0; i < keys.length; i++) {
         var k = keys[i];
+        if (!isSafeToken(k)) continue;
         var valJson = JSON.stringify(settingsObj[k]);
+        if (valJson === undefined) continue;
         cmds.push("\"$BIN\" widget kv-set \"$WID\" settings "
             + "'" + String(k).replace(/'/g, "'\\''") + "' "
             + "'" + String(valJson).replace(/'/g, "'\\''") + "' >/dev/null");

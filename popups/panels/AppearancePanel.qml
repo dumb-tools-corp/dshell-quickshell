@@ -69,6 +69,7 @@ ColumnLayout {
     }
     onPageChanged: root.activeEditor = null
     Component.onCompleted: if (active) HyprSettings.markActive(true)
+    Component.onDestruction: HyprSettings.markActive(false)
 
     PanelHeader {
         showBack: root.showBack || root.page !== ""

@@ -34,20 +34,11 @@ ColumnLayout {
     property bool statusIsError: false
     property alias confirmForgetSsid: netListSection.confirmForgetSsid
 
-    // Pass Wi-Fi password via Process.environment (0400 /proc/<pid>/environ) rather than argv
-    // so secrets are never exposed in world-readable /proc/<pid>/cmdline.
-    Process {
-        id: copySecretProc
-        command: ["sh", "-c", "printf '%s' \"$QS_SECRET\" | wl-copy --sensitive"]
-        onExited: copySecretProc.environment = ({})
-    }
-
     function copyWifiPassword(pw, label) {
         if (!pw) return;
-        if (copySecretProc.running) copySecretProc.running = false;
-        copySecretProc.environment = { QS_SECRET: String(pw) };
-        copySecretProc.running = true;
-        Notify.status(label || "Copied Wi-Fi password");
+        if (WifiState.copySecret(String(pw))) {
+            Notify.status(label || "Copied Wi-Fi password");
+        }
     }
 
     // Inline Wi-Fi QR Code Share state (extracted to WifiQrState.qml)
@@ -86,6 +77,7 @@ ColumnLayout {
         authPromptCard.identField.text = "";
         authPromptCard.anonIdentField.text = "";
         authPromptCard.pwField.text = "";
+        authPromptCard.resetEye();
     }
 
     function cancelHiddenForm() {
@@ -95,12 +87,16 @@ ColumnLayout {
         hiddenFormCard.hiddenIdentField.text = "";
         hiddenFormCard.hiddenAnonIdentField.text = "";
         hiddenFormCard.hiddenPwField.text = "";
+        hiddenFormCard.resetEye();
     }
 
     function cancelHotspotForm() {
         root.hotspotOpen = false;
         root.hotspotSettingsOpen = false;
         hotspotFormCard.hsPwField.text = "";
+        hotspotFormCard.resetEye();
+        activeHotspotCard.hsEditPwField.text = "";
+        activeHotspotCard.resetEditEye();
     }
 
     function openHotspotSettings() {

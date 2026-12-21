@@ -126,6 +126,7 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "quickshell-record-modal"
             WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            mask: Region { item: root.open ? keyScope : null }
 
             // Scrim backdrop
             Rectangle {
@@ -349,6 +350,7 @@ Scope {
                                     Accessible.role: Accessible.Button
                                     Accessible.name: "Cancel recording"
                                     Keys.onReturnPressed: (ev) => { root.closed(); ev.accepted = true; }
+                                    Keys.onEnterPressed: (ev) => { root.closed(); ev.accepted = true; }
                                     Keys.onSpacePressed: (ev) => { root.closed(); ev.accepted = true; }
                                     Text {
                                         anchors.centerIn: parent

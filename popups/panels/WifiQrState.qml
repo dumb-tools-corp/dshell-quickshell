@@ -19,6 +19,21 @@ QtObject {
     property var qrCache: ({})
     property real qrReveal: qrOpen ? 1.0 : 0.0
 
+    onActiveChanged: {
+        if (!active) {
+            qrState.qrOpen = false;
+            qrState.qrLoading = false;
+            qrState.qrShowPass = false;
+            qrState.qrTargetConn = "";
+            qrState.qrSsid = "";
+            qrState.qrPassword = "";
+            qrState.qrSvgUri = "";
+            qrState.qrError = "";
+            qrState.qrCache = ({});
+            if (qrProc.running) qrProc.running = false;
+        }
+    }
+
     // Keep qrAnimating true briefly after qrRevealAnim completes so ColumnLayout finishes
     // polishing panel.implicitHeight before PopupSurface re-enables its height Behavior.
     readonly property Timer qrSettleTimer: Timer {
@@ -76,6 +91,7 @@ QtObject {
         stdout: StdioCollector {
             onStreamFinished: {
                 qrState.qrLoading = false;
+                if (!qrState.active) return;
                 try {
                     const obj = JSON.parse(String(text || "{}"));
                     if (obj && obj.ok && obj.svgUri) {

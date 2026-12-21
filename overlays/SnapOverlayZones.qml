@@ -107,6 +107,7 @@ Item {
                 spacing: 2
 
                 Row {
+                    id: badgeLabelRow
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: 6
                     Text {
@@ -127,6 +128,7 @@ Item {
                 }
 
                 Text {
+                    id: badgeSublabelTxt
                     visible: zones.zoneSublabel.length > 0
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: zones.zoneSublabel
@@ -140,7 +142,7 @@ Item {
                     id: dwellTrack
                     visible: zones.autoCommitMs > 0
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.max(110, badgeCol.implicitWidth)
+                    width: Math.max(110, badgeLabelRow.implicitWidth, badgeSublabelTxt.visible ? badgeSublabelTxt.implicitWidth : 0)
                     height: 3
                     radius: Config.cornerRadius
                     color: Theme.alpha(Theme.outline_variant, 0.45)

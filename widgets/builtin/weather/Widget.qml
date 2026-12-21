@@ -65,6 +65,8 @@ Item {
     property var forecastDays: []
     property string updatedAt: ""
     property string _lastSig: ""
+    property double _lastFetchMs: 0
+    property string _lastFetchSig: ""
 
     function alpha(c, a) {
         return widgetApi ? widgetApi.alpha(c, a) : c;
@@ -117,11 +119,16 @@ Item {
 
     function hydrateAndMaybeFetch(force) {
         if (!widgetApi || (!force && !liveActive)) return;
-        const cached = widgetApi.getData("cache", null);
+        const now = Date.now();
         let hitFresh = false;
+        if (root._lastFetchSig === root.cacheSignature && root._lastFetchMs > 0
+                && (now - root._lastFetchMs) >= 0 && (now - root._lastFetchMs) < root.cacheTtlMs) {
+            hitFresh = true;
+        }
+        const cached = widgetApi.getData("cache", null);
         if (cached && typeof cached === "object" && cached.sig === root.cacheSignature && cached.snap) {
             applySnapshot(cached.snap);
-            const age = Date.now() - (Number(cached.ts) || 0);
+            const age = now - (Number(cached.ts) || 0);
             if (age >= 0 && age < root.cacheTtlMs) hitFresh = true;
         }
         if (force || !hitFresh) {
@@ -192,7 +199,10 @@ Item {
                     updatedAt: Qt.formatTime(new Date(), "HH:mm")
                 };
                 root.applySnapshot(snap);
-                widgetApi.setData("cache", { sig: root.cacheSignature, ts: Date.now(), snap: snap });
+                const nowMs = Date.now();
+                root._lastFetchMs = nowMs;
+                root._lastFetchSig = root.cacheSignature;
+                widgetApi.setData("cache", { sig: root.cacheSignature, ts: nowMs, snap: snap });
             } catch (e) {
                 root.errorText = "Parse error";
                 root.syncHydration();
@@ -202,9 +212,9 @@ Item {
 
     onWidgetApiChanged: {
         root._lastSig = root.cacheSignature;
-        if (liveActive) hydrateAndMaybeFetch(false);
+        if (liveActive) Qt.callLater(() => root.hydrateAndMaybeFetch(false));
     }
-    onLiveActiveChanged: if (liveActive) hydrateAndMaybeFetch(false)
+    onLiveActiveChanged: if (liveActive) Qt.callLater(() => root.hydrateAndMaybeFetch(false))
     onCacheSignatureChanged: {
         if (widgetApi && root._lastSig.length > 0 && root.cacheSignature !== root._lastSig) {
             root._lastSig = root.cacheSignature;

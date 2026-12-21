@@ -322,8 +322,11 @@ Singleton {
         root._selfSaveGuardUntil = Date.now() + 800;
         configWriter.write(s);
     }
-    function syncFloatingSnapToHypr() { SettingsHelper.syncFloatingSnapToHypr(root, Quickshell); }
-    function resyncFloatingAfterStartup() { SettingsHelper.resyncFloatingAfterStartup(root, Quickshell); }
+    function syncFloatingSnapToHypr() { floatSnapSyncTimer.restart(); }
+    function resyncFloatingAfterStartup() {
+        floatSnapSyncTimer.stop();
+        SettingsHelper.resyncFloatingAfterStartup(root, Quickshell);
+    }
     function set(key, value) {
         SettingsHelper.set(root, key, value);
     }
@@ -430,6 +433,9 @@ Singleton {
         helperBin: root.helperBin
         targetPath: root.configPath
         label: "Config (settings.json)"
+        onFinished: {
+            root._selfSaveGuardUntil = Math.max(root._selfSaveGuardUntil, Date.now() + 800);
+        }
     }
 
     AtomicFileWriter {
@@ -437,6 +443,13 @@ Singleton {
         helperBin: root.helperBin
         targetPath: root.widgetDataPath
         label: "Config (widget-data.json)"
+    }
+
+    Timer {
+        id: floatSnapSyncTimer
+        interval: 80
+        repeat: false
+        onTriggered: SettingsHelper.syncFloatingSnapToHypr(root, Quickshell)
     }
 
     Timer {

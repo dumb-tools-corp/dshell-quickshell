@@ -184,13 +184,25 @@ function buildMonitorLua(mon, opts) {
     if (o.disabled === true) {
         return "hl.monitor({ output = '" + name + "', disabled = true })";
     }
+    var rawW = Number(mon.width);
+    var rawH = Number(mon.height);
+    var rawHz = Number(mon.refreshRate);
+    var w = Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 1920;
+    var h = Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : 1080;
+    var hz = Number.isFinite(rawHz) && rawHz > 0 ? Math.round(rawHz) : 60;
     var mode = o.mode ? String(o.mode).replace(/Hz$/i, "")
-                      : (mon.width + "x" + mon.height + "@" + Math.round(mon.refreshRate));
-    var scale = o.scale !== undefined ? Number(o.scale) : Number(mon.scale || 1);
-    var transform = o.transform !== undefined ? Number(o.transform) : Number(mon.transform || 0);
+                      : (w + "x" + h + "@" + hz);
+    var rawScale = o.scale !== undefined ? Number(o.scale) : Number(mon.scale);
+    var scale = (Number.isFinite(rawScale) && rawScale > 0) ? rawScale : 1;
+    var rawTr = o.transform !== undefined ? Number(o.transform) : Number(mon.transform);
+    var transform = Number.isFinite(rawTr) ? Math.max(0, Math.min(7, Math.round(rawTr))) : 0;
+    var rawX = Number(mon.x);
+    var rawY = Number(mon.y);
+    var mx = Number.isFinite(rawX) ? Math.round(rawX) : 0;
+    var my = Number.isFinite(rawY) ? Math.round(rawY) : 0;
     var pos = o.position !== undefined
         ? String(o.position)
-        : (mon.disabled ? "auto" : (Math.round(Number(mon.x) || 0) + "x" + Math.round(Number(mon.y) || 0)));
+        : (mon.disabled ? "auto" : (mx + "x" + my));
 
     var extra = "";
     var vrrVal = (o.vrr !== undefined && o.vrr !== null)
@@ -342,12 +354,22 @@ function formatSavedLayoutLua(monitors) {
         if (m.disabled) {
             lines.push("hl.monitor({ output = '" + name + "', disabled = true })");
         } else {
-            var mode = m.width + "x" + m.height + "@" + Math.round(m.refreshRate);
-            var pos = Math.round(m.x) + "x" + Math.round(m.y);
-            var scale = Number(m.scale || 1).toFixed(2).replace(/\.?0+$/, "");
+            var mw = Number.isFinite(Number(m.width)) && Number(m.width) > 0 ? Math.round(Number(m.width)) : 1920;
+            var mh = Number.isFinite(Number(m.height)) && Number(m.height) > 0 ? Math.round(Number(m.height)) : 1080;
+            var mhz = Number.isFinite(Number(m.refreshRate)) && Number(m.refreshRate) > 0 ? Math.round(Number(m.refreshRate)) : 60;
+            var mx = Number.isFinite(Number(m.x)) ? Math.round(Number(m.x)) : 0;
+            var my = Number.isFinite(Number(m.y)) ? Math.round(Number(m.y)) : 0;
+            var mode = mw + "x" + mh + "@" + mhz;
+            var pos = mx + "x" + my;
+            var mScaleNum = Number(m.scale);
+            var scale = (Number.isFinite(mScaleNum) && mScaleNum > 0 ? mScaleNum : 1).toFixed(2).replace(/\.?0+$/, "");
             var extra = "";
-            if (m.transform) extra += ", transform = " + Number(m.transform);
-            if (m.vrr) extra += ", vrr = " + (typeof m.vrr === "number" ? m.vrr : 1);
+            var trNum = Number(m.transform);
+            if (Number.isFinite(trNum) && trNum !== 0) extra += ", transform = " + Math.max(0, Math.min(7, Math.round(trNum)));
+            if (m.vrr) {
+                var vrrNum = typeof m.vrr === "number" && Number.isFinite(m.vrr) ? Math.max(0, Math.min(2, Math.round(m.vrr))) : 1;
+                if (vrrNum > 0) extra += ", vrr = " + vrrNum;
+            }
             if (Number(m.bitdepth) === 10) extra += ", bitdepth = 10";
             var cm = String(m.colorManagementPreset || "").trim().toLowerCase();
             if (cm.length > 0 && cm !== "auto" && cm !== "srgb") {

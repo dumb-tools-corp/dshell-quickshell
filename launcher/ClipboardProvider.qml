@@ -11,8 +11,22 @@ import ".."
 Item {
     id: provider
 
-    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ""
     property var lines: []
+    property var _activePreviewProc: null
+
+    function _cancelPreviewProc() {
+        if (provider._activePreviewProc) {
+            try {
+                provider._activePreviewProc.cb = null;
+                provider._activePreviewProc.running = false;
+                provider._activePreviewProc.destroy(100);
+            } catch (e) {}
+            provider._activePreviewProc = null;
+        }
+    }
+
+    Component.onDestruction: _cancelPreviewProc()
 
     signal updated()
     signal cleared()
@@ -32,8 +46,24 @@ Item {
             function maybeFinish() {
                 if (cbFired || !exitedDone || !outDone) return;
                 cbFired = true;
+                maxLifetimeTimer.stop();
+                if (provider._activePreviewProc === cap) provider._activePreviewProc = null;
                 if (cap.cb) cap.cb(outText, exitCodeVal, errText);
                 cap.destroy(500);
+            }
+
+            property Timer maxLifetimeTimer: Timer {
+                interval: 15000
+                running: true
+                repeat: false
+                onTriggered: {
+                    if (!cap.cbFired) {
+                        cap.cb = null;
+                        if (provider._activePreviewProc === cap) provider._activePreviewProc = null;
+                        if (cap.running) cap.running = false;
+                        cap.destroy(200);
+                    }
+                }
             }
 
             property Timer finishFallbackTimer: Timer {
@@ -183,9 +213,16 @@ Item {
 
     function deleteEntry(rawLine) {
         if (!rawLine) return;
+        const tab = String(rawLine).indexOf("\t");
+        const id = tab > 0 ? String(rawLine).slice(0, tab).replace(/[^0-9a-zA-Z_-]/g, "") : "";
         provider.lines = provider.lines.filter(l => l !== rawLine);
         provider.updated();
-        _runCapture(["sh", "-c", "printf '%s\\n' \"$1\" | cliphist delete", "_", rawLine], function () {
+        _runCapture([
+            "sh", "-c",
+            "printf '%s\\n' \"$1\" | cliphist delete; " +
+            "if [ -n \"$2\" ] && [ -n \"$XDG_RUNTIME_DIR\" ]; then rm -f -- \"$XDG_RUNTIME_DIR/qs-launcher/clip-$2\".* 2>/dev/null || true; fi",
+            "_", rawLine, id
+        ], function () {
             provider.refresh();
         });
     }
@@ -194,7 +231,10 @@ Item {
         provider.lines = [];
         provider.cleared();
         provider.updated();
-        _runCapture(["sh", "-c", "cliphist wipe; wl-copy --clear; rm -rf \"${XDG_RUNTIME_DIR:-/tmp}/qs-launcher\""], function () {
+        _runCapture([
+            "sh", "-c",
+            "cliphist wipe; wl-copy --clear; if [ -n \"$XDG_RUNTIME_DIR\" ]; then rm -rf -- \"$XDG_RUNTIME_DIR/qs-launcher\"; fi"
+        ], function () {
             provider.lines = [];
             provider.refresh();
         });
@@ -203,16 +243,18 @@ Item {
     function _linkPreviewBase(url, key) {
         const domain = Helpers.linkDomain(url);
         const cleanUrl = String(url || "").trim();
+        const isPublic = Helpers.isPublicWebHost(domain);
         return {
             kind: "link",
             key: key,
             url: cleanUrl,
             domain: domain,
+            isPublicHost: isPublic,
             title: domain.length > 0 ? domain : cleanUrl,
             siteName: "",
             description: "",
             image: "",
-            favicon: domain.length > 0 ? ("https://icons.duckduckgo.com/ip3/" + domain + ".ico") : "",
+            favicon: (isPublic && domain.length > 0) ? ("https://icons.duckduckgo.com/ip3/" + domain + ".ico") : "",
             meta: [
                 ["Type", "Link"],
                 ["Domain", domain],
@@ -224,13 +266,15 @@ Item {
     function fetchLinkPreview(url, itemKey, callback) {
         const target = String(url || "").trim();
         if (!target) return;
+        provider._cancelPreviewProc();
         const base = _linkPreviewBase(target, itemKey);
         callback(base);
-        _runCapture([
+        if (!base.isPublicHost) return;
+        provider._activePreviewProc = _runCapture([
             "sh", "-c",
-            "curl -fsSL --compressed --connect-timeout 2 --max-time 4 " +
+            "curl -fsSL --proto =http,https --proto-redir =http,https --max-redirs 3 --compressed --connect-timeout 2 --max-time 4 " +
             "-A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36' " +
-            "\"$1\" 2>/dev/null | head -c 200000",
+            "-- \"$1\" 2>/dev/null | head -c 200000",
             "_", target
         ], function (t, code) {
             const html = String(t || "");
@@ -238,7 +282,10 @@ Item {
             const parsed = Helpers.parseLinkMeta(html);
             const faviconRaw = String(parsed.favicon || "").trim();
             const resolvedFavicon = faviconRaw.length > 0 ? Helpers.resolveLinkUrl(target, faviconRaw) : "";
-            const favicon = /^https?:\/\//i.test(resolvedFavicon) ? resolvedFavicon : base.favicon;
+            const faviconOk = /^https?:\/\//i.test(resolvedFavicon) && Helpers.isPublicWebHost(Helpers.linkDomain(resolvedFavicon));
+            const favicon = faviconOk ? resolvedFavicon : base.favicon;
+            const resolvedImg = parsed.image ? Helpers.resolveLinkUrl(target, parsed.image) : "";
+            const imageOk = /^https?:\/\//i.test(resolvedImg) && Helpers.isPublicWebHost(Helpers.linkDomain(resolvedImg));
             const meta = [
                 ["Type", "Link"],
                 ["Domain", base.domain]
@@ -253,7 +300,7 @@ Item {
                 title: parsed.title || (parsed.siteName || base.domain || target),
                 siteName: parsed.siteName || "",
                 description: parsed.description || "",
-                image: parsed.image ? Helpers.resolveLinkUrl(target, parsed.image) : "",
+                image: imageOk ? resolvedImg : "",
                 favicon: favicon,
                 meta: meta
             });
@@ -299,22 +346,29 @@ Item {
         }
         if (pv.image) {
             const m = pv.meta;
+            const safeId = String(pv.id || "").replace(/[^0-9a-zA-Z_-]/g, "");
+            if (!safeId) return;
             const rawExt = (m && m[2]) ? String(m[2]).toLowerCase().replace(/[^a-z0-9]/g, "") : "";
             const ext = rawExt.length > 0 ? rawExt : "png";
-            _runCapture([
+            provider._cancelPreviewProc();
+            provider._activePreviewProc = _runCapture([
                 "sh", "-c",
-                "d=\"${XDG_RUNTIME_DIR:-/tmp}/qs-launcher\"; mkdir -p \"$d\"; f=\"$d/clip-$1.$2\"; [ -s \"$f\" ] || cliphist decode \"$1\" > \"$f\"; " +
+                "if [ -n \"$XDG_RUNTIME_DIR\" ]; then d=\"$XDG_RUNTIME_DIR/qs-launcher\"; mkdir -p -m 700 -- \"$d\"; else d=$(mktemp -d); fi; " +
+                "f=\"$d/clip-$1.$2\"; " +
+                "if [ ! -s \"$f\" ]; then tmp=$(mktemp \"$d/.clip.XXXXXX\") && cliphist decode \"$1\" > \"$tmp\" && mv -f -- \"$tmp\" \"$f\" || rm -f -- \"$tmp\"; fi; " +
                 "case \"$2\" in webp|avif|tif|tiff) p=\"$d/clip-$1.preview.png\"; if [ ! -s \"$p\" ]; then " +
                 "(command -v magick >/dev/null 2>&1 && magick \"$f\"[0] -thumbnail '640x520>' \"$p\" 2>/dev/null) || " +
                 "(command -v convert >/dev/null 2>&1 && convert \"$f\"[0] -thumbnail '640x520>' \"$p\" 2>/dev/null) || " +
                 "(command -v ffmpeg >/dev/null 2>&1 && ffmpeg -y -v error -i \"$f\" -frames:v 1 \"$p\" 2>/dev/null) || true; fi; " +
                 "[ -s \"$p\" ] && echo \"$p\" || echo \"$f\" ;; *) echo \"$f\" ;; esac",
-                "_", String(pv.id || ""), ext
+                "_", safeId, ext
             ], function (t) {
+                const pathOut = String(t || "").trim();
+                if (!pathOut) return;
                 callback({
                     kind: "image",
                     key: itemKey,
-                    source: "file://" + String(t || "").trim(),
+                    source: "file://" + pathOut,
                     meta: [
                         ["Type", "Image"],
                         ["Format", m ? m[2].toUpperCase() : ""],
@@ -329,7 +383,8 @@ Item {
                 fetchLinkPreview(url, itemKey, callback);
                 return;
             }
-            _runCapture(["sh", "-c", "cliphist decode \"$1\" | head -c 8000", "_", String(pv.id || "")], function (t) {
+            provider._cancelPreviewProc();
+            provider._activePreviewProc = _runCapture(["sh", "-c", "cliphist decode \"$1\" | head -c 8000", "_", String(pv.id || "")], function (t) {
                 const body = String(t || "");
                 callback({
                     kind: "text",

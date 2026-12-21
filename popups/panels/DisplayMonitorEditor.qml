@@ -100,7 +100,7 @@ Rectangle {
                 spacing: 4
 
                 Repeater {
-                    model: monCard.root.scaleChoices
+                    model: monCard.root ? monCard.root.scaleChoices : []
                     delegate: Rectangle {
                         id: scChip
                         required property real modelData
@@ -149,7 +149,7 @@ Rectangle {
                 spacing: 4
 
                 Repeater {
-                    model: monCard.root.rotationChoices
+                    model: monCard.root ? monCard.root.rotationChoices : []
                     delegate: Rectangle {
                         id: rotChip
                         required property var modelData
@@ -297,7 +297,7 @@ Rectangle {
                 spacing: 4
 
                 Repeater {
-                    model: monCard.root.vrrChoices
+                    model: monCard.root ? monCard.root.vrrChoices : []
                     delegate: Rectangle {
                         id: vrrChip
                         required property var modelData
@@ -363,7 +363,7 @@ Rectangle {
                 spacing: 4
 
                 Repeater {
-                    model: monCard.root.bitdepthChoices
+                    model: monCard.root ? monCard.root.bitdepthChoices : []
                     delegate: Rectangle {
                         id: bdChip
                         required property var modelData
@@ -400,7 +400,7 @@ Rectangle {
                 }
 
                 Repeater {
-                    model: monCard.root.cmChoices
+                    model: monCard.root ? monCard.root.cmChoices : []
                     delegate: Rectangle {
                         id: cmChip
                         required property var modelData

@@ -159,7 +159,7 @@ Rectangle {
                             anchors.centerIn: parent
                             width: 22
                             height: 22
-                            source: assistCard.iconForClass(winRow.modelData.cls)
+                            source: winRow.modelData ? assistCard.iconForClass(winRow.modelData.cls) : ""
                             sourceSize: Qt.size(32, 32)
                             fillMode: Image.PreserveAspectFit
                             smooth: true
@@ -170,7 +170,7 @@ Rectangle {
                         Text {
                             visible: !assistAppIcon.visible
                             anchors.centerIn: parent
-                            text: String(winRow.modelData.cls || "?").slice(0, 2).toUpperCase()
+                            text: String((winRow.modelData && winRow.modelData.cls) || "?").slice(0, 2).toUpperCase()
                             color: Theme.primary
                             font.family: Theme.fontFamily
                             font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
@@ -183,7 +183,7 @@ Rectangle {
                         spacing: 1
                         Text {
                             Layout.fillWidth: true
-                            text: String(winRow.modelData.title || winRow.modelData.cls || "Window")
+                            text: String((winRow.modelData && (winRow.modelData.title || winRow.modelData.cls)) || "Window")
                             color: Theme.foreground
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall + 1
@@ -192,7 +192,7 @@ Rectangle {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: String(winRow.modelData.cls || "")
+                            text: String((winRow.modelData && winRow.modelData.cls) || "")
                             color: Theme.on_surface_variant
                             font.family: Theme.fontFamily
                             font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
@@ -215,7 +215,7 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onEntered: assistCard.indexHovered(winRow.index)
-                    onClicked: assistCard.windowPicked(String(winRow.modelData.addr || ""))
+                    onClicked: if (winRow.modelData) assistCard.windowPicked(String(winRow.modelData.addr || ""))
                 }
             }
         }

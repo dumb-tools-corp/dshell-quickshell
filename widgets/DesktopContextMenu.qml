@@ -52,7 +52,7 @@ Rectangle {
 
     ContextMenuMetrics {
         id: menuMetrics
-        labels: menu.rowLabels
+        labels: menu.visible ? menu.rowLabels : []
         pixelSize: Theme.fontSizeSmall
     }
 

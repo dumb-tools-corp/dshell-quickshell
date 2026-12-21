@@ -84,7 +84,7 @@ Singleton {
             return;
         }
         Quickshell.execDetached([
-            "notify-send", "--app-name=Quickshell", "--expire-time=2000", msg
+            "notify-send", "--app-name=Quickshell", "--expire-time=2000", "--", msg
         ]);
     }
 
@@ -163,7 +163,7 @@ Singleton {
         if (syncKey) {
             args.push("-h", "string:x-canonical-private-synchronous:" + String(syncKey));
         }
-        args.push(String(title || "dsearch"));
+        args.push("--", String(title || "dsearch"));
         if (body) args.push(String(body));
         Quickshell.execDetached(args);
     }

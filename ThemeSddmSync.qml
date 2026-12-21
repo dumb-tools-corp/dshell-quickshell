@@ -28,6 +28,11 @@ Item {
         return fallback || "#000000";
     }
 
+    function _cleanIniVal(v, fallback) {
+        const s = String(v === undefined || v === null ? "" : v).replace(/[\r\n]+/g, " ").trim();
+        return s.length > 0 ? s : String(fallback || "");
+    }
+
     function runSync() {
         if (!sync.theme) return;
         if (sddmSyncProc.running) {
@@ -39,12 +44,12 @@ Item {
             "[General]",
             "background=/var/lib/sddm-quickshell/wallpaper",
             "avatar=/var/lib/sddm-quickshell/face.png",
-            "fontFamily=" + String(Config.fontFamily || "JetBrainsMono Nerd Font"),
+            "fontFamily=" + _cleanIniVal(Config.fontFamily, "JetBrainsMono Nerd Font"),
             "fontScale=" + String(Number(Config.fontScale || 1.0).toFixed(2)),
             "cornerRadius=" + String(Math.round(Number(Config.cornerRadius || 0))),
             "lockScreenAllowPowerActions=" + ((Config.lockScreenAllowPowerActions !== false) ? "true" : "false"),
-            "mode=" + String(t.mode || "dark"),
-            "inspiration=" + String(t.inspiration || "vercel-black"),
+            "mode=" + _cleanIniVal(t.mode, "dark"),
+            "inspiration=" + _cleanIniVal(t.inspiration, "vercel-black"),
             "colorBackground=" + _hexColor(t.background, "#050505"),
             "colorForeground=" + _hexColor(t.foreground, "#ededed"),
             "colorSurface=" + _hexColor(t.surface, "#0a0a0a"),
@@ -65,41 +70,58 @@ Item {
         const confPayload = confLines.join("\n") + "\n";
         const wpPath = String(t.activeWallpaperPath || "").trim();
         const script =
-            "DIR=/var/lib/sddm-quickshell; " +
+            "set -u; DIR=/var/lib/sddm-quickshell; " +
             "if [ ! -d \"$DIR\" ] || [ ! -w \"$DIR\" ]; then exit 0; fi; " +
+            "TMP_ACTIVE=''; cleanup() { [ -n \"$TMP_ACTIVE\" ] && rm -f -- \"$TMP_ACTIVE\"; }; trap cleanup EXIT; " +
+            "write_atomic() { " +
+            "  dest=\"$1\"; shift; " +
+            "  TMP_ACTIVE=$(mktemp \"$DIR/.sync.XXXXXX\") || return 1; " +
+            "  if \"$@\" \"$TMP_ACTIVE\" && chmod 664 -- \"$TMP_ACTIVE\" && mv -f -- \"$TMP_ACTIVE\" \"$dest\"; then " +
+            "    TMP_ACTIVE=''; return 0; " +
+            "  fi; " +
+            "  rm -f -- \"$TMP_ACTIVE\"; TMP_ACTIVE=''; return 1; " +
+            "}; " +
             "if [ ! -f \"$DIR/theme.conf\" ] || ! printf '%s' \"$1\" | cmp -s - \"$DIR/theme.conf\"; then " +
-            "  printf '%s' \"$1\" > \"$DIR/theme.conf.tmp\" && chmod 664 \"$DIR/theme.conf.tmp\" && mv -f \"$DIR/theme.conf.tmp\" \"$DIR/theme.conf\"; " +
+            "  TMP_ACTIVE=$(mktemp \"$DIR/.conf.XXXXXX\") && printf '%s' \"$1\" > \"$TMP_ACTIVE\" && chmod 664 -- \"$TMP_ACTIVE\" && mv -f -- \"$TMP_ACTIVE\" \"$DIR/theme.conf\" && TMP_ACTIVE=''; " +
             "fi; " +
-            "if [ -n \"$2\" ] && [ -f \"$2\" ]; then " +
-            "  STAMP=$(stat -c '%s:%Y' \"$2\" 2>/dev/null || echo ''); " +
-            "  SIG=\"$2|$STAMP\"; " +
-            "  PREV=$(cat \"$DIR/wallpaper.src\" 2>/dev/null || true); " +
-            "  if [ ! -f \"$DIR/wallpaper\" ] || [ \"$SIG\" != \"$PREV\" ]; then " +
-            "    LOW=$(printf '%s' \"$2\" | tr '[:upper:]' '[:lower:]'); " +
-            "    SZ=$(stat -c '%s' \"$2\" 2>/dev/null || echo 0); " +
-            "    CONVERT=0; " +
-            "    case \"$LOW\" in *.png|*.jpg|*.jpeg) [ \"${SZ:-0}\" -gt 10485760 ] && CONVERT=1 ;; *) CONVERT=1 ;; esac; " +
-            "    OK=0; " +
-            "    if [ \"$CONVERT\" = 1 ]; then " +
-            "      if command -v magick >/dev/null 2>&1; then " +
-            "        magick \"$2\" -auto-orient -depth 8 -strip \"png:$DIR/wallpaper.tmp\" 2>/dev/null && OK=1; " +
-            "      elif command -v ffmpeg >/dev/null 2>&1; then " +
-            "        ffmpeg -y -loglevel error -i \"$2\" -frames:v 1 -f image2 -vcodec png \"$DIR/wallpaper.tmp\" 2>/dev/null && OK=1; " +
+            "if [ -n \"$2\" ] && [ -f \"$2\" ] && [ ! -L \"$2\" ]; then " +
+            "  MIME=''; if command -v file >/dev/null 2>&1; then MIME=$(file -b --mime-type -- \"$2\" 2>/dev/null || true); fi; " +
+            "  IS_IMG=0; " +
+            "  case \"$MIME\" in image/png|image/jpeg|image/webp|image/avif|image/heif|image/heic|image/jxl|image/tiff|image/bmp|image/gif) IS_IMG=1 ;; esac; " +
+            "  if [ \"$IS_IMG\" = 1 ] || { [ -z \"$MIME\" ] && command -v magick >/dev/null 2>&1 && magick identify -- \"$2\" >/dev/null 2>&1; }; then " +
+            "    STAMP=$(stat -c '%s:%Y' -- \"$2\" 2>/dev/null || echo ''); " +
+            "    SIG=\"$2|$STAMP\"; " +
+            "    PREV=$(cat \"$DIR/wallpaper.src\" 2>/dev/null || true); " +
+            "    if [ ! -f \"$DIR/wallpaper\" ] || [ \"$SIG\" != \"$PREV\" ]; then " +
+            "      SZ=$(stat -c '%s' -- \"$2\" 2>/dev/null || echo 0); " +
+            "      CONVERT=1; " +
+            "      case \"$MIME\" in image/png|image/jpeg) [ \"${SZ:-0}\" -le 10485760 ] && CONVERT=0 ;; esac; " +
+            "      TMP_ACTIVE=$(mktemp \"$DIR/.wp.XXXXXX\") || exit 0; " +
+            "      OK=0; " +
+            "      if [ \"$CONVERT\" = 1 ]; then " +
+            "        if command -v magick >/dev/null 2>&1; then " +
+            "          magick -- \"$2\" -auto-orient -depth 8 -strip \"png:$TMP_ACTIVE\" 2>/dev/null && OK=1; " +
+            "        elif command -v ffmpeg >/dev/null 2>&1; then " +
+            "          ffmpeg -y -loglevel error -i \"$2\" -frames:v 1 -f image2 -vcodec png \"$TMP_ACTIVE\" 2>/dev/null && OK=1; " +
+            "        fi; " +
+            "      else " +
+            "        cp -f -- \"$2\" \"$TMP_ACTIVE\" && OK=1; " +
             "      fi; " +
-            "    fi; " +
-            "    if [ \"$OK\" != 1 ]; then cp -f \"$2\" \"$DIR/wallpaper.tmp\" && OK=1; fi; " +
-            "    if [ \"$OK\" = 1 ] && [ -f \"$DIR/wallpaper.tmp\" ]; then " +
-            "      chmod 664 \"$DIR/wallpaper.tmp\" && mv -f \"$DIR/wallpaper.tmp\" \"$DIR/wallpaper\"; " +
-            "      printf '%s' \"$SIG\" > \"$DIR/wallpaper.src.tmp\" && chmod 664 \"$DIR/wallpaper.src.tmp\" && mv -f \"$DIR/wallpaper.src.tmp\" \"$DIR/wallpaper.src\"; " +
+            "      if [ \"$OK\" = 1 ] && [ -s \"$TMP_ACTIVE\" ]; then " +
+            "        chmod 664 -- \"$TMP_ACTIVE\" && mv -f -- \"$TMP_ACTIVE\" \"$DIR/wallpaper\" && TMP_ACTIVE=''; " +
+            "        TMP_ACTIVE=$(mktemp \"$DIR/.wpsrc.XXXXXX\") && printf '%s' \"$SIG\" > \"$TMP_ACTIVE\" && chmod 664 -- \"$TMP_ACTIVE\" && mv -f -- \"$TMP_ACTIVE\" \"$DIR/wallpaper.src\" && TMP_ACTIVE=''; " +
+            "      else " +
+            "        rm -f -- \"$TMP_ACTIVE\"; TMP_ACTIVE=''; " +
+            "      fi; " +
             "    fi; " +
             "  fi; " +
             "fi; " +
             "if [ -f \"$HOME/.face\" ]; then " +
-            "  if [ ! -f \"$DIR/face.png\" ] || ! cmp -s \"$HOME/.face\" \"$DIR/face.png\"; then " +
-            "    cp -f \"$HOME/.face\" \"$DIR/face.png.tmp\" && chmod 664 \"$DIR/face.png.tmp\" && mv -f \"$DIR/face.png.tmp\" \"$DIR/face.png\"; " +
+            "  if [ ! -f \"$DIR/face.png\" ] || ! cmp -s -- \"$HOME/.face\" \"$DIR/face.png\"; then " +
+            "    write_atomic \"$DIR/face.png\" cp -f -- \"$HOME/.face\" || true; " +
             "  fi; " +
-            "  if [ ! -f \"$DIR/face\" ] || ! cmp -s \"$HOME/.face\" \"$DIR/face\"; then " +
-            "    cp -f \"$HOME/.face\" \"$DIR/face.tmp\" && chmod 664 \"$DIR/face.tmp\" && mv -f \"$DIR/face.tmp\" \"$DIR/face\"; " +
+            "  if [ ! -f \"$DIR/face\" ] || ! cmp -s -- \"$HOME/.face\" \"$DIR/face\"; then " +
+            "    write_atomic \"$DIR/face\" cp -f -- \"$HOME/.face\" || true; " +
             "  fi; " +
             "fi";
         sddmSyncProc.command = ["sh", "-c", script, "_", confPayload, wpPath];

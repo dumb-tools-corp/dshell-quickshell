@@ -15,7 +15,7 @@ Rectangle {
     property color scrimColor: "transparent"
     property color scrimBorder: "transparent"
 
-    readonly property bool isHovered: parentBar ? parentBar.containsPointer(root) : mouseArea.containsMouse
+    readonly property bool isHovered: mouseArea.containsMouse && (!parentBar || parentBar.pointerInsideBar)
     readonly property bool isActive: !!parentBar && parentBar.activePopup === popupName
     readonly property var clockFormats: ["time", "weekday", "short", "long"]
 

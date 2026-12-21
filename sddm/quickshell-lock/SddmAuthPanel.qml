@@ -12,6 +12,8 @@ Item {
     property bool allowPowerActions: true
     property string avatarUrl: ""
     property string syncedAvatarUrl: ""
+    property bool _avatarUseFallback: false
+    onAvatarUrlChanged: _avatarUseFallback = false
     property string displayName: "User"
     property int usersCount: 1
 
@@ -106,15 +108,17 @@ Item {
             Image {
                 id: avatarImg
                 anchors.fill: parent
-                source: signInLayer.avatarUrl
+                source: signInLayer._avatarUseFallback ? signInLayer.syncedAvatarUrl : signInLayer.avatarUrl
                 sourceSize: Qt.size(128, 128)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
                 visible: status === Image.Ready
                 onStatusChanged: {
-                    if (status === Image.Error && String(source) !== String(signInLayer.syncedAvatarUrl) && signInLayer.syncedAvatarUrl.length > 0) {
-                        source = signInLayer.syncedAvatarUrl;
+                    if (status === Image.Error && !signInLayer._avatarUseFallback
+                            && String(signInLayer.avatarUrl) !== String(signInLayer.syncedAvatarUrl)
+                            && signInLayer.syncedAvatarUrl.length > 0) {
+                        signInLayer._avatarUseFallback = true;
                     }
                 }
             }

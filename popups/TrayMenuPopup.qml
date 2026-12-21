@@ -233,10 +233,10 @@ PopupBase {
                             readonly property bool isKeySelected: root.selectedKey === ("entry:" + index)
 
                             Layout.fillWidth: true
-                            implicitHeight: e.isSeparator ? 9 : 30
+                            implicitHeight: (e && e.isSeparator) ? 9 : 30
 
                             Rectangle {
-                                visible: row.e.isSeparator
+                                visible: !!(row.e && row.e.isSeparator)
                                 anchors.centerIn: parent
                                 width: parent.width - 8
                                 height: 1
@@ -244,15 +244,15 @@ PopupBase {
                             }
 
                             Rectangle {
-                                visible: !row.e.isSeparator
+                                visible: !!(row.e && !row.e.isSeparator)
                                 anchors.fill: parent
                                 radius: Config.cornerRadius
-                                color: ((rowMouse.containsMouse || row.isKeySelected) && row.e.enabled)
+                                color: ((rowMouse.containsMouse || row.isKeySelected) && row.e && row.e.enabled)
                                        ? Theme.alpha(Theme.foreground, 0.12) : "transparent"
-                                border.width: (row.isKeySelected && row.e.enabled) ? 1 : 0
+                                border.width: (row.isKeySelected && row.e && row.e.enabled) ? 1 : 0
                                 border.color: Theme.primary
                                 Accessible.role: Accessible.MenuItem
-                                Accessible.name: String(row.e.text || "")
+                                Accessible.name: String((row.e && row.e.text) || "")
 
                                 RowLayout {
                                     anchors.fill: parent
@@ -261,31 +261,32 @@ PopupBase {
                                     spacing: 8
 
                                     Text {
-                                        visible: row.e.buttonType !== QsMenuButtonType.None
+                                        visible: !!(row.e && row.e.buttonType !== QsMenuButtonType.None)
                                         Layout.preferredWidth: 14
                                         horizontalAlignment: Text.AlignHCenter
-                                        text: row.e.buttonType === QsMenuButtonType.RadioButton
-                                              ? (row.e.checkState === Qt.Checked ? "●" : "○")
-                                              : (row.e.checkState === Qt.Checked ? "✓" : "☐")
+                                        text: !row.e ? ""
+                                              : (row.e.buttonType === QsMenuButtonType.RadioButton
+                                                ? (row.e.checkState === Qt.Checked ? "●" : "○")
+                                                : (row.e.checkState === Qt.Checked ? "✓" : "☐"))
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSizeSmall
-                                        color: row.e.checkState === Qt.Checked ? Theme.primary : Theme.outline
+                                        color: (row.e && row.e.checkState === Qt.Checked) ? Theme.primary : Theme.outline
                                     }
                                     IconImage {
-                                        visible: row.e.icon !== ""
+                                        visible: !!(row.e && row.e.icon !== "")
                                         implicitSize: 16
-                                        source: row.e.icon
+                                        source: row.e ? row.e.icon : ""
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        text: row.e.text
+                                        text: row.e ? String(row.e.text || "") : ""
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSize
-                                        color: row.e.enabled ? Theme.foreground : Theme.outline
+                                        color: (row.e && row.e.enabled) ? Theme.foreground : Theme.outline
                                     }
                                     Text {
-                                        visible: row.e.hasChildren
+                                        visible: !!(row.e && row.e.hasChildren)
                                         text: "›"
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSize
@@ -297,10 +298,11 @@ PopupBase {
                                     id: rowMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    cursorShape: row.e.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    enabled: !row.e.isSeparator && row.e.enabled
+                                    cursorShape: (row.e && row.e.enabled) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    enabled: !!(row.e && !row.e.isSeparator && row.e.enabled)
                                     onEntered: root.selectedKey = "entry:" + row.index
                                     onClicked: {
+                                        if (!row.e) return;
                                         if (row.e.hasChildren) {
                                             root.pushSubmenu(row.e);
                                         } else {

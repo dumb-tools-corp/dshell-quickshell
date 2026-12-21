@@ -13,19 +13,26 @@ Scope {
         || colorSampleProc.running || gifProc.running || scrollProc.running
         || ocrProc.running || clipReadProc.running || scrollStartTimer.running
 
+    function cancelPending() {
+        if (prepProc.running) prepProc.running = false;
+        scrollStartTimer.stop();
+    }
+
     function startPrep() {
+        if (prepProc.running || !studio.runtimeDir) return;
         prepProc.running = true;
     }
 
     function captureFullscreenNow() {
+        if (fullShotProc.running) return;
         const scr = studio.resolveFocusedScreen();
         const mon = scr ? scr.name : "";
         const out = studio.nextShotPath("shot");
         fullShotProc.outPath = out;
         fullShotProc.command = [
             "sh", "-c",
-            "mkdir -p \"$(dirname \"$1\")\" && " +
-            (mon ? "grim -o \"$2\" \"$1\"" : "grim \"$1\"") +
+            "mkdir -p -- \"$(dirname -- \"$1\")\" && " +
+            (mon ? "grim -o \"$2\" -- \"$1\"" : "grim -- \"$1\"") +
             " && wl-copy -t image/png < \"$1\" && echo OK",
             "sh", out, mon
         ];
@@ -33,6 +40,7 @@ Scope {
     }
 
     function startCrop(outPath, srcFreeze, x, y, w, h, monW, monH) {
+        if (cropProc.running) return;
         cropProc.outPath = outPath;
         cropProc.command = [
             studio.helperBin, "annotate-image", "crop",
@@ -50,13 +58,19 @@ Scope {
     }
 
     function startColorSample(srcFreeze, nx, ny) {
+        if (colorSampleProc.running) return;
         colorSampleProc.command = [studio.helperBin, "sample-color", srcFreeze, String(nx), String(ny)];
         colorSampleProc.running = true;
     }
 
     function convertVideoToGif(mp4Path, removeSource) {
-        if (!mp4Path || studio.gifConverting) return;
-        const gifPath = String(mp4Path).replace(/\.[^.\/]+$/, "") + ".gif";
+        if (!mp4Path || studio.gifConverting || gifProc.running) return;
+        const src = String(mp4Path);
+        const gifPath = src.replace(/\.[^.\/]+$/, "") + ".gif";
+        if (gifPath === src) {
+            Notify.status("File is already a GIF");
+            return;
+        }
         studio.gifConverting = true;
         Notify.status("Converting recording to GIF…");
         gifProc.outPath = gifPath;
@@ -64,15 +78,17 @@ Scope {
             "sh", "-c",
             "if [ ! -s \"$1\" ]; then echo FAIL; exit 0; fi; " +
             "ffmpeg -y -i \"$1\" -vf \"fps=15,scale='min(960,iw)':-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer\" \"$2\" >/dev/null 2>&1 " +
-            "&& [ -s \"$2\" ] && wl-copy -t image/gif < \"$2\" && { [ \"$3\" = \"1\" ] && rm -f \"$1\" || true; } && echo OK || echo FAIL",
-            "sh", String(mp4Path), gifPath, removeSource ? "1" : "0"
+            "&& [ -s \"$2\" ] && wl-copy -t image/gif < \"$2\" && { [ \"$3\" = \"1\" ] && rm -f -- \"$1\" || true; } && echo OK || echo FAIL",
+            "sh", src, gifPath, removeSource ? "1" : "0"
         ];
         gifProc.running = true;
     }
 
     function startScroll(geometry) {
+        if (scrollProc.running) return;
         const out = studio.nextShotPath("scroll");
         studio.scrollOutPath = out;
+        studio.scrollPreviewSeq = 0;
         studio.scrollFrames = 0;
         studio.scrollWidth = 0;
         studio.scrollHeight = 0;
@@ -120,14 +136,14 @@ Scope {
     }
 
     function runOcr(path) {
-        if (!path) return;
+        if (!path || ocrProc.running) return;
         Notify.status("Running OCR…");
         ocrProc.command = [
             "sh", "-c",
             "if command -v dsearch >/dev/null 2>&1; then " +
             "  dsearch ocr file \"$1\"; " +
             "elif command -v tesseract >/dev/null 2>&1; then " +
-            "  TXT=$(tesseract \"$1\" stdout 2>/dev/null); printf '%s' \"$TXT\" | wl-copy; echo \"$TXT\"; " +
+            "  tesseract \"$1\" stdout 2>/dev/null; " +
             "else echo '__NO_OCR__'; fi",
             "sh", path
         ];
@@ -135,12 +151,13 @@ Scope {
     }
 
     function openClipboardEditor() {
+        if (clipReadProc.running || !studio.runtimeDir) return;
         const tmp = studio.runtimeDir + "/qs_clip_edit_" + studio.timestampStr() + ".png";
         clipReadProc.outPath = tmp;
         clipReadProc.command = [
             "sh", "-c",
-            "wl-paste -t image/png > \"$1\" 2>/dev/null && [ -s \"$1\" ] && echo OK || (rm -f \"$1\"; echo EMPTY)",
-            "sh", tmp
+            "mkdir -m 700 -p -- \"$2\" && wl-paste -t image/png > \"$1\" 2>/dev/null && [ -s \"$1\" ] && echo OK || (rm -f -- \"$1\"; echo EMPTY)",
+            "sh", tmp, studio.runtimeDir
         ];
         clipReadProc.running = true;
     }
@@ -151,6 +168,10 @@ Scope {
         command: [studio.helperBin, "capture-prep", studio.runtimeDir]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (ShellState.screenLocked) {
+                    studio.cleanupFreezeFiles();
+                    return;
+                }
                 try {
                     const data = JSON.parse(String(text || "{}"));
                     const monMap = (data && typeof data.monitors === "object" && data.monitors) ? data.monitors : ({});
@@ -199,23 +220,34 @@ Scope {
     Process {
         id: cropProc
         property string outPath: ""
+        property bool _handled: false
         stdout: StdioCollector {
             onStreamFinished: {
+                cropProc._handled = true;
                 studio._freezeInUse = false;
                 studio.cleanupFreezeFiles();
+                const raw = String(text || "").trim();
                 try {
-                    const info = JSON.parse(String(text || "{}"));
-                    studio.showToast(info.path || cropProc.outPath, "image",
-                        (info.width || 0) + "×" + (info.height || 0) + " · Copied");
+                    const info = JSON.parse(raw);
+                    if (info && info.ok !== false && (info.path || Number(info.width) > 0)) {
+                        studio.showToast(info.path || cropProc.outPath, "image",
+                            (info.width || 0) + "×" + (info.height || 0) + " · Copied");
+                    } else {
+                        Notify.status("Capture crop failed");
+                    }
                 } catch (e) {
-                    studio.showToast(cropProc.outPath, "image", "Saved & Copied");
+                    Notify.status("Capture crop failed");
                 }
             }
         }
-        onExited: {
+        onStarted: cropProc._handled = false
+        onExited: (code) => {
             if (studio._freezeInUse) {
                 studio._freezeInUse = false;
                 studio.cleanupFreezeFiles();
+            }
+            if (code !== 0 && !cropProc._handled) {
+                Notify.status("Capture crop failed");
             }
         }
     }
@@ -313,26 +345,30 @@ Scope {
                         ShellState.scrollStatus = studio.scrollWarnMsg || "Scroll slower";
                     } else if (msg.type === "done") {
                         studio.scrollActive = false;
+                        studio.scrollPreviewSeq = 0;
                         ShellState.scrollCapturing = false;
-                        Quickshell.execDetached(["rm", "-f", studio.scrollPreviewPath]);
+                        Quickshell.execDetached(["rm", "-f", "--", studio.scrollPreviewPath]);
                         studio.showToast(msg.path || studio.scrollOutPath, "scroll",
                             (msg.width || 0) + "×" + (msg.height || 0) + " (" + (msg.frames || 1) + " frames) · Copied");
                     } else if (msg.type === "cancelled") {
                         studio.scrollActive = false;
+                        studio.scrollPreviewSeq = 0;
                         ShellState.scrollCapturing = false;
-                        Quickshell.execDetached(["rm", "-f", studio.scrollPreviewPath]);
+                        Quickshell.execDetached(["rm", "-f", "--", studio.scrollPreviewPath]);
                         Notify.status("Scrolling capture cancelled");
                     } else if (msg.type === "error") {
                         studio.scrollActive = false;
+                        studio.scrollPreviewSeq = 0;
                         ShellState.scrollCapturing = false;
-                        Quickshell.execDetached(["rm", "-f", studio.scrollPreviewPath]);
+                        Quickshell.execDetached(["rm", "-f", "--", studio.scrollPreviewPath]);
                         Notify.status("Scroll capture error: " + String(msg.message || ""));
                     }
                 } catch (e) {}
             }
         }
         onExited: {
-            Quickshell.execDetached(["rm", "-f", studio.scrollPreviewPath]);
+            studio.scrollPreviewSeq = 0;
+            Quickshell.execDetached(["rm", "-f", "--", studio.scrollPreviewPath]);
             if (studio.scrollActive) {
                 studio.scrollActive = false;
                 ShellState.scrollCapturing = false;
@@ -365,7 +401,7 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (String(text || "").indexOf("OK") !== -1) {
-                    studio.openEditor(clipReadProc.outPath);
+                    studio.openEditor(clipReadProc.outPath, true);
                 } else {
                     Notify.status("Clipboard does not contain a PNG image");
                 }

@@ -11,6 +11,7 @@ ColumnLayout {
     readonly property var root: drawer.panel
     property alias hsEditSsidField: hsEditSsidField
     property alias hsEditPwField: hsEditPwField
+    function resetEye() { hsEditEyeBtn.active = false; }
 
     readonly property bool editConcurrentChoice: WifiState.isConnected && WifiState.hotspotSupportsConcurrent && root.hotspotKeepWifi
     readonly property bool editBandLockedToSta: editConcurrentChoice && WifiState.hotspotSameChannelOnly
@@ -109,7 +110,7 @@ ColumnLayout {
             Accessible.role: Accessible.EditableText
             Accessible.name: "Edit hotspot SSID"
             onAccepted: hsEditPwField.forceActiveFocus()
-            Keys.onEscapePressed: root.hotspotSettingsOpen = false
+            Keys.onEscapePressed: root.cancelHotspotForm()
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
@@ -147,7 +148,7 @@ ColumnLayout {
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Edit hotspot password"
                 onAccepted: root.submitHotspotSettings()
-                Keys.onEscapePressed: root.hotspotSettingsOpen = false
+                Keys.onEscapePressed: root.cancelHotspotForm()
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -236,7 +237,7 @@ ColumnLayout {
             Accessible.role: Accessible.Button
             Accessible.name: "Cancel hotspot settings"
             Text { anchors.centerIn: parent; text: "Cancel"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground }
-            MouseArea { id: hsEditCanM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.hotspotSettingsOpen = false }
+            MouseArea { id: hsEditCanM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.cancelHotspotForm() }
         }
 
         Rectangle {

@@ -183,7 +183,7 @@ function handleKey(ev, ctx, Q) {
         if (ctrl && ctx.selectedSearchText.length === 0 && ctx.current) {
             const pathToCopy = ctx.current.copyPath || ctx.current.filePath || (ctx.current.preview && ctx.current.preview.path) || ctx.current.title || "";
             if (pathToCopy) {
-                ctx.execDetached(["wl-copy", String(pathToCopy)]);
+                ctx.execDetached(["wl-copy", "--", String(pathToCopy)]);
                 ctx.notify("Copied path: " + String(pathToCopy).slice(0, 60));
                 return;
             }
@@ -193,7 +193,7 @@ function handleKey(ev, ctx, Q) {
         if (ctrl && ctx.current) {
             const snippetToCopy = ctx.current.copySnippet || ctx.current.subtitle || ctx.current.title || "";
             if (snippetToCopy) {
-                ctx.execDetached(["wl-copy", String(snippetToCopy)]);
+                ctx.execDetached(["wl-copy", "--", String(snippetToCopy)]);
                 ctx.notify("Copied snippet");
                 return;
             }

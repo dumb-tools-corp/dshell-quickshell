@@ -36,17 +36,20 @@ Rectangle {
             clip: true
 
             Image {
+                id: artImg
                 anchors.fill: parent
-                source: (card.player && card.player.trackArtUrl) ? card.player.trackArtUrl : ""
+                readonly property string rawArt: (card.visible && card.player && card.player.trackArtUrl) ? String(card.player.trackArtUrl) : ""
+                readonly property bool isRemote: /^https?:\/\//i.test(rawArt)
+                source: (!isRemote || WifiState.hasInternet) ? rawArt : ""
                 sourceSize: Qt.size(44, 44)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                cache: false
+                cache: isRemote
                 visible: status === Image.Ready
             }
             Text {
                 anchors.centerIn: parent
-                visible: !(card.player && card.player.trackArtUrl)
+                visible: artImg.status !== Image.Ready
                 text: "󰝚"
                 font.family: Theme.fontFamily; font.pixelSize: Math.round(18 * Config.fontScale); color: Theme.primary
             }

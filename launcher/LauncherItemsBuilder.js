@@ -11,7 +11,7 @@ function urlItem(q, ctx) {
         key: "url", section: "Web", title: "Open " + t, subtitle: url, glyph: "󰌷", badge: "URL", hits: [],
         actions: [
             { label: "Open in Browser", run: () => ctx.openUrl(url) },
-            { label: "Copy URL", run: () => ctx.execDetached(["wl-copy", url]) }
+            { label: "Copy URL", run: () => ctx.execDetached(["wl-copy", "--", url]) }
         ]
     };
 }
@@ -56,9 +56,9 @@ function buildAppActions(e, hiddenState, ctx) {
         });
     }
     acts.push({ label: "Copy .desktop Path", run: () => ctx.copyDesktopPath(e.id) });
-    acts.push({ label: "Copy Desktop ID", run: () => ctx.execDetached(["wl-copy", e.id]) });
+    acts.push({ label: "Copy Desktop ID", run: () => ctx.execDetached(["wl-copy", "--", e.id]) });
     if (e.execString) {
-        acts.push({ label: "Copy Exec Command", run: () => ctx.execDetached(["wl-copy", e.execString]) });
+        acts.push({ label: "Copy Exec Command", run: () => ctx.execDetached(["wl-copy", "--", e.execString]) });
     }
     acts.push({
         label: hiddenState ? "Unhide from Launcher" : "Hide from Launcher",
@@ -275,7 +275,7 @@ function settingsItems(terms, limit, ctx) {
 }
 
 function dmenuItems(terms, ctx) {
-    const out = [];
+    const cands = [];
     const dmenuLines = ctx.dmenuLines || [];
     for (let i = 0; i < dmenuLines.length; i++) {
         const line = dmenuLines[i];
@@ -287,23 +287,31 @@ function dmenuItems(terms, ctx) {
             s = m.s;
             hits = m.hits;
         }
+        cands.push({ i: i, line: line, s: s, hits: hits });
+        if (terms.length === 0 && cands.length >= 250) break;
+    }
+    if (terms.length > 0) cands.sort((a, b) => b.s - a.s);
+    const lim = Math.min(cands.length, 250);
+    const out = [];
+    for (let k = 0; k < lim; k++) {
+        const c = cands[k];
+        const line = c.line;
         out.push({
-            key: "dmenu:" + i + ":" + line,
+            key: "dmenu:" + c.i + ":" + line,
             section: ctx.dmenuPrompt,
             title: line,
             subtitle: "",
             glyph: "󰘳",
             badge: "",
-            hits: hits,
-            score: s,
+            hits: c.hits,
+            score: c.s,
             actions: [
                 { label: "Select", run: () => ctx.finishDmenu(line) },
-                { label: "Copy & Select", run: () => { ctx.execDetached(["wl-copy", line]); ctx.finishDmenu(line); } }
+                { label: "Copy & Select", run: () => { ctx.execDetached(["wl-copy", "--", line]); ctx.finishDmenu(line); } }
             ]
         });
     }
-    if (terms.length > 0) out.sort((a, b) => b.score - a.score);
-    return out.slice(0, 250);
+    return out;
 }
 
 function rootItems(q, terms, ctx) {

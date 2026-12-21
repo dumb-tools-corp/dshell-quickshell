@@ -58,6 +58,7 @@ PanelWindow {
                 Rectangle {
                     width: 8; height: 8; radius: Config.cornerRadius; color: Theme.primary
                     SequentialAnimation on opacity {
+                        running: GraphicsInfo.api !== GraphicsInfo.Software
                         loops: Animation.Infinite
                         NumberAnimation { to: 0.25; duration: 600 }
                         NumberAnimation { to: 1.0; duration: 600 }

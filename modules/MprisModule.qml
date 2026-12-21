@@ -23,7 +23,8 @@ Rectangle {
     readonly property var activePlayer: ((Media.isPlaying || popupOpen) && Media.title.length > 0) ? Media.activePlayer : null
 
     readonly property bool hasMedia: activePlayer !== null
-    readonly property bool isHovered: parentBar ? parentBar.containsPointer(root) : mouseArea.containsMouse
+    readonly property bool isHovered: mouseArea.containsMouse && (!parentBar || parentBar.pointerInsideBar)
+    property double _lastWheelMs: 0
     visible: hasMedia || popupOpen
     height: Theme.barHeight
     width: visible ? (contentRow.implicitWidth + 14) : 0
@@ -81,22 +82,27 @@ Rectangle {
 
         onClicked: (mouse) => {
             if (mouse.button === Qt.RightButton) {
-                if (root.activePlayer) root.activePlayer.togglePlaying();
+                if (root.activePlayer) Media.togglePlaying();
                 return;
             }
             if (root.parentBar) {
                 root.parentBar.activePopup = (root.parentBar.activePopup === root.popupName) ? "" : root.popupName;
             } else if (root.activePlayer) {
-                root.activePlayer.togglePlaying();
+                Media.togglePlaying();
             }
         }
 
         onWheel: (wheel) => {
             if (!root.activePlayer) return;
-            if (wheel.angleDelta.y < 0) {
-                root.activePlayer.next();
+            const dy = wheel.angleDelta.y;
+            if (dy === 0) return;
+            const now = Date.now();
+            if (now - root._lastWheelMs < 160) return;
+            root._lastWheelMs = now;
+            if (dy < 0) {
+                Media.next();
             } else {
-                root.activePlayer.previous();
+                Media.previous();
             }
         }
     }

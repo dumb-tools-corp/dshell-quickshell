@@ -112,7 +112,7 @@ ColumnLayout {
         }
     }
 
-    Component.onCompleted: uptimeFile.reload()
+    Component.onCompleted: if (root.active) uptimeFile.reload()
 
     spacing: 12
 

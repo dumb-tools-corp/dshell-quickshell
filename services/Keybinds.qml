@@ -31,6 +31,8 @@ Singleton {
 
     property var _rawLiveBinds: []
     property bool _liveReady: false
+    property string _pendingOkMsg: ""
+    property string _pendingFailMsg: ""
 
     function refresh() {
         customFile.reload();
@@ -73,8 +75,9 @@ Singleton {
         const next = root.customBinds.slice();
         next.push({ combo: c, cmd: a, desc: String(desc || "").trim() || a });
         root.customBinds = next;
+        root._pendingOkMsg = "Added keybind: " + c;
+        root._pendingFailMsg = "Failed to save keybind: " + c;
         writeCustomBinds(next);
-        Notify.status("Added keybind: " + c);
         return true;
     }
 
@@ -83,8 +86,10 @@ Singleton {
         const next = root.customBinds.slice();
         const removed = next.splice(idx, 1)[0];
         root.customBinds = next;
+        const comboStr = removed ? removed.combo : "";
+        root._pendingOkMsg = "Removed keybind: " + comboStr;
+        root._pendingFailMsg = "Failed to remove keybind: " + comboStr;
         writeCustomBinds(next);
-        Notify.status("Removed keybind: " + (removed ? removed.combo : ""));
     }
 
     AtomicFileWriter {
@@ -93,9 +98,16 @@ Singleton {
         targetPath: root.customPath
         label: "Keybinds"
         onFinished: function (ok) {
+            const okMsg = root._pendingOkMsg;
+            const failMsg = root._pendingFailMsg;
+            root._pendingOkMsg = "";
+            root._pendingFailMsg = "";
             if (ok) {
+                if (okMsg.length > 0) Notify.status(okMsg);
                 Quickshell.execDetached(["hyprctl", "reload"]);
                 refreshDelay.restart();
+            } else if (failMsg.length > 0) {
+                Notify.status(failMsg);
             }
         }
     }

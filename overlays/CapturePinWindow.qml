@@ -70,6 +70,7 @@ PanelWindow {
             anchors.fill: parent
             anchors.margins: 2
             source: "file://" + pinWin.modelData.path + "?s=" + pinWin.modelData.seq
+            sourceSize: Qt.size(1200, 900)
             cache: false
             asynchronous: true
             fillMode: Image.PreserveAspectFit

@@ -26,7 +26,12 @@ import "CaptureStudioLogic.js" as CaptureStudioLogic
 Scope {
     id: root
     // ---- Overlay state ----
-    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+    readonly property string runtimeDir: {
+        const xdg = String(Quickshell.env("XDG_RUNTIME_DIR") || "").trim();
+        if (xdg.length > 0) return xdg;
+        const home = String(Quickshell.env("HOME") || "").trim();
+        return home.length > 0 ? (home + "/.local/state/quickshell") : "";
+    }
     property bool overlayOpen: false
     property string captureMode: "smart" // "smart" | "region" | "window" | "scroll" | "record"
     property string audioMode: "none"    // "none" | "system" | "mic"
@@ -119,7 +124,20 @@ Scope {
     // ---- Annotation editor state ----
     property bool editorOpen: false
     property string editorPath: ""
+    property string _clipEditTempPath: ""
     property int editorSeq: 0
+
+    function cleanupClipEditTemp(keepPath) {
+        const tmp = root._clipEditTempPath;
+        if (tmp.length > 0 && tmp !== keepPath) {
+            root._clipEditTempPath = "";
+            Quickshell.execDetached(["rm", "-f", "--", tmp]);
+        }
+    }
+
+    onEditorOpenChanged: {
+        if (!editorOpen) cleanupClipEditTemp("");
+    }
 
     // Keep CaptureRecordModal alive briefly after close so ScreencopyView frees its GL texture.
     property bool _recordModalKeepAlive: false
@@ -208,8 +226,13 @@ Scope {
         }
         root.activeFreezePaths = [];
         if (paths.length > 0) {
-            Quickshell.execDetached(["rm", "-f"].concat(paths));
+            Quickshell.execDetached(["rm", "-f", "--"].concat(paths));
         }
+    }
+
+    function cancelPendingWork() {
+        capturePipeline.cancelPending();
+        recordEngine.cancelPendingStart();
     }
 
     // ---- Public entrypoints (logic lives in CaptureStudioLogic.js) ----
@@ -341,10 +364,13 @@ Scope {
         root.pinnedImages = root.pinnedImages.filter(p => p.id !== pinId);
     }
 
-    function openEditor(path) {
+    function openEditor(path, isClipTemp) {
         if (!path) return;
+        const target = String(path);
+        if (!isClipTemp) cleanupClipEditTemp(target);
+        else root._clipEditTempPath = target;
         root.toastVisible = false;
-        root.editorPath = String(path);
+        root.editorPath = target;
         root.editorSeq++;
         root.editorOpen = true;
     }

@@ -292,6 +292,13 @@ Rectangle {
                 frame.geometryCommitted(c.x, c.y, frame.width, frame.height, frame.expanded);
             }
         }
+        onCanceled: {
+            if (!frame.dragging) return;
+            frame.dragging = false;
+            moved = false;
+            frame.dragEnded();
+            if (frame.selected) frame.groupDragEnded();
+        }
     }
 
     // Full-bleed child widget content host (header chrome moved to right-click WidgetContextMenu)

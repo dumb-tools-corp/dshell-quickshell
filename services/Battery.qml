@@ -32,12 +32,12 @@ Singleton {
         if (dev.energyCapacity > 0 && dev.energy > 0) {
             p = dev.energy / dev.energyCapacity * 100;
         } else {
-            p = dev.percentage;
-            if (p <= 1.0) p = p * 100;
+            p = Number(dev.percentage);
+            if (Number.isFinite(p) && p <= 1.0) p = p * 100;
         }
-        return Math.max(0, Math.min(100, p));
+        return Number.isFinite(p) ? Math.max(0, Math.min(100, p)) : 0;
     }
-    readonly property int percentage: Math.round(percent)
+    readonly property int percentage: Number.isFinite(percent) ? Math.round(percent) : 0
 
     // UPowerDeviceState: 1 charging, 2 discharging, 3 empty, 4 fully charged, 5 pending charge, 6 pending discharge
     readonly property int state: dev ? dev.state : 0
@@ -323,8 +323,9 @@ Singleton {
             root._pendingLimitAction = "topup-done";
             limitProc.command = [Config.helperBin, "battery-limit", "on"];
             limitProc.running = true;
+        } else {
+            refreshDetails();
         }
-        refreshDetails();
     }
 
     Process {

@@ -116,9 +116,9 @@ PanelWindow {
 
     Component.onCompleted: {
         refreshFileThumbs();
-        fsProc.running = true;
         ShellState.scheduleOcclusionRefresh();
         publishDockInset();
+        syncDockModel();
     }
     Component.onDestruction: {
         if (dockWindow._insetScreenName.length > 0) {
@@ -143,34 +143,19 @@ PanelWindow {
 
     readonly property int activeWsId: (hyprMonitor && hyprMonitor.activeWorkspace) ? hyprMonitor.activeWorkspace.id : -1
 
-    property int _hyprRev: 0
-    property bool activeWsFullscreen: false
-
-    Process {
-        id: fsProc
-        command: ["sh", "-c", "hyprctl activeworkspace -j 2>/dev/null || echo \"{}\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const obj = JSON.parse(text);
-                    dockWindow.activeWsFullscreen = !!(obj && obj.hasfullscreen);
-                } catch (e) {}
-            }
+    // Derived per-monitor from ShellState.dockClients (zero hyprctl subprocess forks).
+    readonly property bool activeWsFullscreen: {
+        const list = ShellState.dockClients || [];
+        const wsId = dockWindow.activeWsId;
+        const monName = dockWindow.screen ? dockWindow.screen.name : "";
+        for (let i = 0; i < list.length; i++) {
+            const c = list[i];
+            if (!c || c.minimized || !c.fullscreen) continue;
+            const onWs = (wsId > 0 && Number(c.wsId) === wsId)
+                || (wsId <= 0 && monName && c.monitorName === monName);
+            if (onWs) return true;
         }
-    }
-
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            const n = event ? String(event.name || "") : "";
-            if (n === "configreloaded" && !fsProc.running) fsProc.running = true;
-            if (n === "fullscreen" || n === "openwindow" || n === "closewindow" || n === "movewindow"
-                || n === "movewindowv2" || n === "workspace" || n === "workspacev2"
-                || n === "activewindow" || n === "activewindowv2" || n === "changefloatingmode") {
-                if (!fsProc.running) fsProc.running = true;
-                dockWindow._hyprRev++;
-            }
-        }
+        return false;
     }
 
     readonly property bool hasBlockingWindow: {
@@ -472,7 +457,10 @@ PanelWindow {
     function addPinnedFile(rawUrl) {
         let path = String(rawUrl || "").trim();
         if (!path) return;
-        if (path.startsWith("file://")) path = decodeURIComponent(path.slice(7));
+        if (path.startsWith("file://")) {
+            const rawPath = path.slice(7);
+            try { path = decodeURIComponent(rawPath); } catch (e) { path = rawPath; }
+        }
         if (path.endsWith(".desktop")) {
             const base = fileDisplayName(path).replace(/\.desktop$/, "");
             togglePinApp(base);
@@ -680,6 +668,59 @@ PanelWindow {
         return combined;
     }
 
+    // Incremental ListModel backing dock Repeaters so window focus/count changes
+    // update properties in-place without destroying/re-decoding icon delegates.
+    ListModel { id: dockModel }
+    property var _dockItemMap: ({})
+    property int _dockDataRev: 0
+    readonly property var _emptyDockItem: ({
+        kind: "divider", key: "", appId: "", path: "", name: "",
+        entry: null, icon: "", fallbackGlyph: "description",
+        running: false, focused: false, windows: [], trayItem: null,
+        pinned: false, pinnedIndex: -1
+    })
+
+    function syncDockModel() {
+        const items = dockWindow.dockItems || [];
+        const nextMap = {};
+        const nextKeys = [];
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            if (!it || !it.key) continue;
+            nextMap[it.key] = it;
+            nextKeys.push(it.key);
+        }
+        dockWindow._dockItemMap = nextMap;
+        dockWindow._dockDataRev++;
+
+        // Fast path: identical key order -> zero Repeater mutations
+        if (dockModel.count === nextKeys.length) {
+            let same = true;
+            for (let i = 0; i < nextKeys.length; i++) {
+                if (dockModel.get(i).key !== nextKeys[i]) { same = false; break; }
+            }
+            if (same) return;
+        }
+
+        // Remove keys no longer present
+        for (let i = dockModel.count - 1; i >= 0; i--) {
+            if (!nextMap[dockModel.get(i).key]) dockModel.remove(i, 1);
+        }
+        // Insert or move keys into target order
+        for (let i = 0; i < nextKeys.length; i++) {
+            const want = nextKeys[i];
+            if (i < dockModel.count && dockModel.get(i).key === want) continue;
+            let found = -1;
+            for (let j = i + 1; j < dockModel.count; j++) {
+                if (dockModel.get(j).key === want) { found = j; break; }
+            }
+            if (found >= 0) dockModel.move(found, i, 1);
+            else dockModel.insert(i, { key: want });
+        }
+    }
+
+    onDockItemsChanged: syncDockModel()
+
     // Strip Quickshell-only service env vars (especially QT_QUICK_BACKEND=software,
     // which crashes GPU/Skia QtQuick apps like Scrivano) before launching child apps.
     readonly property var _scrubEnvArgs: [
@@ -785,7 +826,7 @@ PanelWindow {
 
     function activateItem(item, deferForMenu) {
         if (item.kind === "file") {
-            Quickshell.execDetached(["xdg-open", item.path]);
+            launchApp(item);
             return;
         }
         if (item.windows && item.windows.length > 0) {
@@ -1036,7 +1077,11 @@ PanelWindow {
 
             Item {
                 id: slot
-                required property var modelData
+                required property string key
+                readonly property var modelData: {
+                    const _r = dockWindow._dockDataRev;
+                    return (dockWindow._dockItemMap && dockWindow._dockItemMap[slot.key]) || dockWindow._emptyDockItem;
+                }
                 readonly property bool isDivider: modelData.kind === "divider"
 
                 readonly property real pointerPos: dockWindow.vertical ? dockWindow.pointerY : dockWindow.pointerX
@@ -1313,6 +1358,15 @@ PanelWindow {
                         }
                     }
 
+                    onCanceled: {
+                        if (didDrag) {
+                            didDrag = false;
+                            dockWindow.draggingKind = "";
+                            dockWindow.draggingIndex = -1;
+                            dockWindow.dragTargetIndex = -1;
+                        }
+                    }
+
                     onClicked: (mouse) => {
                         if (didDrag) { didDrag = false; return; }
                         if (mouse.button === Qt.RightButton) {
@@ -1345,7 +1399,7 @@ PanelWindow {
             spacing: dockWindow.edgeToEdge ? 6 : 4
 
             Repeater {
-                model: dockWindow.vertical ? [] : dockWindow.dockItems
+                model: dockWindow.vertical ? null : dockModel
                 delegate: dockItemComponent
             }
         }
@@ -1367,7 +1421,7 @@ PanelWindow {
             spacing: dockWindow.edgeToEdge ? 6 : 4
 
             Repeater {
-                model: dockWindow.vertical ? dockWindow.dockItems : []
+                model: dockWindow.vertical ? dockModel : null
                 delegate: dockItemComponent
             }
         }

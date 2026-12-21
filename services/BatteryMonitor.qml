@@ -57,7 +57,7 @@ Scope {
             ? (Config.acPowerProfile || "balanced")
             : (isLow ? "power-saver" : (Config.batteryPowerProfile || "power-saver"));
 
-        if (target && target !== Battery.powerProfile) {
+        if (target && (!Battery.powerProfileLoaded || target !== Battery.powerProfile)) {
             root._lastAutoProfile = target;
             Battery.setPowerProfile(target);
             Notify.status("Auto power profile → " + target + (Battery.plugged ? " (AC)" : (isLow ? " (low battery)" : " (battery)")));

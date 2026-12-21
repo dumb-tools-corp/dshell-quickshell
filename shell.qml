@@ -25,14 +25,22 @@ ShellRoot {
         for (let i = 0; i < bars.instances.length; i++) {
             bars.instances[i].activePopup = "";
         }
+        for (let i = 0; i < docks.instances.length; i++) {
+            if (docks.instances[i] && typeof docks.instances[i].closeContextMenu === "function") {
+                docks.instances[i].closeContextMenu();
+            }
+        }
         notificationDaemon.closeCenter();
         root.closeLauncher();
         if (captureLoader.active && captureLoader.item) {
             captureLoader.item.handleCancel();
         }
         if (switcherLoader.item) {
-            switcherLoader.item.open = false;
-            switcherLoader.item.cycleMode = false;
+            if (typeof switcherLoader.item.doClose === "function") switcherLoader.item.doClose();
+            else {
+                switcherLoader.item.open = false;
+                switcherLoader.item.cycleMode = false;
+            }
         }
         if (keybindsLoader.item) keybindsLoader.item.close();
         if (snapOverlay) snapOverlay.hideAll();
@@ -140,6 +148,10 @@ ShellRoot {
         if (!target || action.length === 0) return;
         pendingCaptureAction = "";
         pendingCaptureArgs = [];
+        if (ShellState.screenLocked && action !== "stop" && action !== "cancel" && action !== "finishScroll") {
+            if (!target.busy) captureUnloadTimer.restart();
+            return;
+        }
         captureUnloadTimer.stop();
         if (action === "start") target.startCapture(args[0] || "smart", !!args[1]);
         else if (action === "stop") target.handleStop();
@@ -154,7 +166,8 @@ ShellRoot {
     // Only spin up CaptureStudio at boot if a detached wf-recorder state file exists.
     FileView {
         id: captureRecoveryCheck
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/quickshell-recording.json"
+        readonly property string _rtDir: Quickshell.env("XDG_RUNTIME_DIR") || ""
+        path: _rtDir.length > 0 ? (_rtDir + "/quickshell-recording.json") : ""
         printErrors: false
         onLoaded: {
             if (String(text() || "").trim().length > 2 && !captureLoader.active) {
@@ -217,9 +230,27 @@ ShellRoot {
 
     ShellClipboardGuard {}
 
-    // Lazy-load the lock screen to avoid its boot-time cost; IPC activates it on demand.
+    // Lazy-load the lock screen to avoid its boot-time cost; IPC activates it on demand,
+    // and an idle unload timer reclaims its QML tree after unlocking.
     property bool _lockScreenWanted: false
     property bool _lockScreenPendingLock: false
+    Timer {
+        id: lockScreenUnloadTimer
+        interval: 45000
+        repeat: false
+        onTriggered: {
+            if (!ShellState.screenLocked && !root._lockScreenPendingLock && lockScreenLoader.item && !lockScreenLoader.item.isLocked()) {
+                root._lockScreenWanted = false;
+            }
+        }
+    }
+    Connections {
+        target: ShellState
+        function onScreenLockedChanged() {
+            if (ShellState.screenLocked) lockScreenUnloadTimer.stop();
+            else if (root._lockScreenWanted) lockScreenUnloadTimer.restart();
+        }
+    }
     LazyLoader {
         id: lockScreenLoader
         active: root._lockScreenWanted
@@ -235,6 +266,7 @@ ShellRoot {
     IpcHandler {
         target: "lockscreen"
         function lock(): void {
+            lockScreenUnloadTimer.stop();
             if (lockScreenLoader.item) { lockScreenLoader.item.lock(); return; }
             root._lockScreenPendingLock = true;
             root._lockScreenWanted = true;
@@ -247,9 +279,29 @@ ShellRoot {
     PolkitDialog {}
     BluetoothPairingDialog {}
     WidgetPermissionDialog {}
-    // Lazy-load window switcher (heavy) but keep IPC available.
+    // Lazy-load window switcher (heavy) but keep IPC available; unload after 45s idle.
     property bool _switcherWanted: false
     property string _switcherPending: ""
+    Timer {
+        id: switcherUnloadTimer
+        interval: 45000
+        repeat: false
+        onTriggered: {
+            const it = switcherLoader.item;
+            if (!it || it.open || it.pendingOpen || it.windowLoaded || root._switcherPending.length > 0) return;
+            root._switcherWanted = false;
+        }
+    }
+    Connections {
+        target: switcherLoader.active ? switcherLoader.item : null
+        ignoreUnknownSignals: true
+        function onOpenChanged() {
+            const it = switcherLoader.item;
+            if (!it) return;
+            if (it.open || it.pendingOpen) switcherUnloadTimer.stop();
+            else switcherUnloadTimer.restart();
+        }
+    }
     LazyLoader {
         id: switcherLoader
         active: root._switcherWanted
@@ -266,16 +318,36 @@ ShellRoot {
     }
     IpcHandler {
         target: "switcher"
-        function toggle(): void { if (ShellState.screenLocked) return; if (switcherLoader.item) { switcherLoader.item.doToggle(); return; } root._switcherPending = "toggle"; root._switcherWanted = true; }
-        function open(): void { if (ShellState.screenLocked) return; if (switcherLoader.item) { switcherLoader.item.doOpen(); return; } root._switcherPending = "open"; root._switcherWanted = true; }
+        function toggle(): void { if (ShellState.screenLocked) return; switcherUnloadTimer.stop(); if (switcherLoader.item) { switcherLoader.item.doToggle(); return; } root._switcherPending = "toggle"; root._switcherWanted = true; }
+        function open(): void { if (ShellState.screenLocked) return; switcherUnloadTimer.stop(); if (switcherLoader.item) { switcherLoader.item.doOpen(); return; } root._switcherPending = "open"; root._switcherWanted = true; }
         function close(): void { if (switcherLoader.item) switcherLoader.item.doClose(); }
-        function next(): void { if (ShellState.screenLocked) return; if (switcherLoader.item) { switcherLoader.item.doNext(); return; } root._switcherPending = "next"; root._switcherWanted = true; }
-        function prev(): void { if (ShellState.screenLocked) return; if (switcherLoader.item) { switcherLoader.item.doPrev(); return; } root._switcherPending = "prev"; root._switcherWanted = true; }
+        function next(): void { if (ShellState.screenLocked) return; switcherUnloadTimer.stop(); if (switcherLoader.item) { switcherLoader.item.doNext(); return; } root._switcherPending = "next"; root._switcherWanted = true; }
+        function prev(): void { if (ShellState.screenLocked) return; switcherUnloadTimer.stop(); if (switcherLoader.item) { switcherLoader.item.doPrev(); return; } root._switcherPending = "prev"; root._switcherWanted = true; }
     }
 
-    // Lazy-load keybinds overlay.
+    // Lazy-load keybinds overlay; unload after 45s idle.
     property bool _keybindsWanted: false
     property string _keybindsPending: ""
+    Timer {
+        id: keybindsUnloadTimer
+        interval: 45000
+        repeat: false
+        onTriggered: {
+            const it = keybindsLoader.item;
+            if (!it || it.open || it.windowLoaded || root._keybindsPending.length > 0) return;
+            root._keybindsWanted = false;
+        }
+    }
+    Connections {
+        target: keybindsLoader.active ? keybindsLoader.item : null
+        ignoreUnknownSignals: true
+        function onOpenChanged() {
+            const it = keybindsLoader.item;
+            if (!it) return;
+            if (it.open) keybindsUnloadTimer.stop();
+            else keybindsUnloadTimer.restart();
+        }
+    }
     LazyLoader {
         id: keybindsLoader
         active: root._keybindsWanted
@@ -290,8 +362,8 @@ ShellRoot {
     }
     IpcHandler {
         target: "keybinds"
-        function toggle(): void { if (ShellState.screenLocked) return; if (keybindsLoader.item) { keybindsLoader.item.doToggle(); return; } root._keybindsPending = "toggle"; root._keybindsWanted = true; }
-        function open(): void { if (ShellState.screenLocked) return; if (keybindsLoader.item) { keybindsLoader.item.doOpen(); return; } root._keybindsPending = "open"; root._keybindsWanted = true; }
+        function toggle(): void { if (ShellState.screenLocked) return; keybindsUnloadTimer.stop(); if (keybindsLoader.item) { keybindsLoader.item.doToggle(); return; } root._keybindsPending = "toggle"; root._keybindsWanted = true; }
+        function open(): void { if (ShellState.screenLocked) return; keybindsUnloadTimer.stop(); if (keybindsLoader.item) { keybindsLoader.item.doOpen(); return; } root._keybindsPending = "open"; root._keybindsWanted = true; }
         function close(): void { if (keybindsLoader.item) keybindsLoader.item.close(); }
     }
     OsdOverlay {}

@@ -33,7 +33,21 @@ Item {
     property var _cache: ({})
     property var _cacheOrder: []
     property var _inflightKeys: ({})
+    property var _activePreviewProc: null
     readonly property int _maxCacheEntries: 64
+
+    function _cancelActivePreview() {
+        if (ctrl._activePreviewProc) {
+            try {
+                ctrl._activePreviewProc.cb = null;
+                ctrl._activePreviewProc.running = false;
+                ctrl._activePreviewProc.destroy(100);
+            } catch (e) {}
+            ctrl._activePreviewProc = null;
+        }
+    }
+
+    Component.onDestruction: _cancelActivePreview()
 
     function _cacheGet(key) {
         if (!key || !ctrl._cache || !ctrl._cache.hasOwnProperty(key)) return null;
@@ -88,6 +102,7 @@ Item {
     function clear() {
         previewDebounce.stop();
         prefetchTimer.stop();
+        _cancelActivePreview();
         previewData = ({ kind: "none", key: "" });
     }
 
@@ -170,13 +185,16 @@ Item {
 
     function loadRichDocPreview(path, pageNum, itKey, fallbackSnippet, extraMeta, setFn) {
         if (!runCaptureFn) return;
+        ctrl._cancelActivePreview();
         const pg = Math.max(1, Number(pageNum) || 1);
-        runCaptureFn([Config.helperBin, "doc-preview", "file", String(path), "--page", String(pg), "--scale", "600"], function (raw) {
+        const proc = runCaptureFn([Config.helperBin, "doc-preview", "file", String(path), "--page", String(pg), "--scale", "600"], function (raw) {
+            if (ctrl._activePreviewProc === proc) ctrl._activePreviewProc = null;
             const parsed = ctrl._parseRichDocPayload(raw, itKey, fallbackSnippet, extraMeta);
             if (!parsed) return;
             ctrl._cachePut(itKey, parsed);
             setFn(parsed);
         });
+        ctrl._activePreviewProc = proc;
     }
 
     function _prefetchAdjacent() {

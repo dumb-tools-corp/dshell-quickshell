@@ -116,57 +116,92 @@ Singleton {
         scanProc.running = true;
     }
 
+    property var _actionQueue: []
+
+    function _enqueueAction(cmd, okMsg, failMsg) {
+        const q = root._actionQueue.slice();
+        q.push({ cmd: cmd, okMsg: okMsg || "", failMsg: failMsg || "" });
+        root._actionQueue = q;
+        _drainActionQueue();
+        return true;
+    }
+
+    function _drainActionQueue() {
+        if (actionProc.running || root._actionQueue.length === 0) return;
+        const q = root._actionQueue.slice();
+        const next = q.shift();
+        root._actionQueue = q;
+        root._pendingOkMsg = next.okMsg;
+        root._pendingFailMsg = next.failMsg;
+        actionProc.command = next.cmd;
+        actionProc.running = true;
+    }
+
     function approve(id, grantedList, deniedList) {
-        if (!id || actionProc.running) return false;
-        const cmd = [Config.helperBin, "widget", "approve", String(id), "--no-notify"];
+        const wid = String(id || "").trim();
+        if (!RegistryHelper.isSafeToken(wid)) return false;
+        const cmd = [Config.helperBin, "widget", "approve", wid, "--no-notify"];
         if (Array.isArray(grantedList) && grantedList.length > 0) {
-            cmd.push("--grant", grantedList.join(","));
+            const safeGrant = grantedList.map(String).filter(p => RegistryHelper.isSafeToken(p));
+            if (safeGrant.length > 0) cmd.push("--grant", safeGrant.join(","));
         }
         if (Array.isArray(deniedList) && deniedList.length > 0) {
-            cmd.push("--deny", deniedList.join(","));
+            const safeDeny = deniedList.map(String).filter(p => RegistryHelper.isSafeToken(p));
+            if (safeDeny.length > 0) cmd.push("--deny", safeDeny.join(","));
         }
-        root._pendingOkMsg = "Approved widget: " + id;
-        root._pendingFailMsg = "Failed to approve widget: " + id;
-        actionProc.command = cmd;
-        actionProc.running = true;
-        return true;
+        return _enqueueAction(cmd, "Approved widget: " + wid, "Failed to approve widget: " + wid);
     }
 
     function setPermission(id, perm, state) {
-        if (!id || !perm || actionProc.running) return false;
-        root._pendingOkMsg = "";
-        root._pendingFailMsg = "Failed to update permission";
-        actionProc.command = [Config.helperBin, "widget", "set-perm", String(id), String(perm), String(state), "--no-notify"];
-        actionProc.running = true;
-        return true;
+        const wid = String(id || "").trim();
+        const p = String(perm || "").trim();
+        const st = String(state || "").trim();
+        if (!RegistryHelper.isSafeToken(wid) || !RegistryHelper.isSafeToken(p) || !RegistryHelper.isSafeToken(st)) return false;
+        return _enqueueAction(
+            [Config.helperBin, "widget", "set-perm", wid, p, st, "--no-notify"],
+            "",
+            "Failed to update permission"
+        );
     }
 
     function setStatus(id, status) {
-        if (!id || !status || actionProc.running) return false;
-        root._pendingOkMsg = "";
-        root._pendingFailMsg = "Failed to update widget status";
-        actionProc.command = [Config.helperBin, "widget", "set-status", String(id), String(status), "--no-notify"];
-        actionProc.running = true;
-        return true;
+        const wid = String(id || "").trim();
+        const st = String(status || "").trim();
+        if (!RegistryHelper.isSafeToken(wid) || !RegistryHelper.isSafeToken(st)) return false;
+        return _enqueueAction(
+            [Config.helperBin, "widget", "set-status", wid, st, "--no-notify"],
+            "",
+            "Failed to update widget status"
+        );
     }
 
     function removeWidget(id, purge) {
-        if (!id || actionProc.running) return false;
-        const cmd = [Config.helperBin, "widget", "remove", String(id), "--no-notify"];
+        const wid = String(id || "").trim();
+        if (!RegistryHelper.isSafeToken(wid)) return false;
+        const cmd = [Config.helperBin, "widget", "remove", wid, "--no-notify"];
         if (purge) cmd.push("--purge");
-        root._pendingOkMsg = (purge ? "Uninstalled widget: " : "Unregistered widget: ") + id;
-        root._pendingFailMsg = "Failed to remove widget: " + id;
-        actionProc.command = cmd;
-        actionProc.running = true;
-        return true;
+        return _enqueueAction(
+            cmd,
+            (purge ? "Uninstalled widget: " : "Unregistered widget: ") + wid,
+            "Failed to remove widget: " + wid
+        );
     }
 
     property var _kvWriteQueue: []
     property bool _kvDumpPending: false
 
-    function _enqueueKvWrite(cmd, env) {
+    function _enqueueKvWrite(cmd, env, coalesceKey) {
         const q = root._kvWriteQueue.slice();
-        q.push({ cmd: cmd, env: env || ({}) });
+        const key = String(coalesceKey || "");
+        if (key.length > 0) {
+            for (let i = q.length - 1; i >= 0; i--) {
+                if (q[i] && q[i].coalesceKey === key) {
+                    q.splice(i, 1);
+                }
+            }
+        }
+        if (q.length >= 64) q.shift();
+        q.push({ cmd: cmd, env: env || ({}), coalesceKey: key });
         root._kvWriteQueue = q;
         _drainKvWriteQueue();
     }
@@ -213,31 +248,40 @@ Singleton {
     function saveExternalData(id, key, value) {
         const wid = String(id || "").trim();
         const k = String(key || "").trim();
-        if (!wid || !k) return false;
+        if (!RegistryHelper.isSafeToken(wid) || !RegistryHelper.isSafeToken(k)) return false;
         const valJson = JSON.stringify(value);
+        if (valJson === undefined) return false;
         const curMap = peekExternalData(wid);
         if (curMap && curMap.hasOwnProperty(k) && JSON.stringify(curMap[k]) === valJson) {
             return true;
         }
-        _enqueueKvWrite([Config.helperBin, "widget", "kv-set", wid, "data", k, valJson], ({}));
+        _enqueueKvWrite(
+            [Config.helperBin, "widget", "kv-set", wid, "data", k, valJson],
+            ({}),
+            "data:" + wid + ":" + k
+        );
         return true;
     }
 
     function saveExternalSettings(id, settingsObj) {
         const wid = String(id || "").trim();
-        if (!wid || !settingsObj || typeof settingsObj !== "object") return false;
+        if (!RegistryHelper.isSafeToken(wid) || !settingsObj || typeof settingsObj !== "object") return false;
         const shellCmd = RegistryHelper.buildSaveSettingsShell(settingsObj);
         if (shellCmd.length === 0) return false;
-        _enqueueKvWrite(["sh", "-c", shellCmd], { BIN: Config.helperBin, WID: wid });
+        _enqueueKvWrite(["sh", "-c", shellCmd], { BIN: Config.helperBin, WID: wid }, "");
         return true;
     }
 
     function clearKv(id, ns) {
         const wid = String(id || "").trim();
-        if (!wid) return false;
+        if (!RegistryHelper.isSafeToken(wid)) return false;
         const cmd = [Config.helperBin, "widget", "kv-clear", wid];
-        if (ns && String(ns).length > 0) cmd.push(String(ns));
-        _enqueueKvWrite(cmd, ({}));
+        const cleanNs = String(ns || "").trim();
+        if (cleanNs.length > 0) {
+            if (!RegistryHelper.isSafeToken(cleanNs)) return false;
+            cmd.push(cleanNs);
+        }
+        _enqueueKvWrite(cmd, ({}), "");
         return true;
     }
 
@@ -337,18 +381,44 @@ Singleton {
             root._pendingFailMsg = "";
             if (msg.length > 0) Notify.status(msg);
             root.actionCompleted(ok, msg);
-            root.refresh();
+            if (root._actionQueue.length > 0) {
+                root._drainActionQueue();
+            } else {
+                root.refresh();
+            }
+        }
+    }
+
+    property bool _bootScanDone: false
+
+    Timer {
+        id: bootScanTimer
+        interval: 1200
+        repeat: false
+        onTriggered: {
+            if (Config.desktopWidgetsEnabled && !root._bootScanDone) {
+                root._bootScanDone = true;
+                root.scan();
+            }
         }
     }
 
     Connections {
         target: Config
         function onDesktopWidgetsEnabledChanged() {
-            if (Config.desktopWidgetsEnabled && !root.loaded) root.scan();
+            if (Config.desktopWidgetsEnabled && !root._bootScanDone) {
+                root._bootScanDone = true;
+                root.scan();
+            }
         }
     }
 
     Component.onCompleted: {
-        if (Config.desktopWidgetsEnabled) root.scan();
+        if (Config.desktopWidgetsEnabled) {
+            // Load existing SQLite registry immediately for fast desktop widget mount,
+            // and defer full directory scan slightly to keep startup snappy.
+            root.refresh();
+            bootScanTimer.start();
+        }
     }
 }

@@ -11,6 +11,7 @@ Rectangle {
     required property var panel
     property alias hsSsidField: hsSsidInput
     property alias hsPwField: hsPwInput
+    function resetEye() { hsEyeBtn.active = false; }
 
     visible: !!panel && panel.hotspotOpen && !WifiState.hotspotActive
     Layout.fillWidth: true

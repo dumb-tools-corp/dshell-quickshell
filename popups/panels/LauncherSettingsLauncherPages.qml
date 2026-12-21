@@ -113,7 +113,9 @@ ColumnLayout {
                                     Image {
                                         id: engIcon
                                         anchors.fill: parent
-                                        source: "https://icons.duckduckgo.com/ip3/" + engCard.modelData.domain + ".ico"
+                                        source: launcherPages.root.page === "launcher"
+                                            ? ("https://icons.duckduckgo.com/ip3/" + engCard.modelData.domain + ".ico")
+                                            : ""
                                         sourceSize: Qt.size(48, 48)
                                         fillMode: Image.PreserveAspectFit
                                         smooth: true

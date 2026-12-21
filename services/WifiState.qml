@@ -41,10 +41,16 @@ Singleton {
         return out;
     }
 
-    readonly property var connectedNetwork: (networks.length > 0 && networks[0].connected) ? networks[0] : null
+    property bool _destroying: false
+
+    readonly property var connectedNetwork: (!root._destroying && networks.length > 0 && networks[0] && networks[0].connected) ? networks[0] : null
     readonly property bool isConnected: connectedNetwork !== null
-    readonly property string ssid: connectedNetwork ? connectedNetwork.name : ""
-    readonly property real signalStrength: (connectedNetwork && connectedNetwork.signalStrength !== undefined) ? (Number(connectedNetwork.signalStrength) || 0.0) : 0.0
+    readonly property string ssid: connectedNetwork ? String(connectedNetwork.name || "") : ""
+    readonly property real signalStrength: {
+        const raw = (connectedNetwork && connectedNetwork.signalStrength !== undefined)
+            ? Number(connectedNetwork.signalStrength) : 0.0;
+        return Number.isFinite(raw) ? raw : 0.0;
+    }
     readonly property bool wifiOn: Networking.wifiEnabled
     readonly property bool hwBlocked: Networking.wifiHardwareEnabled === false
     readonly property bool rescanning: rescanProc.running
@@ -164,14 +170,28 @@ Singleton {
 
     function rescan() {
         if (wifiDev) wifiDev.scannerEnabled = true;
-        rescanProc.running = false;
-        rescanProc.running = true;
+        if (!rescanProc.running) rescanProc.running = true;
         refreshDetails();
     }
 
     function refreshDetails() {
         if (!detailsProc.running) detailsProc.running = true;
+    }
+
+    function refreshHotspotCaps() {
         if (!hotspotCapProc.running) hotspotCapProc.running = true;
+    }
+
+    property string _pendingSecretCopy: ""
+
+    function copySecret(text) {
+        const s = String(text || "");
+        if (!s) return false;
+        root._pendingSecretCopy = s;
+        if (copySecretProc.running) copySecretProc.running = false;
+        copySecretProc.stdinEnabled = true;
+        copySecretProc.running = true;
+        return true;
     }
 
     function openCaptivePortal() {
@@ -202,14 +222,14 @@ Singleton {
 
     function toggleVpn(name, currentlyActive) {
         if (!name || actionProc.running) return;
-        _runAction(["nmcli", "connection", currentlyActive ? "down" : "up", name], ({}), { vpnBusyName: name });
+        _runAction(["nmcli", "connection", currentlyActive ? "down" : "up", "id", name], ({}), { vpnBusyName: name });
     }
 
     function toggleTailscale() {
         if (!tailscaleAvailable || actionProc.running) return;
         const cmd = tailscaleActive
-            ? ["sh", "-c", "tailscale down 2>/dev/null || pkexec tailscale down 2>/dev/null || true"]
-            : ["sh", "-c", "tailscale up 2>/dev/null || pkexec tailscale up 2>/dev/null || true"];
+            ? ["sh", "-c", "tailscale down 2>/dev/null || pkexec tailscale down 2>/dev/null"]
+            : ["sh", "-c", "tailscale up 2>/dev/null || pkexec tailscale up 2>/dev/null"];
         _runAction(cmd, ({}), { vpnBusyName: "__tailscale__" });
     }
 
@@ -345,7 +365,7 @@ Singleton {
                 "sh", "-c",
                 'pw="$HS_FALLBACK_PW"; '
                 + 'if [ -n "$HS_UPSTREAM" ]; then '
-                + '  u=$(nmcli -s -g 802-11-wireless-security.psk connection show "$HS_UPSTREAM" 2>/dev/null | head -n1); '
+                + '  u=$(nmcli -s -g 802-11-wireless-security.psk connection show id "$HS_UPSTREAM" 2>/dev/null | head -n1); '
                 + '  if [ ${#u} -ge 8 ]; then pw="$u"; fi; '
                 + 'fi; '
                 + 'HS_SSID="$HS_TARGET_SSID" HS_PASS="$pw" HS_BAND="" HS_MODE="concurrent" HS_IFNAME="$HS_STA_IF" exec "$HS_HELPER" hotspot-ctl start'
@@ -402,8 +422,12 @@ Singleton {
         onTriggered: root.refreshDetails()
     }
 
-    onIsConnectedChanged: refreshDebounce.restart()
+    onIsConnectedChanged: {
+        refreshDebounce.restart();
+        root.refreshHotspotCaps();
+    }
     onWifiOnChanged: refreshDebounce.restart()
+    onWifiDevChanged: root.refreshHotspotCaps()
 
     Process {
         id: rescanProc
@@ -411,7 +435,23 @@ Singleton {
     }
 
     Process {
+        id: copySecretProc
+        command: ["wl-copy", "--sensitive", "-n"]
+        stdinEnabled: true
+        onStarted: {
+            const payload = root._pendingSecretCopy;
+            root._pendingSecretCopy = "";
+            copySecretProc.write(payload);
+            copySecretProc.stdinEnabled = false;
+        }
+        onExited: root._pendingSecretCopy = ""
+    }
+
+    Process {
         id: actionProc
+        onRunningChanged: {
+            if (!running) actionProc.environment = ({});
+        }
         stdout: SplitParser {
             onRead: (line) => {
                 const trimmed = String(line || "").trim();
@@ -504,16 +544,28 @@ Singleton {
             }
         }
         onExited: {
-            if (root._nmMonitorRetries < 8) {
+            if (!root._destroying && root._nmMonitorRetries < 8) {
                 root._nmMonitorRetries++;
                 nmMonitorRestartTimer.restart();
             }
         }
     }
 
-    Component.onCompleted: root.refreshDetails()
+    Component.onCompleted: {
+        root.refreshDetails();
+        root.refreshHotspotCaps();
+    }
     Component.onDestruction: {
+        root._destroying = true;
+        refreshDebounce.stop();
         nmMonitorRestartTimer.stop();
+        root._pendingSecretCopy = "";
+        actionProc.environment = ({});
         if (nmMonitor.running) nmMonitor.running = false;
+        if (detailsProc.running) detailsProc.running = false;
+        if (hotspotCapProc.running) hotspotCapProc.running = false;
+        if (rescanProc.running) rescanProc.running = false;
+        if (actionProc.running) actionProc.running = false;
+        if (copySecretProc.running) copySecretProc.running = false;
     }
 }

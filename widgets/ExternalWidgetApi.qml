@@ -2,27 +2,34 @@ import QtQuick
 import "WidgetUtils.js" as WidgetUtils
 import ".."
 
-// Capability-gated host API injected as `widgetApi` into hosted Widget.qml packages.
-QtObject {
-    id: api
+// Capability-gated host API wrapper; exposes ONLY `publicApi` to hosted Widget.qml packages
+// so internal host/process/system controllers are never reachable on `widgetApi`.
+Item {
+    id: wrapper
+    visible: false
+    width: 0
+    height: 0
 
     required property var host
     required property var processes
     required property var sysApis
 
-    readonly property string widgetId: host.widgetId
-    readonly property int revision: WidgetRegistry.revision + host._widgetKvRevision
-    readonly property bool expanded: host.expanded
-    readonly property bool isCompact: host.isCompact
-    readonly property bool isWide: host.isWide
-    readonly property bool isTall: host.isTall
-    readonly property bool liveActive: host.liveActive
-    readonly property bool isStackTop: host.isStackTop
-    readonly property string sizeClass: host.sizeClass
-    readonly property real width: host.width
-    readonly property real height: host.height
-    readonly property real contentWidth: host.contentWidth
-    readonly property real contentHeight: host.contentHeight
+    readonly property QtObject publicApi: QtObject {
+        id: api
+
+        readonly property string widgetId: wrapper.host.widgetId
+        readonly property int revision: WidgetRegistry.revision + wrapper.host._widgetKvRevision
+        readonly property bool expanded: wrapper.host.expanded
+        readonly property bool isCompact: wrapper.host.isCompact
+        readonly property bool isWide: wrapper.host.isWide
+        readonly property bool isTall: wrapper.host.isTall
+        readonly property bool liveActive: wrapper.host.liveActive
+        readonly property bool isStackTop: wrapper.host.isStackTop
+        readonly property string sizeClass: wrapper.host.sizeClass
+        readonly property real width: wrapper.host.width
+        readonly property real height: wrapper.host.height
+        readonly property real contentWidth: wrapper.host.contentWidth
+        readonly property real contentHeight: wrapper.host.contentHeight
 
     // Live theme snapshot so widgets never need relative imports to Theme.qml
     readonly property var theme: ({
@@ -78,16 +85,16 @@ QtObject {
     })
 
     // Delegated capability-gated system controllers
-    readonly property QtObject media: sysApis.media
-    readonly property QtObject audio: sysApis.audio
-    readonly property QtObject battery: sysApis.battery
-    readonly property QtObject bluetooth: sysApis.bluetooth
-    readonly property QtObject brightness: sysApis.brightness
-    readonly property QtObject caffeine: sysApis.caffeine
-    readonly property QtObject display: sysApis.display
-    readonly property QtObject network: sysApis.network
-    readonly property QtObject workspaces: sysApis.workspaces
-    readonly property var system: sysApis.system
+    readonly property QtObject media: wrapper.sysApis.media
+    readonly property QtObject audio: wrapper.sysApis.audio
+    readonly property QtObject battery: wrapper.sysApis.battery
+    readonly property QtObject bluetooth: wrapper.sysApis.bluetooth
+    readonly property QtObject brightness: wrapper.sysApis.brightness
+    readonly property QtObject caffeine: wrapper.sysApis.caffeine
+    readonly property QtObject display: wrapper.sysApis.display
+    readonly property QtObject network: wrapper.sysApis.network
+    readonly property QtObject workspaces: wrapper.sysApis.workspaces
+    readonly property var system: wrapper.sysApis.system
 
     function icon(str) { return Theme.icon(str); }
     function iconFontFor(str) { return Theme.iconFontFor(str); }
@@ -101,24 +108,27 @@ QtObject {
     }
 
     function toggleThemeMode() {
+        if (!wrapper.host.liveMeta || wrapper.host.liveMeta.source !== "builtin") return false;
         Theme.toggleMode();
+        return true;
     }
 
     function setAsync(isAsync) {
-        host.isAsyncWidget = !!isAsync;
+        wrapper.host.isAsyncWidget = !!isAsync;
     }
 
     function setHasData(ready) {
-        host.hasData = !!ready;
+        wrapper.host.hasData = !!ready;
     }
 
     function setWantsKeyboardFocus(wants) {
-        host.wantsKeyboardFocus = !!wants;
+        wrapper.host.wantsKeyboardFocus = !!wants;
     }
 
-    // Top-bar focus timer integration (Pomodoro / FocusScore)
+    // Top-bar focus timer integration (scoped strictly to this widget's own ID)
     function syncBarTimer(source, running, label, remainingSecs, totalSecs) {
-        const src = String(source || host.widgetId);
+        const src = String(wrapper.host.widgetId || "");
+        if (!src) return;
         if (running) {
             ShellState.timerSource = src;
             ShellState.timerLabel = String(label || "");
@@ -131,21 +141,22 @@ QtObject {
     }
 
     function clearBarTimer(source) {
-        ShellState.clearTimerIfSource(String(source || host.widgetId));
+        const src = String(wrapper.host.widgetId || "");
+        if (src) ShellState.clearTimerIfSource(src);
     }
 
     function hasPermission(permId) {
-        return WidgetRegistry.hasPermission(host.widgetId, permId);
+        return WidgetRegistry.hasPermission(wrapper.host.widgetId, permId);
     }
 
     function getSetting(key, fallback) {
-        const _r = host._widgetKvRevision;
-        const map = WidgetRegistry.peekExternalSettings(host.widgetId);
+        const _r = wrapper.host._widgetKvRevision;
+        const map = WidgetRegistry.peekExternalSettings(wrapper.host.widgetId);
         if (map && map.hasOwnProperty(key)) return map[key];
-        if (host.liveMeta && Array.isArray(host.liveMeta.settingsSchema)) {
-            for (let i = 0; i < host.liveMeta.settingsSchema.length; i++) {
-                if (host.liveMeta.settingsSchema[i].key === key) {
-                    return host.liveMeta.settingsSchema[i].fallback;
+        if (wrapper.host.liveMeta && Array.isArray(wrapper.host.liveMeta.settingsSchema)) {
+            for (let i = 0; i < wrapper.host.liveMeta.settingsSchema.length; i++) {
+                if (wrapper.host.liveMeta.settingsSchema[i].key === key) {
+                    return wrapper.host.liveMeta.settingsSchema[i].fallback;
                 }
             }
         }
@@ -155,24 +166,24 @@ QtObject {
     function setSetting(key, value) {
         const obj = {};
         obj[String(key)] = value;
-        return WidgetRegistry.saveExternalSettings(host.widgetId, obj);
+        return WidgetRegistry.saveExternalSettings(wrapper.host.widgetId, obj);
     }
 
     function setSettings(obj) {
         if (!obj || typeof obj !== "object") return false;
-        return WidgetRegistry.saveExternalSettings(host.widgetId, obj);
+        return WidgetRegistry.saveExternalSettings(wrapper.host.widgetId, obj);
     }
 
     function getData(key, fallback) {
-        const _r = host._widgetKvRevision;
+        const _r = wrapper.host._widgetKvRevision;
         if (!hasPermission("storage")) return fallback;
-        const map = WidgetRegistry.peekExternalData(host.widgetId);
+        const map = WidgetRegistry.peekExternalData(wrapper.host.widgetId);
         return (map && map.hasOwnProperty(key)) ? map[key] : fallback;
     }
 
     function setData(key, value) {
         if (!hasPermission("storage")) return false;
-        return WidgetRegistry.saveExternalData(host.widgetId, key, value);
+        return WidgetRegistry.saveExternalData(wrapper.host.widgetId, key, value);
     }
 
     function getSystemStats(includeProcs, callback) {
@@ -182,9 +193,9 @@ QtObject {
             }
             return false;
         }
-        const cmd = [Config.helperBin, "widget", "sys-stats", host.widgetId];
+        const cmd = [Config.helperBin, "widget", "sys-stats", wrapper.host.widgetId];
         if (includeProcs) cmd.push("--procs");
-        return processes.spawnJsonBridge(cmd, "system stats", callback);
+        return wrapper.processes.spawnJsonBridge(cmd, "system stats", callback);
     }
 
     function httpGet(url, callback, opts) {
@@ -194,7 +205,7 @@ QtObject {
             }
             return false;
         }
-        const cmd = [Config.helperBin, "widget", "net", host.widgetId, String(url || "")];
+        const cmd = [Config.helperBin, "widget", "net", wrapper.host.widgetId, String(url || "")];
         if (opts && typeof opts === "object") {
             if (opts.method) { cmd.push("--method"); cmd.push(String(opts.method)); }
             if (opts.body !== undefined && opts.body !== null) { cmd.push("--body"); cmd.push(String(opts.body)); }
@@ -206,7 +217,7 @@ QtObject {
                 }
             }
         }
-        return processes.spawnJsonBridge(cmd, "network bridge", callback);
+        return wrapper.processes.spawnJsonBridge(cmd, "network bridge", callback);
     }
 
     function runWorker(script, args, callback) {
@@ -216,11 +227,11 @@ QtObject {
             }
             return false;
         }
-        const cmd = [Config.helperBin, "widget", "exec", host.widgetId, String(script || "")];
+        const cmd = [Config.helperBin, "widget", "exec", wrapper.host.widgetId, String(script || "")];
         if (Array.isArray(args)) {
             for (let i = 0; i < args.length; i++) cmd.push(String(args[i]));
         }
-        return processes.spawnJsonBridge(cmd, "worker bridge", callback);
+        return wrapper.processes.spawnJsonBridge(cmd, "worker bridge", callback);
     }
 
     function runHostWorker(script, args, callback) {
@@ -230,11 +241,11 @@ QtObject {
             }
             return false;
         }
-        const cmd = [Config.helperBin, "widget", "host-exec", host.widgetId, String(script || "")];
+        const cmd = [Config.helperBin, "widget", "host-exec", wrapper.host.widgetId, String(script || "")];
         if (Array.isArray(args)) {
             for (let i = 0; i < args.length; i++) cmd.push(String(args[i]));
         }
-        return processes.spawnJsonBridge(cmd, "host worker bridge", callback);
+        return wrapper.processes.spawnJsonBridge(cmd, "host worker bridge", callback);
     }
 
     function notify(message) {
@@ -247,23 +258,19 @@ QtObject {
 
     function copy(text) {
         if (!hasPermission("clipboard")) return false;
-        return processes.copy(text);
+        return wrapper.processes.copy(text);
     }
 
     function copySensitive(text) {
         if (!hasPermission("clipboard")) return false;
-        return processes.copySensitive(text);
-    }
-
-    function _spawnScoped(argv) {
-        processes.spawnScoped(argv);
+        return wrapper.processes.copySensitive(text);
     }
 
     function openUrl(url) {
         if (!hasPermission("open_url")) return false;
         const u = String(url || "").trim();
         if (u.indexOf("http://") !== 0 && u.indexOf("https://") !== 0) return false;
-        processes.spawnScoped(["xdg-open", u]);
+        wrapper.processes.spawnScoped(["xdg-open", u]);
         return true;
     }
 
@@ -272,30 +279,31 @@ QtObject {
         if (!Array.isArray(argv) || argv.length === 0) return false;
         const clean = [];
         for (let i = 0; i < argv.length; i++) clean.push(String(argv[i]));
-        processes.spawnScoped(clean);
+        wrapper.processes.spawnScoped(clean);
         return true;
     }
 
     function launchTerminal(cmdArgs) {
         if (!hasPermission("launch")) return false;
         const args = Array.isArray(cmdArgs) ? cmdArgs : [];
-        processes.spawnScoped(WidgetUtils.terminalExecArgs(Config.terminalCmd, args));
+        wrapper.processes.spawnScoped(WidgetUtils.terminalExecArgs(Config.terminalCmd, args));
         return true;
     }
 
     function launchBrowser() {
         if (!hasPermission("launch")) return false;
-        processes.spawnScoped(WidgetUtils.browserLaunchCmd(typeof Config.browserCmd !== "undefined" ? Config.browserCmd : ""));
+        wrapper.processes.spawnScoped(WidgetUtils.browserLaunchCmd(typeof Config.browserCmd !== "undefined" ? Config.browserCmd : ""));
         return true;
     }
 
     function launchFileManager() {
         if (!hasPermission("launch")) return false;
-        processes.spawnScoped(WidgetUtils.fileManagerLaunchCmd(Config.homeDir));
+        wrapper.processes.spawnScoped(WidgetUtils.fileManagerLaunchCmd(Config.homeDir));
         return true;
     }
 
     function openPermissions() {
-        WidgetRegistry.requestReview(host.widgetId);
+        WidgetRegistry.requestReview(wrapper.host.widgetId);
+    }
     }
 }

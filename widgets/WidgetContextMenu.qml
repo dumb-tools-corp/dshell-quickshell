@@ -66,13 +66,13 @@ Rectangle {
 
     ContextMenuMetrics {
         id: rowMetrics
-        labels: menu.rowLabels
+        labels: menu.visible ? menu.rowLabels : []
         pixelSize: Theme.fontSizeSmall
     }
 
     ContextMenuMetrics {
         id: titleMetrics
-        labels: [menu.widgetTitle]
+        labels: menu.visible ? [menu.widgetTitle] : []
         pixelSize: Theme.sf(10)
         bold: true
         letterSpacing: 0.8

@@ -76,7 +76,7 @@ Scope {
                 }
                 const wid = win.meta.id;
                 const shouldPlace = win.placeOnDesktop;
-                WidgetRegistry.approve(wid, granted, denied);
+                if (!WidgetRegistry.approve(wid, granted, denied)) return;
                 if (shouldPlace) {
                     const cur = Config.getWidgetConfig(wid);
                     if (!cur || !cur.enabled) {
@@ -244,7 +244,7 @@ Scope {
                             }
 
                             Text {
-                                visible: win.meta && win.meta.path.length > 0
+                                visible: !!(win.meta && win.meta.path && win.meta.path.length > 0)
                                 Layout.fillWidth: true
                                 elide: Text.ElideMiddle
                                 text: win.meta ? Config.tildePath(win.meta.path) : ""

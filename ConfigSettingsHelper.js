@@ -31,13 +31,13 @@ function serializeSettings(root) {
     return JSON.stringify(out, null, 2);
 }
 
-function syncFloatingSnapToHypr(root, quickshell) {
+function _buildFloatingSnapLua(root) {
     const safeSide = String(root.floatSnapSideMode || "halves").replace(/[^a-z0-9_]/g, "");
     const safeTop = String(root.floatSnapTopAction || "layouts").replace(/[^a-z0-9_]/g, "");
     const edge = Math.max(8, Math.min(80, Math.round(Number(root.floatSnapEdgeThreshold) || 24)));
     const gap = Math.max(0, Math.min(32, Math.round(Number(root.floatSnapGap) || 8)));
     const autoMs = Math.max(0, Math.min(6000, Math.round(Number(root.floatSnapAutoCommitMs) || 0)));
-    const lua = "if hypr_floating_layout and hypr_floating_layout.configure_snap then hypr_floating_layout.configure_snap({"
+    return "if hypr_floating_layout and hypr_floating_layout.configure_snap then hypr_floating_layout.configure_snap({"
         + "enabled=" + (root.floatSnapEnabled ? "true" : "false")
         + ",top_bar=" + (root.floatSnapTopBar ? "true" : "false")
         + ",directional=" + (root.floatSnapDirectional ? "true" : "false")
@@ -49,24 +49,30 @@ function syncFloatingSnapToHypr(root, quickshell) {
         + ",gap=" + gap
         + ",auto_commit_ms=" + autoMs
         + "}) end";
-    quickshell.execDetached(["hyprctl", "eval", lua]);
+}
+
+function syncFloatingSnapToHypr(root, quickshell) {
+    quickshell.execDetached(["hyprctl", "eval", _buildFloatingSnapLua(root)]);
 }
 
 function resyncFloatingAfterStartup(root, quickshell) {
-    quickshell.execDetached([
-        "hyprctl", "eval",
-        "if hypr_floating_layout and hypr_floating_layout.resync_after_shell_restart then hypr_floating_layout.resync_after_shell_restart() end"
-    ]);
-    syncFloatingSnapToHypr(root, quickshell);
+    const lua = "if hypr_floating_layout and hypr_floating_layout.resync_after_shell_restart then hypr_floating_layout.resync_after_shell_restart() end; "
+        + _buildFloatingSnapLua(root);
+    quickshell.execDetached(["hyprctl", "eval", lua]);
 }
 
 function set(root, key, value) {
-    if (key === "barDynamicOpacity" && value && !root.barTransparent) return;
-    if (key === "trayCollapsible" && value && barZoneOf(root, "tray") === "") return;
-    if (root[key] === value) return;
-    root[key] = value;
+    const k = String(key || "");
+    if (!k || root.persistedKeys.indexOf(k) < 0) {
+        console.warn("Config.set: rejected unknown key:", k);
+        return;
+    }
+    if (k === "barDynamicOpacity" && value && !root.barTransparent) return;
+    if (k === "trayCollapsible" && value && barZoneOf(root, "tray") === "") return;
+    if (root[k] === value) return;
+    root[k] = value;
     root.save();
-    if (String(key || "").indexOf("floatSnap") === 0) {
+    if (k.indexOf("floatSnap") === 0) {
         root.syncFloatingSnapToHypr();
     }
 }
@@ -287,9 +293,13 @@ function loadFromJson(root, raw, runtimeState, startupTimer) {
             for (let i = 0; i < root.persistedKeys.length; i++) {
                 const k = root.persistedKeys[i];
                 if (parsed.hasOwnProperty(k)) {
-                    root[k] = parsed[k];
-                    if (k === "desktopFolders") hadFoldersKey = true;
-                    if (k === "bar") hadBarKey = true;
+                    try {
+                        root[k] = parsed[k];
+                        if (k === "desktopFolders") hadFoldersKey = true;
+                        if (k === "bar") hadBarKey = true;
+                    } catch (propErr) {
+                        console.warn("Config: skipped invalid value for key", k, propErr);
+                    }
                 }
             }
             if (!parsed.hasOwnProperty("barMarginLeft")) root.barMarginLeft = root.barMargin;

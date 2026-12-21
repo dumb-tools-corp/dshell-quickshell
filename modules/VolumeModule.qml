@@ -19,6 +19,7 @@ BarIconModule {
     }
 
     onWheelScrolled: (wheel) => {
+        if (wheel.angleDelta.y === 0) return;
         Audio.stepSinkVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05);
     }
 }

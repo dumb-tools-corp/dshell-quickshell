@@ -26,6 +26,10 @@ Singleton {
     property var overrides: ({})       // "section.key" -> value (written to dshell-overrides.lua)
     property var history: []           // [{ id, label, domain, path, oldVal, newVal }]
     property int _nextHistoryId: 1
+    property bool _reloadAfterOverridesWrite: false
+    property bool _reloadAfterRulesWrite: false
+    property var _pendingEvalMap: ({})
+    property bool _pendingEvalSyncLayout: false
 
     // ---- Live Hyprland state (aligned with conf/decorations.lua defaults) ----
     property int gapsIn: 5
@@ -90,7 +94,32 @@ Singleton {
     }
 
     function writeOverridesFile() {
+        overridesWriteTimer.restart();
+    }
+
+    function _flushOverridesWriteNow() {
+        overridesWriteTimer.stop();
         root._atomicWriteOverrides(HyprHelper.formatOverridesLua(root.overrides));
+    }
+
+    function _flushEvalQueueNow() {
+        evalCoalesceTimer.stop();
+        const map = root._pendingEvalMap || ({});
+        const keys = Object.keys(map);
+        const syncLayout = root._pendingEvalSyncLayout;
+        root._pendingEvalMap = ({});
+        root._pendingEvalSyncLayout = false;
+        const parts = [];
+        for (let i = 0; i < keys.length; i++) {
+            const expr = buildLuaConfigExpr(keys[i], map[keys[i]]);
+            if (expr.length > 0) parts.push(expr);
+        }
+        if (syncLayout) {
+            parts.push("if hypr_floating_layout then hypr_floating_layout.sync_all() end");
+        }
+        if (parts.length > 0) {
+            Quickshell.execDetached(["hyprctl", "eval", parts.join("; ")]);
+        }
     }
 
     function applyLocalProp(path, val) {
@@ -115,11 +144,11 @@ Singleton {
         root.overrides = next;
         writeOverridesFile();
 
-        const extraLua = (path === "general.layout") ? "; if hypr_floating_layout then hypr_floating_layout.sync_all() end" : "";
-        const luaExpr = buildLuaConfigExpr(path, val) + extraLua;
-        if (luaExpr.length > 0) {
-            Quickshell.execDetached(["hyprctl", "eval", luaExpr]);
-        }
+        const nextEval = Object.assign({}, root._pendingEvalMap || ({}));
+        nextEval[path] = val;
+        root._pendingEvalMap = nextEval;
+        if (path === "general.layout") root._pendingEvalSyncLayout = true;
+        evalCoalesceTimer.restart();
 
         if (path === "general.gaps_out" || path === "general.border_size") {
             gapSyncTimer.restart();
@@ -169,12 +198,28 @@ Singleton {
     }
 
     function resetHyprOverrides() {
+        overridesWriteTimer.stop();
+        evalCoalesceTimer.stop();
+        root._pendingEvalMap = ({});
+        root._pendingEvalSyncLayout = false;
         root.overrides = ({});
         root.history = root.history.filter(x => x.domain !== "hypr");
+        root._reloadAfterOverridesWrite = true;
         root._atomicWriteOverrides("-- Auto-managed by Quickshell System Settings (dshell).\n-- No active overrides.\n");
-        Quickshell.execDetached(["hyprctl", "reload"]);
-        reloadRefreshTimer.restart();
-        Notify.status("Hyprland overrides cleared & reloaded");
+    }
+
+    Timer {
+        id: overridesWriteTimer
+        interval: 250
+        repeat: false
+        onTriggered: root._flushOverridesWriteNow()
+    }
+
+    Timer {
+        id: evalCoalesceTimer
+        interval: 25
+        repeat: false
+        onTriggered: root._flushEvalQueueNow()
     }
 
     Timer {
@@ -195,8 +240,8 @@ Singleton {
     }
 
     function writeWindowRulesFile() {
+        root._reloadAfterRulesWrite = true;
         root._atomicWriteRules(HyprHelper.formatWindowRulesLua(Config.customWindowRules));
-        Quickshell.execDetached(["hyprctl", "reload", "config-only"]);
     }
 
     function addWindowRule(rule) {
@@ -242,18 +287,23 @@ Singleton {
         }
     }
 
-    FileView {
-        id: windowRulesFile
-        path: root.windowRulesPath
-        watchChanges: false
-        printErrors: false
-    }
-
     AtomicFileWriter {
         id: overridesWriter
         helperBin: root.helperBin
         targetPath: root.overridesPath
         label: "HyprSettings (overrides)"
+        onFinished: function (ok) {
+            if (root._reloadAfterOverridesWrite) {
+                root._reloadAfterOverridesWrite = false;
+                if (ok) {
+                    Quickshell.execDetached(["hyprctl", "reload"]);
+                    reloadRefreshTimer.restart();
+                    Notify.status("Hyprland overrides cleared & reloaded");
+                } else {
+                    Notify.status("Failed to clear Hyprland overrides");
+                }
+            }
+        }
     }
 
     AtomicFileWriter {
@@ -261,6 +311,21 @@ Singleton {
         helperBin: root.helperBin
         targetPath: root.windowRulesPath
         label: "HyprSettings (windowrules)"
+        onFinished: function (ok) {
+            if (root._reloadAfterRulesWrite) {
+                root._reloadAfterRulesWrite = false;
+                if (ok) {
+                    Quickshell.execDetached(["hyprctl", "reload", "config-only"]);
+                } else {
+                    Notify.status("Failed to save window rules");
+                }
+            }
+        }
+    }
+
+    Component.onDestruction: {
+        if (evalCoalesceTimer.running) root._flushEvalQueueNow();
+        if (overridesWriteTimer.running) root._flushOverridesWriteNow();
     }
 
     function _parseBatchOptions(raw) {

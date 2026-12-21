@@ -335,6 +335,7 @@ ColumnLayout {
                 MouseArea {
                     anchors.fill: parent
                     hoverEnabled: true
+                    preventStealing: true
                     cursorShape: monTile.canDrag
                                  ? (monTile.isDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
                                  : Qt.ArrowCursor

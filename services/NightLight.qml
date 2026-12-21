@@ -20,13 +20,24 @@ Singleton {
         return Math.max(2000, Math.min(6500, n));
     }
 
-    function apply() {
+    Timer {
+        id: applyTimer
+        interval: 50
+        repeat: false
+        onTriggered: root._applyNow()
+    }
+
+    function _applyNow() {
         const kelvin = String(root.parseKelvin(root.temp));
         if (root.enabled) {
             Quickshell.execDetached([Config.helperBin, "nightlight", "on", kelvin]);
         } else {
             Quickshell.execDetached([Config.helperBin, "nightlight", "off"]);
         }
+    }
+
+    function apply() {
+        applyTimer.restart();
     }
 
     function toggle() {

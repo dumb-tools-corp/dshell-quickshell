@@ -41,15 +41,18 @@ Variants {
             path: screenWatch.cachePath
             watchChanges: screenWatch.cachePath.length > 0
             printErrors: false
+            property bool _fromChangeEvent: false
             onFileChanged: {
+                cacheFile._fromChangeEvent = true;
                 reload();
-                if (watchers.theme) watchers.theme._recordOutputWallpaper(screenWatch.screenName, "", true);
             }
             onLoaded: {
+                const fromChange = cacheFile._fromChangeEvent;
+                cacheFile._fromChangeEvent = false;
                 const raw = String(text() || "");
                 const m = raw.match(/\/[^\x00-\x1f\x7f]+/);
-                if (m && m[0] && watchers.theme) {
-                    watchers.theme._recordOutputWallpaper(screenWatch.screenName, m[0].trim(), false);
+                if (watchers.theme) {
+                    watchers.theme._recordOutputWallpaper(screenWatch.screenName, (m && m[0]) ? m[0].trim() : "", fromChange);
                 }
             }
         }

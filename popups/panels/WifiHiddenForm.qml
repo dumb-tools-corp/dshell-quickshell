@@ -12,6 +12,7 @@ Rectangle {
     property alias hiddenIdentField: hiddenIdentInput
     property alias hiddenAnonIdentField: hiddenAnonIdentInput
     property alias hiddenPwField: hiddenPwInput
+    function resetEye() { hidEyeBtn.active = false; }
 
     visible: !!panel && panel.hiddenOpen
     Layout.fillWidth: true

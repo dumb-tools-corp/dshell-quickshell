@@ -61,9 +61,21 @@ Row {
     property var previewAnchor: null
     property bool previewPopupHovered: false
     property var previewClients: []
+    property string _previewClientsSig: ""
     readonly property var allClients: ShellState.hyprClients
+    function updatePreviewClients(wsId) {
+        const next = filterPreviewClients(wsId);
+        let sig = "";
+        for (let i = 0; i < next.length; i++) {
+            const c = next[i];
+            sig += (c ? (c.address + "|" + c.title + "\n") : "");
+        }
+        if (sig === root._previewClientsSig && next.length === root.previewClients.length) return;
+        root._previewClientsSig = sig;
+        root.previewClients = next;
+    }
     onAllClientsChanged: {
-        if (root.previewWsId > 0) root.previewClients = root.filterPreviewClients(root.previewWsId);
+        if (root.previewWsId > 0) root.updatePreviewClients(root.previewWsId);
     }
     readonly property bool previewOpen: root.previewWsId > 0 && root.previewClients.length > 0 && root.parentBar !== null && root.parentBar.activePopup === ""
     property bool previewWindowLoaded: false
@@ -114,8 +126,7 @@ Row {
         Hyprland.refreshToplevels();
         root.previewAnchor = anchor;
         root.previewWsId = wsId;
-        root.previewClients = filterPreviewClients(wsId);
-        ShellState.scheduleOcclusionRefresh();
+        root.updatePreviewClients(wsId);
     }
     function scheduleHidePreview() { showDelay.stop(); hideDelay.restart(); }
     function cancelHidePreview() { hideDelay.stop(); }
@@ -128,7 +139,7 @@ Row {
     Timer {
         id: hideDelay
         interval: 160; repeat: false
-        onTriggered: if (!root.previewPopupHovered) { root.previewWsId = -1; root.previewClients = []; }
+        onTriggered: if (!root.previewPopupHovered) { root.previewWsId = -1; root._previewClientsSig = ""; root.previewClients = []; }
     }
 
     Repeater {
@@ -151,7 +162,7 @@ Row {
             readonly property bool isUrgent: !!(wsObj && wsObj.urgent)
             readonly property bool isOccupied: wsObj !== null
             readonly property bool isPersistent: root.persistentWorkspaces.indexOf(wsId) !== -1
-            readonly property bool isHovered: root.parentBar ? root.parentBar.containsPointer(wsBtn) : wsMouse.containsMouse
+            readonly property bool isHovered: wsMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
 
             onIsHoveredChanged: {
                 if (isHovered && wsBtn.isOccupied) root.requestPreview(wsBtn.wsId, wsBtn);
@@ -218,7 +229,7 @@ Row {
     Rectangle {
         id: specialPill
         visible: root.specialCount > 0
-        readonly property bool isHovered: root.parentBar ? root.parentBar.containsPointer(specialPill) : spMouse.containsMouse
+        readonly property bool isHovered: spMouse.containsMouse && (!root.parentBar || root.parentBar.pointerInsideBar)
         width: visible ? (spRow.implicitWidth + 14) : 0
         height: Theme.barHeight
         radius: Theme.moduleRadius

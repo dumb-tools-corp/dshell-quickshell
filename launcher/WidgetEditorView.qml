@@ -136,11 +136,30 @@ Rectangle {
 
         // Custom Package Settings.qml Loader (for built-in and external packages shipping a custom Settings.qml)
         Flickable {
+            id: customSettingsFlick
+            readonly property var liveMeta: {
+                const _r = WidgetRegistry.revision;
+                const wid = String(view.editingTarget || "");
+                return wid.length > 0 ? (WidgetRegistry.byId(wid) || view.editingMeta) : view.editingMeta;
+            }
+            readonly property bool requiresUnrestricted: {
+                if (!liveMeta || !Array.isArray(liveMeta.auditFlags)) return false;
+                const f = liveMeta.auditFlags;
+                return f.indexOf("quickshell_io") >= 0 || f.indexOf("direct_process") >= 0
+                    || f.indexOf("direct_fileview") >= 0 || f.indexOf("exec_detached") >= 0
+                    || f.indexOf("open_url_externally") >= 0;
+            }
+            readonly property bool blockedByAudit: requiresUnrestricted && !WidgetRegistry.hasPermission(view.editingTarget, "unrestricted_qml")
+            readonly property bool blockedByStatus: !liveMeta || liveMeta.status !== "approved"
+            readonly property bool canLoadSettings: !blockedByAudit && !blockedByStatus
+
             visible: view.editorTab === "settings" && view.editingCustomSettingsUrl.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: width
-            contentHeight: customSettingsLoader.item ? customSettingsLoader.item.implicitHeight : 120
+            contentHeight: canLoadSettings
+                ? (customSettingsLoader.item ? customSettingsLoader.item.implicitHeight : 120)
+                : blockedSettingsNotice.implicitHeight + 24
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
@@ -156,7 +175,9 @@ Rectangle {
                     primary: Theme.primary,
                     on_primary: Theme.on_primary,
                     warning: Theme.warning,
+                    on_warning: Theme.on_warning,
                     error: Theme.error,
+                    on_error: Theme.on_error,
                     success: Theme.success,
                     outline: Theme.outline,
                     outline_variant: Theme.outline_variant,
@@ -167,6 +188,8 @@ Rectangle {
                     cornerRadius: Config.cornerRadius,
                     isDark: Theme.isDark
                 })
+                function sf(px) { return Theme.sf(px); }
+                function alpha(c, a) { return Theme.alpha(c, a); }
                 function hasPermission(permId) {
                     return WidgetRegistry.hasPermission(view.editingTarget, permId);
                 }
@@ -186,7 +209,11 @@ Rectangle {
                     return WidgetRegistry.saveExternalSettings(view.editingTarget, obj);
                 }
                 function notify(msg) {
-                    if (msg) Notify.status(String(msg));
+                    if (!hasPermission("notifications")) return false;
+                    const s = String(msg || "").trim();
+                    if (!s) return false;
+                    Notify.status(s);
+                    return true;
                 }
                 function openPermissions() {
                     view.editorTab = "permissions";
@@ -196,13 +223,39 @@ Rectangle {
             Loader {
                 id: customSettingsLoader
                 width: parent.width
-                active: view.isEditing && view.editorTab === "settings" && view.editingCustomSettingsUrl.length > 0
-                source: active ? (view.editingCustomSettingsUrl + "?v=" + String((view.editingMeta && view.editingMeta.qmlSha256) || "1")) : ""
+                active: view.isEditing && view.editorTab === "settings" && view.editingCustomSettingsUrl.length > 0 && customSettingsFlick.canLoadSettings
+                source: active ? (view.editingCustomSettingsUrl + "?v=" + String((customSettingsFlick.liveMeta && customSettingsFlick.liveMeta.qmlSha256) || "1")) : ""
                 onLoaded: {
                     if (!item) return;
                     if (item.widgetId !== undefined) item.widgetId = view.editingTarget;
-                    if (item.widgetMeta !== undefined) item.widgetMeta = view.editingMeta;
+                    if (item.widgetMeta !== undefined) item.widgetMeta = customSettingsFlick.liveMeta;
                     if (item.widgetApi !== undefined) item.widgetApi = settingsWidgetApi;
+                }
+            }
+
+            ColumnLayout {
+                id: blockedSettingsNotice
+                visible: !customSettingsFlick.canLoadSettings
+                width: parent.width
+                spacing: 8
+
+                Text {
+                    Layout.fillWidth: true
+                    text: customSettingsFlick.blockedByAudit ? "Custom Settings Blocked" : "Approval Required"
+                    color: Theme.warning
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
+                    font.bold: true
+                }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: customSettingsFlick.blockedByAudit
+                        ? "This widget uses privileged QML I/O APIs. Grant 'Privileged Direct QML I/O' in Permissions before loading its custom Settings UI."
+                        : "Approve this widget in Permissions before loading its custom Settings UI."
+                    color: Theme.on_surface_variant
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
                 }
             }
         }

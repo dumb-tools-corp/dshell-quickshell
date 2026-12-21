@@ -270,6 +270,119 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertEqual(out["kwMatch"], ["setting:launcher-folders"])
         self.assertEqual(out["opened"], [["general", "dock"], ["launcher", "folders"]])
 
+    def test_shell_state_memoization_helpers(self):
+        out = _run_qml_js(
+            "services/ShellStateHelper.js",
+            r"""
+            const c1 = [{ address: "0x1", monitorName: "eDP-1", wsId: 1, title: "A", className: "foot", initialClass: "foot", floating: false, fullscreen: false, minimized: false, at: [0, 0], size: [100, 100], focusHistoryID: 0 }];
+            const c2 = [{ address: "0x1", monitorName: "eDP-1", wsId: 1, title: "A", className: "foot", initialClass: "foot", floating: false, fullscreen: false, minimized: false, at: [0, 0], size: [100, 100], focusHistoryID: 0 }];
+            const c3 = [{ address: "0x1", monitorName: "eDP-1", wsId: 1, title: "B", className: "foot", initialClass: "foot", floating: false, fullscreen: false, minimized: false, at: [0, 0], size: [100, 100], focusHistoryID: 0 }];
+            return {
+                boolEqSame: shallowBoolMapEqual({ "eDP-1": true, "DP-1": false }, { "eDP-1": true, "DP-1": false }),
+                boolEqDiffVal: shallowBoolMapEqual({ "eDP-1": true }, { "eDP-1": false }),
+                boolEqDiffLen: shallowBoolMapEqual({ "eDP-1": true }, { "eDP-1": true, "DP-1": false }),
+                sigSame: clientsSignature(c1) === clientsSignature(c2),
+                sigDiff: clientsSignature(c1) !== clientsSignature(c3),
+            };
+            """,
+        )
+        self.assertTrue(out["boolEqSame"])
+        self.assertFalse(out["boolEqDiffVal"])
+        self.assertFalse(out["boolEqDiffLen"])
+        self.assertTrue(out["sigSame"])
+        self.assertTrue(out["sigDiff"])
+
+    def test_hypr_settings_prototype_pollution_and_nan_guards(self):
+        out = _run_qml_js(
+            "services/HyprSettingsHelper.js",
+            r"""
+            const lua = formatOverridesLua({
+                "__proto__.polluted": 1,
+                "constructor.bad": 2,
+                "general.prototype": 3,
+                "general.gaps_in": 6,
+                "decoration.active_opacity": NaN,
+                "decoration.inactive_opacity": Infinity,
+            });
+            return {
+                protoValid: isValidLuaPath("__proto__.x"),
+                ctorValid: isValidLuaPath("constructor.x"),
+                protoLeafValid: isValidLuaPath("a.prototype"),
+                normalValid: isValidLuaPath("general.gaps_in"),
+                nanLit: luaLiteral(NaN),
+                infLit: luaLiteral(Infinity),
+                lua: lua,
+                polluted: ({}).polluted === 1,
+            };
+            """,
+        )
+        self.assertFalse(out["protoValid"])
+        self.assertFalse(out["ctorValid"])
+        self.assertFalse(out["protoLeafValid"])
+        self.assertTrue(out["normalValid"])
+        self.assertEqual(out["nanLit"], "0")
+        self.assertEqual(out["infLit"], "0")
+        self.assertNotIn("__proto__", out["lua"])
+        self.assertNotIn("NaN", out["lua"])
+        self.assertNotIn("Infinity", out["lua"])
+        self.assertIn("gaps_in = 6", out["lua"])
+        self.assertFalse(out["polluted"])
+
+    def test_widget_registry_security_guards(self):
+        out = _run_qml_js(
+            "services/WidgetRegistryHelper.js",
+            r"""
+            const built = buildSaveSettingsShell({
+                goodKey: "val",
+                undefKey: undefined,
+                "bad;key": "x",
+            });
+            return {
+                launchHighRisk: isHighRiskPermission("launch"),
+                execHighRisk: isHighRiskPermission("exec"),
+                storageHighRisk: isHighRiskPermission("storage"),
+                tokenGood: isSafeToken("widget_1.a-b"),
+                tokenBad: isSafeToken("../evil"),
+                built: built,
+            };
+            """,
+        )
+        self.assertTrue(out["launchHighRisk"])
+        self.assertTrue(out["execHighRisk"])
+        self.assertFalse(out["storageHighRisk"])
+        self.assertTrue(out["tokenGood"])
+        self.assertFalse(out["tokenBad"])
+        self.assertIn("goodKey", out["built"])
+        self.assertNotIn("undefKey", out["built"])
+        self.assertNotIn("bad;key", out["built"])
+
+    def test_launcher_public_host_and_file_uri_encoding(self):
+        out = _run_qml_js(
+            "launcher/LauncherHelpers.js",
+            r"""
+            return {
+                pub: isPublicWebHost("example.com"),
+                pubSub: isPublicWebHost("docs.archlinux.org"),
+                localhost: isPublicWebHost("localhost"),
+                ip4: isPublicWebHost("127.0.0.1"),
+                lan: isPublicWebHost("192.168.1.1"),
+                ipv6: isPublicWebHost("[::1]"),
+                singleLabel: isPublicWebHost("intranet"),
+                localTld: isPublicWebHost("router.local"),
+                encoded: encodeFileUriPath("/home/u/My #1 Doc 50%.pdf"),
+            };
+            """,
+        )
+        self.assertTrue(out["pub"])
+        self.assertTrue(out["pubSub"])
+        self.assertFalse(out["localhost"])
+        self.assertFalse(out["ip4"])
+        self.assertFalse(out["lan"])
+        self.assertFalse(out["ipv6"])
+        self.assertFalse(out["singleLabel"])
+        self.assertFalse(out["localTld"])
+        self.assertEqual(out["encoded"], "/home/u/My%20%231%20Doc%2050%25.pdf")
+
 
 if __name__ == "__main__":
     unittest.main()

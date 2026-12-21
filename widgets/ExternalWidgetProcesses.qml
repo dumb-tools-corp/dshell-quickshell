@@ -32,10 +32,28 @@ Item {
                     dynProc.destroy();
                 }
             }
-            stdout: StdioCollector {
-                onStreamFinished: {
+            property Timer _timeoutGuard: Timer {
+                interval: 25000
+                repeat: false
+                onTriggered: {
+                    if (dynProc._streamHandled) return;
                     dynProc._streamHandled = true;
                     dynProc._cleanupFallback.stop();
+                    const cb = dynProc.callback;
+                    dynProc.callback = null;
+                    if (dynProc.running) dynProc.running = false;
+                    if (typeof cb === "function") {
+                        cb({ ok: false, error: dynProc.errLabel + " timed out" });
+                    }
+                    dynProc.destroy();
+                }
+            }
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    if (dynProc._streamHandled) return;
+                    dynProc._streamHandled = true;
+                    dynProc._cleanupFallback.stop();
+                    dynProc._timeoutGuard.stop();
                     const cb = dynProc.callback;
                     dynProc.callback = null;
                     if (typeof cb === "function") {
@@ -48,6 +66,7 @@ Item {
                     dynProc.destroy();
                 }
             }
+            onStarted: _timeoutGuard.start()
             onExited: (code) => {
                 dynProc._exitCode = code;
                 if (!dynProc._streamHandled) {
@@ -73,23 +92,43 @@ Item {
         return true;
     }
 
+    property string _clipPayload: ""
+    property string _clipSensitivePayload: ""
+
+    // Pipe clipboard text directly over stdin (never via environment variables, which persist
+    // in wl-copy's forked selection-owner /proc/<pid>/environ).
     Process {
         id: clipProc
-        command: ["sh", "-c", "printf '%s' \"$QS_CLIP\" | wl-copy"]
-        onExited: clipProc.environment = ({})
+        command: ["wl-copy"]
+        stdinEnabled: true
+        onStarted: {
+            const payload = procs._clipPayload;
+            procs._clipPayload = "";
+            clipProc.write(payload);
+            clipProc.stdinEnabled = false;
+        }
+        onExited: procs._clipPayload = ""
     }
 
     Process {
         id: clipSensitiveProc
-        command: ["sh", "-c", "printf '%s' \"$QS_CLIP\" | wl-copy --sensitive -n"]
-        onExited: clipSensitiveProc.environment = ({})
+        command: ["wl-copy", "--sensitive", "-n"]
+        stdinEnabled: true
+        onStarted: {
+            const payload = procs._clipSensitivePayload;
+            procs._clipSensitivePayload = "";
+            clipSensitiveProc.write(payload);
+            clipSensitiveProc.stdinEnabled = false;
+        }
+        onExited: procs._clipSensitivePayload = ""
     }
 
     function copy(text) {
         const s = String(text || "");
         if (!s) return false;
         if (clipProc.running) clipProc.running = false;
-        clipProc.environment = { QS_CLIP: s };
+        procs._clipPayload = s;
+        clipProc.stdinEnabled = true;
         clipProc.running = true;
         return true;
     }
@@ -98,7 +137,8 @@ Item {
         const s = String(text || "");
         if (!s) return false;
         if (clipSensitiveProc.running) clipSensitiveProc.running = false;
-        clipSensitiveProc.environment = { QS_CLIP: s };
+        procs._clipSensitivePayload = s;
+        clipSensitiveProc.stdinEnabled = true;
         clipSensitiveProc.running = true;
         return true;
     }

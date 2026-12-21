@@ -110,7 +110,7 @@ function coalesceHistory(history, nextId, label, domain, path, oldVal, newVal) {
 
 function luaLiteral(v) {
     if (typeof v === "boolean") return v ? "true" : "false";
-    if (typeof v === "number") return String(Math.round(v * 1000) / 1000);
+    if (typeof v === "number") return Number.isFinite(v) ? String(Math.round(v * 1000) / 1000) : "0";
     return "'" + String(v || "")
         .replace(/\\/g, "\\\\")
         .replace(/'/g, "\\'")
@@ -167,7 +167,9 @@ function isValidLuaPath(path) {
     var parts = String(path || "").split(".");
     if (parts.length !== 2 && parts.length !== 3) return false;
     for (var i = 0; i < parts.length; i++) {
-        if (!/^[a-zA-Z0-9_]+$/.test(parts[i])) return false;
+        var seg = parts[i];
+        if (!/^[a-zA-Z0-9_]+$/.test(seg)) return false;
+        if (seg === "__proto__" || seg === "constructor" || seg === "prototype") return false;
     }
     return true;
 }
@@ -185,7 +187,7 @@ function buildLuaConfigExpr(path, val) {
 }
 
 function formatOverridesLua(overrides) {
-    var tree = {};
+    var tree = Object.create(null);
     var keys = Object.keys(overrides || {});
     for (var i = 0; i < keys.length; i++) {
         var p = keys[i];
@@ -193,12 +195,12 @@ function formatOverridesLua(overrides) {
         var val = overrides[p];
         var parts = p.split(".");
         if (parts.length === 2) {
-            if (!tree[parts[0]]) tree[parts[0]] = {};
+            if (!tree[parts[0]]) tree[parts[0]] = Object.create(null);
             tree[parts[0]][parts[1]] = val;
         } else if (parts.length === 3) {
-            if (!tree[parts[0]]) tree[parts[0]] = {};
+            if (!tree[parts[0]]) tree[parts[0]] = Object.create(null);
             if (!tree[parts[0]][parts[1]] || typeof tree[parts[0]][parts[1]] !== "object") {
-                tree[parts[0]][parts[1]] = {};
+                tree[parts[0]][parts[1]] = Object.create(null);
             }
             tree[parts[0]][parts[1]][parts[2]] = val;
         }

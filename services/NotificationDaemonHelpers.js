@@ -5,8 +5,12 @@
 // QML singletons (Config, RuntimeState, Notify, ShellState, Quickshell, enums) are
 // passed in `env` because JavaScript resources cannot access the QML context directly.
 
+var _themeIconCache = Object.create(null);
+var _themeIconCacheCount = 0;
+
 function persistNotifState(root, env, immediate) {
     if (!root._restored) return;
+    root._notifDirty = !immediate;
     const items = [];
     const lim = Math.min(root.history.count, root.maxHistory);
     for (let i = 0; i < lim; i++) {
@@ -231,6 +235,9 @@ function focusAppWindow(root, env, desktopEntry, appName) {
 function playNotificationSound(root, env) {
     if (env.Config.notificationSounds !== true) return;
     if (env.ShellState.screenLocked) return;
+    const now = Date.now();
+    if (now - Number(root._lastSoundMs || 0) < 500) return;
+    root._lastSoundMs = now;
     env.Quickshell.execDetached([
         "sh", "-c",
         "SND='/usr/share/sounds/freedesktop/stereo/message-new-instant.oga'; " +
@@ -302,6 +309,10 @@ function statusGlyph(root, env, n) {
 // Resolve a themed application icon path from raw desktop-entry / app-name candidates.
 function resolveThemeIcon(env, rawCandidates) {
     if (!env || !env.Quickshell) return "";
+    const cacheKey = Array.isArray(rawCandidates) ? rawCandidates.map(v => String(v || "").trim()).join("\x1f") : "";
+    if (cacheKey.length > 0 && _themeIconCache[cacheKey] !== undefined) {
+        return _themeIconCache[cacheKey];
+    }
     const seen = {};
     const cands = [];
     function add(v) {
@@ -319,24 +330,35 @@ function resolveThemeIcon(env, rawCandidates) {
         if (c.indexOf(".") >= 0) add(c.split(".").pop());
         add(c.toLowerCase().split(/[\s_-]/)[0]);
     }
+    let resolved = "";
     for (let i = 0; i < cands.length; i++) {
         if (env.DesktopEntries && typeof env.DesktopEntries.heuristicLookup === "function") {
             try {
                 const entry = env.DesktopEntries.heuristicLookup(cands[i]);
                 if (entry && entry.icon) {
                     const ep = env.Quickshell.iconPath(String(entry.icon), true);
-                    if (ep && ep.length > 0) return ep;
+                    if (ep && ep.length > 0) { resolved = ep; break; }
                 }
             } catch (e) {}
         }
     }
-    for (let i = 0; i < cands.length; i++) {
-        try {
-            const ip = env.Quickshell.iconPath(cands[i], true);
-            if (ip && ip.length > 0) return ip;
-        } catch (e) {}
+    if (!resolved) {
+        for (let i = 0; i < cands.length; i++) {
+            try {
+                const ip = env.Quickshell.iconPath(cands[i], true);
+                if (ip && ip.length > 0) { resolved = ip; break; }
+            } catch (e) {}
+        }
     }
-    return "";
+    if (cacheKey.length > 0) {
+        if (_themeIconCacheCount >= 128) {
+            _themeIconCache = Object.create(null);
+            _themeIconCacheCount = 0;
+        }
+        _themeIconCache[cacheKey] = resolved;
+        _themeIconCacheCount++;
+    }
+    return resolved;
 }
 
 function iconSource(root, env, n) {

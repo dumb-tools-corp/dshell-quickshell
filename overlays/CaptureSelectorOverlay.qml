@@ -115,6 +115,10 @@ Variants {
                 source: (selectorRoot.studio && selectorRoot.studio.freezeSeq > 0 && capWin.monFreezePath.length > 0)
                     ? ("file://" + capWin.monFreezePath + "?s=" + selectorRoot.studio.freezeSeq)
                     : ""
+                sourceSize: (capWin.width > 0 && capWin.height > 0)
+                    ? Qt.size(Math.round(capWin.width * Math.max(1, capWin.monInfo ? Number(capWin.monInfo.scale || 1) : 1)),
+                              Math.round(capWin.height * Math.max(1, capWin.monInfo ? Number(capWin.monInfo.scale || 1) : 1)))
+                    : undefined
                 cache: false
                 fillMode: Image.Stretch
                 smooth: false

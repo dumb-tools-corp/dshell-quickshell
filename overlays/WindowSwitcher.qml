@@ -104,12 +104,21 @@ Scope {
 
     Process {
         id: clientsProc
-        command: ["sh", "-c", "hyprctl clients -j 2>/dev/null || echo '[]'"]
+        command: ["hyprctl", "clients", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (ShellState.screenLocked) {
+                    root.pendingOpen = false;
+                    root.pendingStep = 0;
+                    root.pendingCommit = false;
+                    root.open = false;
+                    if (root.windowLoaded) teardownTimer.restart();
+                    return;
+                }
                 try {
+                    const raw = String(text || "").trim();
                     const out = Helpers.parseClients(
-                        text,
+                        raw.length > 0 ? raw : "[]",
                         (monId) => root.monitorNameForId(monId),
                         (cls, initCls) => root.iconFor(cls, initCls)
                     );
@@ -142,7 +151,9 @@ Scope {
                     }
                 } catch (e) {
                     root.pendingOpen = false;
+                    root.pendingStep = 0;
                     root.pendingCommit = false;
+                    if (!root.open && root.windowLoaded) teardownTimer.restart();
                 }
             }
         }
@@ -280,11 +291,21 @@ Scope {
 
 
     function doToggle() {
-        if (root.open) { root.open = false; root.cycleMode = false; }
+        if (root.open || root.pendingOpen) root.doClose();
         else root.openWithStep(0, false);
     }
     function doOpen() { root.openWithStep(0, false); }
-    function doClose() { root.open = false; root.cycleMode = false; }
+    function doClose() {
+        focusCommitTimer.stop();
+        root._pendingFocusAddr = "";
+        root._pendingFocusMinimized = false;
+        root.pendingOpen = false;
+        root.pendingCommit = false;
+        root.pendingStep = 0;
+        root.open = false;
+        root.cycleMode = false;
+        if (root.windowLoaded) teardownTimer.restart();
+    }
     function doNext() { root.openWithStep(1, true); }
     function doPrev() { root.openWithStep(-1, true); }
 
@@ -335,8 +356,7 @@ Scope {
                         if (hasFilter) {
                             root.filterQuery = "";
                         } else {
-                            root.open = false;
-                            root.cycleMode = false;
+                            root.doClose();
                         }
                         ev.accepted = true;
                     } else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {

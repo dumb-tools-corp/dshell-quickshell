@@ -233,7 +233,7 @@ Item {
         actions.push({
             label: "Copy Path",
             keepOpen: true,
-            run: () => { Quickshell.execDetached(["wl-copy", wpPath]); Notify.status("Copied wallpaper path"); }
+            run: () => { Quickshell.execDetached(["wl-copy", "--", wpPath]); Notify.status("Copied wallpaper path"); }
         });
         return {
             key: "wall:" + wpPath,

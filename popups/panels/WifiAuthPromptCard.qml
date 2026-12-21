@@ -11,6 +11,7 @@ Rectangle {
     property alias identField: identInput
     property alias anonIdentField: anonIdentInput
     property alias pwField: pwInput
+    function resetEye() { eyeBtn.active = false; }
 
     Layout.fillWidth: true
     visible: !!panel && panel.promptNet !== null

@@ -82,10 +82,6 @@ Item {
                 Notify.status("Reindex failed: " + fp._firstErrLine(errText, "dsearch unavailable"));
                 return;
             }
-            try {
-                const info = JSON.parse(syncOut);
-                if (info && info.image_worker_started) fp.imageIndexing = true;
-            } catch (e) {}
             fileCacheView.reload();
             if (force) Notify.status("File index refreshed");
         });

@@ -54,6 +54,7 @@ PopupBase {
 
     onOpenChanged: {
         if (open) root.displayPos = Media.position;
+        else root.scrubbing = false;
     }
 
     Shortcut { sequence: "Space"; enabled: root.open && root.visible; onActivated: Media.togglePlaying() }
@@ -279,6 +280,7 @@ PopupBase {
                         id: seekMa
                         anchors.fill: parent
                         hoverEnabled: true
+                        preventStealing: true
                         enabled: Media.canSeek && Media.length > 0
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onPressed: (m) => {
@@ -296,6 +298,7 @@ PopupBase {
                             root.scrubbing = false;
                             Media.seek(root.displayPos);
                         }
+                        onCanceled: root.scrubbing = false
                     }
                 }
 

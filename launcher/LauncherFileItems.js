@@ -31,7 +31,7 @@ function buildFileActions(p, dir, isDir, name, jump, ctx) {
         }
     }
     acts.push(
-        { label: "Copy Path (Ctrl+C)", run: () => { ctx.execDetached(["wl-copy", p]); ctx.notify("Copied path"); } },
+        { label: "Copy Path (Ctrl+C)", run: () => { ctx.execDetached(["wl-copy", "--", p]); ctx.notify("Copied path"); } },
         { label: "Show in Folder", run: () => ctx.showInFolder(p) },
         { label: "Open Terminal Here", run: () => ctx.spawnScoped(ctx.terminalDirArgs(isDir ? p : dir)) }
     );
@@ -62,7 +62,7 @@ function dsearchHitToItem(cr, terms, sectionOverride, ctx) {
             preview: { type: "dsearch", kind: "calendar", id: p, path: p, title: title, snippet: snip },
             actions: [
                 { label: "Open in Calendar", run: () => ctx.execDetached(dateOnly ? [ctx.dsearchBin, "calendar", "open", dateOnly] : [ctx.dsearchBin, "calendar", "open"]) },
-                { label: "Copy Event", run: () => { ctx.execDetached(["wl-copy", title + " · " + snip]); ctx.notify("Copied event"); } }
+                { label: "Copy Event", run: () => { ctx.execDetached(["wl-copy", "--", title + " · " + snip]); ctx.notify("Copied event"); } }
             ]
         };
     }
@@ -89,8 +89,8 @@ function dsearchHitToItem(cr, terms, sectionOverride, ctx) {
                 url
                     ? { label: "Open URL in Browser", run: () => ctx.openUrl(url) }
                     : { label: "Open in dsearch Web UI", run: () => ctx.execDetached([ctx.dsearchBin, "--frontend", targetFlag, id]) },
-                { label: "Copy URL / ID", run: () => { ctx.execDetached(["wl-copy", url || id]); ctx.notify("Copied"); } },
-                { label: "Copy Snippet", run: () => { ctx.execDetached(["wl-copy", snip || title]); ctx.notify("Copied snippet"); } }
+                { label: "Copy URL / ID", run: () => { ctx.execDetached(["wl-copy", "--", url || id]); ctx.notify("Copied"); } },
+                { label: "Copy Snippet", run: () => { ctx.execDetached(["wl-copy", "--", snip || title]); ctx.notify("Copied snippet"); } }
             ]
         };
     }
@@ -152,13 +152,14 @@ function fileItemsFromCache(terms, limit, ctx) {
         }
     }
 
-    // 2. Filename / path cache (deduplicated against dsearch hits; folders excluded)
+    // 2. Filename / path cache (deduplicated against dsearch hits; folders excluded).
+    // Score lightweight candidates first and only materialize full item + action closures for top `limit`.
     const src = ctx.cachedFiles || [];
+    const cands = [];
     for (let i = 0; i < src.length; i++) {
         const p = src[i];
         if (p.length > 1 && p.charAt(p.length - 1) === "/") continue;
         if (!isAllowed(p)) continue;
-        const isDir = false;
         if (seen[p]) continue;
         if (typeFilters.length > 0) {
             let matchedType = false;
@@ -170,7 +171,6 @@ function fileItemsFromCache(terms, limit, ctx) {
 
         const slash = p.lastIndexOf("/");
         const name = p.slice(slash + 1) || p;
-        const dir = slash > 0 ? p.slice(0, slash) : "/";
 
         const freq = ctx.frecencyBoost("file:" + p);
         let s = (1000 - i) + freq;
@@ -187,29 +187,38 @@ function fileItemsFromCache(terms, limit, ctx) {
                 if (!ok) continue;
                 s = 120 + freq;
             }
-            if (isDir) s += 10;
         }
         seen[p] = true;
-        const fmt = helpers.fileFormatInfo(name, isDir, p);
+        cands.push({ p: p, slash: slash, name: name, s: s, hh: hh });
+        if (textTerms.length === 0 && (out.length + cands.length) >= limit) break;
+    }
+
+    if (terms.length > 0 && cands.length > 1) {
+        cands.sort((a, b) => b.s - a.s);
+    }
+    const maxCands = terms.length > 0 ? Math.min(cands.length, limit) : Math.max(0, limit - out.length);
+    for (let j = 0; j < maxCands; j++) {
+        const c = cands[j];
+        const dir = c.slash > 0 ? c.p.slice(0, c.slash) : "/";
+        const fmt = helpers.fileFormatInfo(c.name, false, c.p);
         out.push({
-            key: "file:" + p,
+            key: "file:" + c.p,
             section: "Files",
-            title: name,
+            title: c.name,
             subtitle: ctx.tilde(dir),
             icon: fmt.icon,
             iconFb: fmt.iconFb,
             glyph: fmt.glyph,
             badge: "",
-            hits: hh,
-            score: s,
-            filePath: isDir ? "" : p,
+            hits: c.hh,
+            score: c.s,
+            filePath: c.p,
             fileLine: 0,
-            copyPath: p,
-            copySnippet: name,
-            preview: { type: "dsearch", kind: isDir ? "dir" : "file", id: p, path: p, title: name, snippet: "", isDir: isDir },
-            actions: buildFileActions(p, dir, isDir, name, null, ctx)
+            copyPath: c.p,
+            copySnippet: c.name,
+            preview: { type: "dsearch", kind: "file", id: c.p, path: c.p, title: c.name, snippet: "", isDir: false },
+            actions: buildFileActions(c.p, dir, false, c.name, null, ctx)
         });
-        if (textTerms.length === 0 && out.length >= limit) break;
     }
     if (terms.length > 0) out.sort((a, b) => b.score - a.score);
     return out.slice(0, limit);

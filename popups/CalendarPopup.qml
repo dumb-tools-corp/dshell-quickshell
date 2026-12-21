@@ -55,7 +55,7 @@ PopupBase {
         }
     }
 
-    // ---- events (shared token & HTTP client via CalendarService, CLI fallback)
+    // ---- events (shared token & HTTP client via CalendarService)
     function fetchEvents(year, month) {
         if (!CalendarService.tokenReady) {
             root._pendingFetch = true;
@@ -69,8 +69,12 @@ PopupBase {
         const days = Math.round((to.getTime() - from.getTime()) / 86400000);
 
         if (_eventsXhr) {
-            try { _eventsXhr.abort(); } catch (e) {}
+            CalendarService.abortRequest(_eventsXhr);
             _eventsXhr = null;
+        }
+        if (CalendarService.apiToken.length === 0) {
+            root.events = [];
+            return;
         }
         let handle = null;
         handle = CalendarService.requestCalendarJson(fromIso, days, function (body) {
@@ -80,15 +84,9 @@ PopupBase {
         }, function () {
             if (handle && handle !== root._eventsXhr) return;
             root._eventsXhr = null;
-            root._fetchEventsCli(fromIso, days);
+            root.events = [];
         });
         root._eventsXhr = handle;
-    }
-
-    function _fetchEventsCli(fromIso, days) {
-        eventsProc.running = false;
-        eventsProc.command = [dsearchBin, "calendar", "list", "--json", "--from", fromIso, "--days", String(days)];
-        eventsProc.running = true;
     }
 
     function ensureRange() {
@@ -148,26 +146,10 @@ PopupBase {
         root.dismiss();
     }
 
-    Process {
-        id: eventsProc
-        stdout: StdioCollector {
-            onStreamFinished: root.parseEvents(text)
-        }
-    }
-
-    function refreshCalendar() {
-        root.today = new Date();
-        root.viewYear = root.today.getFullYear();
-        root.viewMonth = root.today.getMonth();
-        root.selectedDay = -1;
-        root.statusText = "";
-        root.fetchEvents(root.viewYear, root.viewMonth);
-    }
-
     Component.onCompleted: if (open) refreshCalendar()
     Component.onDestruction: {
         if (_eventsXhr) {
-            try { _eventsXhr.abort(); } catch (e) {}
+            CalendarService.abortRequest(_eventsXhr);
             _eventsXhr = null;
         }
     }
@@ -176,7 +158,7 @@ PopupBase {
         if (open) {
             refreshCalendar();
         } else if (_eventsXhr) {
-            try { _eventsXhr.abort(); } catch (e) {}
+            CalendarService.abortRequest(_eventsXhr);
             _eventsXhr = null;
         }
     }

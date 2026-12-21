@@ -87,7 +87,8 @@ Rectangle {
         return { id: k, label: labelBase.charAt(0).toUpperCase() + labelBase.slice(1), glyph: "󰕰", desc: "Custom layout" };
     }
 
-    readonly property bool isHovered: parentBar ? parentBar.containsPointer(root) : layMouse.containsMouse
+    readonly property bool isHovered: layMouse.containsMouse && (!parentBar || parentBar.pointerInsideBar)
+    property double _lastWheelMs: 0
 
     visible: Config.showLayout
     width: visible ? (layRow.implicitWidth + 14) : 0
@@ -140,6 +141,7 @@ Rectangle {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
+            if (root.parentBar && ShellState.focusedScreen && root.parentBar.screen !== ShellState.focusedScreen) return;
             const name = event ? String(event.name || "") : "";
             if (name === "workspace" || name === "workspacev2" || name === "focusedmon" || name === "configreloaded") {
                 refreshDebounce.restart();
@@ -149,11 +151,13 @@ Rectangle {
 
     Process {
         id: activeWsProc
-        command: ["sh", "-c", "hyprctl activeworkspace -j 2>/dev/null || echo '{}'"]
+        command: ["hyprctl", "activeworkspace", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
+                const raw = String(text || "").trim();
+                if (!raw) return;
                 try {
-                    const obj = JSON.parse(text);
+                    const obj = JSON.parse(raw);
                     const rawLay = String(obj.tiledLayout || "").trim().toLowerCase();
                     if (rawLay.length > 0) {
                         const lay = root.normalizeLayout(rawLay);
@@ -165,7 +169,11 @@ Rectangle {
         }
     }
 
-    Component.onCompleted: refreshActiveLayout()
+    Component.onCompleted: {
+        if (!root.parentBar || !ShellState.focusedScreen || root.parentBar.screen === ShellState.focusedScreen) {
+            refreshActiveLayout();
+        }
+    }
 
     Rectangle {
         visible: root.useScrim && !root.isHovered && !root.menuOpen
@@ -211,8 +219,13 @@ Rectangle {
             }
         }
         onWheel: (wheel) => {
-            if (wheel.angleDelta.y > 0) root.cycleLayout(-1);
-            else if (wheel.angleDelta.y < 0) root.cycleLayout(1);
+            const dy = wheel.angleDelta.y;
+            if (dy === 0) return;
+            const now = Date.now();
+            if (now - root._lastWheelMs < 140) return;
+            root._lastWheelMs = now;
+            if (dy > 0) root.cycleLayout(-1);
+            else root.cycleLayout(1);
         }
     }
 
@@ -229,6 +242,7 @@ Rectangle {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "quickshell-layout-menu"
             WlrLayershell.keyboardFocus: root.menuOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            mask: Region { item: root.menuOpen ? layoutMenuScope : null }
 
             property real menuAnim: root._menuShown ? 1.0 : 0.0
             Behavior on menuAnim {
@@ -251,6 +265,7 @@ Rectangle {
             }
 
             FocusScope {
+                id: layoutMenuScope
                 anchors.fill: parent
                 focus: true
                 Component.onCompleted: Qt.callLater(() => forceActiveFocus())

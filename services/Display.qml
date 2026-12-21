@@ -27,6 +27,8 @@ Singleton {
 
     property var _evalQueue: []
     property bool _reloadAfterLayoutWrite: false
+    property string _pendingWriteOkMsg: ""
+    property string _pendingWriteFailMsg: ""
     property var configuredVrr: ({})
     property var _pendingVrrVerify: null
     property alias _ddcPending: ddcCtrl._ddcPending
@@ -314,20 +316,30 @@ Singleton {
         placeMonitor(ext.name, side, intr.name);
     }
 
-    function _atomicWriteLayout(txt, reloadAfter) {
+    function _atomicWriteLayout(txt, reloadAfter, okMsg, failMsg) {
         root._reloadAfterLayoutWrite = !!reloadAfter;
+        root._pendingWriteOkMsg = String(okMsg || "");
+        root._pendingWriteFailMsg = String(failMsg || "");
         layoutWriter.write(txt);
     }
 
     function saveLayout() {
         if (!Array.isArray(root.monitors) || root.monitors.length === 0) return;
-        root._atomicWriteLayout(DisplayHelper.formatSavedLayoutLua(root.monitors), false);
-        Notify.status("Monitor layout saved to conf/dshell-monitors.lua");
+        root._atomicWriteLayout(
+            DisplayHelper.formatSavedLayoutLua(root.monitors),
+            false,
+            "Monitor layout saved to conf/dshell-monitors.lua",
+            "Failed to save monitor layout"
+        );
     }
 
     function resetSavedLayout() {
-        root._atomicWriteLayout("-- Auto-managed by Quickshell Display Manager (dshell).\n-- No saved layout overrides.\n", true);
-        Notify.status("Saved monitor layout cleared");
+        root._atomicWriteLayout(
+            "-- Auto-managed by Quickshell Display Manager (dshell).\n-- No saved layout overrides.\n",
+            true,
+            "Saved monitor layout cleared",
+            "Failed to clear saved monitor layout"
+        );
     }
 
     function _flushDdcQueue() { ddcCtrl._flushDdcQueue(); }
@@ -343,10 +355,20 @@ Singleton {
         targetPath: root.savedLayoutPath
         label: "Display (dshell-monitors.lua)"
         onFinished: function (ok) {
-            if (ok && root._reloadAfterLayoutWrite) {
-                root._reloadAfterLayoutWrite = false;
-                Quickshell.execDetached(["hyprctl", "reload"]);
-                refreshTimer.restart();
+            const okMsg = root._pendingWriteOkMsg;
+            const failMsg = root._pendingWriteFailMsg;
+            const shouldReload = root._reloadAfterLayoutWrite;
+            root._pendingWriteOkMsg = "";
+            root._pendingWriteFailMsg = "";
+            root._reloadAfterLayoutWrite = false;
+            if (ok) {
+                if (okMsg.length > 0) Notify.status(okMsg);
+                if (shouldReload) {
+                    Quickshell.execDetached(["hyprctl", "reload"]);
+                    refreshTimer.restart();
+                }
+            } else if (failMsg.length > 0) {
+                Notify.status(failMsg);
             }
         }
     }
@@ -356,13 +378,6 @@ Singleton {
         function cycle(): void { root.cycleDisplayMode(); }
         function confirm(): void { root.confirmPendingLayout(); }
         function revert(): void { root.revertPendingLayout(); }
-    }
-
-    FileView {
-        id: savedLayoutFile
-        path: root.savedLayoutPath
-        watchChanges: false
-        printErrors: false
     }
 
     Timer {

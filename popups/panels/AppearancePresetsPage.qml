@@ -74,7 +74,7 @@ ColumnLayout {
                     radius: 0
                     color: pCard.modelData.surf
                     Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 3; radius: 0; color: pCard.modelData.acc }
-                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 3; radius: 0; color: Theme.alpha(pCard.modelData.fg, 0.55) }
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 3; radius: 0; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.55) }
                 }
 
                 // Mini surface & accent swatch pair
@@ -94,8 +94,8 @@ ColumnLayout {
                         color: pCard.modelData.surf
                         Column {
                             x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                            Rectangle { width: 28; height: 3; radius: 0; color: Theme.alpha(pCard.modelData.fg, 0.86) }
-                            Rectangle { width: 20; height: 2.5; radius: 0; color: Theme.alpha(pCard.modelData.fg, 0.36) }
+                            Rectangle { width: 28; height: 3; radius: 0; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.86) }
+                            Rectangle { width: 20; height: 2.5; radius: 0; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.36) }
                         }
                     }
 

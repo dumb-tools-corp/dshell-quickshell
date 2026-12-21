@@ -7,6 +7,7 @@ Item {
     id: subRoot
 
     required property bool popupOpen
+    required property bool popupVisible
     required property string activeView
 
     readonly property alias statusLoader: statusLoader
@@ -58,7 +59,7 @@ Item {
     Loader {
         id: statusLoader
         width: subRoot.width
-        active: subRoot.popupOpen && subRoot.activeView === "status"
+        active: subRoot.popupVisible && subRoot.activeView === "status"
         visible: active
         sourceComponent: SystemStatusPanel {
             width: statusLoader.width
@@ -72,7 +73,7 @@ Item {
     Loader {
         id: generalLoader
         width: subRoot.width
-        active: subRoot.popupOpen && subRoot.activeView === "general"
+        active: subRoot.popupVisible && subRoot.activeView === "general"
         visible: active
         onLoaded: subRoot.consumePendingPage(item)
         sourceComponent: GeneralSettingsPanel {
@@ -87,7 +88,7 @@ Item {
     Loader {
         id: launcherLoader
         width: subRoot.width
-        active: subRoot.popupOpen && subRoot.activeView === "launcher"
+        active: subRoot.popupVisible && subRoot.activeView === "launcher"
         visible: active
         onLoaded: subRoot.consumePendingPage(item)
         sourceComponent: LauncherSettingsPanel {
@@ -102,7 +103,7 @@ Item {
     Loader {
         id: appearanceLoader
         width: subRoot.width
-        active: subRoot.popupOpen && subRoot.activeView === "appearance"
+        active: subRoot.popupVisible && subRoot.activeView === "appearance"
         visible: active
         onLoaded: subRoot.consumePendingPage(item)
         sourceComponent: AppearancePanel {
@@ -118,7 +119,7 @@ Item {
     Loader {
         id: powerLoader
         width: subRoot.width
-        active: subRoot.popupOpen && subRoot.activeView === "power"
+        active: subRoot.popupVisible && subRoot.activeView === "power"
         visible: active
         sourceComponent: PowerPanel {
             width: powerLoader.width
@@ -132,7 +133,7 @@ Item {
     Loader {
         id: wifiLoader
         width: subRoot.width
-        active: subRoot.popupOpen && subRoot.activeView === "wifi"
+        active: subRoot.popupVisible && subRoot.activeView === "wifi"
         visible: active
         sourceComponent: WifiPanel {
             width: wifiLoader.width
@@ -145,7 +146,7 @@ Item {
     Loader {
         id: btLoader
         width: subRoot.width
-        active: subRoot.popupOpen && subRoot.activeView === "bluetooth"
+        active: subRoot.popupVisible && subRoot.activeView === "bluetooth"
         visible: active
         sourceComponent: BluetoothPanel {
             width: btLoader.width
@@ -158,7 +159,7 @@ Item {
     Loader {
         id: batteryLoader
         width: subRoot.width
-        active: subRoot.popupOpen && subRoot.activeView === "battery"
+        active: subRoot.popupVisible && subRoot.activeView === "battery"
         visible: active
         sourceComponent: BatteryPanel {
             width: batteryLoader.width
@@ -171,7 +172,7 @@ Item {
     Loader {
         id: audioLoader
         width: subRoot.width
-        active: subRoot.popupOpen && subRoot.activeView === "audio"
+        active: subRoot.popupVisible && subRoot.activeView === "audio"
         visible: active
         sourceComponent: AudioPanel {
             width: audioLoader.width
@@ -185,7 +186,7 @@ Item {
     Loader {
         id: displayLoader
         width: subRoot.width
-        active: subRoot.popupOpen && subRoot.activeView === "display"
+        active: subRoot.popupVisible && subRoot.activeView === "display"
         visible: active
         sourceComponent: DisplayPanel {
             width: displayLoader.width

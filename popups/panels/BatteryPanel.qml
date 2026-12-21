@@ -36,13 +36,13 @@ ColumnLayout {
         if (active) {
             root.hoveredBarIdx = -1;
             Battery.refreshPowerProfile();
-            Battery.refreshDetails();
             if (typeof Battery.refreshHistory === "function") Battery.refreshHistory(false);
         }
     }
     Component.onCompleted: {
-        if (active && typeof Battery.refreshHistory === "function") {
-            Battery.refreshHistory(false);
+        if (active) {
+            Battery.refreshPowerProfile();
+            if (typeof Battery.refreshHistory === "function") Battery.refreshHistory(false);
         }
     }
 

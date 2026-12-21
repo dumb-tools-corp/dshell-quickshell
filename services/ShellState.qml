@@ -216,6 +216,9 @@ Singleton {
     // ---- Debounced Window Occlusion & Fullscreen Tracking ----
 
     property bool _occlusionPending: false
+    property string _lastOcclusionRaw: ""
+    property string _lastHyprClientsSig: ""
+    property string _lastDockClientsSig: ""
 
     function scheduleOcclusionRefresh() {
         if (root.screenLocked) return;
@@ -227,16 +230,35 @@ Singleton {
     }
 
     function _parseOcclusionBatch(raw) {
+        const textRaw = String(raw || "");
+        if (textRaw === root._lastOcclusionRaw) return;
         try {
-            const parsed = StateHelper.parseOcclusionBatch(raw);
+            const parsed = StateHelper.parseOcclusionBatch(textRaw);
             if (!parsed) return;
-            root.hyprClients = parsed.hyprClients;
-            root.dockClients = parsed.dockClients || [];
-            root.activeWindowAddress = parsed.activeWindowAddress || "";
-            root.specialWindowCount = parsed.specialWindowCount;
-            root.specialWorkspaceName = parsed.specialWorkspaceName;
-            root.activeWindowFullscreen = parsed.activeWindowFullscreen;
-            root.occludedMonitors = parsed.occludedMonitors;
+            root._lastOcclusionRaw = textRaw;
+
+            const nextHypr = parsed.hyprClients || [];
+            const hyprSig = StateHelper.clientsSignature(nextHypr);
+            if (hyprSig !== root._lastHyprClientsSig) {
+                root._lastHyprClientsSig = hyprSig;
+                root.hyprClients = nextHypr;
+            }
+
+            const nextDock = parsed.dockClients || [];
+            const dockSig = StateHelper.clientsSignature(nextDock);
+            if (dockSig !== root._lastDockClientsSig) {
+                root._lastDockClientsSig = dockSig;
+                root.dockClients = nextDock;
+            }
+
+            const nextAddr = parsed.activeWindowAddress || "";
+            if (root.activeWindowAddress !== nextAddr) root.activeWindowAddress = nextAddr;
+            if (root.specialWindowCount !== parsed.specialWindowCount) root.specialWindowCount = parsed.specialWindowCount;
+            if (root.specialWorkspaceName !== parsed.specialWorkspaceName) root.specialWorkspaceName = parsed.specialWorkspaceName;
+            if (root.activeWindowFullscreen !== parsed.activeWindowFullscreen) root.activeWindowFullscreen = parsed.activeWindowFullscreen;
+            if (!StateHelper.shallowBoolMapEqual(root.occludedMonitors, parsed.occludedMonitors)) {
+                root.occludedMonitors = parsed.occludedMonitors;
+            }
         } catch (e) {
             console.warn("ShellState: failed to parse occlusion batch:", e);
         }
@@ -279,9 +301,10 @@ Singleton {
     }
 
     // Low-frequency safety net in case Hyprland's event socket drops/restarts.
+    // Real-time updates are already event-driven via Hyprland.onRawEvent + onActiveToplevelChanged.
     Timer {
         id: clientSyncSafetyTimer
-        interval: 2000
+        interval: 30000
         repeat: true
         running: !root.screenLocked
         onTriggered: {

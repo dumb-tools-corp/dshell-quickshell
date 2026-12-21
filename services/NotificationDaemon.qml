@@ -36,6 +36,8 @@ Scope {
     property int unreadCount: 0
     property int nextHid: 1
     property bool _restored: false
+    property bool _notifDirty: false
+    property double _lastSoundMs: 0
     readonly property int maxHistory: 50
 
     // Live Notification objects by entry id. Kept out of the ListModel on purpose: the model
@@ -83,7 +85,7 @@ Scope {
 
     onDndChanged: persistNotifState(true)
     Component.onCompleted: restoreNotifState()
-    Component.onDestruction: persistNotifState(true)
+    Component.onDestruction: if (root._notifDirty) persistNotifState(true)
 
     Connections {
         target: RuntimeState
@@ -94,8 +96,10 @@ Scope {
 
     function openCenter() {
         root.centerOpen = true;
-        root.unreadCount = 0;
-        root.persistNotifState(false);
+        if (root.unreadCount > 0) {
+            root.unreadCount = 0;
+            root.persistNotifState(false);
+        }
     }
     function closeCenter() { root.centerOpen = false; }
     function toggleCenter() {

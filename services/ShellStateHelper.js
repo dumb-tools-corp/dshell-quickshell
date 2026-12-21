@@ -256,6 +256,42 @@ function isOcclusionEvent(name) {
     return !!OCCLUSION_EVENTS[String(name || "")];
 }
 
+function shallowBoolMapEqual(a, b) {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    var ka = Object.keys(a);
+    var kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (var i = 0; i < ka.length; i++) {
+        var k = ka[i];
+        if (!!a[k] !== !!b[k]) return false;
+    }
+    return true;
+}
+
+function clientsSignature(list) {
+    if (!Array.isArray(list) || list.length === 0) return "";
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (!c) continue;
+        out.push(
+            String(c.address || "") + "|" +
+            String(c.wsId !== undefined ? c.wsId : "") + "|" +
+            String(c.className || "") + "|" +
+            String(c.initialClass || "") + "|" +
+            String(c.title || "") + "|" +
+            String(c.monitorName || "") + "|" +
+            (c.floating ? "1" : "0") +
+            (c.fullscreen ? "1" : "0") +
+            (c.minimized ? "1" : "0") + "|" +
+            (c.at ? (c.at[0] + "," + c.at[1]) : "") + "|" +
+            (c.size ? (c.size[0] + "," + c.size[1]) : "")
+        );
+    }
+    return out.join("\n");
+}
+
 function formatMMSS(secs) {
     var s = Math.max(0, Math.floor(Number(secs) || 0));
     var m = Math.floor(s / 60);

@@ -104,15 +104,18 @@ function isOsdSyncKey(root, env, key) {
 function upsertLocal(root, env, spec) {
     const s = spec || ({});
     const key = String(s.key || "");
-    const urgency = (s.urgency === undefined || s.urgency === null) ? env.Urgency.Normal : Math.round(Number(s.urgency));
-    const hasVal = s.value !== undefined && s.value !== null && Number(s.value) >= 0;
-    const value = hasVal ? Math.max(0, Math.min(100, Number(s.value))) : -1;
+    const rawUrg = (s.urgency === undefined || s.urgency === null) ? env.Urgency.Normal : Number(s.urgency);
+    const urgency = Number.isFinite(rawUrg) ? Math.round(rawUrg) : env.Urgency.Normal;
+    const rawVal = (s.value !== undefined && s.value !== null) ? Number(s.value) : NaN;
+    const hasVal = Number.isFinite(rawVal) && rawVal >= 0;
+    const value = hasVal ? Math.max(0, Math.min(100, rawVal)) : -1;
     const isOsd = value >= 0 || root.isOsdSyncKey(key);
     const isTransient = !!s.transient;
 
     const acts = Array.isArray(s.actions) ? s.actions : [];
-    const timeout = (s.timeout !== undefined && s.timeout !== null)
-                    ? Math.max(0, Math.round(Number(s.timeout)))
+    const rawTimeout = (s.timeout !== undefined && s.timeout !== null) ? Number(s.timeout) : NaN;
+    const timeout = Number.isFinite(rawTimeout)
+                    ? Math.max(0, Math.round(rawTimeout))
                     : (urgency === env.Urgency.Critical ? 0 : (urgency === env.Urgency.Low ? root.timeoutLow : root.timeoutNormal));
 
     const data = {
@@ -235,9 +238,10 @@ function add(root, env, n) {
     const h = n.hints || ({});
     const key = String(h["x-canonical-private-synchronous"] || h["synchronous"] || h["x-dunst-stack-tag"] || "");
     const rawValue = h["value"];
-    const value = (rawValue === undefined || rawValue === null || rawValue === "")
-                  ? -1 : Math.round(Math.max(0, Math.min(100, Number(rawValue))));
-    const urgency = Math.round(Number(n.urgency));
+    const parsedVal = (rawValue === undefined || rawValue === null || rawValue === "") ? NaN : Number(rawValue);
+    const value = Number.isFinite(parsedVal) ? Math.round(Math.max(0, Math.min(100, parsedVal))) : -1;
+    const rawUrg = Number(n.urgency);
+    const urgency = Number.isFinite(rawUrg) ? Math.round(rawUrg) : env.Urgency.Normal;
     const isOsd = value >= 0 || root.isOsdSyncKey(key);
     const isTransient = !!(n.transient || h["transient"]);
     const isTransientOsd = isTransient || isOsd;

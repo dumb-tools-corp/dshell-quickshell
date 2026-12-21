@@ -39,7 +39,7 @@ function runAction(root, item, action) {
 
 function confirmPendingAction(root) {
     if (!root.confirmKey) return;
-    const split = root.confirmKey.indexOf("|");
+    const split = root.confirmKey.lastIndexOf("|");
     const itemKey = split >= 0 ? root.confirmKey.slice(0, split) : root.confirmKey;
     const actionLabel = split >= 0 ? root.confirmKey.slice(split + 1) : "";
     if (actionLabel.indexOf("Clear All History") === 0) {
@@ -58,6 +58,7 @@ function confirmPendingAction(root) {
         const action = actions[i];
         root.confirmKey = "";
         if (root.confirmTimerItem.running) root.confirmTimerItem.stop();
+        recordActionUsage(root, item, action);
         action.run();
         if (!action.keepOpen) root.dismiss();
         return;

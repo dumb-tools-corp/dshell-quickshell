@@ -74,6 +74,7 @@ Item {
     }
 
     function parseDroppedFolders(urls, rawText, xPos, yPos) {
+        if (dropParseProc.running) return;
         const args = [Config.helperBin, "clipboard-folders", "--parse"];
         if (urls && urls.length > 0) {
             for (let i = 0; i < urls.length; i++) args.push(String(urls[i]));

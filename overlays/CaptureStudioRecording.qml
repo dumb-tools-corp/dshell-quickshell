@@ -127,11 +127,24 @@ Scope {
         if (studio.recordPid > 0 || studio.recordPaused) persistState();
     }
 
+    function cancelPendingStart() {
+        recordStartTimer.stop();
+    }
+
+    function isSafeRecordingPath(p) {
+        const s = String(p || "").trim();
+        if (!s || s.indexOf("\n") >= 0 || s.indexOf("\r") >= 0 || s.indexOf("..") >= 0) return false;
+        const base = Config.expandHome(Config.recordingSaveDir).replace(/\/+$/, "");
+        return base.length > 0 && s.startsWith(base + "/");
+    }
+
     function interruptCommand(pid) {
         return [
             "sh", "-c",
-            "PID=\"$1\"; kill -INT \"$PID\" 2>/dev/null || true; " +
-            "i=0; while [ \"$i\" -lt 40 ]; do kill -0 \"$PID\" 2>/dev/null || break; sleep 0.15; i=$((i+1)); done",
+            "PID=\"$1\"; " +
+            "if [ \"$(cat \"/proc/$PID/comm\" 2>/dev/null)\" != \"wf-recorder\" ]; then exit 0; fi; " +
+            "kill -INT \"$PID\" 2>/dev/null || true; " +
+            "i=0; while [ \"$i\" -lt 40 ]; do [ \"$(cat \"/proc/$PID/comm\" 2>/dev/null)\" = \"wf-recorder\" ] || break; sleep 0.15; i=$((i+1)); done",
             "sh", String(pid)
         ];
     }
@@ -168,7 +181,7 @@ Scope {
         ShellState.recording = false;
         ShellState.recordingPaused = false;
         ShellState.recordingMarks = 0;
-        Quickshell.execDetached(["rm", "-f", studio.recordStatePath]);
+        Quickshell.execDetached(["rm", "-f", "--", studio.recordStatePath]);
         if (!wasActive || !savedPath) return;
 
         recordVerifyProc.subtitle = "";
@@ -412,12 +425,12 @@ Scope {
         id: recordRecoverProc
         command: [
             "sh", "-c",
-            "if [ -f \"$1\" ]; then " +
-            "  raw=$(cat \"$1\" 2>/dev/null); " +
+            "if [ -f \"$1\" ] && [ ! -L \"$1\" ]; then " +
+            "  raw=$(cat -- \"$1\" 2>/dev/null); " +
             "  pid=$(printf '%s' \"$raw\" | sed -n 's/.*\"pid\"[[:space:]]*:[[:space:]]*\\([0-9][0-9]*\\).*/\\1/p'); " +
             "  if printf '%s' \"$raw\" | grep -q '\"paused\":true'; then printf '%s\\n' \"$raw\"; " +
-            "  elif [ -n \"$pid\" ] && [ \"$pid\" -gt 0 ] && kill -0 \"$pid\" 2>/dev/null; then printf '%s\\n' \"$raw\"; " +
-            "  else rm -f \"$1\"; echo '{}'; fi; " +
+            "  elif [ -n \"$pid\" ] && [ \"$pid\" -gt 0 ] && [ \"$(cat \"/proc/$pid/comm\" 2>/dev/null)\" = \"wf-recorder\" ]; then printf '%s\\n' \"$raw\"; " +
+            "  else rm -f -- \"$1\"; echo '{}'; fi; " +
             "else echo '{}'; fi",
             "sh", studio.recordStatePath
         ]
@@ -429,12 +442,19 @@ Scope {
                     const path = String(d.path || "");
                     const startMs = Number(d.startMs) || 0;
                     const paused = d.paused === true;
-                    if (path.length > 0 && (paused || (pid > 0 && startMs > 0))) {
+                    if (!rec.isSafeRecordingPath(path)) return;
+                    const rawSegs = (Array.isArray(d.segments) && d.segments.length > 0) ? d.segments : [path];
+                    const safeSegs = [];
+                    for (let i = 0; i < rawSegs.length; i++) {
+                        if (rec.isSafeRecordingPath(rawSegs[i])) safeSegs.push(String(rawSegs[i]));
+                    }
+                    if (safeSegs.length === 0) return;
+                    if (paused || (pid > 0 && startMs > 0)) {
                         studio.recordPid = paused ? 0 : pid;
                         studio.recordPath = path;
                         studio.recordStartMs = startMs;
                         studio.recordBaseMs = Number(d.baseMs) || 0;
-                        studio.recordSegments = (Array.isArray(d.segments) && d.segments.length > 0) ? d.segments : [path];
+                        studio.recordSegments = safeSegs;
                         studio.recordMarks = Array.isArray(d.marks) ? d.marks : [];
                         studio.recordPaused = paused;
                         rec._geometry = String(d.geometry || "");
@@ -477,7 +497,7 @@ Scope {
                 recordAliveProc.checkedPid = studio.recordPid;
                 recordAliveProc.command = [
                     "sh", "-c",
-                    "kill -0 \"$1\" 2>/dev/null && echo alive || echo dead",
+                    "[ \"$(cat \"/proc/$1/comm\" 2>/dev/null)\" = \"wf-recorder\" ] && echo alive || echo dead",
                     "sh", String(studio.recordPid)
                 ];
                 recordAliveProc.running = true;

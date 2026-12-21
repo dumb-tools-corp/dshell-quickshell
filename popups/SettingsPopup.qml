@@ -18,7 +18,7 @@ PopupBase {
     // Constant layer-shell dimensions prevent Wayland buffer reallocations & reposition jitter,
     // clamped to screen height so low-resolution displays never clip the Control Center.
     readonly property int maxPopupHeight: Math.min(650, screen ? Math.max(260, screen.height - Theme.barHeight - 40) : 650)
-    implicitWidth: 372
+    implicitWidth: Math.min(372, screen ? Math.max(280, screen.width - Theme.popupGapLeft - Theme.popupGapRight) : 372)
     implicitHeight: maxPopupHeight
 
     mask: Region {
@@ -102,7 +102,7 @@ PopupBase {
 
     Process {
         id: usbScanProc
-        command: ["sh", "-c", "lsblk -J -o NAME,LABEL,MOUNTPOINT,SIZE,RM,TRAN,PKNAME 2>/dev/null || echo '{}'"]
+        command: ["lsblk", "-J", "-o", "NAME,LABEL,MOUNTPOINT,SIZE,RM,TRAN,PKNAME"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -216,8 +216,8 @@ PopupBase {
     }
 
     Component.onCompleted: {
-        Brightness.refresh();
         if (root.open) root.applyOpenState();
+        else Brightness.refresh();
     }
 
     onOpenChanged: {
@@ -347,6 +347,7 @@ PopupBase {
                     width: viewStage.width
                     height: root.activeColHeight
                     popupOpen: root.open
+                    popupVisible: root.visible
                     activeView: root.activeView
                     onBackToMainRequested: root.openView("main")
                     onDismissRequested: root.dismiss()

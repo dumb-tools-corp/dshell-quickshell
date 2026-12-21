@@ -549,7 +549,7 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
-                    const term = String(Config.terminalCmd || "ghostty").trim();
+                    const term = String(Config.terminalCmd || "").trim() || "ghostty";
                     const base = term.split("/").pop().toLowerCase();
                     let cmd;
                     if (base === "ghostty") cmd = [term, "--class=floating", "-e", "pulsemixer"];

@@ -132,7 +132,11 @@ Item {
             const pid = String(info.pinnedClipId || "");
             const next = cur.filter(p => p && String(p.id) !== pid);
             if (info.imagePath && shFn) {
-                shFn("rm -f \"$1\"", [String(info.imagePath)]);
+                const imgPath = String(info.imagePath);
+                const allowedPrefix = storeObj.stateDir + "/pinned-clips/";
+                if (storeObj.stateDir.length > 0 && imgPath.indexOf(allowedPrefix) === 0 && imgPath.indexOf("..") < 0) {
+                    shFn("rm -f -- \"$1\"", [imgPath]);
+                }
             }
             updateStore({ pinnedClips: next });
             storeObj.clipboardPinToggled();

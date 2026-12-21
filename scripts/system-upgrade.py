@@ -86,6 +86,37 @@ def _is_descendant_pid(pid: int, ancestor_pid: int) -> bool:
     return False
 
 
+def _parent_is_sudo(pid: int) -> bool:
+    """Verify the direct parent of the askpass client is a root-owned sudo binary."""
+    try:
+        with open(f"/proc/{pid}/stat", "r", encoding="utf-8", errors="ignore") as f:
+            stat_txt = f.read()
+        rparen = stat_txt.rfind(")")
+        if rparen < 0:
+            return False
+        fields = stat_txt[rparen + 2 :].split()
+        if len(fields) < 2:
+            return False
+        ppid = int(fields[1])
+        if ppid <= 1:
+            return False
+        with open(f"/proc/{ppid}/status", "r", encoding="utf-8", errors="ignore") as sf:
+            euid = -1
+            for line in sf:
+                if line.startswith("Uid:"):
+                    parts = line.split()
+                    if len(parts) >= 3:
+                        euid = int(parts[2])
+                    break
+        if euid != 0:
+            return False
+        with open(f"/proc/{ppid}/comm", "r", encoding="utf-8", errors="ignore") as cf:
+            comm = cf.read().strip()
+        return comm == "sudo"
+    except OSError:
+        return False
+
+
 def start_askpass_server(pw_holder: list[str]) -> tuple[str, str, socket.socket, threading.Event]:
     """Start a PID-ancestry + nonce-authenticated Unix-socket SUDO_ASKPASS fallback."""
     runtime_base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
@@ -119,7 +150,7 @@ def start_askpass_server(pw_holder: list[str]) -> tuple[str, str, socket.socket,
                 conn.settimeout(1.0)
                 cred = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
                 peer_pid, uid, _gid = struct.unpack("3i", cred)
-                if uid == my_uid and _is_descendant_pid(peer_pid, worker_pid) and pw_holder[0]:
+                if uid == my_uid and _is_descendant_pid(peer_pid, worker_pid) and _parent_is_sudo(peer_pid) and pw_holder[0]:
                     presented = conn.recv(128).decode("utf-8", errors="ignore").strip()
                     if hmac.compare_digest(presented, token):
                         conn.sendall((pw_holder[0] + "\n").encode("utf-8"))
@@ -174,10 +205,15 @@ def run_in_pty(cmd: list[str], slave_fd: int, master_fd: int, env: dict, stop_fl
             if term_sent_at == 0.0:
                 term_sent_at = now
                 try:
+                    # Send Ctrl-C over the controlling PTY so setuid sudo receives SIGINT.
+                    os.write(master_fd, b"\x03")
+                except OSError:
+                    pass
+                try:
                     proc.terminate()
                 except OSError:
                     pass
-            elif not kill_sent and (now - term_sent_at) >= 5.0:
+            elif not kill_sent and (now - term_sent_at) >= 15.0:
                 kill_sent = True
                 try:
                     proc.kill()
@@ -191,6 +227,8 @@ def run_in_pty(cmd: list[str], slave_fd: int, master_fd: int, env: dict, stop_fl
                 chunk = b""
             if chunk:
                 buf += chunk.decode("utf-8", errors="replace")
+                if len(buf) > 65536 and "\n" not in buf and "\r" not in buf:
+                    buf = buf[-16384:]
                 while "\n" in buf or "\r" in buf:
                     idx_n = buf.find("\n")
                     idx_r = buf.find("\r")
@@ -314,14 +352,17 @@ def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, mas
                 return 2
 
             # 3. Verify whether `sudo -n -v` sees the cached TTY timestamp.
-            check_rc = subprocess.run(
-                ["sudo", "-n", "-v"],
-                stdin=slave_fd,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                env=env,
-                timeout=5,
-            ).returncode
+            try:
+                check_rc = subprocess.run(
+                    ["sudo", "-n", "-v"],
+                    stdin=slave_fd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    env=env,
+                    timeout=5,
+                ).returncode
+            except (subprocess.TimeoutExpired, OSError):
+                check_rc = 1
 
             if check_rc == 0:
                 # Standard path: TTY credential cached; wipe password from RAM right away.
@@ -388,7 +429,43 @@ def run_session_worker(args: argparse.Namespace, need_sudo: bool, pw_r: int, mas
                 emit(f"DONE|{rc}|AUR update failed: {last or f'exit {rc}'}")
                 return rc
 
+        # Revoke sudo credentials and tear down askpass before running unprivileged flatpak.
+        def revoke_sudo_resources() -> None:
+            nonlocal keepalive_thread, askpass_dir, askpass_sock, askpass_stop, use_askpass
+            pw_holder[0] = ""
+            keepalive_stop.set()
+            if keepalive_thread is not None:
+                keepalive_thread.join(timeout=1.5)
+                keepalive_thread = None
+            if askpass_stop is not None:
+                askpass_stop.set()
+                askpass_stop = None
+            if askpass_sock is not None:
+                try:
+                    askpass_sock.close()
+                except OSError:
+                    pass
+                askpass_sock = None
+            if askpass_dir:
+                shutil.rmtree(askpass_dir, ignore_errors=True)
+                askpass_dir = ""
+            env.pop("SUDO_ASKPASS", None)
+            use_askpass = False
+            if need_sudo:
+                try:
+                    subprocess.run(
+                        ["sudo", "-k"],
+                        stdin=slave_fd,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        env=env,
+                        timeout=5,
+                    )
+                except Exception:
+                    pass
+
         if args.flatpak and not stop_flag[0]:
+            revoke_sudo_resources()
             emit("STAGE|Updating Flatpak apps…")
             rc, last = run_in_pty(
                 ["flatpak", "update", "-y", "--noninteractive"],
@@ -457,6 +534,7 @@ def main() -> int:
     if need_sudo:
         raw_pw = sys.stdin.readline()
         pw = raw_pw.rstrip("\r\n")
+        del raw_pw
         if not pw:
             emit("AUTH_FAIL")
             return 2

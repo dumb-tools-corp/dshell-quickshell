@@ -129,14 +129,14 @@ Item {
             "-u", "MEMORY_PRESSURE_WRITE",
             "--",
             "sh", "-c",
-            'if command -v gio >/dev/null 2>&1; then exec gio open "$1"; else exec xdg-open "$1"; fi',
+            'if command -v gio >/dev/null 2>&1; then exec gio open -- "$1"; else exec xdg-open "$1"; fi',
             "_", String(item.path)
         ]);
     }
 
     function copyPeekPath(item) {
         if (!item || !item.path) return;
-        Quickshell.execDetached(["wl-copy", String(item.path)]);
+        Quickshell.execDetached(["wl-copy", "--", String(item.path)]);
         Notify.status("Copied path: " + String(item.name || item.path));
     }
 
@@ -345,6 +345,15 @@ Item {
             } else {
                 root.openInFileManager();
             }
+        }
+        onCanceled: {
+            if (root.dragging) {
+                root.dragging = false;
+                root.dragEnded();
+                if (root.selected) root.groupDragEnded();
+            }
+            moved = false;
+            toggledOnly = false;
         }
     }
 

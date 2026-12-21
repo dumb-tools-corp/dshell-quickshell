@@ -10,7 +10,7 @@ PopupBase {
 
     popupName: "wifi"
     readonly property int maxPopupHeight: Math.min(620, screen ? Math.max(240, screen.height - Theme.barHeight - 40) : 620)
-    implicitWidth: 368
+    implicitWidth: Math.min(368, screen ? Math.max(280, screen.width - Theme.popupGapLeft - Theme.popupGapRight) : 368)
     implicitHeight: maxPopupHeight
     escapeCloses: !panel.hasPrompt
 

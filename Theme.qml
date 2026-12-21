@@ -209,18 +209,28 @@ Singleton {
     property color color15: "#fafafa"
 
     function alpha(c, a) {
-        return Qt.rgba(c.r, c.g, c.b, a);
+        const col = (typeof c === "string") ? Qt.color(c) : c;
+        if (!col) return Qt.rgba(0, 0, 0, Number(a) || 0);
+        return Qt.rgba(col.r, col.g, col.b, a);
     }
 
-    function _runDtheme(args, followUpScript) {
-        const cmd = [root.dthemeBin].concat(args || []);
-        const extra = String(followUpScript || "");
-        Quickshell.execDetached([
-            "sh", "-c",
-            "\"$@\" >/dev/null 2>&1; " + (extra.length > 0 ? (extra + "; ") : "") +
-            "quickshell ipc call theme reload >/dev/null 2>&1 || true",
-            "_"
-        ].concat(cmd));
+    function _runDtheme(args, followUpArgs) {
+        const a = (args || []).map(String);
+        const hasFollow = Array.isArray(followUpArgs) && followUpArgs.length > 0;
+        if (hasFollow) {
+            const scriptSafe =
+                "dt=\"$1\"; acc=\"$2\"; shift 2; " +
+                "\"$dt\" \"$@\" >/dev/null 2>&1; " +
+                "\"$dt\" strength set accents \"$acc\" >/dev/null 2>&1; " +
+                "quickshell ipc call theme reload >/dev/null 2>&1 || true";
+            Quickshell.execDetached(["sh", "-c", scriptSafe, "_", root.dthemeBin, String(followUpArgs[0])].concat(a));
+        } else {
+            Quickshell.execDetached([
+                "sh", "-c",
+                "\"$@\" >/dev/null 2>&1; quickshell ipc call theme reload >/dev/null 2>&1 || true",
+                "_", root.dthemeBin
+            ].concat(a));
+        }
         dthemeReloadTimer.restart();
     }
 
@@ -258,11 +268,9 @@ Singleton {
         // the wallpaper-based accent blend so Palette Behaviour survives preset changes.
         const keepAccent = Number(root.accentStrength);
         const restoreAccents = !isNaN(keepAccent) && keepAccent >= 0 && keepAccent < 0.55;
-        const follow = restoreAccents
-            ? ("\"" + root.dthemeBin + "\" strength set accents " + Math.max(0, Math.min(1, keepAccent)).toFixed(2))
-            : "";
-        if (restoreAccents) root.accentStrength = Math.max(0, Math.min(1, keepAccent));
-        _runDtheme(args, follow);
+        const clampedAccent = Math.max(0, Math.min(1, keepAccent));
+        if (restoreAccents) root.accentStrength = clampedAccent;
+        _runDtheme(args, restoreAccents ? [clampedAccent.toFixed(2)] : null);
         if (doMatch) wpPostApplyTimer.restart();
     }
 
@@ -282,22 +290,24 @@ Singleton {
 
     function applyWallpaper(path, outputName) {
         const p = String(path || "").trim();
-        if (p.length === 0) return;
+        if (p.length === 0 || p.indexOf("\n") >= 0 || p.indexOf("\r") >= 0) return;
+        const looksLikeImage = /\.(png|jpe?g|webp|avif|heic|heif|jxl|bmp|gif|tiff?)$/i.test(p);
         const out = String(outputName || "").trim();
         const isSingle = out.length > 0 && out.toLowerCase() !== "all";
         const primaryName = Quickshell.screens.length > 0 ? String(Quickshell.screens[0].name || "") : "";
         const updatePalette = !isSingle || out === primaryName;
         const script =
             "wp=\"$1\"; dt=\"$2\"; out=\"$3\"; run_dt=\"$4\"; " +
+            "if [ ! -f \"$wp\" ]; then exit 1; fi; " +
             "if ! pgrep -x awww-daemon >/dev/null 2>&1; then (awww-daemon >/dev/null 2>&1 &); sleep 0.25; fi; " +
             "if [ -n \"$out\" ]; then " +
-            "  awww img -o \"$out\" \"$wp\" --transition-type grow --transition-pos 0.5,0.5 --transition-fps 60 --transition-duration 1.2 >/dev/null 2>&1; " +
+            "  awww img -o \"$out\" --transition-type grow --transition-pos 0.5,0.5 --transition-fps 60 --transition-duration 1.2 -- \"$wp\" >/dev/null 2>&1; " +
             "else " +
-            "  awww img \"$wp\" --transition-type grow --transition-pos 0.5,0.5 --transition-fps 60 --transition-duration 1.2 >/dev/null 2>&1; " +
+            "  awww img --transition-type grow --transition-pos 0.5,0.5 --transition-fps 60 --transition-duration 1.2 -- \"$wp\" >/dev/null 2>&1; " +
             "fi; " +
-            "if [ \"$run_dt\" = \"1\" ] && [ -x \"$dt\" ]; then \"$dt\" apply \"$wp\" >/dev/null 2>&1; fi";
+            "if [ \"$run_dt\" = \"1\" ] && [ -x \"$dt\" ]; then \"$dt\" apply -- \"$wp\" >/dev/null 2>&1; fi";
         Quickshell.execDetached(["sh", "-c", script, "_", p, root.dthemeBin, isSingle ? out : "", updatePalette ? "1" : "0"]);
-        if (updatePalette) root.activeWallpaperPath = p;
+        if (updatePalette && looksLikeImage) root.activeWallpaperPath = p;
         root.notifyWallpaperChanged();
         wpPostApplyTimer.restart();
     }

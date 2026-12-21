@@ -27,7 +27,7 @@ Item {
     Image {
         id: wpImage
         anchors.fill: parent
-        source: wp.effectiveSource
+        source: (wp.width > 0 && wp.height > 0) ? wp.effectiveSource : ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false

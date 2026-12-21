@@ -107,6 +107,12 @@ Singleton {
         }
     }
 
+    function abortRequest(xhr) {
+        if (!xhr) return;
+        xhr._abortedByCaller = true;
+        try { xhr.abort(); } catch (e) {}
+    }
+
     // Shared authenticated dsearch calendar HTTP helper (returns active XHR or null when no token).
     function requestCalendarJson(fromIso, days, onSuccess, onFailure) {
         if (root.apiToken.length === 0) {
@@ -114,11 +120,15 @@ Singleton {
             return null;
         }
         const xhr = new XMLHttpRequest();
+        xhr._abortedByCaller = false;
         let settled = false;
         xhr.open("GET", root.dsearchApiBase + "/api/calendar?from=" + encodeURIComponent(String(fromIso || ""))
                  + "&days=" + encodeURIComponent(String(days || 3)));
         xhr.timeout = 5000;
         xhr.setRequestHeader("Authorization", "Bearer " + root.apiToken);
+        xhr.onabort = function () {
+            settled = true;
+        };
         xhr.ontimeout = function () {
             if (settled) return;
             settled = true;
@@ -131,10 +141,11 @@ Singleton {
         };
         xhr.onreadystatechange = function () {
             if (settled || xhr.readyState !== XMLHttpRequest.DONE) return;
-            settled = true;
             if (xhr.status >= 200 && xhr.status < 300) {
+                settled = true;
                 if (typeof onSuccess === "function") onSuccess(xhr.responseText);
-            } else if (xhr.status !== 0) {
+            } else if (xhr.status !== 0 || !xhr._abortedByCaller) {
+                settled = true;
                 if (typeof onFailure === "function") onFailure();
             }
         };
@@ -146,7 +157,7 @@ Singleton {
         const now = new Date();
         const fromIso = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
         if (root._xhr) {
-            try { root._xhr.abort(); } catch (e) {}
+            root.abortRequest(root._xhr);
             root._xhr = null;
         }
         if (root.apiToken.length > 0) {
@@ -199,11 +210,6 @@ Singleton {
         }
     }
 
-    Process {
-        id: cliProc
-        stdout: StdioCollector { onStreamFinished: root.parsePayload(text) }
-    }
-
     // Refresh agenda from dsearch every 10 minutes (only when API token is configured)
     Timer {
         interval: 600000
@@ -218,5 +224,12 @@ Singleton {
         running: root.events.length > 0
         repeat: true
         onTriggered: root.evaluateUpcoming()
+    }
+
+    Component.onDestruction: {
+        if (root._xhr) {
+            root.abortRequest(root._xhr);
+            root._xhr = null;
+        }
     }
 }

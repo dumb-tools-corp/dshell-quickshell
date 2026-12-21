@@ -43,8 +43,7 @@ var DETAILS_PROBE_SCRIPT =
     "    iw dev \"$hs_dev\" station dump 2>/dev/null | awk '/^Station /{if(mac!=\"\") printf \"STA\\t%s\\t%s\\n\", mac, sig; mac=$2; sig=\"\"; next} /signal:/{sig=$2} END{if(mac!=\"\") printf \"STA\\t%s\\t%s\\n\", mac, sig}'; " +
     "  fi; " +
     "  if [ \"$hs_cname\" = \"dshell-hotspot-ap0\" ]; then " +
-    "    creds=\"${XDG_RUNTIME_DIR:-/tmp}/dshell-hotspot-creds\"; " +
-    "    if [ -r \"$creds\" ]; then pw=$(sed -n '3p' \"$creds\" 2>/dev/null); [ -n \"$pw\" ] && printf 'PASS\\t%s\\n' \"$pw\"; fi; " +
+    "    if [ -n \"$XDG_RUNTIME_DIR\" ] && [ -r \"$XDG_RUNTIME_DIR/dshell-hotspot-creds\" ]; then pw=$(sed -n '3p' \"$XDG_RUNTIME_DIR/dshell-hotspot-creds\" 2>/dev/null); [ -n \"$pw\" ] && printf 'PASS\\t%s\\n' \"$pw\"; fi; " +
     "    [ -r /run/dshell-hotspot/dnsmasq.leases ] && awk '{printf \"LEASE\\t%s\\t%s\\t%s\\n\", tolower($2), $3, $4}' /run/dshell-hotspot/dnsmasq.leases 2>/dev/null; " +
     "  else " +
     "    pw=$(nmcli -s -g 802-11-wireless-security.psk connection show id \"$hs_cname\" 2>/dev/null); " +
