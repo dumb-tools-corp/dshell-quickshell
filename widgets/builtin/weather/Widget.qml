@@ -210,11 +210,18 @@ Item {
         });
     }
 
+    Timer {
+        id: hydrateDeferTimer
+        interval: 0
+        repeat: false
+        onTriggered: if (root.liveActive) root.hydrateAndMaybeFetch(false)
+    }
+
     onWidgetApiChanged: {
         root._lastSig = root.cacheSignature;
-        if (liveActive) Qt.callLater(() => root.hydrateAndMaybeFetch(false));
+        if (liveActive) hydrateDeferTimer.restart();
     }
-    onLiveActiveChanged: if (liveActive) Qt.callLater(() => root.hydrateAndMaybeFetch(false))
+    onLiveActiveChanged: if (liveActive) hydrateDeferTimer.restart()
     onCacheSignatureChanged: {
         if (widgetApi && root._lastSig.length > 0 && root.cacheSignature !== root._lastSig) {
             root._lastSig = root.cacheSignature;

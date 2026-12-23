@@ -14,9 +14,9 @@ install-helper:
 	ln -sf "$(PREFIX)/bin/dctl" "$(PREFIX)/bin/dtheme-host"
 
 install-sddm:
-	install -d /usr/share/sddm/themes/quickshell-lock
-	install -m644 sddm/quickshell-lock/*.qml /usr/share/sddm/themes/quickshell-lock/
-	install -m644 sddm/quickshell-lock/*.js /usr/share/sddm/themes/quickshell-lock/
+	@[ -d /usr/share/sddm/themes/quickshell-lock ] || install -d -m2775 /usr/share/sddm/themes/quickshell-lock
+	install -m664 sddm/quickshell-lock/*.qml /usr/share/sddm/themes/quickshell-lock/
+	install -m664 sddm/quickshell-lock/*.js /usr/share/sddm/themes/quickshell-lock/
 
 all: helper
 	@if [ -d "$(DTHEME_DIR)" ] && [ -f "$(DTHEME_DIR)/Makefile" ]; then $(MAKE) -C "$(DTHEME_DIR)" all; else echo "Note: dtheme not found at '$(DTHEME_DIR)'; built dctl only." >&2; fi
@@ -62,14 +62,21 @@ check: helper test-ctl
 	@echo "==> Verifying SQLite widget registry..."
 	@"$(DCTL_DIR)/dctl" widget list | python3 -c 'import sys, json; d = json.load(sys.stdin); ws = d.get("widgets", []); bad = [w["id"] for w in ws if w.get("auditFlags")]; assert d.get("ok") and not bad, f"Audit flags: {bad}"; print(f"Registry OK: {len(ws)} widgets, 0 audit flags.")'
 	@if [ -d sddm/quickshell-lock ] && [ -d /usr/share/sddm/themes/quickshell-lock ]; then \
-		ok=1; \
+		synced=0; ok=1; \
 		for f in sddm/quickshell-lock/*.qml sddm/quickshell-lock/*.js; do \
 			[ -f "$$f" ] || continue; \
 			t="/usr/share/sddm/themes/quickshell-lock/$$(basename "$$f")"; \
-			cmp -s "$$f" "$$t" || ok=0; \
+			if ! cmp -s "$$f" "$$t"; then \
+				if [ -w /usr/share/sddm/themes/quickshell-lock ] && install -m664 "$$f" "$$t"; then \
+					synced=1; \
+				else \
+					ok=0; \
+				fi; \
+			fi; \
 		done; \
-		[ "$$ok" = 1 ] && echo "SDDM theme OK (in sync)." \
-			|| echo "NOTE: SDDM theme differs from repo; run '\''sudo make install-sddm'\'' to sync."; \
+		if [ "$$ok" = 1 ] && [ "$$synced" = 1 ]; then echo "SDDM theme auto-synced and OK."; \
+		elif [ "$$ok" = 1 ]; then echo "SDDM theme OK (in sync)."; \
+		else echo "NOTE: SDDM theme differs from repo; run '\''make install-sddm'\'' to sync."; fi; \
 	fi
 	@echo "==> All checks passed!"
 

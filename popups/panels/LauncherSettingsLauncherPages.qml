@@ -89,7 +89,7 @@ ColumnLayout {
                                 anchors.rightMargin: 4
                                 width: 14
                                 height: 14
-                                radius: 0
+                                radius: Theme.radiusPill
                                 color: Theme.primary
 
                                 M3Icon {

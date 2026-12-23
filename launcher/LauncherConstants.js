@@ -21,6 +21,7 @@ const SIGILS = { "/": "files", ";": "clipboard", "'": "emoji" };
 
 const SYS_COMMANDS = [
     { id: "settings",     title: "Control Center",                         kw: "settings preferences control center appearance theme bar launcher config", glyph: "󰒓", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "settings"] },
+    { id: "hyprland",     title: "General Settings",                       kw: "general settings hyprland compositor floating snap tiling gaps borders rounding blur shadows animations input keyboard mouse touchpad natural scroll tap to click cursor zoom vrr vfr xwayland window rules layout scrolling appearance bar dock desktop osd lock power audio notifications launcher", glyph: "󰒓", cmd: ["quickshell", "ipc", "call", "settings", "open", ""] },
     { id: "powermenu",    title: "Power / Session Menu",                   kw: "power session menu shutdown reboot sleep lock logout",      glyph: "󰐥", cmd: ["quickshell", "ipc", "call", "powermenu", "toggle"] },
     { id: "lock",         title: "Lock Screen",                            kw: "lock hyprlock screen",                                      glyph: "󰌾", cmd: ["quickshell", "ipc", "call", "lockscreen", "lock"] },
     { id: "sleep",        title: "Sleep",                                  kw: "suspend sleep",                                             glyph: "󰒲", cmd: ["systemctl", "suspend"] },
@@ -42,6 +43,10 @@ const SYS_COMMANDS = [
     { id: "mode-ngt",     title: "Toggle Night Mode",                      kw: "night mode dark warm light dnd",                            glyph: "󰖔", handlerKey: "mode-ngt" },
     { id: "wifi",         title: "Wi-Fi Panel",                            kw: "wifi wi-fi network internet",                               glyph: "󰖩", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "wifi"] },
     { id: "bluetooth",    title: "Bluetooth Panel",                        kw: "bluetooth devices pair",                                    glyph: "󰂯", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "bluetooth"] },
+    { id: "drives",       title: "Removable Drives & USB",                 kw: "usb drive disk mount unmount eject removable storage",       glyph: "󰕓", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "drives"] },
+    { id: "updates",      title: "System Updates (Arch / AUR)",            kw: "updates upgrade pacman paru yay packages arch aur",         glyph: "󰚰", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "updates"] },
+    { id: "trash-open",   title: "Open Trash",                             kw: "trash recycle bin deleted files",                           glyph: "󰆴", cmd: ["xdg-open", "trash:///"] },
+    { id: "trash-empty",  title: "Empty Trash",                            kw: "empty trash recycle bin clear delete permanently",          glyph: "󰆴", confirm: true, cmd: ["sh", "-c", "if command -v gio >/dev/null 2>&1; then gio trash --empty; else rm -rf ~/.local/share/Trash/files/* ~/.local/share/Trash/info/*; fi"] },
     { id: "reidx",        title: "Refresh File & Vector Index",            kw: "reindex refresh files vector fts5 cache",                   glyph: "󰑓", keepOpen: true, handlerKey: "reidx" },
     { id: "reidx-img",    title: "Index Images (Rust OCR + Vision)",       kw: "reindex images ocr vision captions photos",                 glyph: "󰋩", keepOpen: true, handlerKey: "reidx-img" },
     { id: "semantic",     title: "Build Semantic & Visual Index",          kw: "semantic vector embeddings minilm clip visual search",      glyph: "󰍉", keepOpen: true, handlerKey: "semantic" },
@@ -60,6 +65,7 @@ const SETTINGS_CATALOG = [
     { id: "general-elements", title: "Bar Elements",            subtitle: "Bar & Shell",                     view: "general",    page: "elements",  glyph: "󰕮", kw: "bar modules elements zones reorder layout hidden tray apps system tray clock workspaces" },
     { id: "general-dock",     title: "Dock Settings",           subtitle: "Bar & Shell › Dock",              view: "general",    page: "dock",      glyph: "󰘔", kw: "dock show position bottom left right alignment icon size offset opacity auto-hide dodge windows workspace indicators tooltips pinned apps files" },
     { id: "general-desktop",  title: "Desktop & Overlays",      subtitle: "Bar & Shell",                     view: "general",    page: "desktop",   glyph: "󰕮", kw: "desktop widgets grid snap auto-color folder names native osd suppress fullscreen window snap overlays" },
+    { id: "general-input",    title: "Input & Accessibility",   subtitle: "Bar & Shell",                     view: "general",    page: "input",     glyph: "󰌌", kw: "input mouse touchpad keyboard layout accessibility reduced motion high contrast cursor zoom magnifier" },
     { id: "general-lock",     title: "Lock Screen Settings",    subtitle: "Bar & Shell › Lock Screen",       view: "general",    page: "lock",      glyph: "󰌾", kw: "lock screen privacy mode power actions grace period hyprlock" },
 
     // Appearance

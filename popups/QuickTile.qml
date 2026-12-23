@@ -24,7 +24,9 @@ Rectangle {
     Layout.fillWidth: true
     Layout.preferredWidth: 1            // equal column widths
     implicitHeight: 52
-    radius: Theme.cardRadius
+    radius: bodyMouse.pressed
+        ? Theme.pressMorphRadius
+        : (active ? Theme.radiusPill : Theme.shapeLarge)
     color: active ? (bodyMouse.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary)
                   : ((bodyMouse.containsMouse || focusHighlighted) ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
     border.color: focusHighlighted ? (active ? Theme.foreground : Theme.primary)
@@ -32,6 +34,7 @@ Rectangle {
     border.width: focusHighlighted ? 2 : 1
 
     Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     Keys.onReturnPressed: (ev) => { ev.accepted = true; root.clicked(); }
     Keys.onEnterPressed: (ev) => { ev.accepted = true; root.clicked(); }
@@ -95,9 +98,9 @@ Rectangle {
 
             Rectangle {
                 anchors.centerIn: parent
-                width: 22
+                width: 24
                 height: 30
-                radius: Theme.controlRadius
+                radius: Theme.radiusPill
                 color: detailMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.15) : "transparent"
             }
             M3Icon {

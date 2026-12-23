@@ -9,8 +9,10 @@ ColumnLayout {
     id: root
 
     property bool showBack: true
+    property bool embeddedInSettings: false
     property bool active: false
     property string page: ""          // "" | "bar" | "elements" | "dock" | "desktop" | "lock"
+    readonly property string subPageTitle: (page !== "" && pageMeta[page]) ? pageMeta[page].title : ""
     signal backClicked()
 
     property var activeEditor: null
@@ -40,6 +42,7 @@ ColumnLayout {
         elements: { title: "Bar Elements",       glyph: "view_quilt", subtitle: "BAR & SHELL" },
         dock:     { title: "Dock",               glyph: "dock_to_bottom", subtitle: "BAR & SHELL" },
         desktop:  { title: "Desktop & Overlays", glyph: "widgets",    subtitle: "BAR & SHELL" },
+        input:    { title: "Input & Accessibility", glyph: "keyboard", subtitle: "BAR & SHELL" },
         lock:     { title: "Lock Screen",        glyph: "lock",       subtitle: "BAR & SHELL" }
     })
 
@@ -80,6 +83,7 @@ ColumnLayout {
     Component.onDestruction: HyprSettings.markActive(false)
 
     PanelHeader {
+        visible: !root.embeddedInSettings
         showBack: root.showBack || root.page !== ""
         glyph: (root.pageMeta[root.page] && root.pageMeta[root.page].glyph) || "dashboard"
         title: (root.pageMeta[root.page] && root.pageMeta[root.page].title) || "Bar & Shell"
@@ -91,7 +95,7 @@ ColumnLayout {
         UndoButton {}
     }
 
-    Divider {}
+    Divider { visible: !root.embeddedInSettings }
 
     // =========================================================================
     // HUB VIEW
@@ -138,23 +142,37 @@ ColumnLayout {
                     : "Hidden"
                 onClicked: root.navigate("dock")
             }
-            Divider { subtle: true }
+            Divider { subtle: true; visible: !root.embeddedInSettings }
             NavRow {
+                visible: !root.embeddedInSettings
                 glyph: "widgets"
                 title: "Desktop & Overlays"
                 shortcut: "O"
-                shortcutActive: root.active && root.page === "" && !root.editingText
+                shortcutActive: !root.embeddedInSettings && root.active && root.page === "" && !root.editingText
                 subtitle: "Widgets " + (Config.desktopWidgetsEnabled ? "on" : "off")
                     + " · OSD " + (Config.nativeOsdEnabled ? "on" : "off")
                     + " · Snap " + (Config.floatSnapEnabled ? "on" : "off")
                 onClicked: root.navigate("desktop")
             }
-            Divider { subtle: true }
+            Divider { subtle: true; visible: !root.embeddedInSettings }
             NavRow {
+                visible: !root.embeddedInSettings
+                glyph: "keyboard"
+                title: "Input & Accessibility"
+                shortcut: "I"
+                shortcutActive: !root.embeddedInSettings && root.active && root.page === "" && !root.editingText
+                subtitle: (Config.reducedMotion ? "Reduced motion" : "Standard motion")
+                    + (Config.highContrast ? " · High contrast" : "")
+                    + " · " + String(HyprSettings.kbLayout || "us").toUpperCase()
+                onClicked: root.navigate("input")
+            }
+            Divider { subtle: true; visible: !root.embeddedInSettings }
+            NavRow {
+                visible: !root.embeddedInSettings
                 glyph: "lock"
                 title: "Lock Screen"
                 shortcut: "L"
-                shortcutActive: root.active && root.page === "" && !root.editingText
+                shortcutActive: !root.embeddedInSettings && root.active && root.page === "" && !root.editingText
                 subtitle: (Config.lockScreenPrivacy ? "Private" : "Standard")
                     + " · " + Config.lockScreenGraceSeconds + "s grace"
                     + (Config.lockScreenAllowPowerActions ? " · Power actions" : "")
@@ -167,4 +185,5 @@ ColumnLayout {
     GeneralBarPage { panel: root }
     GeneralDockPage { panel: root }
     GeneralDesktopLockPage { panel: root }
+    GeneralInputAccessibilityPage { panel: root }
 }

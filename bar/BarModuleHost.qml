@@ -43,6 +43,9 @@ Item {
         if (id === "net") return compNet;
         if (id === "vol") return compVol;
         if (id === "bell") return compBell;
+        if (id === "kbd") return compKbd;
+        if (id === "drives") return compDrives;
+        if (id === "updates") return compUpdates;
         if (id === "bat") return compBat;
         if (id === "appearance") return compAppearance;
         if (id === "settings") return compSettings;
@@ -62,6 +65,9 @@ Item {
     Component { id: compNet; NetworkModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("net"); mutedColor: host.parentBarWindow.modMuted("net"); hoverColor: host.parentBarWindow.modHover("net") } }
     Component { id: compVol; VolumeModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("vol"); mutedColor: host.parentBarWindow.modMuted("vol"); hoverColor: host.parentBarWindow.modHover("vol") } }
     Component { id: compBell; NotificationBellModule { parentBar: host.parentBarWindow; notifications: host.parentBarWindow.notifications; visible: true; fgColor: host.parentBarWindow.modFg("bell"); mutedColor: host.parentBarWindow.modMuted("bell"); hoverColor: host.parentBarWindow.modHover("bell") } }
+    Component { id: compKbd; KeyboardLayoutModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("kbd"); hoverColor: host.parentBarWindow.modHover("kbd") } }
+    Component { id: compDrives; DrivesModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("drives"); hoverColor: host.parentBarWindow.modHover("drives") } }
+    Component { id: compUpdates; UpdatesModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("updates"); hoverColor: host.parentBarWindow.modHover("updates") } }
     Component { id: compBat; BatteryModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("bat"); hoverColor: host.parentBarWindow.modHover("bat") } }
     Component { id: compAppearance; AppearanceModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("appearance"); hoverColor: host.parentBarWindow.modHover("appearance") } }
     Component { id: compSettings; SettingsModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("settings"); hoverColor: host.parentBarWindow.modHover("settings") } }

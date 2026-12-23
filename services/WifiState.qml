@@ -68,6 +68,25 @@ Singleton {
     // ---- Captive portal / connectivity ----
     property string connectivityState: "unknown"
     property bool captivePortal: false
+    onCaptivePortalChanged: {
+        if (captivePortal) {
+            const netLabel = root.ssid || root.wiredConnection || "Network";
+            Notify.send(
+                "Sign in to network",
+                netLabel + " requires captive portal authentication.",
+                {
+                    key: "wifi-captive-portal",
+                    appName: "Wi-Fi",
+                    glyph: "󰖟",
+                    urgency: "normal",
+                    timeout: 8000,
+                    bypassDnd: true,
+                    actions: [{ id: "open_portal", text: "Open Captive Portal" }],
+                    onAction: () => root.openCaptivePortal()
+                }
+            );
+        }
+    }
 
     // ---- VPN / WireGuard / Tailscale / Hotspot ----
     property var vpnConnections: []   // [{ name, uuid, type, active }]
@@ -195,7 +214,11 @@ Singleton {
     }
 
     function openCaptivePortal() {
-        Quickshell.execDetached(["xdg-open", "http://nmcheck.gnome.org"]);
+        Quickshell.execDetached([
+            "env", "-u", "QT_QUICK_BACKEND", "-u", "QSG_RENDER_LOOP", "--",
+            "sh", "-c",
+            "if command -v gio >/dev/null 2>&1; then exec gio open 'http://nmcheck.gnome.org'; else exec xdg-open 'http://nmcheck.gnome.org'; fi"
+        ]);
     }
 
     function _staIfname() {
@@ -422,9 +445,18 @@ Singleton {
         onTriggered: root.refreshDetails()
     }
 
+    Process {
+        id: connectivityCheckProc
+        command: ["nmcli", "networking", "connectivity", "check"]
+        onExited: refreshDebounce.restart()
+    }
+
     onIsConnectedChanged: {
         refreshDebounce.restart();
         root.refreshHotspotCaps();
+        if (root.isConnected && !connectivityCheckProc.running) {
+            connectivityCheckProc.running = true;
+        }
     }
     onWifiOnChanged: refreshDebounce.restart()
     onWifiDevChanged: root.refreshHotspotCaps()

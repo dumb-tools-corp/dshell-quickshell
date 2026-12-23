@@ -41,15 +41,21 @@ ColumnLayout {
             height: grid.cellHeight
 
             Rectangle {
+                id: cardBg
                 anchors.fill: parent
                 anchors.margins: 4
-                radius: Theme.cardRadius
+                radius: wCell.isSel ? Theme.cardRadius : Theme.shapeMedium
                 color: wCell.isSel ? Theme.primaryContainer : Theme.surfaceContainer
                 border.width: wCell.isSel ? 2 : 1
                 border.color: wCell.isSel ? Theme.primary : Theme.outline_variant
+                scale: wMouse.pressed ? 0.96 : (wCell.isSel ? 1.02 : 1.0)
+                transformOrigin: Item.Center
                 clip: true
 
-                Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+                Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+                Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -59,7 +65,8 @@ ColumnLayout {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        radius: Math.max(0, Theme.cardRadius - 3)
+                        radius: Math.max(0, cardBg.radius - 3)
+                        Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
                         color: Theme.background
                         clip: true
 
@@ -124,6 +131,7 @@ ColumnLayout {
                 Accessible.name: String(wCell.modelData.title || "Wallpaper") + (wCell.modelData.isActive ? " (Active)" : "")
 
                 MouseArea {
+                    id: wMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton

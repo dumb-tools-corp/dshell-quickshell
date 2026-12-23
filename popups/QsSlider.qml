@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Icon button + slider + value. `value` is 0..maxValue (default 1.0); dragging, clicking, or Left/Right keys emit moved(v).
+// Material 3 Expressive Icon Button + M3Slider + Value readout.
+// `value` is 0..maxValue (default 1.0); dragging, clicking, wheel, or Left/Right keys emit moved(v).
 Item {
     id: root
 
@@ -14,16 +15,16 @@ Item {
     property real keyStep: 0.05
     property bool showFocusRing: false
     property string accessibleName: ""
-    // Optional image URL (e.g. an application icon) shown instead of the glyph when it loads.
     property string iconSource: ""
     readonly property bool focusHighlighted: activeFocus && showFocusRing
     readonly property real safeMax: Math.max(0.01, root.maxValue)
+    readonly property bool overAmplified: !root.muted && root.maxValue > 1.0 && root.value > 1.005
     signal moved(real v)
     signal glyphClicked()
 
     activeFocusOnTab: true
     Layout.fillWidth: true
-    implicitHeight: 30
+    implicitHeight: 32
     Accessible.role: Accessible.Slider
     Accessible.name: root.accessibleName.length > 0 ? root.accessibleName : (root.muted ? "Muted slider" : (Math.round(root.value * 100) + "%"))
 
@@ -49,14 +50,17 @@ Item {
         spacing: 10
 
         Rectangle {
-            Layout.preferredWidth: 30
-            Layout.preferredHeight: 30
-            radius: Theme.controlRadius
-            color: glyphMouse.containsMouse ? Theme.surfaceContainerHigh : "transparent"
+            Layout.preferredWidth: 32
+            Layout.preferredHeight: 32
+            radius: glyphMouse.pressed ? Theme.pressMorphRadius : Theme.radiusPill
+            color: root.muted
+                ? Theme.surfaceContainerHighest
+                : (glyphMouse.containsMouse ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
             border.color: root.focusHighlighted ? Theme.primary : Theme.outline_variant
-            border.width: root.focusHighlighted ? 2 : 1
+            border.width: root.focusHighlighted ? 2 : (Theme.expressive ? 0 : 1)
 
             Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+            Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
 
             Image {
                 id: appIconImg
@@ -74,6 +78,7 @@ Item {
                 anchors.centerIn: parent
                 icon: root.glyph
                 size: Theme.fontSizeLarge
+                filled: !root.muted
                 color: root.muted ? Theme.on_surface_variant : Theme.foreground
             }
             MouseArea {
@@ -85,70 +90,19 @@ Item {
             }
         }
 
-        Item {
-            id: track
+        M3Slider {
             Layout.fillWidth: true
             Layout.fillHeight: true
-
-            readonly property real shown: root.muted ? 0 : Math.max(0, Math.min(1, root.value / root.safeMax))
-            readonly property bool overAmplified: !root.muted && root.maxValue > 1.0 && root.value > 1.005
-
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                height: 4
-                radius: 0
-                color: Theme.outline_variant
-
-                Rectangle {
-                    width: parent.width * track.shown
-                    height: parent.height
-                    radius: parent.radius
-                    color: track.overAmplified ? Theme.warning : Theme.primary
-                }
-            }
-
-            // 100% nominal marker when over-amplification (> 1.0) is enabled
-            Rectangle {
-                visible: root.maxValue > 1.01
-                anchors.verticalCenter: parent.verticalCenter
-                x: Math.round(track.width * (1.0 / root.safeMax)) - 1
-                width: 2
-                height: 10
-                radius: 0
-                color: Theme.outline
-                opacity: 0.75
-            }
-
-            Rectangle {
-                width: root.focusHighlighted ? 16 : 14
-                height: root.focusHighlighted ? 16 : 14
-                radius: 0
-                anchors.verticalCenter: parent.verticalCenter
-                x: (track.width - width) * track.shown
-                color: Theme.foreground
-                border.color: track.overAmplified ? Theme.warning : Theme.primary
-                border.width: 2
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                preventStealing: true
-                cursorShape: Qt.PointingHandCursor
-                function emitAt(px) {
-                    const ratio = Math.max(0, Math.min(1, track.width > 0 ? (px / track.width) : 0));
-                    root.moved(ratio * root.safeMax);
-                }
-                onPressed: (m) => emitAt(m.x)
-                onPositionChanged: (m) => { if (pressed) emitAt(m.x); }
-                onWheel: (w) => {
-                    const dy = w.angleDelta.y;
-                    if (dy === 0) return;
-                    w.accepted = true;
-                    const dir = dy > 0 ? 1 : -1;
-                    root.moved(Math.max(0, Math.min(root.safeMax, root.value + dir * root.keyStep)));
-                }
-            }
+            value: root.muted ? 0 : root.value
+            minValue: 0
+            maxValue: root.safeMax
+            stepSize: 0
+            nominalTick: root.maxValue > 1.01 ? (1.0 / root.safeMax) : -1.0
+            accentColor: root.overAmplified ? Theme.warning : Theme.primary
+            showValueBubble: true
+            valueLabel: root.muted ? "Mute" : (Math.round(root.value * 100) + "%")
+            accessibleName: root.accessibleName
+            onMoved: (v) => root.moved(v)
         }
 
         Text {
@@ -158,7 +112,7 @@ Item {
             text: root.muted ? "Mute" : Math.round(root.value * 100) + "%"
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
-            color: (!root.muted && root.maxValue > 1.01 && root.value > 1.005)
+            color: root.overAmplified
                    ? Theme.warning
                    : (root.focusHighlighted ? Theme.foreground : Theme.on_surface_variant)
         }

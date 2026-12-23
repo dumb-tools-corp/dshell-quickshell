@@ -21,12 +21,14 @@ Rectangle {
     }
 
     Layout.fillWidth: true
-    implicitHeight: Theme.sf(44)
-    radius: Theme.controlRadius
+    implicitHeight: Theme.sf(46)
+    radius: navM.pressed ? Theme.pressMorphRadius : Theme.shapeMedium
     color: navM.containsMouse ? Theme.alpha(Theme.foreground, 0.06) : "transparent"
     scale: navM.pressed ? 0.985 : 1.0
     Accessible.role: Accessible.Button
     Accessible.name: nav.subtitle.length > 0 ? (nav.title + ", " + nav.subtitle) : nav.title
+
+    Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
 
     Behavior on scale {
         NumberAnimation {
@@ -43,11 +45,11 @@ Rectangle {
         spacing: 10
 
         Rectangle {
-            Layout.preferredWidth: Theme.sf(30)
-            Layout.preferredHeight: Theme.sf(30)
-            radius: Theme.controlRadius
-            color: Theme.surface
-            border.width: 1
+            Layout.preferredWidth: Theme.sf(32)
+            Layout.preferredHeight: Theme.sf(32)
+            radius: Theme.radiusPill
+            color: Theme.expressive ? Theme.primaryContainer : Theme.surface
+            border.width: Theme.expressive ? 0 : 1
             border.color: Theme.outline_variant
 
             M3Icon {
@@ -86,7 +88,7 @@ Rectangle {
             visible: nav.badge.length > 0
             implicitWidth: badgeTxt.implicitWidth + 12
             implicitHeight: Theme.sf(18)
-            radius: Theme.radiusSm
+            radius: Theme.radiusPill
             color: Theme.surfaceContainerHighest
             border.width: 1
             border.color: Theme.outline_variant
@@ -106,7 +108,7 @@ Rectangle {
             visible: nav.shortcut.length > 0
             implicitWidth: Math.max(Theme.sf(18), keyTxt.implicitWidth + 8)
             implicitHeight: Theme.sf(18)
-            radius: Theme.radiusSm
+            radius: Theme.radiusPill
             color: navM.containsMouse ? Theme.primaryContainer : Theme.surface
             border.width: 1
             border.color: navM.containsMouse ? Theme.primary : Theme.outline_variant

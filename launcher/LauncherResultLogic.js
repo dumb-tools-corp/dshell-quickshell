@@ -78,7 +78,20 @@ function itemCtx(root, api) {
         store: root.launcherStoreItem.store,
         sysCommands: root.sysCommands,
         settingsCatalog: root.settingsCatalog,
-        openSettings: (view, page) => api.quickshell.execDetached(["quickshell", "ipc", "call", "popup", "openSettings", String(view || ""), String(page || "")]),
+        openSettings: (view, page) => {
+            const v = String(view || "").trim().toLowerCase();
+            const p = String(page || "").trim().toLowerCase();
+            let cat = v;
+            if (v === "general") {
+                if (p === "desktop") cat = "desktop";
+                else if (p === "lock") cat = "power";
+                else if (p === "input") cat = "mouse";
+                else cat = "bardock";
+            } else if (v === "battery") {
+                cat = "power";
+            }
+            api.quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open", cat]);
+        },
         openWindows: root.sysActionsItem.openWindows,
         dmenuLines: root.dmenuLines,
         dmenuPrompt: root.dmenuPrompt,

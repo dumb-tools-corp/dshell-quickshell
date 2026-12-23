@@ -297,10 +297,20 @@ function add(root, env, n) {
         root.recordHistory(data, isTransientOsd);
     }
 
-    // Suppress popup toast during DND or while the app is snoozed (critical always breaks through).
+    // Suppress popup toast during manual DND, Smart Auto-DND (fullscreen / recording),
+    // permanent per-app mute, or temporary per-app snooze.
+    // Critical notifications and Priority Apps break through DND (unless explicitly muted).
     if (urgency !== env.Urgency.Critical && !isOsd) {
-        if (root.dnd) return;
+        const isMutedApp = data.appName && env.Config && typeof env.Config.isNotificationAppMuted === "function"
+            && env.Config.isNotificationAppMuted(data.appName);
+        if (isMutedApp) return;
         if (data.appName && root.isAppSnoozed(data.appName)) return;
+
+        const isPriorityApp = data.appName && env.Config && typeof env.Config.isNotificationAppPriority === "function"
+            && env.Config.isNotificationAppPriority(data.appName);
+        const autoDndFs = !!(env.Config && env.Config.notificationAutoDndFullscreen && env.ShellState && env.ShellState.activeWindowFullscreen);
+        const autoDndRec = !!(env.Config && env.Config.notificationAutoDndRecording && env.ShellState && (env.ShellState.recording || env.ShellState.screenShareActive));
+        if ((root.dnd || autoDndFs || autoDndRec) && !isPriorityApp) return;
     }
 
     if (!isOsd && !env.ShellState.screenLocked) {

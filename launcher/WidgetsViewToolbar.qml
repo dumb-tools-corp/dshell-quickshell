@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Category filter strip for WidgetsView (external package install & scan are handled via `dctl widget`).
+// Material 3 Expressive Category Filter Chip strip for WidgetsView.
 RowLayout {
     id: bar
 
@@ -30,7 +30,7 @@ RowLayout {
 
     Flickable {
         Layout.fillWidth: true
-        Layout.preferredHeight: 28
+        Layout.preferredHeight: 32
         contentWidth: catStrip.implicitWidth
         contentHeight: height
         clip: true
@@ -38,42 +38,17 @@ RowLayout {
         Row {
             id: catStrip
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
+            spacing: 6
 
             Repeater {
                 model: WidgetRegistry.categories
-                delegate: Rectangle {
-                    id: cPill
+                delegate: M3Chip {
                     required property string modelData
-                    readonly property bool sel: bar.activeCategory === modelData
-
-                    width: cLbl.implicitWidth + 16
-                    height: 26
-                    radius: Config.cornerRadius
-                    color: sel
-                           ? Theme.alpha(Theme.primary, 0.16)
-                           : (cMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.06) : "transparent")
-
-                    Accessible.role: Accessible.PageTab
-                    Accessible.name: bar.categoryLabel(cPill.modelData)
-
-                    Text {
-                        id: cLbl
-                        anchors.centerIn: parent
-                        text: bar.categoryLabel(cPill.modelData)
-                        color: cPill.sel ? Theme.primary : Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.bold: cPill.sel
-                    }
-
-                    MouseArea {
-                        id: cMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: bar.categorySelected(cPill.modelData)
-                    }
+                    variant: "filter"
+                    chipHeight: 28
+                    selected: bar.activeCategory === modelData
+                    label: bar.categoryLabel(modelData)
+                    onClicked: bar.categorySelected(modelData)
                 }
             }
         }

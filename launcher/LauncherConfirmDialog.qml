@@ -12,23 +12,41 @@ Rectangle {
     signal confirmed()
 
     anchors.fill: parent
-    visible: overlay.active
+    visible: overlay.active || opacity > 0.01
     z: 1000
     color: Qt.rgba(0, 0, 0, 0.58)
-    opacity: visible ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 130 } }
-    MouseArea { anchors.fill: parent; onClicked: overlay.cancelled() }
+    opacity: overlay.active ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+    MouseArea { anchors.fill: parent; enabled: overlay.active; onClicked: overlay.cancelled() }
 
     Rectangle {
+        id: confirmCard
         anchors.centerIn: parent
         width: 320
         height: confirmColumn.implicitHeight + 34
-        radius: Theme.popupRadius
-        color: Theme.surface
+        radius: Theme.dialogRadius
+        color: Theme.surfaceContainerHigh
         border.width: 1
-        border.color: Theme.outline
-        scale: overlay.visible ? 1 : 0.96
-        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+        border.color: Theme.outline_variant
+        scale: overlay.active ? 1 : 0.9
+        transform: Translate {
+            y: overlay.active ? 0 : 8
+            Behavior on y {
+                NumberAnimation {
+                    duration: Theme.motionDefaultSpatialDuration
+                    easing.type: Theme.motionSpatialEasing
+                    easing.overshoot: Theme.motionDefaultOvershoot * 0.4
+                }
+            }
+        }
+        Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot * 0.5 } }
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.motionDefaultSpatialDuration
+                easing.type: Theme.motionSpatialEasing
+                easing.overshoot: Theme.motionDefaultOvershoot
+            }
+        }
         MouseArea { anchors.fill: parent }
 
         ColumnLayout {
@@ -36,11 +54,10 @@ Rectangle {
             anchors.fill: parent
             anchors.margins: 18
             spacing: 12
-            Text {
+            M3Icon {
                 Layout.alignment: Qt.AlignHCenter
-                text: Theme.icon("󰀦")
-                font.family: Theme.iconFontFor("󰀦")
-                font.pixelSize: Math.max(22, Math.round(28 * Config.fontScale))
+                icon: "warning"
+                size: Math.max(22, Math.round(28 * Config.fontScale))
                 color: Theme.warning
             }
             Text {
@@ -63,36 +80,19 @@ Rectangle {
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 10
-                Rectangle {
-                    Layout.preferredWidth: 100
-                    Layout.preferredHeight: 32
-                    color: Theme.surface_variant
-                    border.width: 1
-                    border.color: Theme.outline_variant
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Cancel"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.foreground
-                    }
-                    MouseArea { anchors.fill: parent; onClicked: overlay.cancelled() }
+                M3Button {
+                    Layout.preferredWidth: 110
+                    variant: "tonal"
+                    size: "md"
+                    label: "Cancel"
+                    onClicked: overlay.cancelled()
                 }
-                Rectangle {
-                    Layout.preferredWidth: 100
-                    Layout.preferredHeight: 32
-                    color: Theme.alpha(Theme.error, 0.18)
-                    border.width: 1
-                    border.color: Theme.error
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Confirm"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.bold: true
-                        color: Theme.error
-                    }
-                    MouseArea { anchors.fill: parent; onClicked: overlay.confirmed() }
+                M3Button {
+                    Layout.preferredWidth: 110
+                    variant: "danger"
+                    size: "md"
+                    label: "Confirm"
+                    onClicked: overlay.confirmed()
                 }
             }
         }

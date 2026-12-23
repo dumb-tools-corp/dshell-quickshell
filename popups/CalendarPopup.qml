@@ -146,6 +146,10 @@ PopupBase {
         root.dismiss();
     }
 
+    function refreshCalendar() {
+        fetchEvents(viewYear, viewMonth);
+    }
+
     Component.onCompleted: if (open) refreshCalendar()
     Component.onDestruction: {
         if (_eventsXhr) {

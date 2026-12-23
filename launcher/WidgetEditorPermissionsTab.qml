@@ -34,9 +34,9 @@ Flickable {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: metaInfoCol.implicitHeight + 16
-            radius: Config.cornerRadius
-            color: Theme.surface
-            border.width: 1
+            radius: Theme.shapeLarge
+            color: Theme.surfaceContainer
+            border.width: Theme.expressive ? 0 : 1
             border.color: Theme.outline_variant
 
             ColumnLayout {
@@ -85,9 +85,9 @@ Flickable {
                         id: infoBadge
                         readonly property bool isBuiltin: !view.editingMeta || view.editingMeta.source === "builtin"
                         readonly property bool isPriv: view.editingMeta && Array.isArray(view.editingMeta.auditFlags) && view.editingMeta.auditFlags.length > 0
-                        implicitWidth: infoBadgeLbl.implicitWidth + 12
-                        implicitHeight: 20
-                        radius: Math.min(4, Config.cornerRadius)
+                        implicitWidth: infoBadgeLbl.implicitWidth + 14
+                        implicitHeight: 22
+                        radius: Theme.radiusPill
                         color: Theme.alpha(isPriv ? Theme.warning : (isBuiltin ? Theme.success : Theme.primary), 0.16)
                         border.width: 1
                         border.color: Theme.alpha(isPriv ? Theme.warning : (isBuiltin ? Theme.success : Theme.primary), 0.55)
@@ -186,72 +186,38 @@ Flickable {
                 }
             }
 
-            Repeater {
-                model: (view.editingMeta && Array.isArray(view.editingMeta.permissions)) ? view.editingMeta.permissions : []
-                delegate: Rectangle {
-                    id: edPermRow
-                    required property var modelData
-                    readonly property bool isGranted: modelData.state === "granted"
-                    readonly property bool isRisky: WidgetRegistry.isHighRiskPermission(modelData.id)
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.listGap
 
-                    Layout.fillWidth: true
-                    implicitHeight: edPermIn.implicitHeight + 14
-                    radius: Config.cornerRadius
-                    color: isGranted ? Theme.alpha(isRisky ? Theme.warning : Theme.primary, 0.10) : Theme.surface
-                    border.width: 1
-                    border.color: isGranted ? Theme.alpha(isRisky ? Theme.warning : Theme.primary, 0.45) : Theme.outline_variant
+                Repeater {
+                    model: (view.editingMeta && Array.isArray(view.editingMeta.permissions)) ? view.editingMeta.permissions : []
+                    delegate: M3ListItem {
+                        id: edPermRow
+                        required property var modelData
+                        required property int index
+                        readonly property int permCount: (view.editingMeta && Array.isArray(view.editingMeta.permissions)) ? view.editingMeta.permissions.length : 0
+                        readonly property bool isGranted: modelData.state === "granted"
+                        readonly property bool isRisky: WidgetRegistry.isHighRiskPermission(modelData.id)
 
-                    RowLayout {
-                        id: edPermIn
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 8
-
-                        Text {
-                            readonly property string glyphName: WidgetRegistry.permissionGlyph(edPermRow.modelData.id)
-                            text: Theme.icon(glyphName)
-                            color: edPermRow.isRisky ? Theme.warning : (edPermRow.isGranted ? Theme.primary : Theme.on_surface_variant)
-                            font.family: Theme.iconFontFor(glyphName)
-                            font.pixelSize: Theme.iconPx(glyphName, Theme.fontSizeLarge)
+                        position: permCount <= 1 ? "single"
+                            : (index === 0 ? "first" : (index === permCount - 1 ? "last" : "middle"))
+                        showDivider: index < permCount - 1
+                        padX: 12
+                        padY: 10
+                        selected: isGranted && !isRisky
+                        leadingIcon: WidgetRegistry.permissionGlyph(edPermRow.modelData.id)
+                        leadingIconColor: edPermRow.isRisky ? Theme.warning : (edPermRow.isGranted ? Theme.primary : Theme.on_surface_variant)
+                        headline: WidgetRegistry.permissionLabel(edPermRow.modelData.id)
+                        supportingText: {
+                            const r = edPermRow.modelData.reason || "";
+                            const sc = Array.isArray(edPermRow.modelData.scope) && edPermRow.modelData.scope.length > 0
+                                ? ("Scope: " + edPermRow.modelData.scope.join(", ")) : "";
+                            return r && sc ? (r + " · " + sc) : (r || sc);
                         }
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-                            Text {
-                                text: WidgetRegistry.permissionLabel(edPermRow.modelData.id)
-                                color: Theme.foreground
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.bold: true
-                            }
-                            Text {
-                                visible: (edPermRow.modelData.reason || "").length > 0
-                                Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                text: edPermRow.modelData.reason || ""
-                                color: Theme.on_surface_variant
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(10)
-                            }
-                            Text {
-                                visible: Array.isArray(edPermRow.modelData.scope) && edPermRow.modelData.scope.length > 0
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                                text: "Scope: " + (Array.isArray(edPermRow.modelData.scope) ? edPermRow.modelData.scope.join(", ") : "")
-                                color: Theme.outline
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(9)
-                            }
-                        }
-
-                        ToggleSwitch {
+                        M3Checkbox {
                             checked: edPermRow.isGranted
-                            Accessible.role: Accessible.CheckBox
-                            Accessible.name: "Toggle " + WidgetRegistry.permissionLabel(edPermRow.modelData.id)
                             onToggled: WidgetRegistry.setPermission(view.editingTarget, edPermRow.modelData.id, edPermRow.isGranted ? "denied" : "granted")
                         }
                     }

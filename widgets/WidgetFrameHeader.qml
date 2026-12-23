@@ -106,7 +106,7 @@ Rectangle {
             visible: headerBar.frame.stackCount > 1
             Layout.preferredWidth: stackDotsRow.implicitWidth + 10
             Layout.preferredHeight: 18
-            radius: 0
+            radius: Theme.radiusPill
             color: stackPillHover.hovered ? Theme.surfaceContainerHigh : Theme.surface
             border.width: 1
             border.color: stackPillHover.hovered ? Theme.primary : Theme.outline_variant
@@ -148,7 +148,7 @@ Rectangle {
                             anchors.centerIn: parent
                             width: dotSlot.isCur ? 12 : 5
                             height: 4
-                            radius: 0
+                            radius: Theme.shapeFull
                             color: dotSlot.isCur ? Theme.primary : Theme.alpha(Theme.on_surface_variant, 0.45)
                             Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                             Behavior on color { ColorAnimation { duration: 140 } }

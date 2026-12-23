@@ -8,10 +8,23 @@ PopupBase {
     id: root
 
     popupName: "volume"
+    escapeCloses: panel.page === ""
     readonly property int maxPopupWidth: Math.min(356, screen ? Math.max(280, screen.width - Theme.popupGapLeft - Theme.popupGapRight) : 356)
     readonly property int maxPopupHeight: Math.min(620, screen ? Math.max(240, screen.height - Theme.barHeight - 40) : 620)
     implicitWidth: maxPopupWidth
     implicitHeight: maxPopupHeight
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.open && root.visible && panel.page !== ""
+        onActivated: panel.goBack()
+    }
+
+    Shortcut {
+        sequence: "Backspace"
+        enabled: root.open && root.visible && panel.page !== ""
+        onActivated: panel.goBack()
+    }
 
     mask: Region {
         item: surfaceCard

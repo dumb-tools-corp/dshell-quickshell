@@ -7,8 +7,47 @@ import ".."
 Rectangle {
     id: menu
 
+    property bool open: false
+    property real anchorX: 0
+    property real anchorY: 0
     property var targetFrame: null
     property var hoveredRow: null
+
+    property real animProgress: 0.0
+
+    readonly property real originX: Math.max(0, Math.min(width, anchorX - x))
+    readonly property real originY: Math.max(0, Math.min(height, anchorY - y))
+
+    onOpenChanged: {
+        if (open) {
+            closeAnim.stop();
+            animProgress = 0.0;
+            openAnim.restart();
+        } else {
+            hoveredRow = null;
+            openAnim.stop();
+            closeAnim.restart();
+        }
+    }
+
+    NumberAnimation {
+        id: openAnim
+        target: menu
+        property: "animProgress"
+        from: 0.0
+        to: 1.0
+        duration: 120
+        easing.type: Easing.OutCubic
+    }
+
+    NumberAnimation {
+        id: closeAnim
+        target: menu
+        property: "animProgress"
+        to: 0.0
+        duration: 85
+        easing.type: Easing.OutCubic
+    }
 
     readonly property string widgetId: targetFrame ? String(targetFrame.widgetId || "") : ""
     readonly property string widgetTitle: targetFrame ? String(targetFrame.title || "WIDGET") : "WIDGET"
@@ -53,6 +92,16 @@ Rectangle {
     readonly property real maxMenuWidth: parent ? Math.max(140, parent.width - 24) : 360
 
     onVisibleChanged: if (!visible) hoveredRow = null
+
+    visible: menu.open || menu.animProgress > 0.001
+    enabled: menu.open
+    opacity: menu.animProgress
+    transform: Scale {
+        origin.x: menu.originX
+        origin.y: menu.originY
+        xScale: 0.97 + 0.03 * menu.animProgress
+        yScale: 0.97 + 0.03 * menu.animProgress
+    }
 
     z: 100210
     width: Math.min(menu.maxMenuWidth, Math.max(140, menu.fittedWidth))
@@ -225,6 +274,7 @@ Rectangle {
         color: mRow.isHovered
             ? (mRow.accent ? Theme.primaryContainer : Theme.surfaceContainerHigh)
             : "transparent"
+        Behavior on color { ColorAnimation { duration: 75; easing.type: Easing.OutCubic } }
         Accessible.role: Accessible.MenuItem
         Accessible.name: mRow.label
 

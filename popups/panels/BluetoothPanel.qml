@@ -11,6 +11,7 @@ ColumnLayout {
     id: root
 
     property bool showBack: false
+    property bool embeddedInSettings: false
     property bool active: false
     signal backClicked()
 
@@ -49,11 +50,18 @@ ColumnLayout {
     }
 
     PanelHeader {
+        visible: !root.embeddedInSettings
         showBack: root.showBack
         glyph: "󰂯"
         title: "Bluetooth"
         subtitle: BluetoothPower.hasConnectedDevice ? BluetoothPower.subtitle : ""
         onBackClicked: root.backClicked()
+
+        M3LoadingIndicator {
+            visible: BluetoothPower.enabled && BluetoothPower.discovering
+            running: BluetoothPower.discovering
+            indicatorSize: 20
+        }
 
         IconButton {
             visible: BluetoothPower.enabled
@@ -71,7 +79,40 @@ ColumnLayout {
         }
     }
 
-    Divider {}
+    Divider { visible: !root.embeddedInSettings }
+
+    M3ListItem {
+        visible: root.embeddedInSettings
+        position: "single"
+        leadingIcon: "󰂯"
+        leadingIconBadge: true
+        selected: BluetoothPower.enabled && BluetoothPower.hasConnectedDevice
+        headline: "Bluetooth"
+        supportingText: BluetoothPower.enabled
+            ? (BluetoothPower.hasConnectedDevice ? BluetoothPower.subtitle : (BluetoothPower.discovering ? "Scanning for nearby devices…" : "Visible and ready to pair"))
+            : "Turned off"
+
+        M3LoadingIndicator {
+            visible: BluetoothPower.enabled && BluetoothPower.discovering
+            running: BluetoothPower.discovering
+            indicatorSize: 20
+        }
+
+        IconButton {
+            visible: BluetoothPower.enabled
+            glyph: "󰑐"
+            accessibleName: "Scan for Bluetooth devices"
+            active: BluetoothPower.discovering
+            onClicked: BluetoothPower.toggleDiscovery()
+        }
+
+        ToggleSwitch {
+            checked: BluetoothPower.enabled
+            interactive: !!BluetoothPower.adapter
+            Accessible.name: "Toggle Bluetooth"
+            onToggled: BluetoothPower.toggle()
+        }
+    }
 
     EmptyState {
         visible: !BluetoothPower.enabled

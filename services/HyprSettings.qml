@@ -17,6 +17,8 @@ Singleton {
 
     readonly property string overridesPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-overrides.lua"
     readonly property string windowRulesPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-windowrules.lua"
+    readonly property string keybindsPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-keybinds.lua"
+    readonly property string userOverridesPath: Quickshell.env("HOME") + "/.config/hypr/conf/user.lua"
     readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
 
     property bool loaded: false
@@ -28,6 +30,7 @@ Singleton {
     property int _nextHistoryId: 1
     property bool _reloadAfterOverridesWrite: false
     property bool _reloadAfterRulesWrite: false
+    property bool _reloadAfterKeybindsWrite: false
     property var _pendingEvalMap: ({})
     property bool _pendingEvalSyncLayout: false
 
@@ -35,25 +38,62 @@ Singleton {
     property int gapsIn: 5
     property int gapsOut: 11
     property int borderSize: 1
-    property string layout: "dwindle"
+    property string layout: "scrolling"
+    property bool resizeOnBorder: false
+    property bool allowTearing: false
+    property bool dwindlePseudotile: false
+    property bool dwindlePreserveSplit: true
+    property bool dwindleSmartSplit: false
+    property real masterMfact: 0.55
+    property string masterNewStatus: "slave"
+
+    // ---- Decoration, Blur & Shadows ----
     property int rounding: 0
     property real activeOpacity: 0.98
     property real inactiveOpacity: 0.93
+    property real fullscreenOpacity: 1.0
     property bool dimInactive: true
     property real dimStrength: 0.05
     property bool blurEnabled: true
     property int blurSize: 8
     property int blurPasses: 1
+    property real blurVibrancy: 0.17
+    property bool blurXray: false
+    property bool shadowEnabled: true
+    property int shadowRange: 4
+    property int shadowRenderPower: 3
     property bool animationsEnabled: true
 
-    // ---- Input & Devices ----
+    // ---- Input, Keyboard & Touchpad ----
     property string kbLayout: "us"
+    property string kbOptions: ""
     property int followMouse: 1
+    property bool mouseRefocus: true
+    property bool numlockByDefault: false
     property real sensitivity: 0.0
+    property string accelProfile: ""
+    property real scrollFactor: 1.0
     property int repeatRate: 25
     property int repeatDelay: 600
+    property bool leftHanded: false
+    property bool mouseNaturalScroll: false
     property bool naturalScroll: true
     property bool tapToClick: true
+    property bool disableWhileTyping: true
+    property bool dragLock: false
+    property real touchpadScrollFactor: 1.0
+
+    // ---- Cursor, Misc & XWayland ----
+    property real cursorZoomFactor: 1.0
+    property int cursorInactiveTimeout: 0
+    property bool cursorNoWarps: false
+    property int miscVrr: 0
+    property bool miscVfr: true
+    property bool disableHyprlandLogo: true
+    property bool focusOnActivate: false
+    property bool mouseMoveEnablesDpms: false
+    property bool keyPressEnablesDpms: true
+    property bool xwaylandForceZeroScaling: false
 
     function markActive(active) {
         root._active = !!active;
@@ -197,6 +237,34 @@ Singleton {
         Notify.status("Reverted all session changes");
     }
 
+    function resetOneOverride(path) {
+        if (!root.overrides || !Object.prototype.hasOwnProperty.call(root.overrides, path)) return;
+        const next = Object.assign({}, root.overrides);
+        delete next[path];
+        root.overrides = next;
+        root.history = root.history.filter(x => !(x.domain === "hypr" && x.path === path));
+        root._reloadAfterOverridesWrite = true;
+        root._atomicWriteOverrides(HyprHelper.formatOverridesLua(root.overrides));
+    }
+
+    function reloadHyprland() {
+        Quickshell.execDetached(["hyprctl", "reload"]);
+        reloadRefreshTimer.restart();
+        Notify.status("Reloaded Hyprland config");
+    }
+
+    function openUserOverrides() {
+        const term = String(Config.terminalCmd || "").trim() || "ghostty";
+        const base = term.split("/").pop().toLowerCase();
+        const shellArgs = ["sh", "-lc", "exec \"${VISUAL:-${EDITOR:-nvim}}\" \"$1\"", "_", root.userOverridesPath];
+        let cmd;
+        if (base === "ghostty") cmd = [term, "--class=floating", "-e"].concat(shellArgs);
+        else if (base === "kitty" || base === "alacritty") cmd = [term, "--class", "floating", "-e"].concat(shellArgs);
+        else if (base === "foot") cmd = [term, "--app-id=floating", "-e"].concat(shellArgs);
+        else cmd = [term, "-e"].concat(shellArgs);
+        Quickshell.execDetached(cmd);
+    }
+
     function resetHyprOverrides() {
         overridesWriteTimer.stop();
         evalCoalesceTimer.stop();
@@ -210,7 +278,7 @@ Singleton {
 
     Timer {
         id: overridesWriteTimer
-        interval: 250
+        interval: 650
         repeat: false
         onTriggered: root._flushOverridesWriteNow()
     }
@@ -241,7 +309,69 @@ Singleton {
 
     function writeWindowRulesFile() {
         root._reloadAfterRulesWrite = true;
-        root._atomicWriteRules(HyprHelper.formatWindowRulesLua(Config.customWindowRules));
+        root._atomicWriteRules(HyprHelper.formatWindowRulesLua(Config.customWindowRules, Config.customWorkspaceRules));
+    }
+
+    function addWorkspaceRule(rule) {
+        const list = (Array.isArray(Config.customWorkspaceRules) ? Config.customWorkspaceRules : []).slice();
+        const entry = HyprHelper.makeWorkspaceRuleEntry(rule, Date.now());
+        const filtered = list.filter(r => r && Number(r.workspace) !== Number(entry.workspace));
+        filtered.unshift(entry);
+        Config.set("customWorkspaceRules", filtered);
+        writeWindowRulesFile();
+        Notify.status("Workspace " + entry.workspace + " rule saved");
+    }
+
+    function toggleWorkspaceRule(ruleId) {
+        const list = (Array.isArray(Config.customWorkspaceRules) ? Config.customWorkspaceRules : []).slice();
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].id === ruleId) {
+                list[i] = Object.assign({}, list[i], { enabled: list[i].enabled === false });
+                break;
+            }
+        }
+        Config.set("customWorkspaceRules", list);
+        writeWindowRulesFile();
+    }
+
+    function removeWorkspaceRule(ruleId) {
+        const list = (Array.isArray(Config.customWorkspaceRules) ? Config.customWorkspaceRules : []).filter(r => r && r.id !== ruleId);
+        Config.set("customWorkspaceRules", list);
+        writeWindowRulesFile();
+        Notify.status("Workspace rule removed");
+    }
+
+    function writeKeybindsFile() {
+        root._reloadAfterKeybindsWrite = true;
+        keybindsWriter.write(HyprHelper.formatKeybindsLua(Config.customKeybinds));
+    }
+
+    function addKeybind(kb) {
+        const list = (Array.isArray(Config.customKeybinds) ? Config.customKeybinds : []).slice();
+        const entry = HyprHelper.makeKeybindEntry(kb, Date.now());
+        list.unshift(entry);
+        Config.set("customKeybinds", list);
+        writeKeybindsFile();
+        Notify.status("Shortcut added: " + (entry.mods ? (entry.mods + " + ") : "") + entry.key);
+    }
+
+    function toggleKeybind(kbId) {
+        const list = (Array.isArray(Config.customKeybinds) ? Config.customKeybinds : []).slice();
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].id === kbId) {
+                list[i] = Object.assign({}, list[i], { enabled: list[i].enabled === false });
+                break;
+            }
+        }
+        Config.set("customKeybinds", list);
+        writeKeybindsFile();
+    }
+
+    function removeKeybind(kbId) {
+        const list = (Array.isArray(Config.customKeybinds) ? Config.customKeybinds : []).filter(k => k && k.id !== kbId);
+        Config.set("customKeybinds", list);
+        writeKeybindsFile();
+        Notify.status("Shortcut removed");
     }
 
     function addWindowRule(rule) {
@@ -323,6 +453,23 @@ Singleton {
         }
     }
 
+    AtomicFileWriter {
+        id: keybindsWriter
+        helperBin: root.helperBin
+        targetPath: root.keybindsPath
+        label: "HyprSettings (keybinds)"
+        onFinished: function (ok) {
+            if (root._reloadAfterKeybindsWrite) {
+                root._reloadAfterKeybindsWrite = false;
+                if (ok) {
+                    Quickshell.execDetached(["hyprctl", "reload", "config-only"]);
+                } else {
+                    Notify.status("Failed to save shortcuts");
+                }
+            }
+        }
+    }
+
     Component.onDestruction: {
         if (evalCoalesceTimer.running) root._flushEvalQueueNow();
         if (overridesWriteTimer.running) root._flushOverridesWriteNow();
@@ -353,9 +500,9 @@ Singleton {
         }
     }
 
-    // ---- Window rounding follows the shell's system appearance (Theme.popupRadius) ----
-    // Brutalist -> 0px, Subtle -> 6px, Expressive -> 14px; applied live + persisted to overrides.
-    readonly property int appearanceRounding: Math.max(0, Math.round(Number(Theme.popupRadius) || 0))
+    // ---- Window rounding follows the shell's corner radius (Theme.shapeMedium / Config.cornerRadius) ----
+    // 0px = Brutalist, 12–20px = Material 3 Expressive; applied live + persisted to overrides.
+    readonly property int appearanceRounding: Math.max(0, Math.round(Number(Theme.shapeMedium) || 0))
 
     function syncWindowRounding() {
         if (!Config.isLoaded || !root._overridesLoaded) return;

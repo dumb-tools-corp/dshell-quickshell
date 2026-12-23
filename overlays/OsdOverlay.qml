@@ -6,7 +6,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import ".."
 
-// Native Shell OSD Pill Overlay for Volume, Mic Mute, Brightness, Power Profile,
+// Native Shell OSD Pill Overlay for Volume, Mic Mute, Touchpad, Brightness, Power Profile,
 // Night Light, Caffeine, System Toggles, and Caps/Num Lock.
 // Lazy-loaded & non-interactive (click-through).
 //
@@ -14,7 +14,7 @@ import ".."
 //   quickshell ipc call osd volumeUp | volumeDown | volumeToggle | micToggle
 //   quickshell ipc call osd brightnessUp | brightnessDown
 //   quickshell ipc call osd display <icon> <label> <percent>
-//   quickshell ipc call osd caps <bool> | num <bool>
+//   quickshell ipc call osd caps <bool> | num <bool> | touchpad <bool>
 Scope {
     id: root
 
@@ -54,6 +54,7 @@ Scope {
     property bool _lastNightLight: false
     property string _pendingLockCheck: "" // "" | "init" | "caps" | "num"
     property string _pendingStepKind: ""  // "" | "volume" | "mic" | "brightness"
+    property double _lastMicToggleMs: 0
 
     Timer {
         id: stepSettleTimer
@@ -158,7 +159,8 @@ Scope {
             Audio.sourceMuted ? "󰍭" : "󰍬",
             Audio.sourceMuted ? "Microphone Muted" : "Microphone Live",
             -1,
-            Audio.sourceMuted ? Theme.error : Theme.success
+            Audio.sourceMuted ? Theme.error : Theme.success,
+            true
         );
     }
 
@@ -271,7 +273,14 @@ Scope {
             root.scheduleStepShow("volume");
         }
         function micToggle(): void {
-            Audio.toggleNodeMute(Audio.source);
+            const now = Date.now();
+            if (now - root._lastMicToggleMs < 180) return;
+            root._lastMicToggleMs = now;
+            if (Audio.source && Audio.source.audio) {
+                Audio.toggleNodeMute(Audio.source);
+            } else {
+                Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]);
+            }
             root.scheduleStepShow("mic");
         }
         function brightnessUp(): void {
@@ -295,6 +304,17 @@ Scope {
             if (!ShellState.screenLocked)
                 root.present("󰎠", enabled ? "Num Lock On" : "Num Lock Off", -1, enabled ? Theme.primary : Theme.on_surface_variant, true);
         }
+        function touchpad(enabled: bool): void {
+            ShellState.touchpadDisabled = !enabled;
+            if (!ShellState.screenLocked)
+                root.present(
+                    enabled ? "touchpad_mouse" : "touchpad_mouse_off",
+                    enabled ? "Touchpad Enabled" : "Touchpad Disabled",
+                    -1,
+                    enabled ? Theme.success : Theme.warning,
+                    true
+                );
+        }
         function checkCaps(): void {
             root.queryLockState("caps");
         }
@@ -302,22 +322,14 @@ Scope {
             root.queryLockState("num");
         }
         function layout(name: string): void {
-            const raw = String(name || "dwindle").trim().toLowerCase();
-            const k = (raw === "floating" || raw === "lua:floating") ? "lua:floating" : raw;
+            const raw = String(name || "scrolling").trim().toLowerCase();
+            const k = (raw === "floating" || raw === "lua:floating") ? "lua:floating" : "scrolling";
             ShellState.activeLayout = k;
             const meta = {
-                "dwindle":      { icon: "󰕰", label: "Layout: Dwindle",   col: Theme.primary },
-                "master":       { icon: "󰕴", label: "Layout: Master",    col: Theme.primary },
                 "scrolling":    { icon: "󰌨", label: "Layout: Scrolling", col: Theme.warning },
-                "monocle":      { icon: "󰊓", label: "Layout: Monocle",   col: Theme.success },
                 "lua:floating": { icon: "󰖲", label: "Layout: Floating",  col: Theme.secondary }
             };
-            const labelBase = k.replace(/^lua:/, "");
-            const m = meta[k] || {
-                icon: "󰕰",
-                label: "Layout: " + (labelBase.length > 0 ? (labelBase.charAt(0).toUpperCase() + labelBase.slice(1)) : "Dwindle"),
-                col: Theme.primary
-            };
+            const m = meta[k] || meta["scrolling"];
             root.present(m.icon, m.label, -1, m.col);
         }
     }
@@ -346,16 +358,27 @@ Scope {
                 function onShownChanged() { osdWin.entered = root.shown; }
             }
 
-            Rectangle {
+            // M3 Expressive Snackbar for status messages (osdPercent < 0); Expressive Pill + M3ProgressBar for volume/brightness
+            M3Snackbar {
+                visible: root.osdPercent < 0 && Theme.expressive
                 anchors.fill: parent
-                radius: Theme.osdRadius
-                color: Theme.alpha(Theme.surface, 0.96)
+                shown: osdWin.entered
+                icon: root.osdIcon
+                message: root.osdLabel
+            }
+
+            Rectangle {
+                visible: root.osdPercent >= 0 || !Theme.expressive
+                anchors.fill: parent
+                radius: root.osdPercent >= 0 ? Theme.shapeLarge : Theme.osdRadius
+                color: Theme.surfaceContainerHigh
                 border.width: Theme.popupBorderWidth
                 border.color: Theme.popupBorderColor
                 opacity: osdWin.entered ? 1.0 : 0.0
                 scale: osdWin.entered ? 1.0 : 0.94
-                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: 165; easing.type: Easing.OutCubic } }
+                Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: Theme.motionDefaultEffectsDuration; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -372,6 +395,7 @@ Scope {
 
                         M3Icon {
                             icon: root.osdIcon
+                            filled: true
                             color: root.osdAccent
                             size: Math.round(16 * Config.fontScale)
                         }
@@ -387,20 +411,12 @@ Scope {
                         }
                     }
 
-                    Rectangle {
+                    M3ProgressBar {
                         visible: root.osdPercent >= 0
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 5
-                        radius: Theme.osdRadius
-                        color: Theme.surface_variant
-
-                        Rectangle {
-                            height: parent.height
-                            width: parent.width * Math.max(0, Math.min(1, root.osdPercent / 100.0))
-                            radius: parent.radius
-                            color: root.osdAccent
-                            Behavior on width { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-                        }
+                        value: Math.max(0, Math.min(1, root.osdPercent / 100.0))
+                        accentColor: root.osdAccent
+                        trackHeight: Theme.expressive ? 8 : 5
                     }
                 }
             }

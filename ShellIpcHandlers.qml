@@ -2,12 +2,24 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Core shell IPC targets: bar, popup, powermenu, launcher, wallpaper, widgets, nightlight, capture.
+// Core shell IPC targets: bar, dock, popup, powermenu, launcher, wallpaper, widgets, nightlight, capture.
 Scope {
     id: ipc
 
     required property var shellRoot
     required property var bars
+    required property var docks
+
+    function focusedDock() {
+        const focusedScreen = ShellState.focusedScreen;
+        const focused = focusedScreen ? focusedScreen.name : "";
+        const list = ipc.docks ? ipc.docks.instances : [];
+        for (let i = 0; i < list.length; i++) {
+            const d = list[i];
+            if (d && d.screen && d.screen.name === focused) return d;
+        }
+        return list.length > 0 ? list[0] : null;
+    }
 
     function focusedBar() {
         const focusedScreen = ShellState.focusedScreen;
@@ -40,6 +52,36 @@ Scope {
     }
 
     IpcHandler {
+        target: "dock"
+        function peek(): void {
+            if (ShellState.screenLocked || !Config.showDock) return;
+            const d = ipc.focusedDock();
+            if (d && typeof d.peek === "function") d.peek(2600);
+        }
+        function peekFor(ms: int): void {
+            if (ShellState.screenLocked || !Config.showDock) return;
+            const d = ipc.focusedDock();
+            if (d && typeof d.peek === "function") d.peek(ms);
+        }
+        function show(): void {
+            if (ShellState.screenLocked || !Config.showDock) return;
+            const d = ipc.focusedDock();
+            if (d && typeof d.peek === "function") d.peek(2600);
+        }
+        function hide(): void {
+            const list = ipc.docks ? ipc.docks.instances : [];
+            for (let i = 0; i < list.length; i++) {
+                if (list[i] && typeof list[i].dismissPeek === "function") list[i].dismissPeek();
+            }
+        }
+        function toggle(): void {
+            if (ShellState.screenLocked || !Config.showDock) return;
+            const d = ipc.focusedDock();
+            if (d && typeof d.peek === "function") d.peek(2600);
+        }
+    }
+
+    IpcHandler {
         target: "popup"
         function toggle(name: string): void {
             if (ShellState.screenLocked) return;
@@ -57,6 +99,23 @@ Scope {
         }
         function openSettings(view: string, page: string): void {
             if (ShellState.screenLocked) return;
+            const v = String(view || "").trim().toLowerCase();
+            const p = String(page || "").trim().toLowerCase();
+            if (!v || v === "general" || v === "appearance" || v === "launcher"
+                    || v === "wifi" || v === "bluetooth" || v === "audio"
+                    || v === "display" || v === "battery") {
+                let cat = v;
+                if (v === "general") {
+                    if (p === "desktop") cat = "desktop";
+                    else if (p === "lock") cat = "power";
+                    else if (p === "input") cat = "mouse";
+                    else cat = "bardock";
+                } else if (v === "battery") {
+                    cat = "power";
+                }
+                ipc.shellRoot.callSettings("open", cat);
+                return;
+            }
             ShellHealth.pendingSettingsView = String(view || "");
             ShellHealth.pendingSettingsPage = String(page || "");
             const target = ipc.focusedBar();
@@ -109,14 +168,35 @@ Scope {
 
     IpcHandler {
         target: "launcher"
-        function toggle(mode: string): void { ipc.shellRoot.callLauncher("toggle", [mode]); }
-        function open(mode: string): void { ipc.shellRoot.callLauncher("present", [mode]); }
+        function toggle(mode: string): void {
+            const m = String(mode || "").trim().toLowerCase();
+            if (m === "settings" || m === "hyprland" || m === "general") {
+                ipc.shellRoot.callSettings("toggle", "");
+                return;
+            }
+            ipc.shellRoot.callLauncher("toggle", [mode]);
+        }
+        function open(mode: string): void {
+            const m = String(mode || "").trim().toLowerCase();
+            if (m === "settings" || m === "hyprland" || m === "general") {
+                ipc.shellRoot.callSettings("open", "");
+                return;
+            }
+            ipc.shellRoot.callLauncher("present", [mode]);
+        }
         function close(): void { ipc.shellRoot.closeLauncher(); }
         function dmenu(prompt: string, inPath: string, outPath: string): void {
             ipc.shellRoot.callLauncher("dmenu", [prompt, inPath, outPath]);
         }
         function reindex(): void { ipc.shellRoot.callLauncher("reindex", []); }
         function reloadConfig(): void { ipc.shellRoot.callLauncher("reloadConfig", []); }
+    }
+
+    IpcHandler {
+        target: "settings"
+        function open(category: string): void { ipc.shellRoot.callSettings("open", category || ""); }
+        function toggle(category: string): void { ipc.shellRoot.callSettings("toggle", category || ""); }
+        function close(): void { ipc.shellRoot.callSettings("close", ""); }
     }
 
     IpcHandler {

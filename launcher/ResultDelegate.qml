@@ -38,14 +38,21 @@ Item {
     }
 
     Rectangle {
+        id: rowBg
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 52
-        radius: Theme.controlRadius
-        color: row.cur ? Theme.primaryContainer : "transparent"
+        radius: row.cur ? Theme.shapeMedium : Theme.controlRadius
+        color: row.cur ? Theme.primaryContainer : (rowHover.hovered ? Theme.alpha(Theme.foreground, 0.05) : "transparent")
         border.width: row.cur ? 1 : 0
         border.color: Theme.alpha(Theme.primary, 0.45)
+        scale: rowPress.pressed ? 0.988 : 1.0
+        transformOrigin: Item.Center
+        Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+        Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+        Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot * 0.4 } }
 
         RowLayout {
             anchors.fill: parent
@@ -78,15 +85,19 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     visible: parent.swatchHex === "" && !parent.showImage
-                    radius: Theme.shapeSmall
+                    radius: row.cur ? Theme.shapeMedium : Theme.shapeSmall
                     color: row.cur ? Theme.alpha(Theme.primary, 0.20) : Theme.surface_variant
                     border.width: 1
-                    border.color: Theme.outline_variant
+                    border.color: row.cur ? Theme.alpha(Theme.primary, 0.45) : Theme.outline_variant
+                    Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+                    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                     M3Icon {
                         anchors.centerIn: parent
                         icon: row.modelData.glyph && row.modelData.glyph !== "" ? row.modelData.glyph : "description"
                         size: Math.max(14, Math.round(16 * Config.fontScale))
                         color: row.cur ? Theme.primary : Theme.on_surface_variant
+                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                     }
                 }
                 Image {
@@ -172,9 +183,11 @@ Item {
         }
 
         MouseArea {
+            id: rowPress
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onEntered: row.hovered(row.index)
             onPositionChanged: row.hovered(row.index)
             onClicked: (m) => {
                 row.hovered(row.index);
@@ -182,5 +195,6 @@ Item {
                 else row.activated(row.modelData);
             }
         }
+        HoverHandler { id: rowHover }
     }
 }

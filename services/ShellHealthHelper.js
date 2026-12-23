@@ -45,8 +45,20 @@ var SERVICE_WATCHDOG_SCRIPT =
     "    else echo 'DSEARCH|failed'; fi; " +
     "  else printf '%s|%s|%s\\n' \"$kind\" \"$a\" \"$b\"; fi; " +
     "done; " +
-    "if [ -f \"$HOME/.config/quickshell/sddm/quickshell-lock/Main.qml\" ] && [ -f /usr/share/sddm/themes/quickshell-lock/Main.qml ]; then " +
-    "  if cmp -s \"$HOME/.config/quickshell/sddm/quickshell-lock/Main.qml\" /usr/share/sddm/themes/quickshell-lock/Main.qml; then echo 'SDDM|synced'; else echo 'SDDM|drifted'; fi; " +
+    "SDIR=\"$HOME/.config/quickshell/sddm/quickshell-lock\"; TDIR=/usr/share/sddm/themes/quickshell-lock; " +
+    "if [ -d \"$SDIR\" ] && [ -d \"$TDIR\" ]; then " +
+    "  drifted=0; " +
+    "  for f in \"$SDIR\"/*.qml \"$SDIR\"/*.js; do " +
+    "    [ -f \"$f\" ] || continue; " +
+    "    bn=$(basename -- \"$f\"); " +
+    "    if [ ! -f \"$TDIR/$bn\" ] || ! cmp -s -- \"$f\" \"$TDIR/$bn\"; then " +
+    "      if [ -w \"$TDIR\" ]; then " +
+    "        tmp=$(mktemp \"$TDIR/.sync.XXXXXX\" 2>/dev/null) || tmp=''; " +
+    "        if [ -n \"$tmp\" ] && cp -f -- \"$f\" \"$tmp\" && chmod 664 -- \"$tmp\" && mv -f -- \"$tmp\" \"$TDIR/$bn\"; then :; else rm -f -- \"$tmp\" 2>/dev/null || true; drifted=1; fi; " +
+    "      else drifted=1; fi; " +
+    "    fi; " +
+    "  done; " +
+    "  if [ \"$drifted\" = 0 ]; then echo 'SDDM|synced'; else echo 'SDDM|drifted'; fi; " +
     "fi";
 
 var DEPENDENCY_PROBE_SCRIPT =

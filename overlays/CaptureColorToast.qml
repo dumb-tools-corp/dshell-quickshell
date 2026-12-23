@@ -21,9 +21,9 @@ PanelWindow {
     signal hoverChanged(bool hovered)
 
     screen: targetScreen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
-    anchors { bottom: true; right: true }
-    margins.bottom: 18
-    margins.right: 18
+    anchors { top: true; right: true }
+    margins.top: Theme.barHeight + Theme.barMargin + Theme.popupGapTop
+    margins.right: Theme.popupGapRight
     implicitWidth: 308
     implicitHeight: col.implicitHeight + 22
     color: "transparent"
@@ -48,11 +48,18 @@ PanelWindow {
 
         ParallelAnimation {
             id: toastEnterAnim
-            NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 150; easing.type: Easing.OutCubic }
-            NumberAnimation { target: card; property: "scale"; from: 0.96; to: 1.0; duration: 165; easing.type: Easing.OutCubic }
+            NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: Theme.motionDefaultEffectsDuration; easing.type: Easing.OutCubic }
+            NumberAnimation { target: card; property: "scale"; from: 0.95; to: 1.0; duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.5 }
         }
 
         Component.onCompleted: toastEnterAnim.start()
+
+        // Clicking anywhere outside dedicated buttons dismisses the toast.
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: colorWin.dismissed()
+        }
 
         ColumnLayout {
             id: col
@@ -70,31 +77,21 @@ PanelWindow {
                     font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
                     Layout.fillWidth: true
                 }
-                Rectangle {
-                    implicitWidth: paRow.implicitWidth + 10
-                    height: 22
-                    radius: Config.cornerRadius
-                    color: paM.containsMouse ? Theme.primary : Theme.surface_variant
-                    border.width: 1; border.color: Theme.outline_variant
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Pick another color"
-                    Row {
-                        id: paRow; anchors.centerIn: parent; spacing: 4
-                        Text { text: Theme.icon("󰈊"); font.family: Theme.iconFontFor("󰈊"); font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); color: paM.containsMouse ? Theme.on_primary : Theme.foreground }
-                        Text { text: "Pick"; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true; color: paM.containsMouse ? Theme.on_primary : Theme.foreground }
-                    }
-                    MouseArea {
-                        id: paM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: colorWin.pickAgainRequested()
-                    }
+                M3Button {
+                    variant: "tonal"
+                    size: "xs"
+                    icon: "colorize"
+                    label: "Pick"
+                    accessibleName: "Pick another color"
+                    onClicked: colorWin.pickAgainRequested()
                 }
-                Rectangle {
-                    width: 22; height: 22; radius: Config.cornerRadius
-                    color: clM.containsMouse ? Theme.surface_variant : "transparent"
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Dismiss color picker toast"
-                    Text { anchors.centerIn: parent; text: Theme.icon("󰅖"); font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
-                    MouseArea { id: clM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: colorWin.dismissed() }
+                M3IconButton {
+                    icon: "close"
+                    variant: "standard"
+                    buttonSize: 24
+                    iconSize: Theme.sf(13)
+                    accessibleName: "Dismiss color picker toast"
+                    onClicked: colorWin.dismissed()
                 }
             }
 
@@ -106,7 +103,7 @@ PanelWindow {
                 Rectangle {
                     Layout.preferredWidth: 56
                     Layout.preferredHeight: 82
-                    radius: Config.cornerRadius
+                    radius: Theme.shapeMedium
                     color: String(colorWin.pickedColor.hex || "#888888")
                     border.width: 1
                     border.color: Theme.outline

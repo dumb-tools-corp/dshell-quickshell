@@ -27,9 +27,9 @@ PanelWindow {
         const idx = p.lastIndexOf("/");
         return idx >= 0 ? p.slice(idx + 1) : p;
     }
-    anchors { bottom: true; right: true }
-    margins.bottom: 18 + ShellState.dockInsetFor(screenName)
-    margins.right: 18
+    anchors { top: true; right: true }
+    margins.top: Theme.barHeight + Theme.barMargin + Theme.popupGapTop
+    margins.right: Theme.popupGapRight
     implicitWidth: 348
     implicitHeight: toastCol.implicitHeight + 20
     color: "transparent"
@@ -47,15 +47,24 @@ PanelWindow {
         width: parent.width
         height: parent.height
         property bool entered: false
-        y: entered ? 0 : 14
+        y: entered ? 0 : -14
         opacity: entered ? 1.0 : 0.0
-        Behavior on y { NumberAnimation { duration: 185; easing.type: Easing.OutCubic } }
-        Behavior on opacity { NumberAnimation { duration: 165; easing.type: Easing.OutCubic } }
+        scale: entered ? 1.0 : 0.96
+        Behavior on y { NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.5 } }
+        Behavior on scale { NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.5 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.motionDefaultEffectsDuration; easing.type: Easing.OutCubic } }
         Component.onCompleted: Qt.callLater(() => toastCard.entered = true)
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.surface, 0.96)
-        border.width: 1
-        border.color: Theme.outline_variant
+        radius: Theme.popupRadius
+        color: Theme.alpha(Theme.surfaceContainer, 0.96)
+        border.width: Theme.popupBorderWidth
+        border.color: Theme.popupBorderColor
+
+        // Clicking anywhere on the toast card outside its dedicated buttons closes it.
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: toastWin.dismissed()
+        }
 
         ColumnLayout {
             id: toastCol
@@ -80,13 +89,13 @@ PanelWindow {
                     color: Theme.on_surface_variant
                     font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
                 }
-                Rectangle {
-                    width: 20; height: 20; radius: Config.cornerRadius
-                    color: tcM.containsMouse ? Theme.surface_variant : "transparent"
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Dismiss capture preview"
-                    Text { anchors.centerIn: parent; text: Theme.icon("󰅖"); color: Theme.on_surface_variant; font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall }
-                    MouseArea { id: tcM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: toastWin.dismissed() }
+                M3IconButton {
+                    icon: "close"
+                    variant: "standard"
+                    buttonSize: 24
+                    iconSize: Theme.sf(13)
+                    accessibleName: "Dismiss capture preview"
+                    onClicked: toastWin.dismissed()
                 }
             }
 
@@ -95,7 +104,7 @@ PanelWindow {
                 visible: toastWin.toastKind !== "video"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 152
-                radius: Config.cornerRadius
+                radius: Theme.shapeMedium
                 color: Theme.alpha(Theme.background, 0.7)
                 border.width: 1; border.color: Theme.outline_variant
                 clip: true
@@ -113,7 +122,7 @@ PanelWindow {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: toastWin.previewClicked()
+                    onClicked: toastWin.dismissed()
                 }
             }
 

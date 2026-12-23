@@ -11,16 +11,28 @@ ColumnLayout {
     signal startDsearchDaemonRequested()
     signal retryDsearchRequested()
 
-    visible: showDsearchError
+    property real bannerHeight: showDsearchError ? 32 : 0
+
+    visible: showDsearchError || opacity > 0.01
+    opacity: showDsearchError ? 1 : 0
+    clip: true
     Layout.fillWidth: true
+    Layout.preferredHeight: bannerHeight
     Layout.fillHeight: false
     spacing: 0
+    Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+    Behavior on bannerHeight {
+        NumberAnimation {
+            duration: Theme.motionDefaultSpatialDuration
+            easing.type: Theme.motionSpatialEasing
+            easing.overshoot: Theme.motionDefaultOvershoot * 0.2
+        }
+    }
 
     // ---- inline dsearch daemon error / offline warning banner
     Rectangle {
-        visible: banners.showDsearchError
         Layout.fillWidth: true
-        Layout.preferredHeight: 32
+        Layout.fillHeight: true
         color: Theme.alpha(Theme.warning, 0.14)
 
         Rectangle {

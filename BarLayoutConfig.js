@@ -15,6 +15,9 @@ var BAR_MODULE_CATALOG = [
     { id: "net",      label: "Wi-Fi",         shortLabel: "Wi-Fi",  icon: "󰤨", legacyKey: "showNetwork",           repeatable: false },
     { id: "vol",      label: "Volume",        shortLabel: "Vol",    icon: "󰕾", legacyKey: "",                      repeatable: false },
     { id: "bell",       label: "Notifications", shortLabel: "Bell",   icon: "󰂚", legacyKey: "showNotificationsBell", repeatable: false },
+    { id: "kbd",        label: "Keyboard Layout", shortLabel: "Kbd",  icon: "󰌌", legacyKey: "",                      repeatable: false },
+    { id: "drives",     label: "USB Drives",      shortLabel: "USB",  icon: "󰕓", legacyKey: "",                      repeatable: false },
+    { id: "updates",    label: "System Updates",  shortLabel: "Upd",  icon: "󰚰", legacyKey: "",                      repeatable: false },
     { id: "bat",        label: "Battery",       shortLabel: "Bat",    icon: "󰁹", legacyKey: "showBattery",           repeatable: false },
     { id: "appearance", label: "Appearance",     shortLabel: "Theme",  icon: "󰏘", legacyKey: "",                      repeatable: false },
     { id: "settings",   label: "Control Center", shortLabel: "Ctrl",   icon: "󰒓", legacyKey: "",                      repeatable: false },
@@ -29,7 +32,7 @@ var DEFAULT_BAR = {
 
 var DEFAULT_BAR_LEFT_ORDER = ["ws", "layout", "activity", "mpris"];
 var DEFAULT_BAR_RIGHT_ORDER = ["tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"];
-var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "tray_collapsible", "bt", "caffeine", "net", "vol", "bell", "bat", "appearance", "settings", "sep"];
+var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "tray_collapsible", "bt", "caffeine", "net", "vol", "bell", "kbd", "drives", "updates", "bat", "appearance", "settings", "sep"];
 
 function defaultBarCopy() {
     return {

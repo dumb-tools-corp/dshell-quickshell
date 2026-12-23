@@ -1,6 +1,6 @@
 # Theming & Design System Guide (`dtheme` + Material 3)
 
-This guide explains how **dtheme (`2.0.0-v`, written in V)** generates adaptive color palettes, matches wallpapers in **OKLab** color space, and drives Quickshell's `Brutalist`, `Subtle`, and `Expressive` design styles across Hyprland, Quickshell, SDDM, GTK, Qt, Ghostty, and Firefox.
+This guide explains how **dtheme (`2.0.0-v`, written in V)** generates adaptive color palettes, matches wallpapers in **OKLab** color space, and drives Quickshell's four Material 3 shape levels (`Brutalist`, `M3`, `Expressive`, `Full`) across Hyprland, Quickshell, SDDM, GTK, Qt, Ghostty, and Firefox.
 
 **Contents:** [Presets & OKLab Matching](#1-design-system-inspiration-presets--oklab-wallpaper-adaptation) · [Quickshell Design Tokens](#2-quickshell-design-tokens-themeqml-configqml-m3iconqml) · [Templates & Live Reload](#3-template-engine--live-reload)
 
@@ -55,28 +55,28 @@ Every role blends in OKLab between the **wallpaper-derived value (`0.00`)** and 
 
 ## 2. Quickshell Design Tokens (`Theme.qml`, `Config.qml`, `M3Icon.qml`)
 
-### 2.1 UI Styles (`Brutalist`, `Subtle`, `Expressive`)
+### 2.1 Material 3 Shape Levels (`Brutalist` → `M3` → `Expressive` → `Full`)
 
-Configured in **Control Center → Appearance → Design Style & Motion** (`Config.uiStyle` + `Config.cornerRadius`):
+Configured in **Settings → Appearance & Color → Shape & Rounding** (`Config.designLevel`, persisted in `settings.json`). Legacy numeric `Config.cornerRadius` values are migrated to the matching level on load. **Material You 3** is a one-click toggle for `full` (also enabling smooth spring motion, Hyprland animations/blur/shadows, and softer accent blending); turning it off selects `brutalist`.
 
-| Token | `Brutalist` (`0px`) | `Subtle` | `Expressive` (M3 Calibrated) |
-| --- | --- | --- | --- |
-| `shapeExtraSmall` | `0` | `<= 3` | `4` |
-| `shapeSmall` (`barRadius`, `controlRadius`) | `0` | `<= 4` | `6` |
-| `shapeMedium` (`cardRadius`) | `0` | `<= 6` | `10` |
-| `shapeLarge` (`popupRadius`) | `0` | `<= 8` | `14` |
-| `shapeExtraLarge` (`dialogRadius`) | `0` | `<= 12` | `18` |
-| `iconMicroRadius` (desktop folder silhouettes) | `0` | `3` | `3` |
-| `notifRadius` & `osdRadius` | **`0`** | **`0`** | **`0`** |
+| Token | `brutalist` | `material3` | `expressive` | `full` |
+| --- | --- | --- | --- | --- |
+| `Config.cornerRadius` (legacy derived) | `0` | `12` | `16` | `24` |
+| `shapeExtraSmall` | `0` | `4` | `6` | `8` |
+| `shapeSmall` (`barRadius`, `controlRadius`) | `0` | `8` | `10` | `16` |
+| `shapeMedium` (`cardRadius`) | `0` | `12` | `16` | `24` |
+| `shapeLarge` (`popupRadius`, `notifRadius`) | `0` | `16` | `22` | `32` |
+| `shapeExtraLarge` (`dialogRadius`) | `0` | `28` | `32` | `38` |
+| `shapeFull` (`radiusPill`, `osdRadius`, nav/toggle) | `0` | `999` | `999` | `999` |
 
-**Protected geometry invariants**:
-- **Hyprland window rounding** is intentionally **not** modified by UI corner style changes — windows remain brutalist (`0px`).
-- **OSD (`OsdOverlay`) and Notifications (`NotificationCard`, `NotificationToasts`)** stay crisp unrounded (`0px`) with full subtle borders (no left-only accent stripe).
-- **Desktop folders** use `iconMicroRadius` (`0` or `3`) so folder icons never warp into pills.
+- **Window rounding sync**: `HyprSettings` keeps `decoration.rounding` aligned with `Theme.shapeMedium` (0px at Brutalist, 12px M3, 16px Expressive, 24px Full).
+- **Motion**: `material3` uses smooth `Easing.OutCubic` transitions; `expressive` and `full` enable `springMotion` overshoot (`Easing.OutBack` + overshoot); `Config.reducedMotion` zeroes all motion durations.
+- **Opaque overlays**: OSD pills use solid `surfaceContainerHigh` and notification cards/toast edges use solid `surfaceContainer` / `surfaceContainerHigh` rather than alpha colors.
+- **Icon fallback**: `IconMap.js` maps Material Symbol names and PUA glyphs so unmapped icons resolve consistently through `M3Icon`.
 
 ### 2.2 Motion & Tonal Surface Containers
 
-- **Motion Tokens** (`Theme.qml`): Spatial springs (`motionFastSpatialDuration`, `motionDefaultSpatialDuration`, `motionSlowSpatialDuration`, `motionSpatialEasing: Easing.OutBack` in Expressive vs `Easing.OutCubic` in Subtle/Brutalist) and effect transitions (`motionFastEffectsDuration`, `motionDefaultEffectsDuration`).
+- **Motion Tokens** (`Theme.qml`): spatial durations (`motionFastSpatialDuration`, `motionDefaultSpatialDuration`, `motionSlowSpatialDuration`), effect durations (`motionFastEffectsDuration`, `motionDefaultEffectsDuration`), and easing (`motionSpatialEasing`: `Easing.OutBack` with overshoot for `expressive`/`full`, `Easing.OutCubic` otherwise). All durations collapse to `0` when `Config.reducedMotion` is enabled.
 - **Tonal Containers** (`Theme.qml`): `surfaceContainerLowest`, `surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`, `surfaceContainerHighest`, `primaryContainer`, and `on_primary_container` *(snake_case avoids Qt 6 QML's `on<Property>` signal-handler name clash with `primaryContainer`)*.
 
 ### 2.3 Iconography Split (`M3Icon.qml` & `IconMap.js`)

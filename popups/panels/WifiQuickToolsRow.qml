@@ -2,8 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../.."
 
-// Quick Wi-Fi Tools button row: Join Hidden Network & Start Hotspot toggles
-// (extracted from WifiPanel.qml).
+// Material 3 Expressive Quick Wi-Fi Tools row: equal-width pill buttons.
 RowLayout {
     id: toolsRow
 
@@ -15,89 +14,61 @@ RowLayout {
     signal extendWifiRequested()
 
     Layout.fillWidth: true
-    spacing: 6
+    spacing: 8
 
-    Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 28
-        radius: Config.cornerRadius
-        color: toolsRow.root.hiddenOpen ? Theme.alpha(Theme.primary, 0.18)
-             : (hidBtnM.containsMouse ? Theme.surface_variant : Theme.surface)
-        border.width: 1
-        border.color: toolsRow.root.hiddenOpen ? Theme.primary : Theme.outline_variant
-        Accessible.role: Accessible.Button
-        Accessible.name: "Join hidden Wi-Fi network"
-
-        Text {
-            anchors.centerIn: parent
-            text: "Hidden Network"
-            font.family: Theme.fontFamily; font.pixelSize: toolsRow.root.fontSizeMicro; font.bold: toolsRow.root.hiddenOpen
-            color: toolsRow.root.hiddenOpen ? Theme.primary : Theme.foreground
-        }
-
-        MouseArea {
-            id: hidBtnM
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: toolsRow.toggleHiddenRequested()
-        }
+    M3Button {
+        fillWidth: true
+        Layout.preferredWidth: 0
+        Layout.minimumWidth: 0
+        variant: "tonal"
+        size: "sm"
+        checkable: true
+        checked: toolsRow.root.hiddenOpen
+        icon: "wifi_find"
+        label: "Hidden Network"
+        accessibleName: "Join hidden Wi-Fi network"
+        onClicked: toolsRow.toggleHiddenRequested()
     }
 
-    Rectangle {
-        visible: !WifiState.hotspotActive && WifiState.isConnected && WifiState.hotspotSupportsConcurrent
-        Layout.fillWidth: true
-        implicitHeight: 28
-        radius: Config.cornerRadius
-        opacity: WifiState.hotspotBusy ? 0.65 : 1.0
-        color: extBtnM.containsMouse ? Theme.surface_variant : Theme.surface
-        border.width: 1
-        border.color: Theme.outline_variant
-        Accessible.role: Accessible.Button
-        Accessible.name: "Extend current Wi-Fi range"
-
-        Text {
-            anchors.centerIn: parent
-            text: WifiState.hotspotBusy ? "Extending…" : "Extend Wi-Fi"
-            font.family: Theme.fontFamily; font.pixelSize: toolsRow.root.fontSizeMicro; font.bold: false
-            color: Theme.foreground
-        }
-
-        MouseArea {
-            id: extBtnM
-            anchors.fill: parent
-            enabled: !WifiState.hotspotBusy
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: toolsRow.extendWifiRequested()
-        }
+    M3Button {
+        visible: WifiState.captivePortal
+        fillWidth: true
+        Layout.preferredWidth: 0
+        Layout.minimumWidth: 0
+        variant: "filled"
+        size: "sm"
+        icon: "captive_portal"
+        label: "Open Captive Portal"
+        accessibleName: "Open Captive Portal"
+        onClicked: WifiState.openCaptivePortal()
     }
 
-    Rectangle {
-        visible: !WifiState.hotspotActive
-        Layout.fillWidth: true
-        implicitHeight: 28
-        radius: Config.cornerRadius
-        color: toolsRow.root.hotspotOpen ? Theme.alpha(Theme.warning, 0.18)
-             : (hsBtnM.containsMouse ? Theme.surface_variant : Theme.surface)
-        border.width: 1
-        border.color: toolsRow.root.hotspotOpen ? Theme.warning : Theme.outline_variant
-        Accessible.role: Accessible.Button
-        Accessible.name: "Create Wi-Fi hotspot"
+    M3Button {
+        visible: !WifiState.captivePortal && !WifiState.hotspotActive && WifiState.isConnected && WifiState.hotspotSupportsConcurrent
+        fillWidth: true
+        Layout.preferredWidth: 0
+        Layout.minimumWidth: 0
+        variant: "tonal"
+        size: "sm"
+        enabled: !WifiState.hotspotBusy
+        icon: "wifi_tethering"
+        label: WifiState.hotspotBusy ? "Extending…" : "Extend Wi-Fi"
+        accessibleName: "Extend current Wi-Fi range"
+        onClicked: toolsRow.extendWifiRequested()
+    }
 
-        Text {
-            anchors.centerIn: parent
-            text: "Start Hotspot"
-            font.family: Theme.fontFamily; font.pixelSize: toolsRow.root.fontSizeMicro; font.bold: toolsRow.root.hotspotOpen
-            color: toolsRow.root.hotspotOpen ? Theme.warning : Theme.foreground
-        }
-
-        MouseArea {
-            id: hsBtnM
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: toolsRow.toggleHotspotRequested()
-        }
+    M3Button {
+        visible: !WifiState.captivePortal && !WifiState.hotspotActive
+        fillWidth: true
+        Layout.preferredWidth: 0
+        Layout.minimumWidth: 0
+        variant: "tonal"
+        size: "sm"
+        checkable: true
+        checked: toolsRow.root.hotspotOpen
+        icon: "router"
+        label: "Start Hotspot"
+        accessibleName: "Create Wi-Fi hotspot"
+        onClicked: toolsRow.toggleHotspotRequested()
     }
 }

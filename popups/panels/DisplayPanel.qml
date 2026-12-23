@@ -11,6 +11,7 @@ ColumnLayout {
     id: root
 
     property bool showBack: false
+    property bool embeddedInSettings: false
     property bool active: false
     signal backClicked()
 
@@ -74,6 +75,7 @@ ColumnLayout {
     }
 
     PanelHeader {
+        visible: !root.embeddedInSettings
         showBack: root.showBack
         glyph: "󰍹"
         title: "Displays"
@@ -96,7 +98,7 @@ ColumnLayout {
         }
     }
 
-    Divider {}
+    Divider { visible: !root.embeddedInSettings }
 
     // ---- 15-Second Revert Confirmation Banner ----
     Rectangle {
@@ -239,10 +241,11 @@ ColumnLayout {
         }
     }
 
-    // Shell UI Font Scale (alongside monitor scale settings)
-    Divider {}
+    // Shell UI Font Scale (shown in popup mode; in SettingsApp it lives in Appearance & Color)
+    Divider { visible: !root.embeddedInSettings }
 
     RowLayout {
+        visible: !root.embeddedInSettings
         Layout.fillWidth: true
         spacing: 4
 
@@ -303,6 +306,26 @@ ColumnLayout {
             glyph: "󰆓"
             label: "Save Layout"
             onClicked: Display.saveLayout()
+        }
+
+        Rectangle {
+            visible: root.embeddedInSettings
+            Layout.preferredWidth: 88
+            Layout.preferredHeight: 32
+            radius: Config.cornerRadius
+            color: refLM.containsMouse ? Theme.surfaceContainerHigh : "transparent"
+            border.width: 1
+            border.color: Theme.outline_variant
+            Text {
+                anchors.centerIn: parent
+                text: Display.busy ? "Scanning…" : "Refresh"
+                color: Theme.foreground
+                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
+            }
+            MouseArea {
+                id: refLM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                onClicked: { Display.refresh(); Display.refreshDdc(); }
+            }
         }
 
         Rectangle {

@@ -8,6 +8,7 @@ import "services"
 import "bar"
 import "widgets"
 import "launcher"
+import "settings"
 import "overlays"
 import "dock"
 
@@ -16,6 +17,8 @@ ShellRoot {
     id: root
     property string pendingLauncherAction: ""
     property var pendingLauncherArgs: []
+    property string pendingSettingsAction: ""
+    property string pendingSettingsCat: ""
     property string pendingCaptureAction: ""
     property var pendingCaptureArgs: []
     // Instantiates HyprSettings at boot so window rounding always follows the shell's appearance.
@@ -26,8 +29,9 @@ ShellRoot {
             bars.instances[i].activePopup = "";
         }
         for (let i = 0; i < docks.instances.length; i++) {
-            if (docks.instances[i] && typeof docks.instances[i].closeContextMenu === "function") {
-                docks.instances[i].closeContextMenu();
+            if (docks.instances[i]) {
+                if (typeof docks.instances[i].closeContextMenu === "function") docks.instances[i].closeContextMenu();
+                if (typeof docks.instances[i].dismissPeek === "function") docks.instances[i].dismissPeek();
             }
         }
         notificationDaemon.closeCenter();
@@ -43,6 +47,7 @@ ShellRoot {
             }
         }
         if (keybindsLoader.item) keybindsLoader.item.close();
+        if (windowOverview) windowOverview.doClose();
         if (snapOverlay) snapOverlay.hideAll();
     }
 
@@ -125,6 +130,66 @@ ShellRoot {
             if (!launcherLoader.item) return;
             if (launcherLoader.item.open) launcherUnloadTimer.stop();
             else launcherUnloadTimer.restart();
+        }
+    }
+
+    function callSettings(action, cat) {
+        if (ShellState.screenLocked && action !== "close") return;
+        if (action === "close") {
+            pendingSettingsAction = "";
+            pendingSettingsCat = "";
+            if (settingsLoader.active && settingsLoader.item) {
+                settingsLoader.item.closeApp();
+                settingsUnloadTimer.restart();
+            }
+            return;
+        }
+        pendingSettingsAction = action;
+        pendingSettingsCat = String(cat || "");
+        if (settingsLoader.active) dispatchSettingsAction();
+        else settingsLoader.activeAsync = true;
+    }
+
+    function dispatchSettingsAction() {
+        const target = settingsLoader.item;
+        const action = pendingSettingsAction;
+        const cat = pendingSettingsCat;
+        if (!target || action.length === 0) return;
+        pendingSettingsAction = "";
+        pendingSettingsCat = "";
+        settingsUnloadTimer.stop();
+        if (action === "open") target.openApp(cat);
+        else if (action === "toggle") target.toggleApp(cat);
+        else if (action === "close") target.closeApp();
+    }
+
+    Timer {
+        id: settingsUnloadTimer
+        interval: 45000
+        repeat: false
+        onTriggered: {
+            const item = settingsLoader.item;
+            if (!item || item.open || root.pendingSettingsAction.length > 0) return;
+            settingsLoader.active = false;
+            Qt.callLater(gc);
+        }
+    }
+
+    LazyLoader {
+        id: settingsLoader
+        SettingsApp {}
+        onActiveChanged: {
+            if (active) root.dispatchSettingsAction();
+        }
+    }
+
+    Connections {
+        target: settingsLoader.active ? settingsLoader.item : null
+        ignoreUnknownSignals: true
+        function onOpenChanged() {
+            if (!settingsLoader.item) return;
+            if (settingsLoader.item.open) settingsUnloadTimer.stop();
+            else settingsUnloadTimer.restart();
         }
     }
 
@@ -216,6 +281,7 @@ ShellRoot {
     ShellIpcHandlers {
         shellRoot: root
         bars: bars
+        docks: docks
     }
 
     NotificationDaemon {
@@ -368,6 +434,13 @@ ShellRoot {
     }
     OsdOverlay {}
     SnapOverlay { id: snapOverlay }
+    WindowOverview { id: windowOverview }
+    IpcHandler {
+        target: "overview"
+        function toggle(): void { windowOverview.doToggle(); }
+        function open(): void { windowOverview.doOpen(); }
+        function close(): void { windowOverview.doClose(); }
+    }
     Variants {
         id: docks
         model: Config.showDock ? Quickshell.screens : []

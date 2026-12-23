@@ -123,6 +123,17 @@ Item {
             "  if [ ! -f \"$DIR/face\" ] || ! cmp -s -- \"$HOME/.face\" \"$DIR/face\"; then " +
             "    write_atomic \"$DIR/face\" cp -f -- \"$HOME/.face\" || true; " +
             "  fi; " +
+            "fi; " +
+            "TDIR=/usr/share/sddm/themes/quickshell-lock; " +
+            "SDIR=\"$HOME/.config/quickshell/sddm/quickshell-lock\"; " +
+            "if [ -d \"$TDIR\" ] && [ -w \"$TDIR\" ] && [ -d \"$SDIR\" ]; then " +
+            "  for f in \"$SDIR\"/*.qml \"$SDIR\"/*.js; do " +
+            "    [ -f \"$f\" ] || continue; " +
+            "    bn=$(basename -- \"$f\"); " +
+            "    if [ ! -f \"$TDIR/$bn\" ] || ! cmp -s -- \"$f\" \"$TDIR/$bn\"; then " +
+            "      TMP_ACTIVE=$(mktemp \"$TDIR/.sync.XXXXXX\") && cp -f -- \"$f\" \"$TMP_ACTIVE\" && chmod 664 -- \"$TMP_ACTIVE\" && mv -f -- \"$TMP_ACTIVE\" \"$TDIR/$bn\" && TMP_ACTIVE=''; " +
+            "    fi; " +
+            "  done; " +
             "fi";
         sddmSyncProc.command = ["sh", "-c", script, "_", confPayload, wpPath];
         sddmSyncProc.running = true;

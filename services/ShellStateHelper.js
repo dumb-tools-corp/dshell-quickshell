@@ -96,6 +96,19 @@ function parseOcclusionBatch(raw) {
     var monitors = JSON.parse(chunks[0]);
     var clients = JSON.parse(chunks[1]);
     var activeWin = chunks.length >= 3 ? JSON.parse(chunks[2]) : {};
+    var activeWs = chunks.length >= 4 ? JSON.parse(chunks[3]) : null;
+
+    var activeWorkspaceId = 0;
+    var activeWorkspaceName = "";
+    var activeLayout = undefined;
+    if (activeWs && typeof activeWs === "object") {
+        activeWorkspaceId = Number(activeWs.id) || 0;
+        activeWorkspaceName = String(activeWs.name || "");
+        var rawLayout = String(activeWs.tiledLayout || "").trim().toLowerCase();
+        if (rawLayout.length > 0) {
+            activeLayout = (rawLayout === "lua:floating" || rawLayout === "floating") ? "lua:floating" : "scrolling";
+        }
+    }
 
     var actFs = false;
     var activeWindowAddress = "";
@@ -196,7 +209,16 @@ function parseOcclusionBatch(raw) {
                         address: normAddr,
                         title: String(c.title || c.initialTitle || c.class || "Window"),
                         className: String(c.class || ""),
+                        initialClass: String(c.initialClass || ""),
                         wsId: cWsId,
+                        wsName: wname,
+                        monitorId: cMonId,
+                        monitorName: monNameById[cMonId] || "",
+                        floating: !!c.floating,
+                        fullscreen: isFs,
+                        minimized: isMin,
+                        at: cAt,
+                        size: cSize,
                         focusHistoryID: focusHist
                     });
                 }
@@ -223,7 +245,7 @@ function parseOcclusionBatch(raw) {
     mappedClients.sort(function (a, b) { return a.focusHistoryID - b.focusHistoryID; });
     dockClients.sort(function (a, b) { return a.focusHistoryID - b.focusHistoryID; });
 
-    return {
+    var outObj = {
         hyprClients: mappedClients,
         dockClients: dockClients,
         activeWindowAddress: activeWindowAddress,
@@ -232,6 +254,10 @@ function parseOcclusionBatch(raw) {
         activeWindowFullscreen: actFs,
         occludedMonitors: nextOccluded
     };
+    if (activeWorkspaceId > 0) outObj.activeWorkspaceId = activeWorkspaceId;
+    if (activeWorkspaceName.length > 0) outObj.activeWorkspaceName = activeWorkspaceName;
+    if (activeLayout !== undefined) outObj.activeLayout = activeLayout;
+    return outObj;
 }
 
 var OCCLUSION_EVENTS = {
@@ -247,7 +273,9 @@ var OCCLUSION_EVENTS = {
     openwindow: true,
     movewindow: true,
     movewindowv2: true,
+    resizewindow: true,
     changefloatingmode: true,
+    configreloaded: true,
     monitoradded: true,
     monitorremoved: true
 };

@@ -11,6 +11,7 @@ Rectangle {
 
     property var previewData: ({ kind: "none", key: "" })
     property bool showShortcuts: true
+    readonly property string previewKey: String(pane.previewData && pane.previewData.key ? pane.previewData.key : "")
 
     readonly property bool isHtml: pane.previewData.kind === "html"
     readonly property bool htmlHasThumb: isHtml && !!pane.previewData.source && String(pane.previewData.source).length > 0
@@ -22,6 +23,9 @@ Rectangle {
 
     color: "transparent"
 
+    onPreviewKeyChanged: if (!Config.reducedMotion) contentEnter.restart()
+    Component.onCompleted: if (!Config.reducedMotion) contentEnter.restart()
+
     Rectangle {
         anchors.left: parent.left
         width: 1
@@ -29,10 +33,34 @@ Rectangle {
         color: Theme.outline_variant
     }
 
+    ParallelAnimation {
+        id: contentEnter
+        NumberAnimation {
+            target: previewCol
+            property: "opacity"
+            from: 0.25
+            to: 1.0
+            duration: Theme.motionFastEffectsDuration
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: previewCol
+            property: "contentShift"
+            from: 10
+            to: 0
+            duration: Theme.motionDefaultSpatialDuration
+            easing.type: Theme.motionSpatialEasing
+            easing.overshoot: Theme.motionDefaultOvershoot * 0.25
+        }
+    }
+
     ColumnLayout {
+        id: previewCol
         anchors.fill: parent
         anchors.margins: 12
         spacing: 8
+        property real contentShift: 0
+        transform: Translate { x: previewCol.contentShift }
 
         // ---- Web link preview card (clipboard URLs)
         Rectangle {
@@ -62,7 +90,7 @@ Rectangle {
                         Layout.preferredWidth: 40
                         Layout.preferredHeight: 40
                         Layout.alignment: Qt.AlignTop
-                        radius: 0
+                        radius: Theme.shapeSmall
                         color: Theme.alpha(Theme.primary, 0.14)
                         border.width: 1
                         border.color: Theme.alpha(Theme.primary, 0.30)
@@ -151,7 +179,7 @@ Rectangle {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: linkUrlRow.implicitHeight + 12
-                    radius: 0
+                    radius: Theme.controlRadius
                     color: Theme.alpha(Theme.background, 0.55)
                     border.width: 1
                     border.color: Theme.outline_variant

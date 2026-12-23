@@ -269,6 +269,45 @@ Item {
         cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
     }
 
+    // F2 rename shortcut when this desktop folder is selected
+    Shortcut {
+        sequence: "F2"
+        enabled: root.selected && !root.customizerOpen && !root.peekOpen
+        onActivated: root.customizerOpen = true
+    }
+
+    // Drag-and-drop files onto a pinned desktop folder to move them directly into that directory
+    DropArea {
+        id: folderDropArea
+        anchors.fill: parent
+        enabled: !root.isFile
+        keys: ["text/uri-list"]
+        onDropped: (drop) => {
+            if (!drop || !drop.hasUrls || drop.urls.length === 0) return;
+            const dest = Config.expandHome(root.rootPath);
+            if (!dest) return;
+            const paths = [];
+            for (let i = 0; i < drop.urls.length; i++) {
+                let u = String(drop.urls[i] || "");
+                if (u.indexOf("file://") === 0) u = decodeURIComponent(u.slice(7));
+                if (u.length > 0 && u !== dest) paths.push(u);
+            }
+            if (paths.length === 0) return;
+            Quickshell.execDetached(["sh", "-c", "dest=\"$1\"; shift; mv -n -- \"$@\" \"$dest/\"", "_", dest].concat(paths));
+            Notify.status("Moved " + paths.length + " item" + (paths.length === 1 ? "" : "s") + " into " + root.folderLabel);
+            drop.acceptProposedAction();
+        }
+    }
+
+    Rectangle {
+        visible: folderDropArea.containsDrag
+        anchors.fill: parent
+        color: Theme.alpha(Theme.primary, 0.16)
+        border.width: 2
+        border.color: Theme.primary
+        z: 40
+    }
+
     // Left-click = open in file manager; drag = reposition; middle-click = Quick Peek; right-click = customize
     MouseArea {
         id: folderMouse

@@ -14,7 +14,7 @@ Rectangle {
     visible: view.isEditing
     Layout.fillWidth: true
     Layout.fillHeight: true
-    radius: Config.cornerRadius
+    radius: Theme.shapeLarge
     color: Theme.alpha(Theme.surface_variant, 0.45)
     border.width: 1
     border.color: Theme.outline_variant
@@ -28,34 +28,13 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 10
 
-            Rectangle {
-                width: backLbl.implicitWidth + 16
-                height: 26
-                radius: Config.cornerRadius
-                color: backM.containsMouse ? Theme.alpha(Theme.primary, 0.18) : Theme.surface
-                border.width: 1
-                border.color: Theme.outline_variant
-
-                Accessible.role: Accessible.Button
-                Accessible.name: "Back to widgets list"
-
-                Text {
-                    id: backLbl
-                    anchors.centerIn: parent
-                    textFormat: Text.StyledText
-                    text: Theme.iconLabel("󰁍", "Back")
-                    color: Theme.primary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
-                }
-                MouseArea {
-                    id: backM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: view.closeEditor()
-                }
+            M3Button {
+                variant: "tonal"
+                size: "xs"
+                icon: "arrow_back"
+                label: "Back"
+                accessibleName: "Back to widgets list"
+                onClicked: view.closeEditor()
             }
 
             Text {
@@ -71,64 +50,20 @@ Rectangle {
                 font.bold: true
             }
 
-            // Inspector Tabs: Settings | Permissions & Info
-            Row {
-                spacing: 4
-
-                Rectangle {
-                    visible: view.editingHasSettingsForm
-                    width: setTabLbl.implicitWidth + 16
-                    height: 26
-                    radius: Config.cornerRadius
-                    color: view.editorTab === "settings" ? Theme.alpha(Theme.primary, 0.20) : Theme.surface
-                    border.width: 1
-                    border.color: view.editorTab === "settings" ? Theme.primary : Theme.outline_variant
-                    Accessible.role: Accessible.PageTab
-                    Accessible.name: "Widget Settings tab"
-
-                    Text {
-                        id: setTabLbl
-                        anchors.centerIn: parent
-                        textFormat: Text.StyledText
-                        text: Theme.iconLabel("󰒓", "Settings")
-                        color: view.editorTab === "settings" ? Theme.primary : Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.bold: view.editorTab === "settings"
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: view.editorTab = "settings"
-                    }
-                }
-
-                Rectangle {
-                    width: permTabLbl.implicitWidth + 16
-                    height: 26
-                    radius: Config.cornerRadius
-                    color: view.editorTab === "permissions" ? Theme.alpha(Theme.primary, 0.20) : Theme.surface
-                    border.width: 1
-                    border.color: view.editorTab === "permissions" ? Theme.primary : Theme.outline_variant
-                    Accessible.role: Accessible.PageTab
-                    Accessible.name: "Widget Permissions and Info tab"
-
-                    Text {
-                        id: permTabLbl
-                        anchors.centerIn: parent
-                        textFormat: Text.StyledText
-                        text: Theme.iconLabel("󰌾", "Permissions")
-                        color: view.editorTab === "permissions" ? Theme.primary : Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.bold: view.editorTab === "permissions"
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: view.editorTab = "permissions"
-                    }
-                }
+            // Material 3 Expressive Sliding Indicator Tabs
+            M3Tabs {
+                fillWidth: false
+                tabHeight: 34
+                activeId: view.editorTab
+                tabs: view.editingHasSettingsForm
+                    ? [
+                        { id: "settings",    icon: "settings", label: "Settings" },
+                        { id: "permissions", icon: "lock",     label: "Permissions" }
+                    ]
+                    : [
+                        { id: "permissions", icon: "lock",     label: "Permissions" }
+                    ]
+                onSelected: (id) => { view.editorTab = id; }
             }
         }
 

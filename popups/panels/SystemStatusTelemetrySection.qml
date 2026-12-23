@@ -39,6 +39,59 @@ ColumnLayout {
         }
     }
 
+    // M3 Expressive Circular Progress Gauges (CPU / RAM / Disk)
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        Repeater {
+            model: [
+                { label: "CPU",  pct: telemetry.root.cpuPercent,  col: telemetry.root.usageColor(telemetry.root.cpuPercent) },
+                { label: "RAM",  pct: telemetry.root.memPercent,  col: telemetry.root.memPercent >= 85 ? Theme.error : Theme.secondary },
+                { label: "DISK", pct: telemetry.root.diskPercent, col: telemetry.root.diskPercent >= 90 ? Theme.error : Theme.color6 }
+            ]
+            delegate: M3Card {
+                id: gCard
+                required property var modelData
+                variant: "filled"
+                padding: 8
+                spacing: 4
+
+                Item {
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 44
+                    height: 44
+
+                    M3CircularProgress {
+                        anchors.centerIn: parent
+                        size: 44
+                        strokeWidth: 4
+                        value: Math.max(0, Math.min(1, Number(gCard.modelData.pct) / 100.0))
+                        accentColor: gCard.modelData.col
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: Math.round(Number(gCard.modelData.pct) || 0) + "%"
+                        color: Theme.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(9)
+                        font.bold: true
+                    }
+                }
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: gCard.modelData.label
+                    color: Theme.on_surface_variant
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(9)
+                    font.bold: true
+                }
+            }
+        }
+    }
+
     // CPU meter row
     ColumnLayout {
         Layout.fillWidth: true
@@ -77,19 +130,11 @@ ColumnLayout {
             }
         }
 
-        Rectangle {
+        M3ProgressBar {
             Layout.fillWidth: true
-            height: 5
-            radius: 2
-            color: Theme.surface_variant
-
-            Rectangle {
-                width: Math.max(2, parent.width * Math.min(1, telemetry.root.cpuPercent / 100))
-                height: parent.height
-                radius: 2
-                color: telemetry.root.usageColor(telemetry.root.cpuPercent)
-                Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-            }
+            value: Math.max(0, Math.min(1, telemetry.root.cpuPercent / 100.0))
+            accentColor: telemetry.root.usageColor(telemetry.root.cpuPercent)
+            trackHeight: Theme.expressive ? 6 : 4
         }
     }
 
@@ -97,7 +142,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 44
-        radius: Config.cornerRadius
+        radius: Theme.shapeMedium
         color: Theme.alpha(Theme.surface_variant, 0.7)
         border.width: 1
         border.color: Theme.alpha(Theme.outline_variant, 0.7)
@@ -173,19 +218,11 @@ ColumnLayout {
             }
         }
 
-        Rectangle {
+        M3ProgressBar {
             Layout.fillWidth: true
-            height: 5
-            radius: 2
-            color: Theme.surface_variant
-
-            Rectangle {
-                width: Math.max(2, parent.width * Math.min(1, telemetry.root.memPercent / 100))
-                height: parent.height
-                radius: 2
-                color: telemetry.root.memPercent >= 85 ? Theme.error : Theme.secondary
-                Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-            }
+            value: Math.max(0, Math.min(1, telemetry.root.memPercent / 100.0))
+            accentColor: telemetry.root.memPercent >= 85 ? Theme.error : Theme.secondary
+            trackHeight: Theme.expressive ? 6 : 4
         }
     }
 
@@ -219,19 +256,11 @@ ColumnLayout {
             }
         }
 
-        Rectangle {
+        M3ProgressBar {
             Layout.fillWidth: true
-            height: 4
-            radius: 2
-            color: Theme.surface_variant
-
-            Rectangle {
-                width: Math.max(2, parent.width * Math.min(1, telemetry.root.diskPercent / 100))
-                height: parent.height
-                radius: 2
-                color: telemetry.root.diskPercent >= 90 ? Theme.error : Theme.color6
-                Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-            }
+            value: Math.max(0, Math.min(1, telemetry.root.diskPercent / 100.0))
+            accentColor: telemetry.root.diskPercent >= 90 ? Theme.error : Theme.color6
+            trackHeight: Theme.expressive ? 6 : 4
         }
     }
 

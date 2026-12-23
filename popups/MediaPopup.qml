@@ -99,14 +99,14 @@ PopupBase {
                 }
             }
 
-            // Full-width segmented player switcher (shown when 2+ players are active, no duplicate title)
+            // Full-width M3 Expressive pill player switcher (shown when 2+ players are active)
             Rectangle {
                 visible: Media.players.length > 1
                 Layout.fillWidth: true
-                implicitHeight: 30
-                radius: Theme.controlRadius
+                implicitHeight: 34
+                radius: Theme.radiusPill
                 color: Theme.surfaceContainerHigh
-                border.width: 1
+                border.width: Theme.expressive ? 0 : 1
                 border.color: Theme.outline_variant
 
                 RowLayout {
@@ -123,8 +123,10 @@ PopupBase {
                             readonly property bool tabPlaying: !!(modelData && (modelData.isPlaying || modelData.playbackState === MprisPlaybackState.Playing))
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            radius: Theme.radiusSm
+                            radius: pTabM.pressed ? Theme.pressMorphRadius : Theme.radiusPill
                             color: sel ? Theme.primary : (pTabM.containsMouse ? Theme.surfaceContainerHighest : "transparent")
+                            Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+                            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
                             Row {
                                 anchors.centerIn: parent

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Quick Settings Tiles (2x5) grid for SettingsPopup with keyboard navigation support.
+// Quick Settings Tiles (2x4) grid for SettingsPopup with keyboard navigation support.
 GridLayout {
     id: gridRoot
 
@@ -14,12 +14,13 @@ GridLayout {
 
     readonly property alias tileNetworkItem: tileNetwork
     readonly property alias tileBtItem: tileBt
-    readonly property alias tileGeneralItem: tileGeneral
-    readonly property alias tileLauncher: tileLauncher
+    readonly property alias tilePowerItem: tilePower
+    readonly property alias tileDisplayItem: tileDisplay
 
     signal openViewRequested(string name)
     signal toggleDndRequested()
     signal openNotifCenterRequested()
+    signal openSettingsAppRequested(string cat)
 
     function focusPrimaryTile() {
         tileNetwork.forceActiveFocus();
@@ -126,7 +127,7 @@ GridLayout {
         active: !Theme.isDark
         hasDetail: true
         onClicked: Theme.toggleMode()
-        onDetailClicked: gridRoot.openViewRequested("appearance")
+        onDetailClicked: gridRoot.openSettingsAppRequested("appearance")
         KeyNavigation.up: tileNightLight
         KeyNavigation.left: tileCaffeine
         KeyNavigation.down: tileDisplay
@@ -144,7 +145,7 @@ GridLayout {
         onDetailClicked: gridRoot.openViewRequested("battery")
         KeyNavigation.up: tileCaffeine
         KeyNavigation.right: tileDisplay
-        KeyNavigation.down: tileGeneral
+        KeyNavigation.down: gridRoot.downTarget
     }
 
     QuickTile {
@@ -159,36 +160,6 @@ GridLayout {
         onDetailClicked: gridRoot.openViewRequested("display")
         KeyNavigation.up: tileTheme
         KeyNavigation.left: tilePower
-        KeyNavigation.down: tileLauncher
-    }
-
-    QuickTile {
-        id: tileGeneral
-        showFocusRing: gridRoot.keyboardNavActive
-        glyph: "󰒓"
-        title: "Bar & Shell"
-        subtitle: Config.barHeight + "px bar"
-        active: false
-        hasDetail: true
-        onClicked: gridRoot.openViewRequested("general")
-        onDetailClicked: gridRoot.openViewRequested("general")
-        KeyNavigation.up: tilePower
-        KeyNavigation.right: tileLauncher
-        KeyNavigation.down: gridRoot.downTarget
-    }
-
-    QuickTile {
-        id: tileLauncher
-        showFocusRing: gridRoot.keyboardNavActive
-        glyph: "search"
-        title: "Launcher"
-        subtitle: Config.launcherCollapsible ? "Collapsible" : "Expanded"
-        active: false
-        hasDetail: true
-        onClicked: gridRoot.openViewRequested("launcher")
-        onDetailClicked: gridRoot.openViewRequested("launcher")
-        KeyNavigation.up: tileDisplay
-        KeyNavigation.left: tileGeneral
         KeyNavigation.down: gridRoot.downTarget
     }
 }

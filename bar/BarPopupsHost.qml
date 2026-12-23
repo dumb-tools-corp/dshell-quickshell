@@ -106,6 +106,24 @@ Item {
     }
 
     PopupSlot {
+        name: "drives"
+        DrivesPopup {
+            parentBar: host.parentBarWindow
+            anchorItem: host.parentBarWindow.moduleItem("drives") || host.cornerHotspot
+            open: host.parentBarWindow.activePopup === "drives"
+        }
+    }
+
+    PopupSlot {
+        name: "updates"
+        UpdatesPopup {
+            parentBar: host.parentBarWindow
+            anchorItem: host.parentBarWindow.moduleItem("updates") || host.cornerHotspot
+            open: host.parentBarWindow.activePopup === "updates"
+        }
+    }
+
+    PopupSlot {
         name: "power"
         PowerPopup {
             parentBar: host.parentBarWindow

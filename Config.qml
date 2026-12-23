@@ -28,11 +28,15 @@ Singleton {
     property var _legacyWidgetDataFromConfig: null
     property var _legacySnoozeFromConfig: null
 
-    // Appearance & Material 3 Expressive / Brutalist Style
+    // Appearance & Material 3 Shape Scale Levels (Brutalist → Material 3 → Expressive → Full Material You 3)
     property string fontFamily: "JetBrainsMono Nerd Font Propo"
     property real fontScale: 1.0
-    readonly property int cornerRadius: 0
+    property string designLevel: "brutalist"
+    // Derived corner radius kept for components/widgets that read Config.cornerRadius directly.
+    readonly property int cornerRadius: designLevel === "material3" ? 12 : (designLevel === "expressive" ? 16 : (designLevel === "full" ? 24 : 0))
     property bool themeMatchWallpaper: true
+    property var customWorkspaceRules: []
+    property var customKeybinds: []
 
     // Bar
     property int barHeight: 22
@@ -65,10 +69,16 @@ Singleton {
     property bool trayCollapsible: false
     property var trayHiddenApps: []
     property bool notificationSounds: false
+    property bool notificationAutoDndFullscreen: true
+    property bool notificationAutoDndRecording: true
+    property var notificationMutedApps: []
+    property var notificationPriorityApps: []
     property var notificationSnoozedUntil: ({})
+    property bool reducedMotion: false
+    property bool highContrast: false
     property string clockFormat: "weekday"
 
-    // Floating layout Windows 11-style Snap & Directional Split Tiling
+    // Floating layout Windows 11-style Snap
     property bool floatSnapEnabled: true
     property bool floatSnapTopBar: true
     property bool floatSnapDirectional: true
@@ -154,10 +164,12 @@ Singleton {
         "dockIconSize", "dockTransparent", "dockOpacity", "dockDynamicOpacity", "dockShowTooltips", "dockPinnedApps", "dockPinnedFiles",
         "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
         "trayCollapsible", "trayHiddenApps",
-        "notificationSounds", "clockFormat",
+        "notificationSounds", "notificationAutoDndFullscreen", "notificationAutoDndRecording",
+        "notificationMutedApps", "notificationPriorityApps",
+        "reducedMotion", "highContrast", "clockFormat", "designLevel",
         "floatSnapEnabled", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
         "autoPowerProfile", "acPowerProfile", "batteryPowerProfile", "lowBatteryPowerSaverThreshold",
-        "launcherCollapsible", "launcherExcludedExtensions", "launcherAllowedExtensions", "launcherSearchUrl", "launcherEditorInTerminal", "launcherEditorCmd", "launcherPdfViewerCmd", "customWindowRules",
+        "launcherCollapsible", "launcherExcludedExtensions", "launcherAllowedExtensions", "launcherSearchUrl", "launcherEditorInTerminal", "launcherEditorCmd", "launcherPdfViewerCmd", "customWindowRules", "customWorkspaceRules", "customKeybinds",
         "desktopWidgetsEnabled", "showDesktopWidgetsButton", "desktopGridSnap", "nativeOsdEnabled", "osdSuppressFullscreen", "autoPresetOnFocusMode", "stackAutoRotateSeconds", "desktopClockX", "desktopClockY", "desktopSystemX", "desktopSystemY",
         "desktopWidgets", "desktopWidgetsByMonitor", "desktopLayoutPresets", "activeLayoutPreset",
         "desktopFolders", "desktopWidgetStacks", "desktopWeatherCity", "desktopWeatherUnits",
@@ -338,6 +350,40 @@ Singleton {
     }
     function unhideTrayApp(appKey) {
         SettingsHelper.unhideTrayApp(root, appKey);
+    }
+
+    function _normNotifApp(appName) {
+        return String(appName || "").trim().toLowerCase();
+    }
+    function isNotificationAppMuted(appName) {
+        const k = _normNotifApp(appName);
+        return k.length > 0 && Array.isArray(root.notificationMutedApps)
+            && root.notificationMutedApps.some(x => _normNotifApp(x) === k);
+    }
+    function toggleNotificationAppMuted(appName) {
+        const raw = String(appName || "").trim();
+        const k = raw.toLowerCase();
+        if (!k) return;
+        const cur = Array.isArray(root.notificationMutedApps) ? root.notificationMutedApps.slice() : [];
+        const idx = cur.findIndex(x => _normNotifApp(x) === k);
+        if (idx >= 0) cur.splice(idx, 1);
+        else cur.push(raw);
+        root.set("notificationMutedApps", cur);
+    }
+    function isNotificationAppPriority(appName) {
+        const k = _normNotifApp(appName);
+        return k.length > 0 && Array.isArray(root.notificationPriorityApps)
+            && root.notificationPriorityApps.some(x => _normNotifApp(x) === k);
+    }
+    function toggleNotificationAppPriority(appName) {
+        const raw = String(appName || "").trim();
+        const k = raw.toLowerCase();
+        if (!k) return;
+        const cur = Array.isArray(root.notificationPriorityApps) ? root.notificationPriorityApps.slice() : [];
+        const idx = cur.findIndex(x => _normNotifApp(x) === k);
+        if (idx >= 0) cur.splice(idx, 1);
+        else cur.push(raw);
+        root.set("notificationPriorityApps", cur);
     }
     function _syncSnoozeFromRuntimeState() {
         SettingsHelper.syncSnoozeFromRuntimeState(root, RuntimeState);

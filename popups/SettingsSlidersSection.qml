@@ -46,41 +46,20 @@ ColumnLayout {
                 KeyNavigation.down: brightnessSlider.visible ? brightnessSlider : slidersRoot.downTarget
             }
 
-            Rectangle {
+            M3IconButton {
                 id: audioDetailBtn
-                readonly property bool focusRing: activeFocus && slidersRoot.keyboardNavActive
-                activeFocusOnTab: true
-                Accessible.role: Accessible.Button
-                Accessible.name: "Audio settings"
-                width: 24
-                height: 30
-                radius: Config.cornerRadius
-                color: (audioDetailMouse.containsMouse || focusRing) ? Theme.surface_variant : "transparent"
-                border.width: focusRing ? 2 : 0
-                border.color: Theme.primary
-
-                Keys.onReturnPressed: slidersRoot.openViewRequested("audio")
-                Keys.onSpacePressed: slidersRoot.openViewRequested("audio")
+                icon: "chevron_right"
+                variant: "standard"
+                buttonSize: 28
+                iconSize: Theme.sf(15)
+                showFocusRing: slidersRoot.keyboardNavActive
+                accessibleName: "Audio settings"
                 KeyNavigation.left: outputSlider
                 KeyNavigation.up: slidersRoot.upAudioDetailTarget
                 KeyNavigation.down: brightnessSlider.visible ? dispDetailBtn : slidersRoot.downTarget
-
-                Text {
-                    anchors.centerIn: parent
-                    text: Theme.icon("󰅂")
-                    font.family: Theme.iconFontFor("󰅂")
-                    font.pixelSize: Theme.fontSize
-                    color: audioDetailBtn.focusRing ? Theme.primary : Theme.on_surface_variant
-                }
-                MouseArea {
-                    id: audioDetailMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        slidersRoot.clearKeyboardNavRequested();
-                        slidersRoot.openViewRequested("audio");
-                    }
+                onClicked: {
+                    slidersRoot.clearKeyboardNavRequested();
+                    slidersRoot.openViewRequested("audio");
                 }
             }
         }
@@ -102,41 +81,20 @@ ColumnLayout {
                 KeyNavigation.down: slidersRoot.downTarget
             }
 
-            Rectangle {
+            M3IconButton {
                 id: dispDetailBtn
-                readonly property bool focusRing: activeFocus && slidersRoot.keyboardNavActive
-                activeFocusOnTab: true
-                Accessible.role: Accessible.Button
-                Accessible.name: "Display settings"
-                width: 24
-                height: 30
-                radius: Config.cornerRadius
-                color: (dispDetailMouse.containsMouse || focusRing) ? Theme.surface_variant : "transparent"
-                border.width: focusRing ? 2 : 0
-                border.color: Theme.primary
-
-                Keys.onReturnPressed: slidersRoot.openViewRequested("display")
-                Keys.onSpacePressed: slidersRoot.openViewRequested("display")
+                icon: "chevron_right"
+                variant: "standard"
+                buttonSize: 28
+                iconSize: Theme.sf(15)
+                showFocusRing: slidersRoot.keyboardNavActive
+                accessibleName: "Display settings"
                 KeyNavigation.left: brightnessSlider
                 KeyNavigation.up: audioDetailBtn
                 KeyNavigation.down: slidersRoot.downTarget
-
-                Text {
-                    anchors.centerIn: parent
-                    text: Theme.icon("󰅂")
-                    font.family: Theme.iconFontFor("󰅂")
-                    font.pixelSize: Theme.fontSize
-                    color: dispDetailBtn.focusRing ? Theme.primary : Theme.on_surface_variant
-                }
-                MouseArea {
-                    id: dispDetailMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        slidersRoot.clearKeyboardNavRequested();
-                        slidersRoot.openViewRequested("display");
-                    }
+                onClicked: {
+                    slidersRoot.clearKeyboardNavRequested();
+                    slidersRoot.openViewRequested("display");
                 }
             }
         }
@@ -151,60 +109,45 @@ ColumnLayout {
         Divider {}
         SectionLabel { title: "REMOVABLE DRIVES" }
 
-        Repeater {
-            model: slidersRoot.usbDrives
-            delegate: Rectangle {
-                id: uRow
-                required property var modelData
-                Layout.fillWidth: true
-                height: 36
-                radius: Config.cornerRadius
-                color: Theme.alpha(Theme.surface_variant, 0.65)
-                border.width: 1
-                border.color: Theme.outline_variant
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.listGap
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 6
-                    spacing: 8
+            Repeater {
+                model: slidersRoot.usbDrives
+                delegate: M3ListItem {
+                    id: uRow
+                    required property var modelData
+                    required property int index
+                    readonly property int n: slidersRoot.usbDrives.length
+                    position: n <= 1 ? "single" : (index === 0 ? "first" : (index === n - 1 ? "last" : "middle"))
+                    padX: 12
+                    padY: 8
+                    leadingIcon: "usb"
+                    headline: uRow.modelData.label
+                    supportingText: uRow.modelData.size
 
-                    Text { text: Theme.icon("󱊟"); color: Theme.primary; font.family: Theme.iconFontFor("󱊟"); font.pixelSize: Math.max(11, Math.round(14 * Config.fontScale)) }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Text { Layout.fillWidth: true; text: uRow.modelData.label; elide: Text.ElideRight; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: true }
-                        Text { text: uRow.modelData.size; color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale)) }
+                    M3Button {
+                        variant: "tonal"
+                        size: "xs"
+                        label: "Open"
+                        accessibleName: "Open " + uRow.modelData.label
+                        onClicked: {
+                            slidersRoot.clearKeyboardNavRequested();
+                            slidersRoot.dismissRequested();
+                            Quickshell.execDetached(["xdg-open", uRow.modelData.mount]);
+                        }
                     }
-                    Rectangle {
-                        id: usbOpenBtn
-                        readonly property bool focusRing: activeFocus && slidersRoot.keyboardNavActive
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Open " + uRow.modelData.label
-                        width: 44; height: 22; radius: Config.cornerRadius
-                        color: (opM.containsMouse || focusRing) ? Theme.surface : "transparent"
-                        border.width: focusRing ? 2 : 1; border.color: focusRing ? Theme.primary : Theme.outline_variant
-                        Keys.onReturnPressed: { slidersRoot.dismissRequested(); Quickshell.execDetached(["xdg-open", uRow.modelData.mount]); }
-                        Keys.onSpacePressed: { slidersRoot.dismissRequested(); Quickshell.execDetached(["xdg-open", uRow.modelData.mount]); }
-                        KeyNavigation.right: usbEjectBtn
-                        Text { anchors.centerIn: parent; text: "Open"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale)) }
-                        MouseArea { id: opM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { slidersRoot.clearKeyboardNavRequested(); slidersRoot.dismissRequested(); Quickshell.execDetached(["xdg-open", uRow.modelData.mount]); } }
-                    }
-                    Rectangle {
-                        id: usbEjectBtn
-                        readonly property bool focusRing: activeFocus && slidersRoot.keyboardNavActive
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Eject " + uRow.modelData.label
-                        width: 46; height: 22; radius: Config.cornerRadius
-                        color: (ejM.containsMouse || focusRing) ? Theme.error : Theme.alpha(Theme.error, 0.16)
-                        border.width: focusRing ? 2 : 1; border.color: focusRing ? Theme.primary : Theme.alpha(Theme.error, 0.5)
-                        Keys.onReturnPressed: slidersRoot.ejectDriveRequested(uRow.modelData)
-                        Keys.onSpacePressed: slidersRoot.ejectDriveRequested(uRow.modelData)
-                        KeyNavigation.left: usbOpenBtn
-                        Text { anchors.centerIn: parent; text: "Eject"; color: (ejM.containsMouse || usbEjectBtn.focusRing) ? Theme.on_error : Theme.error; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale)); font.bold: true }
-                        MouseArea { id: ejM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { slidersRoot.clearKeyboardNavRequested(); slidersRoot.ejectDriveRequested(uRow.modelData); } }
+
+                    M3Button {
+                        variant: "danger"
+                        size: "xs"
+                        label: "Eject"
+                        accessibleName: "Eject " + uRow.modelData.label
+                        onClicked: {
+                            slidersRoot.clearKeyboardNavRequested();
+                            slidersRoot.ejectDriveRequested(uRow.modelData);
+                        }
                     }
                 }
             }

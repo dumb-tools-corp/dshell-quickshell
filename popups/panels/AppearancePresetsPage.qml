@@ -71,10 +71,10 @@ ColumnLayout {
                 // Mini UI preview bar
                 Rectangle {
                     x: 8; y: 8; width: parent.width - 16; height: 7
-                    radius: 0
+                    radius: Theme.iconMicroRadius
                     color: pCard.modelData.surf
-                    Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 3; radius: 0; color: pCard.modelData.acc }
-                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 3; radius: 0; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.55) }
+                    Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 3; radius: Theme.shapeFull; color: pCard.modelData.acc }
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 3; radius: Theme.shapeFull; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.55) }
                 }
 
                 // Mini surface & accent swatch pair
@@ -90,19 +90,19 @@ ColumnLayout {
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 24
-                        radius: 0
+                        radius: Theme.shapeExtraSmall
                         color: pCard.modelData.surf
                         Column {
                             x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                            Rectangle { width: 28; height: 3; radius: 0; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.86) }
-                            Rectangle { width: 20; height: 2.5; radius: 0; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.36) }
+                            Rectangle { width: 28; height: 3; radius: Theme.shapeFull; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.86) }
+                            Rectangle { width: 20; height: 2.5; radius: Theme.shapeFull; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.36) }
                         }
                     }
 
                     Row {
                         spacing: 4
-                        Rectangle { width: 18; height: 24; radius: 0; color: pCard.modelData.acc }
-                        Rectangle { width: 18; height: 24; radius: 0; color: pCard.modelData.acc2 }
+                        Rectangle { width: 18; height: 24; radius: Theme.shapeExtraSmall; color: pCard.modelData.acc }
+                        Rectangle { width: 18; height: 24; radius: Theme.shapeExtraSmall; color: pCard.modelData.acc2 }
                     }
                 }
 
@@ -130,7 +130,7 @@ ColumnLayout {
                         visible: pCard.sel
                         Layout.preferredWidth: 16
                         Layout.preferredHeight: 16
-                        radius: 0
+                        radius: Theme.radiusPill
                         color: Theme.primary
 
                         M3Icon {

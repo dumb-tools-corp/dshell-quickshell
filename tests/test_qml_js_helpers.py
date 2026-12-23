@@ -383,6 +383,36 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertFalse(out["localTld"])
         self.assertEqual(out["encoded"], "/home/u/My%20%231%20Doc%2050%25.pdf")
 
+    def test_settings_catalog_grouping_and_search(self):
+        out = _run_qml_js(
+            "settings/SettingsCatalog.js",
+            r"""
+            const layoutGroups = groupItems("layout", "", false);
+            const searchGroups = groupItems("layout", "touchpad scroll", false);
+            return {
+                catIds: CATEGORIES.map(c => c.id),
+                validHit: validCategoryId("input"),
+                validKb: validCategoryId("keyboard"),
+                validFallback: validCategoryId("about"),
+                layoutGroupTitles: layoutGroups.map(g => g.title),
+                searchMatches: searchGroups.reduce((acc, g) => acc.concat(g.items.map(i => i.id)), []),
+                fmtPct: formatValue({ kind: "float", pct: true, step: 0.05 }, 0.55),
+                fmtBool: formatValue({ kind: "bool" }, true),
+            };
+            """,
+        )
+        self.assertNotIn("about", out["catIds"])
+        self.assertIn("mouse", out["catIds"])
+        self.assertIn("keyboard", out["catIds"])
+        self.assertEqual(out["validHit"], "mouse")
+        self.assertEqual(out["validKb"], "keyboard")
+        self.assertEqual(out["validFallback"], "appearance")
+        self.assertEqual(out["layoutGroupTitles"], ["Workspace Layout", "Floating Window Snapping"])
+        self.assertIn("natural_scroll", out["searchMatches"])
+        self.assertIn("tp_scroll", out["searchMatches"])
+        self.assertEqual(out["fmtPct"], "55%")
+        self.assertEqual(out["fmtBool"], "ON")
+
 
 if __name__ == "__main__":
     unittest.main()

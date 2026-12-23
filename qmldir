@@ -10,6 +10,31 @@ ContextMenuMetrics 1.0 ContextMenuMetrics.qml
 ThemeAwwwWatchers 1.0 ThemeAwwwWatchers.qml
 ThemeSddmSync 1.0 ThemeSddmSync.qml
 
+# Material 3 Expressive component library (m3/)
+M3Button 1.0 m3/M3Button.qml
+M3IconButton 1.0 m3/M3IconButton.qml
+M3ConnectedButtonGroup 1.0 m3/M3ConnectedButtonGroup.qml
+M3Chip 1.0 m3/M3Chip.qml
+M3Checkbox 1.0 m3/M3Checkbox.qml
+M3RadioButton 1.0 m3/M3RadioButton.qml
+M3ListItem 1.0 m3/M3ListItem.qml
+M3Card 1.0 m3/M3Card.qml
+M3Menu 1.0 m3/M3Menu.qml
+M3MenuItem 1.0 m3/M3MenuItem.qml
+M3SearchBar 1.0 m3/M3SearchBar.qml
+M3TextField 1.0 m3/M3TextField.qml
+M3NavItem 1.0 m3/M3NavItem.qml
+M3NavigationBar 1.0 m3/M3NavigationBar.qml
+M3Slider 1.0 m3/M3Slider.qml
+M3ProgressBar 1.0 m3/M3ProgressBar.qml
+M3CircularProgress 1.0 m3/M3CircularProgress.qml
+M3LoadingIndicator 1.0 m3/M3LoadingIndicator.qml
+M3Tabs 1.0 m3/M3Tabs.qml
+M3Carousel 1.0 m3/M3Carousel.qml
+M3Snackbar 1.0 m3/M3Snackbar.qml
+M3PageTransition 1.0 m3/M3PageTransition.qml
+M3ScrollField 1.0 m3/M3ScrollField.qml
+
 # Domain state singletons (services/)
 singleton Notify 1.0 services/Notify.qml
 singleton Battery 1.0 services/Battery.qml

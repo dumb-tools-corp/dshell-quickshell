@@ -11,7 +11,7 @@ Rectangle {
     Layout.fillWidth: true
     visible: WifiState.captivePortal && WifiState.hasInternet
     implicitHeight: portalRow.implicitHeight + 16
-    radius: Config.cornerRadius
+    radius: Theme.shapeSmall
     color: Theme.alpha(Theme.warning, 0.14)
     border.color: Theme.alpha(Theme.warning, 0.55)
     border.width: 1
@@ -59,7 +59,7 @@ Rectangle {
         Rectangle {
             implicitWidth: 62
             implicitHeight: 24
-            radius: Config.cornerRadius
+            radius: Theme.shapeSmall
             color: portalBtnM.containsMouse ? Theme.alpha(Theme.warning, 0.85) : Theme.warning
             Accessible.role: Accessible.Button
             Accessible.name: "Sign in to captive portal"

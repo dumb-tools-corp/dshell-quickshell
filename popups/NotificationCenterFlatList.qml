@@ -191,7 +191,7 @@ ListView {
                 visible: hCard.appActionable
                 width: 24
                 height: 24
-                radius: 0
+                radius: Theme.radiusPill
                 color: snzAppM.containsMouse ? Theme.alpha(Theme.primary, 0.16) : "transparent"
                 readonly property bool appSnoozed: !!historyList.daemon && (historyList.daemon.snoozeRev >= 0) && historyList.daemon.isAppSnoozed(hCard.appName)
                 Accessible.role: Accessible.Button
@@ -216,7 +216,7 @@ ListView {
             Rectangle {
                 width: 24
                 height: 24
-                radius: 0
+                radius: Theme.radiusPill
                 color: rmHM.containsMouse ? Theme.alpha(Theme.error, 0.16) : "transparent"
                 Accessible.role: Accessible.Button
                 Accessible.name: "Dismiss notification"

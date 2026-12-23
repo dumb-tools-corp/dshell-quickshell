@@ -319,7 +319,7 @@ Rectangle {
         anchors.bottomMargin: 5
         width: stackDotsRow.implicitWidth + 12
         height: 16
-        radius: 0
+        radius: Theme.radiusPill
         z: 6
         color: stackDotHover.hovered ? Theme.surfaceContainerHigh : Theme.alpha(Theme.surface, 0.92)
         border.width: 1
@@ -368,7 +368,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: isCur ? 14 : 6
                     height: 4
-                    radius: 0
+                    radius: Theme.shapeFull
                     color: isCur ? Theme.primary : (segM.containsMouse ? Theme.foreground : Theme.alpha(Theme.on_surface_variant, 0.45))
 
                     Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }

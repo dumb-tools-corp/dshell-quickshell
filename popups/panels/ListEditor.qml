@@ -17,7 +17,7 @@ ColumnLayout {
     property bool expanded: false
     property string filterQuery: ""
 
-    readonly property bool editing: addIn.activeFocus || filterIn.activeFocus
+    readonly property bool editing: addField.inputFocus || filterBar.inputFocus
     readonly property bool canExpand: le.items.length > le.maxCollapsedItems
     readonly property bool showFilter: le.expanded && le.items.length > le.filterThreshold
 
@@ -66,10 +66,10 @@ ColumnLayout {
     }
 
     function submitInput() {
-        const val = addIn.text.trim();
+        const val = addField.text.trim();
         if (val.length === 0) return;
         le.added(val);
-        addIn.text = "";
+        addField.text = "";
     }
 
     ColumnLayout {
@@ -109,89 +109,17 @@ ColumnLayout {
         }
     }
 
-    // Inline filter input for expanded long lists
-    Rectangle {
+    // Inline M3 Search Bar for expanded long lists
+    M3SearchBar {
+        id: filterBar
         visible: le.showFilter
         Layout.fillWidth: true
-        implicitHeight: Theme.sf(28)
-        radius: Config.cornerRadius
-        color: Theme.surface
-        border.width: 1
-        border.color: filterIn.activeFocus ? Theme.primary : Theme.outline_variant
-
-        Behavior on border.color { ColorAnimation { duration: 100 } }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 6
-            spacing: 6
-
-            M3Icon {
-                icon: "search"
-                size: Theme.sf(13)
-                color: Theme.on_surface_variant
-            }
-
-            TextInput {
-                id: filterIn
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                verticalAlignment: TextInput.AlignVCenter
-                clip: true
-                enabled: le.enabled
-                text: le.filterQuery
-                onTextChanged: if (le.filterQuery !== text) le.filterQuery = text
-                selectByMouse: true
-                selectionColor: Theme.primary
-                selectedTextColor: Theme.on_primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.foreground
-                Accessible.role: Accessible.EditableText
-                Accessible.name: "Filter " + le.label
-
-                Keys.onEscapePressed: (ev) => {
-                    ev.accepted = true;
-                    le.filterQuery = "";
-                    filterIn.focus = false;
-                }
-
-                Text {
-                    visible: filterIn.text.length === 0
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    elide: Text.ElideRight
-                    text: "Filter " + le.items.length + " items…"
-                    font: filterIn.font
-                    color: Theme.outline
-                }
-            }
-
-            Rectangle {
-                visible: le.filterQuery.length > 0
-                implicitWidth: 18
-                implicitHeight: 18
-                radius: Theme.radiusPill
-                color: clrFilterM.containsMouse ? Theme.surfaceContainerHighest : "transparent"
-
-                M3Icon {
-                    anchors.centerIn: parent
-                    icon: "close"
-                    size: Theme.sf(11)
-                    color: Theme.on_surface_variant
-                }
-
-                MouseArea {
-                    id: clrFilterM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: le.filterQuery = ""
-                }
-            }
-        }
+        barHeight: Theme.sf(34)
+        enabled: le.enabled
+        placeholder: "Filter " + le.items.length + " items…"
+        text: le.filterQuery
+        onEdited: (txt) => { if (le.filterQuery !== txt) le.filterQuery = txt; }
+        onCleared: le.filterQuery = ""
     }
 
     Text {
@@ -239,34 +167,15 @@ ColumnLayout {
                     color: Theme.foreground
                 }
 
-                Rectangle {
-                    implicitWidth: 24
-                    implicitHeight: 24
-                    radius: Theme.radiusPill
-                    color: (rmM.containsMouse && le.enabled) ? Theme.error : Theme.surface
-                    border.width: 1
-                    border.color: (rmM.containsMouse && le.enabled) ? Theme.error : Theme.outline_variant
-
-                    Behavior on color { ColorAnimation { duration: 100 } }
-                    Behavior on border.color { ColorAnimation { duration: 100 } }
-
-                    M3Icon {
-                        anchors.centerIn: parent
-                        icon: "close"
-                        size: Theme.sf(12)
-                        color: (rmM.containsMouse && le.enabled) ? Theme.on_error : Theme.foreground
-                    }
-
-                    MouseArea {
-                        id: rmM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        enabled: le.enabled
-                        cursorShape: le.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Remove " + rowWrap.rawStr
-                        onClicked: le.removed(rowWrap.rawStr)
-                    }
+                M3IconButton {
+                    icon: "close"
+                    variant: "outlined"
+                    danger: true
+                    buttonSize: 24
+                    iconSize: Theme.sf(12)
+                    enabled: le.enabled
+                    accessibleName: "Remove " + rowWrap.rawStr
+                    onClicked: le.removed(rowWrap.rawStr)
                 }
             }
         }
@@ -313,134 +222,43 @@ ColumnLayout {
         }
     }
 
-    // Expand / collapse toggle for lists longer than maxCollapsedItems
-    Rectangle {
+    // Expand / collapse M3 Expressive button for lists longer than maxCollapsedItems
+    M3Button {
         visible: le.canExpand
-        Layout.fillWidth: true
-        implicitHeight: Theme.sf(26)
-        radius: Theme.radiusPill
-        color: (expM.containsMouse && le.enabled) ? Theme.surfaceContainerHighest : Theme.surface
-        border.width: 1
-        border.color: Theme.outline_variant
-
-        Behavior on color { ColorAnimation { duration: 100 } }
-
-        Row {
-            anchors.centerIn: parent
-            spacing: 4
-
-            M3Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: le.expanded ? "expand_less" : "expand_more"
-                size: Theme.sf(13)
-                color: Theme.on_surface_variant
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: le.expanded
-                    ? "Show less"
-                    : ("Show all " + le.items.length + " items")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(10)
-                font.bold: true
-                color: Theme.on_surface_variant
-            }
-        }
-
-        MouseArea {
-            id: expM
-            anchors.fill: parent
-            hoverEnabled: true
-            enabled: le.enabled
-            cursorShape: le.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            Accessible.role: Accessible.Button
-            Accessible.name: le.expanded ? ("Collapse " + le.label) : ("Show all " + le.label)
-            onClicked: le.expanded = !le.expanded
-        }
+        fillWidth: true
+        variant: "outlined"
+        size: "xs"
+        enabled: le.enabled
+        icon: le.expanded ? "expand_less" : "expand_more"
+        label: le.expanded ? "Show less" : ("Show all " + le.items.length + " items")
+        accessibleName: le.expanded ? ("Collapse " + le.label) : ("Show all " + le.label)
+        onClicked: le.expanded = !le.expanded
     }
 
-    // Add new item input row
+    // Add new item M3TextField + M3IconButton row
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        Rectangle {
+        M3TextField {
+            id: addField
             Layout.fillWidth: true
-            implicitHeight: Theme.sf(30)
-            radius: Config.cornerRadius
-            color: Theme.surface
-            border.width: 1
-            border.color: addIn.activeFocus ? Theme.primary : Theme.outline_variant
-
-            Behavior on border.color { ColorAnimation { duration: 100 } }
-
-            TextInput {
-                id: addIn
-                anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                verticalAlignment: TextInput.AlignVCenter
-                clip: true
-                enabled: le.enabled
-                selectByMouse: true
-                selectionColor: Theme.primary
-                selectedTextColor: Theme.on_primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.foreground
-                Accessible.role: Accessible.EditableText
-                Accessible.name: "Add to " + le.label
-
-                onAccepted: le.submitInput()
-                Keys.onEscapePressed: (ev) => {
-                    ev.accepted = true;
-                    addIn.text = "";
-                    addIn.focus = false;
-                }
-
-                Text {
-                    visible: addIn.text.length === 0
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    elide: Text.ElideRight
-                    text: le.placeholder
-                    font: addIn.font
-                    color: Theme.outline
-                }
-            }
+            fieldHeight: Theme.sf(32)
+            variant: "outlined"
+            enabled: le.enabled
+            placeholder: le.placeholder
+            onAccepted: le.submitInput()
         }
 
-        Rectangle {
-            readonly property bool canAdd: le.enabled && addIn.text.trim().length > 0
-            implicitWidth: Theme.sf(30)
-            implicitHeight: Theme.sf(30)
-            radius: Config.cornerRadius
-            color: canAdd
-                ? (addBtnM.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary)
-                : (addBtnM.containsMouse ? Theme.surface_variant : Theme.surface)
-            border.width: 1
-            border.color: canAdd ? Theme.primary : Theme.outline_variant
-            Accessible.role: Accessible.Button
-            Accessible.name: "Add to " + le.label
-
-            Text {
-                anchors.centerIn: parent
-                text: Theme.icon("󰐕")
-                font.family: Theme.iconFontFor("󰐕")
-                font.pixelSize: Math.max(11, Math.round(14 * Config.fontScale))
-                color: parent.canAdd ? Theme.on_primary : Theme.on_surface_variant
-            }
-
-            MouseArea {
-                id: addBtnM
-                anchors.fill: parent
-                hoverEnabled: true
-                enabled: parent.canAdd
-                cursorShape: parent.canAdd ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: le.submitInput()
-            }
+        M3IconButton {
+            readonly property bool canAdd: le.enabled && addField.text.trim().length > 0
+            icon: "add"
+            variant: canAdd ? "filled" : "tonal"
+            buttonSize: Theme.sf(32)
+            iconSize: Theme.sf(15)
+            enabled: canAdd
+            accessibleName: "Add to " + le.label
+            onClicked: le.submitInput()
         }
     }
 }

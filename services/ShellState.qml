@@ -67,13 +67,16 @@ Singleton {
     // ---- Keyboard lock states, XKB layout, active Hyprland layout & session lock ----
     property bool capsLockOn: false
     property bool numLockOn: false
+    property bool touchpadDisabled: false
     property string keyboardLayout: ""
     property string keyboardLayoutFull: ""
     property string _mainKeyboardName: ""
     property bool screenLocked: false
     property bool filePickerOpen: false
     property int avatarRevision: 0
-    property string activeLayout: "dwindle"
+    property string activeLayout: "lua:floating"
+    property int activeWorkspaceId: 1
+    property string activeWorkspaceName: "1"
 
     // ---- Focused Quickshell screen (centralized to avoid duplicating Hyprland.focusedMonitor loops) ----
     readonly property var focusedScreen: {
@@ -253,6 +256,15 @@ Singleton {
 
             const nextAddr = parsed.activeWindowAddress || "";
             if (root.activeWindowAddress !== nextAddr) root.activeWindowAddress = nextAddr;
+            if (parsed.activeWorkspaceId && root.activeWorkspaceId !== parsed.activeWorkspaceId) {
+                root.activeWorkspaceId = parsed.activeWorkspaceId;
+            }
+            if (parsed.activeWorkspaceName && root.activeWorkspaceName !== parsed.activeWorkspaceName) {
+                root.activeWorkspaceName = parsed.activeWorkspaceName;
+            }
+            if (parsed.activeLayout && root.activeLayout !== parsed.activeLayout) {
+                root.activeLayout = parsed.activeLayout;
+            }
             if (root.specialWindowCount !== parsed.specialWindowCount) root.specialWindowCount = parsed.specialWindowCount;
             if (root.specialWorkspaceName !== parsed.specialWorkspaceName) root.specialWorkspaceName = parsed.specialWorkspaceName;
             if (root.activeWindowFullscreen !== parsed.activeWindowFullscreen) root.activeWindowFullscreen = parsed.activeWindowFullscreen;
@@ -266,7 +278,7 @@ Singleton {
 
     Process {
         id: occlusionProc
-        command: ["hyprctl", "--batch", "j/monitors;j/clients;j/activewindow"]
+        command: ["hyprctl", "--batch", "j/monitors;j/clients;j/activewindow;j/activeworkspace"]
         stdout: StdioCollector {
             onStreamFinished: root._parseOcclusionBatch(text)
         }
@@ -280,7 +292,7 @@ Singleton {
 
     Timer {
         id: occlusionDebounce
-        interval: 60
+        interval: 25
         repeat: false
         onTriggered: {
             if (occlusionProc.running) {

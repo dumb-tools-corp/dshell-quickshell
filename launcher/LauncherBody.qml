@@ -28,6 +28,16 @@ RowLayout {
     readonly property alias widgetsViewItem: widgetsViewLoader.item
     readonly property alias widgetDataViewItem: widgetDataPane.viewItem
 
+    readonly property string viewMode: body.grid ? "emoji"
+        : (body.wallpaperGrid ? "wallpapers"
+        : (body.widgetsMode ? "widgets"
+        : (body.widgetDataMode ? "widgetdata" : "list")))
+    property bool previewEverShown: false
+    onShowPreviewChanged: if (showPreview) previewEverShown = true
+    onViewModeChanged: {
+        if (!Config.reducedMotion) viewEnterAnim.restart();
+    }
+
     signal itemHovered(int idx)
     signal itemActivated(var item, int actIdx)
     signal itemContextRequested(int idx)
@@ -53,8 +63,34 @@ RowLayout {
     spacing: 0
 
     Item {
+        id: contentHost
         Layout.fillWidth: true
         Layout.fillHeight: true
+        clip: true
+        property real revealShift: 0
+
+        transform: Translate { y: contentHost.revealShift }
+
+        ParallelAnimation {
+            id: viewEnterAnim
+            NumberAnimation {
+                target: contentHost
+                property: "opacity"
+                from: 0.2
+                to: 1.0
+                duration: Theme.motionFastEffectsDuration
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: contentHost
+                property: "revealShift"
+                from: 10
+                to: 0
+                duration: Theme.motionDefaultSpatialDuration
+                easing.type: Theme.motionSpatialEasing
+                easing.overshoot: Theme.motionDefaultOvershoot * 0.35
+            }
+        }
 
         ListView {
             id: listView
@@ -141,21 +177,35 @@ RowLayout {
         Text {
             anchors.centerIn: parent
             visible: !body.widgetsMode && !body.widgetDataMode && body.results.length === 0
+            opacity: visible ? 1 : 0
+            scale: visible ? 1 : 0.94
             horizontalAlignment: Text.AlignHCenter
             text: body.emptyText
             color: Theme.on_surface_variant
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
+            Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.5 } }
         }
     }
 
     // ---- modular preview pane (lazy-loaded: file/image/note/OCR/web)
     Loader {
         id: previewPaneLoader
-        active: body.showPreview
-        visible: body.showPreview
-        Layout.preferredWidth: 295
+        active: body.showPreview || body.previewEverShown
+        visible: body.showPreview || opacity > 0.01
+        opacity: body.showPreview ? 1 : 0
+        clip: true
+        Layout.preferredWidth: body.showPreview ? 295 : 0
         Layout.fillHeight: true
+        Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+        Behavior on Layout.preferredWidth {
+            NumberAnimation {
+                duration: Theme.motionDefaultSpatialDuration
+                easing.type: Theme.motionSpatialEasing
+                easing.overshoot: Theme.motionDefaultOvershoot * 0.2
+            }
+        }
         sourceComponent: PreviewPane {
             anchors.fill: parent
             previewData: body.previewData

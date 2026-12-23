@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import "../.."
 import ".."
 
-// 24-Hour Battery History Bar Chart (extracted from BatteryPanel.qml).
-ColumnLayout {
+// 24-Hour Battery History Bar Chart Card (extracted from BatteryPanel.qml).
+M3Card {
     id: chart
 
     property int hoveredBarIdx: -1
@@ -19,13 +19,30 @@ ColumnLayout {
     }
 
     visible: Battery.hasBattery
-    Layout.fillWidth: true
-    spacing: 8
+    variant: "elevated"
+    padding: 14
+    spacing: 10
 
-    SectionLabel {
-        title: "BATTERY HISTORY"
-        detail: chart.historyHoverText.length > 0 ? chart.historyHoverText : "24h"
-        detailColor: chart.historyHoverText.length > 0 ? Theme.primary : Theme.outline
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        Text {
+            Layout.fillWidth: true
+            Layout.leftMargin: 0
+            text: "Battery History"
+            color: Theme.primary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.bold: true
+        }
+
+        Text {
+            text: chart.historyHoverText.length > 0 ? chart.historyHoverText : "24h"
+            color: chart.historyHoverText.length > 0 ? Theme.primary : Theme.outline
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.sf(10)
+        }
     }
 
     Item {
@@ -63,7 +80,7 @@ ColumnLayout {
                             height: barSlot.entry.hasData
                                     ? Math.max(3, Math.round(parent.height * (barSlot.entry.level / 100.0)))
                                     : 3
-                            radius: 0
+                            radius: Theme.iconMicroRadius
                             color: {
                                 if (!barSlot.entry.hasData) return Theme.alpha(Theme.outline_variant, 0.35);
                                 if (barSlot.hovered) return Qt.lighter(Theme.primary, 1.15);
@@ -71,8 +88,9 @@ ColumnLayout {
                                        ? Theme.primary
                                        : Theme.alpha(Theme.on_surface_variant, 0.30);
                             }
-                            Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                            Behavior on color { ColorAnimation { duration: 120 } }
+                            Behavior on height { NumberAnimation { duration: Theme.motionSlowSpatialDuration; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                            Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing } }
                         }
                     }
 
@@ -82,10 +100,11 @@ ColumnLayout {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         height: 3
-                        radius: 0
+                        radius: Theme.shapeFull
                         color: barSlot.entry.charging
                                ? Theme.primary
                                : Theme.alpha(Theme.outline_variant, 0.55)
+                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                     }
 
                     MouseArea {
@@ -103,18 +122,20 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 12
+        spacing: 16
 
         RowLayout {
             Layout.fillWidth: true
-            Text { text: "Screen on (24h)"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
+            spacing: 8
+            Text { text: "Screen on"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
             Item { Layout.fillWidth: true }
             Text { text: Battery.detailsLoaded ? Battery.formatDuration(Battery.screenOnSeconds) : "—"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground }
         }
 
         RowLayout {
             Layout.fillWidth: true
-            Text { text: "Used (24h)"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
+            spacing: 8
+            Text { text: "Used"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
             Item { Layout.fillWidth: true }
             Text { text: Battery.detailsLoaded ? (Battery.usedPercent + "%") : "—"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground }
         }

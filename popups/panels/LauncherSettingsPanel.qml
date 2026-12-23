@@ -13,8 +13,10 @@ ColumnLayout {
     id: root
 
     property bool showBack: true
+    property bool embeddedInSettings: false
     property bool active: false
     property string page: ""          // "" = hub
+    readonly property string subPageTitle: (page !== "" && pageMeta[page]) ? pageMeta[page].title : ""
     signal backClicked()
 
     property var activeEditor: null
@@ -198,6 +200,7 @@ ColumnLayout {
     }
 
     PanelHeader {
+        visible: !root.embeddedInSettings
         showBack: root.showBack || root.page !== ""
         glyph: (root.pageMeta[root.page] && root.pageMeta[root.page].glyph) || "󰍉"
         title: (root.pageMeta[root.page] && root.pageMeta[root.page].title) || "Launcher"
@@ -214,7 +217,7 @@ ColumnLayout {
         }
     }
 
-    Divider {}
+    Divider { visible: !root.embeddedInSettings }
 
     // Hub view (extracted to LauncherSettingsHub.qml)
     LauncherSettingsHub {

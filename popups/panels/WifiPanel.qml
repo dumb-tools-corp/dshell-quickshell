@@ -12,6 +12,7 @@ ColumnLayout {
     id: root
 
     property bool showBack: false
+    property bool embeddedInSettings: false
     property bool active: false
     signal backClicked()
 
@@ -63,7 +64,7 @@ ColumnLayout {
         qrState.toggleQr(connName);
     }
 
-    spacing: 12
+    spacing: root.embeddedInSettings ? 16 : 12
 
     function setStatus(msg, isError) {
         root.statusText = msg;
@@ -336,6 +337,7 @@ ColumnLayout {
     }
 
     PanelHeader {
+        visible: !root.embeddedInSettings
         showBack: root.showBack
         glyph: WifiState.wiredConnected ? "󰈀" : "󰤨"
         title: WifiState.wiredConnected ? "Network" : "Wi-Fi"
@@ -350,8 +352,14 @@ ColumnLayout {
         }
         onBackClicked: root.backClicked()
 
+        M3LoadingIndicator {
+            visible: WifiState.rescanning
+            running: WifiState.rescanning
+            indicatorSize: 20
+        }
+
         IconButton {
-            visible: WifiState.wifiOn || WifiState.wiredConnected
+            visible: !WifiState.rescanning && (WifiState.wifiOn || WifiState.wiredConnected)
             glyph: "󰑐"
             active: WifiState.rescanning
             Accessible.role: Accessible.Button
@@ -371,7 +379,64 @@ ColumnLayout {
         }
     }
 
-    Divider {}
+    Divider { visible: !root.embeddedInSettings }
+
+    // Native M3 Expressive top preference item when hosted inside SettingsApp
+    ColumnLayout {
+        visible: root.embeddedInSettings
+        Layout.fillWidth: true
+        spacing: 8
+
+        Text {
+            Layout.fillWidth: true
+            Layout.leftMargin: 4
+            text: "Wi-Fi"
+            color: Theme.primary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.bold: true
+        }
+
+        M3ListItem {
+            position: "single"
+            leadingIcon: WifiState.wiredConnected ? "devices" : "wifi"
+            leadingIconBadge: true
+            selected: false
+            headline: "Wi-Fi Radio"
+            supportingText: WifiState.hwBlocked
+                ? "Blocked by hardware switch"
+                : (WifiState.wifiOn
+                    ? (WifiState.isConnected ? ("Connected to " + WifiState.ssid) : "Enabled · Scanning for wireless networks")
+                    : "Turned off")
+
+            M3LoadingIndicator {
+                visible: WifiState.rescanning
+                running: WifiState.rescanning
+                indicatorSize: 20
+            }
+
+            M3IconButton {
+                visible: !WifiState.rescanning && (WifiState.wifiOn || WifiState.wiredConnected)
+                icon: "refresh"
+                variant: "standard"
+                buttonSize: 30
+                iconSize: Theme.sf(15)
+                accessibleName: "Rescan Wi-Fi networks"
+                onClicked: {
+                    root.setStatus("Refreshing network…", false);
+                    WifiState.rescan();
+                }
+            }
+
+            ToggleSwitch {
+                checked: WifiState.wifiOn
+                interactive: !WifiState.hwBlocked
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: "Toggle Wi-Fi"
+                onToggled: WifiState.toggleWifi()
+            }
+        }
+    }
 
     Text {
         Layout.fillWidth: true
@@ -401,7 +466,9 @@ ColumnLayout {
     }
 
     // ---- VPN / WIREGUARD / TAILSCALE SECTION ----
-    WifiVpnSection {}
+    WifiVpnSection {
+        embedded: root.embeddedInSettings
+    }
 
     EmptyState {
         visible: !WifiState.wifiOn && !WifiState.wiredConnected

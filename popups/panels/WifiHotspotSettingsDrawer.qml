@@ -40,7 +40,7 @@ ColumnLayout {
         visible: WifiState.isConnected && WifiState.hotspotSupportsConcurrent
         Layout.fillWidth: true
         implicitHeight: hsEditConcRow.implicitHeight + 12
-        radius: Config.cornerRadius
+        radius: Theme.shapeSmall
         color: root.hotspotKeepWifi ? Theme.alpha(Theme.primary, 0.10) : Theme.surface
         border.width: 1
         border.color: root.hotspotKeepWifi ? Theme.alpha(Theme.primary, 0.45) : Theme.outline_variant
@@ -93,7 +93,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: 30
-        radius: Config.cornerRadius
+        radius: Theme.shapeSmall
         color: Theme.surface
         border.width: 1
         border.color: hsEditSsidField.activeFocus ? Theme.primary : Theme.outline_variant
@@ -130,7 +130,7 @@ ColumnLayout {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 30
-            radius: Config.cornerRadius
+            radius: Theme.shapeSmall
             color: Theme.surface
             border.width: 1
             border.color: hsEditPwField.activeFocus ? Theme.primary : Theme.outline_variant
@@ -191,7 +191,7 @@ ColumnLayout {
                     : (root.hotspotBand === modelData.id)
                 Layout.fillWidth: true
                 implicitHeight: 24
-                radius: Config.cornerRadius
+                radius: Theme.shapeSmall
                 color: sel ? Theme.primary : (ebdM.containsMouse && !locked ? Theme.surface : "transparent")
                 border.width: 1
                 border.color: sel ? Theme.primary : Theme.outline_variant
@@ -231,7 +231,7 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
 
         Rectangle {
-            implicitWidth: 64; implicitHeight: 26; radius: Config.cornerRadius
+            implicitWidth: 64; implicitHeight: 26; radius: Theme.shapeSmall
             color: hsEditCanM.containsMouse ? Theme.surface : "transparent"
             border.width: 1; border.color: Theme.outline_variant
             Accessible.role: Accessible.Button
@@ -244,7 +244,7 @@ ColumnLayout {
             id: applyHsBtn
             readonly property bool validPw: hsEditPwField.text.length === 0 || hsEditPwField.text.length >= 8
             readonly property bool canApply: !WifiState.hotspotBusy && hsEditSsidField.text.trim().length > 0 && validPw
-            implicitWidth: 112; implicitHeight: 26; radius: Config.cornerRadius
+            implicitWidth: 112; implicitHeight: 26; radius: Theme.shapeSmall
             opacity: canApply ? 1.0 : 0.5
             color: Theme.primary
             Accessible.role: Accessible.Button

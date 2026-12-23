@@ -203,7 +203,7 @@ PanelWindow {
 
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
-    WlrLayershell.layer: (autoHideActive || activeWsFullscreen) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: (autoHideActive || activeWsFullscreen || peekActive) ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "quickshell-dock"
 
     mask: Region { item: dockHitbox }
@@ -225,6 +225,37 @@ PanelWindow {
     property real contextMenuY: 0
 
     property bool dockShown: !autoHideActive
+    property bool peekActive: false
+
+    function peek(durationMs) {
+        if (!Config.showDock) return;
+        if (!dockWindow.autoHideActive) {
+            hideTimer.stop();
+            peekTimer.stop();
+            dockWindow.peekActive = false;
+            dockWindow.dockShown = true;
+            return;
+        }
+        if (dockWindow.dockShown && dockWindow.peekActive && !dockWindow.pointerInside && dockWindow.contextMenuItem === null) {
+            dockWindow.dismissPeek();
+            return;
+        }
+        hideTimer.stop();
+        dockWindow.dockShown = true;
+        dockWindow.peekActive = true;
+        ShellState.scheduleOcclusionRefresh();
+        const ms = Math.max(800, Math.min(10000, Math.round(Number(durationMs) || 2600)));
+        peekTimer.interval = ms;
+        peekTimer.restart();
+    }
+
+    function dismissPeek() {
+        peekTimer.stop();
+        dockWindow.peekActive = false;
+        if (dockWindow.autoHideActive && !dockWindow.pointerInside && dockWindow.contextMenuItem === null) {
+            dockWindow.dockShown = false;
+        }
+    }
 
     // Publish the visible bottom dock inset so OSD and notifications stack above it.
     readonly property int dockReservedBottom: (dockWindow.dockShown && !dockWindow.vertical)
@@ -246,9 +277,11 @@ PanelWindow {
 
     onAutoHideActiveChanged: {
         if (autoHideActive) {
-            if (!pointerInside && contextMenuItem === null) dockShown = false;
+            if (!pointerInside && contextMenuItem === null && !peekActive) dockShown = false;
         } else {
             hideTimer.stop();
+            peekTimer.stop();
+            peekActive = false;
             dockShown = true;
         }
     }
@@ -256,6 +289,8 @@ PanelWindow {
     onContextMenuItemChanged: {
         if (contextMenuItem !== null) {
             hideTimer.stop();
+            peekTimer.stop();
+            peekActive = false;
         } else if (dockWindow.autoHideActive && !dockWindow.pointerInside) {
             hideTimer.restart();
         }
@@ -265,7 +300,19 @@ PanelWindow {
         id: hideTimer
         interval: 350
         repeat: false
-        onTriggered: if (dockWindow.autoHideActive && !dockWindow.pointerInside && dockWindow.contextMenuItem === null) dockWindow.dockShown = false
+        onTriggered: if (dockWindow.autoHideActive && !dockWindow.pointerInside && dockWindow.contextMenuItem === null && !dockWindow.peekActive) dockWindow.dockShown = false
+    }
+
+    Timer {
+        id: peekTimer
+        interval: 2600
+        repeat: false
+        onTriggered: {
+            dockWindow.peekActive = false;
+            if (dockWindow.autoHideActive && !dockWindow.pointerInside && dockWindow.contextMenuItem === null) {
+                dockWindow.dockShown = false;
+            }
+        }
     }
 
     // ---- File thumbnails (persistent XDG cache via dctl thumbnail) ----
@@ -743,13 +790,54 @@ PanelWindow {
         return [term, "-e"].concat(cmd);
     }
 
+    function _cleanDesktopArgs(args) {
+        const hasFileFwd = args.some(a => String(a || "") === "--file-forwarding");
+        const cleaned = [];
+        for (let i = 0; i < args.length; i++) {
+            const tok = String(args[i] || "");
+            if (tok === "%u" || tok === "%U" || tok === "%f" || tok === "%F"
+                    || tok === "%i" || tok === "%c" || tok === "%k") continue;
+            if (!hasFileFwd && (tok === "@@" || tok === "@@u")) continue;
+            cleaned.push(tok);
+        }
+        return cleaned;
+    }
+
     function spawnScoped(args, workDir) {
         if (!args || args.length === 0) return;
+        const cleaned = dockWindow._cleanDesktopArgs(args);
+        if (cleaned.length === 0) return;
+        const isFlatpak = cleaned.some(a => {
+            const s = String(a || "").toLowerCase();
+            return s === "flatpak" || s.endsWith("/flatpak");
+        });
+        const isAppImage = cleaned.some(a => /\.appimage$/i.test(String(a || "")));
+        if (isFlatpak) {
+            const fpCmd = [
+                "sh", "-c",
+                "if [ -n \"$XDG_RUNTIME_DIR\" ] && [ -d \"$XDG_RUNTIME_DIR/.flatpak-helper\" ]; then " +
+                "  set -- \"$XDG_RUNTIME_DIR/.flatpak-helper\"/pkcs11-flatpak-*; " +
+                "  [ -e \"$1\" ] || systemctl --user restart flatpak-session-helper.service >/dev/null 2>&1 || true; " +
+                "fi; exec \"$@\"",
+                "_"
+            ];
+            for (let i = 0; i < dockWindow._scrubEnvArgs.length; i++) fpCmd.push(dockWindow._scrubEnvArgs[i]);
+            for (let i = 0; i < cleaned.length; i++) fpCmd.push(cleaned[i]);
+            Quickshell.execDetached(fpCmd);
+            return;
+        }
+        if (isAppImage) {
+            const direct = [];
+            for (let i = 0; i < dockWindow._scrubEnvArgs.length; i++) direct.push(dockWindow._scrubEnvArgs[i]);
+            for (let i = 0; i < cleaned.length; i++) direct.push(cleaned[i]);
+            Quickshell.execDetached(direct);
+            return;
+        }
         const cmd = ["systemd-run", "--user", "--scope", "--slice=app.slice", "--collect"];
         if (workDir && String(workDir).length > 0) cmd.push("--working-directory=" + String(workDir));
         cmd.push("--");
         for (let i = 0; i < dockWindow._scrubEnvArgs.length; i++) cmd.push(dockWindow._scrubEnvArgs[i]);
-        for (let i = 0; i < args.length; i++) cmd.push(String(args[i]));
+        for (let i = 0; i < cleaned.length; i++) cmd.push(cleaned[i]);
         Quickshell.execDetached(cmd);
     }
 
@@ -971,10 +1059,14 @@ PanelWindow {
             onHoveredChanged: {
                 if (hovered) {
                     hideTimer.stop();
+                    peekTimer.stop();
+                    dockWindow.peekActive = false;
                     dockWindow.dockShown = true;
                     ShellState.scheduleOcclusionRefresh();
                 } else if (dockWindow.autoHideActive) {
-                    hideTimer.restart();
+                    dockWindow.peekActive = false;
+                    peekTimer.stop();
+                    if (dockWindow.contextMenuItem === null) hideTimer.restart();
                 }
             }
         }
@@ -1009,7 +1101,8 @@ PanelWindow {
             if (dockWindow.dockAlignment === "right") return Math.max(off, dockWindow.height - height - off);
             return Math.round((dockWindow.height - height) / 2);
         }
-        radius: 0
+        radius: dockWindow.edgeToEdge ? 0 : Theme.popupRadius
+        Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
         color: Theme.alpha(Theme.surfaceContainer, dockWindow.surfaceOpacity)
         border.width: dockWindow.edgeToEdge
             ? (dropArea.containsDrag ? Theme.popupBorderWidth + 1 : 0)
@@ -1134,34 +1227,87 @@ PanelWindow {
                     color: Theme.outline_variant
                 }
 
-                // Floating tooltip positioned via x/y
+                // Floating tooltip & multi-window preview list positioned via x/y
                 Rectangle {
-                    visible: Config.dockShowTooltips && slot.isHovered && dockWindow.draggingIndex < 0
-                    width: tipText.implicitWidth + 14
-                    height: 22
+                    id: tipCard
+                    readonly property var slotWins: (!slot.isDivider && slot.modelData && Array.isArray(slot.modelData.windows)) ? slot.modelData.windows : []
+                    readonly property bool showWinList: slotWins.length > 0
+                    visible: Config.dockShowTooltips && slot.isHovered && dockWindow.draggingIndex < 0 && !slot.isDivider
+                    width: showWinList ? Math.max(tipText.implicitWidth + 16, Math.min(220, tipWinCol.implicitWidth + 16)) : (tipText.implicitWidth + 14)
+                    height: showWinList ? (tipCol.implicitHeight + 10) : 22
                     x: dockWindow.vertical
                         ? (dockWindow.dockPosition === "left" ? (slot.width + 8) : -(width + 8))
                         : Math.round((slot.width - width) / 2)
                     y: dockWindow.vertical
                         ? Math.round((slot.height - height) / 2)
                         : -(height + 8)
-                    radius: 0
+                    radius: Theme.cardRadius
                     color: Theme.surfaceContainer
                     border.width: Theme.popupBorderWidth
                     border.color: Theme.popupBorderColor
                     z: 30
 
-                    Text {
-                        id: tipText
+                    Column {
+                        id: tipCol
                         anchors.centerIn: parent
-                        text: {
-                            if (slot.isDivider) return "";
-                            const winCount = (slot.modelData.windows && slot.modelData.windows.length) ? slot.modelData.windows.length : 0;
-                            return winCount > 1 ? (slot.modelData.name + " (" + winCount + ")") : slot.modelData.name;
+                        width: parent.width - 12
+                        spacing: 3
+
+                        Text {
+                            id: tipText
+                            anchors.horizontalCenter: tipCard.showWinList ? undefined : parent.horizontalCenter
+                            width: tipCard.showWinList ? parent.width : implicitWidth
+                            elide: Text.ElideRight
+                            text: {
+                                if (slot.isDivider) return "";
+                                const winCount = tipCard.slotWins.length;
+                                return winCount > 1 ? (slot.modelData.name + " (" + winCount + ")") : slot.modelData.name;
+                            }
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sf(10)
+                            font.bold: tipCard.showWinList
+                            color: Theme.foreground
                         }
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        color: Theme.foreground
+
+                        Rectangle {
+                            visible: tipCard.showWinList
+                            width: parent.width
+                            height: 1
+                            color: Theme.outline_variant
+                        }
+
+                        Column {
+                            id: tipWinCol
+                            visible: tipCard.showWinList
+                            width: parent.width
+                            spacing: 2
+
+                            Repeater {
+                                model: tipCard.slotWins.slice(0, 4)
+                                delegate: Row {
+                                    required property var modelData
+                                    width: tipWinCol.width
+                                    spacing: 5
+
+                                    Text {
+                                        text: (modelData && modelData.workspace && modelData.workspace.id) ? ("[" + modelData.workspace.id + "]") : "[·]"
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.sf(8)
+                                        font.bold: true
+                                        color: Theme.primary
+                                    }
+
+                                    Text {
+                                        width: Math.max(40, parent.width - 28)
+                                        elide: Text.ElideRight
+                                        text: String(modelData && (modelData.title || modelData.class) || "Window")
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.sf(9)
+                                        color: Theme.on_surface_variant
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -1177,7 +1323,7 @@ PanelWindow {
                     y: dockWindow.vertical ? ((dockWindow.dragTargetIndex < dockWindow.draggingIndex) ? -3 : (parent.height + 1)) : 4
                     width: dockWindow.vertical ? parent.width - 8 : 2
                     height: dockWindow.vertical ? 2 : parent.height - 8
-                    radius: 0
+                    radius: Theme.shapeFull
                     color: Theme.primary
                     z: 20
                 }
@@ -1291,8 +1437,8 @@ PanelWindow {
                         : (isFocused ? (dockWindow.edgeToEdge ? 14 : 12) : (multiWin ? 8 : 5))
                     height: dockWindow.vertical
                         ? (isFocused ? 16 : (multiWin ? 10 : 5))
-                        : 2
-                    radius: 0
+                        : (Theme.expressive ? 3 : 2)
+                    radius: Theme.shapeFull
                     color: isFocused ? Theme.primary : Theme.alpha(Theme.foreground, 0.65)
                     Behavior on width { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
                     Behavior on height { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }

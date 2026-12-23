@@ -17,21 +17,22 @@ Rectangle {
     readonly property alias nextBtnItem: mediaNextBtn
 
     visible: mediaCard.hasMedia
-    implicitHeight: 54
-    radius: Theme.cardRadius
-    color: Theme.surface_variant
-    border.width: 1
+    implicitHeight: 56
+    radius: Theme.shapeLarge
+    color: Theme.surfaceContainerHigh
+    border.width: Theme.expressive ? 0 : 1
     border.color: Theme.outline_variant
+    clip: true
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: 7
+        anchors.margins: 8
         spacing: 10
 
         Rectangle {
             Layout.preferredWidth: 40
             Layout.preferredHeight: 40
-            radius: Config.cornerRadius
+            radius: Theme.shapeMedium
             color: Theme.surface
             border.width: 1
             border.color: Theme.outline_variant

@@ -336,11 +336,34 @@ PanelWindow {
         clip: true
 
         opacity: root.open ? 1 : 0
-        scale: root.open ? 1 : 0.965
+        scale: root.open ? 1 : 0.94
         transformOrigin: Item.Top
-        Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
-        Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration } }
-        Behavior on scale { NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot } }
+        transform: Translate {
+            id: cardShift
+            y: root.open ? 0 : -10
+            Behavior on y {
+                NumberAnimation {
+                    duration: Theme.motionDefaultSpatialDuration
+                    easing.type: Theme.motionSpatialEasing
+                    easing.overshoot: Theme.motionDefaultOvershoot * 0.35
+                }
+            }
+        }
+        Behavior on radius {
+            NumberAnimation {
+                duration: Theme.motionFastSpatialDuration
+                easing.type: Theme.motionSpatialEasing
+                easing.overshoot: Theme.motionFastOvershoot * 0.5
+            }
+        }
+        Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.motionDefaultSpatialDuration
+                easing.type: Theme.motionSpatialEasing
+                easing.overshoot: Theme.motionDefaultOvershoot * 0.7
+            }
+        }
 
         MouseArea { anchors.fill: parent }
 

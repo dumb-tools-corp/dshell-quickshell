@@ -84,7 +84,7 @@ Scope {
             Component.onCompleted: {
                 Qt.callLater(() => {
                     kbWin.entered = root.open;
-                    if (root.open) searchField.forceActiveFocus();
+                    if (root.open) searchField.forceInputFocus();
                 });
             }
 
@@ -92,7 +92,7 @@ Scope {
                 target: root
                 function onOpenChanged() {
                     kbWin.entered = root.open;
-                    if (root.open) Qt.callLater(() => searchField.forceActiveFocus());
+                    if (root.open) Qt.callLater(() => searchField.forceInputFocus());
                 }
             }
 
@@ -131,8 +131,8 @@ Scope {
                     border.color: Theme.popupBorderColor
                     opacity: kbWin.entered ? 1.0 : 0.0
                     scale: kbWin.entered ? 1.0 : 0.96
-                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                    Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.motionDefaultEffectsDuration; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.45 } }
 
                     MouseArea { anchors.fill: parent }
 
@@ -160,64 +160,49 @@ Scope {
 
                             Item { Layout.fillWidth: true }
 
-                            Rectangle {
-                                width: Math.min(240, Math.max(140, card.width - 260)); height: 30; radius: Config.cornerRadius
-                                color: Theme.background
-                                border.width: 1; border.color: searchField.activeFocus ? Theme.primary : Theme.outline_variant
-
-                                TextInput {
-                                    id: searchField
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 10; anchors.rightMargin: 10
-                                    verticalAlignment: Text.AlignVCenter
-                                    activeFocusOnTab: true
-                                    color: Theme.foreground
-                                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
-                                    Accessible.role: Accessible.EditableText
-                                    Accessible.name: "Filter keyboard shortcuts"
-                                    Component.onCompleted: { if (text !== root.query) text = root.query; }
-                                    Connections {
-                                        target: root
-                                        function onQueryChanged() {
-                                            if (searchField.text !== root.query) searchField.text = root.query;
-                                        }
+                            M3SearchBar {
+                                id: searchField
+                                Layout.fillWidth: false
+                                Layout.preferredWidth: Math.min(260, Math.max(150, card.width - 260))
+                                barHeight: 34
+                                placeholder: "Filter shortcuts…"
+                                Component.onCompleted: { if (text !== root.query) text = root.query; }
+                                Connections {
+                                    target: root
+                                    function onQueryChanged() {
+                                        if (searchField.text !== root.query) searchField.text = root.query;
                                     }
-                                    onTextEdited: root.query = text
-                                    Keys.onEscapePressed: root.close()
-                                    Keys.onPressed: (ev) => {
-                                        if (ev.key === Qt.Key_Down) {
-                                            kbWin.scrollGrid(80);
-                                            ev.accepted = true;
-                                        } else if (ev.key === Qt.Key_Up) {
-                                            kbWin.scrollGrid(-80);
-                                            ev.accepted = true;
-                                        } else if (ev.key === Qt.Key_PageDown) {
-                                            kbWin.scrollGrid(Math.max(120, kbGrid.height - 40));
-                                            ev.accepted = true;
-                                        } else if (ev.key === Qt.Key_PageUp) {
-                                            kbWin.scrollGrid(-Math.max(120, kbGrid.height - 40));
-                                            ev.accepted = true;
-                                        } else if (ev.key === Qt.Key_Tab && (ev.modifiers & Qt.ControlModifier)) {
-                                            root.cycleCategory(1);
-                                            ev.accepted = true;
-                                        } else if (ev.key === Qt.Key_Backtab && (ev.modifiers & Qt.ControlModifier)) {
-                                            root.cycleCategory(-1);
-                                            ev.accepted = true;
-                                        }
-                                    }
-
-                                    Text {
-                                        visible: !searchField.text
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "Filter shortcuts…"
-                                        color: Theme.outline
-                                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
+                                }
+                                onEdited: (txt) => { if (root.query !== txt) root.query = txt; }
+                                onCleared: root.query = ""
+                                onKeyPressed: (ev) => {
+                                    if (ev.key === Qt.Key_Escape) {
+                                        root.close();
+                                        ev.accepted = true;
+                                    } else if (ev.key === Qt.Key_Down) {
+                                        kbWin.scrollGrid(80);
+                                        ev.accepted = true;
+                                    } else if (ev.key === Qt.Key_Up) {
+                                        kbWin.scrollGrid(-80);
+                                        ev.accepted = true;
+                                    } else if (ev.key === Qt.Key_PageDown) {
+                                        kbWin.scrollGrid(Math.max(120, kbGrid.height - 40));
+                                        ev.accepted = true;
+                                    } else if (ev.key === Qt.Key_PageUp) {
+                                        kbWin.scrollGrid(-Math.max(120, kbGrid.height - 40));
+                                        ev.accepted = true;
+                                    } else if (ev.key === Qt.Key_Tab && (ev.modifiers & Qt.ControlModifier)) {
+                                        root.cycleCategory(1);
+                                        ev.accepted = true;
+                                    } else if (ev.key === Qt.Key_Backtab && (ev.modifiers & Qt.ControlModifier)) {
+                                        root.cycleCategory(-1);
+                                        ev.accepted = true;
                                     }
                                 }
                             }
                         }
 
-                        // Category Filter Chips (keyboard + pointer navigable)
+                        // Material 3 Expressive Category Filter Chips (keyboard + pointer navigable)
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6
@@ -225,23 +210,15 @@ Scope {
                             Repeater {
                                 id: catRepeater
                                 model: Keybinds.categories
-                                delegate: Rectangle {
+                                delegate: M3Chip {
                                     id: catChip
                                     required property string modelData
                                     required property int index
-                                    readonly property bool sel: root.activeCategory === modelData
-                                    width: catLbl.implicitWidth + 16
-                                    height: 24
-                                    radius: Config.cornerRadius
-                                    activeFocusOnTab: true
-                                    color: sel ? Theme.primary : ((catM.containsMouse || activeFocus) ? Theme.surface_variant : "transparent")
-                                    border.width: activeFocus ? 1.5 : 1
-                                    border.color: activeFocus ? Theme.foreground : (sel ? Theme.primary : Theme.outline_variant)
-                                    Accessible.role: Accessible.RadioButton
-                                    Accessible.name: "Category " + modelData
-                                    Keys.onReturnPressed: root.activeCategory = catChip.modelData
-                                    Keys.onEnterPressed: root.activeCategory = catChip.modelData
-                                    Keys.onSpacePressed: root.activeCategory = catChip.modelData
+                                    variant: "filter"
+                                    chipHeight: 28
+                                    label: modelData
+                                    selected: root.activeCategory === modelData
+                                    onClicked: root.activeCategory = catChip.modelData
                                     Keys.onLeftPressed: {
                                         const prev = (catChip.index - 1 + catRepeater.count) % catRepeater.count;
                                         const it = catRepeater.itemAt(prev);
@@ -254,18 +231,6 @@ Scope {
                                     }
                                     Keys.onDownPressed: kbWin.scrollGrid(80)
                                     Keys.onUpPressed: kbWin.scrollGrid(-80)
-
-                                    Text {
-                                        id: catLbl
-                                        anchors.centerIn: parent
-                                        text: catChip.modelData
-                                        color: catChip.sel ? Theme.on_primary : Theme.foreground
-                                        font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: catChip.sel
-                                    }
-                                    MouseArea {
-                                        id: catM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.activeCategory = catChip.modelData
-                                    }
                                 }
                             }
                         }

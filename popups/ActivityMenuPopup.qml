@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import ".."
 import "../ActivityStateHelper.js" as ActivityHelper
 
@@ -22,6 +23,23 @@ PopupBase {
 
     property string expandedId: ""
     property string selectedKey: ""
+    property var printJobs: []
+
+    Process {
+        id: printProc
+        command: ["sh", "-c", "command -v lpstat >/dev/null 2>&1 && lpstat -o 2>/dev/null || true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = String(text || "").split(/\r?\n/).filter(l => l.trim().length > 0);
+                const out = [];
+                for (let i = 0; i < lines.length; i++) {
+                    const parts = lines[i].trim().split(/\s+/);
+                    if (parts.length > 0) out.push({ id: parts[0], label: lines[i].trim() });
+                }
+                root.printJobs = out;
+            }
+        }
+    }
 
     readonly property var modeMeta: ShellState.activeMode.length > 0 ? FocusModes.getMeta(ShellState.activeMode) : null
     readonly property var entries: ActivityHelper.collect({
@@ -194,6 +212,7 @@ PopupBase {
         if (open) {
             selectedKey = "";
             syncExpanded();
+            if (!printProc.running) printProc.running = true;
             Qt.callLater(() => { if (root.open) menuKeyScope.forceActiveFocus(); });
         } else {
             selectedKey = "";
@@ -417,6 +436,79 @@ PopupBase {
                                             cursorShape: Qt.PointingHandCursor
                                             onEntered: root.selectedKey = "act:" + group.item.id + ":" + actRow.index
                                             onClicked: root.runAction(actRow.modelData.id)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Active CUPS print queue jobs (shown only when jobs exist)
+                Rectangle {
+                    visible: root.printJobs.length > 0
+                    Layout.fillWidth: true
+                    implicitHeight: printCol.implicitHeight + 12
+                    color: Theme.surfaceContainerLow
+                    border.width: 1
+                    border.color: Theme.outline_variant
+
+                    ColumnLayout {
+                        id: printCol
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 6
+                        spacing: 4
+
+                        Text {
+                            text: "PRINT QUEUE (" + root.printJobs.length + ")"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sf(8)
+                            font.bold: true
+                            font.letterSpacing: 0.8
+                            color: Theme.on_surface_variant
+                        }
+
+                        Repeater {
+                            model: root.printJobs
+                            delegate: RowLayout {
+                                id: pjRow
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: pjRow.modelData.id
+                                    elide: Text.ElideRight
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.sf(10)
+                                    color: Theme.foreground
+                                }
+
+                                Rectangle {
+                                    Layout.preferredWidth: 44
+                                    Layout.preferredHeight: 20
+                                    color: canJobM.containsMouse ? Theme.alpha(Theme.error, 0.2) : "transparent"
+                                    border.width: 1
+                                    border.color: canJobM.containsMouse ? Theme.error : Theme.outline_variant
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Cancel"
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.sf(8)
+                                        color: canJobM.containsMouse ? Theme.error : Theme.on_surface_variant
+                                    }
+                                    MouseArea {
+                                        id: canJobM
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            Quickshell.execDetached(["cancel", pjRow.modelData.id]);
+                                            Notify.status("Cancelled print job " + pjRow.modelData.id);
+                                            if (!printProc.running) printProc.running = true;
                                         }
                                     }
                                 }

@@ -46,8 +46,34 @@ Singleton {
         };
     }
 
-    readonly property var outputDevices: _categorizedNodes.outputs
-    readonly property var inputDevices: _categorizedNodes.inputs
+    readonly property var outputDevices: {
+        const list = _categorizedNodes.outputs;
+        const unavail = root.unavailableSinkNames || ({});
+        const activeId = sink ? sink.id : -1;
+        const out = [];
+        for (let i = 0; i < list.length; i++) {
+            const n = list[i];
+            if (!n) continue;
+            const nName = String(n.name || (n.properties && n.properties["node.name"]) || "");
+            if (n.id !== activeId && nName && unavail[nName]) continue;
+            out.push(n);
+        }
+        return out;
+    }
+    readonly property var inputDevices: {
+        const list = _categorizedNodes.inputs;
+        const unavail = root.unavailableSourceNames || ({});
+        const activeId = source ? source.id : -1;
+        const out = [];
+        for (let i = 0; i < list.length; i++) {
+            const n = list[i];
+            if (!n) continue;
+            const nName = String(n.name || (n.properties && n.properties["node.name"]) || "");
+            if (n.id !== activeId && nName && unavail[nName]) continue;
+            out.push(n);
+        }
+        return out;
+    }
     readonly property var appStreams: _categorizedNodes.appStreams
     readonly property var inputStreams: _categorizedNodes.inputStreams
     readonly property var videoNodes: _categorizedNodes.videos
@@ -64,8 +90,10 @@ Singleton {
         }
         addNode(sink);
         addNode(source);
-        for (let i = 0; i < outputDevices.length; i++) addNode(outputDevices[i]);
-        for (let i = 0; i < inputDevices.length; i++) addNode(inputDevices[i]);
+        const rawOutputs = _categorizedNodes.outputs;
+        const rawInputs = _categorizedNodes.inputs;
+        for (let i = 0; i < rawOutputs.length; i++) addNode(rawOutputs[i]);
+        for (let i = 0; i < rawInputs.length; i++) addNode(rawInputs[i]);
         for (let i = 0; i < appStreams.length; i++) addNode(appStreams[i]);
         for (let i = 0; i < inputStreams.length; i++) addNode(inputStreams[i]);
         for (let i = 0; i < videoNodes.length; i++) addNode(videoNodes[i]);
@@ -239,17 +267,87 @@ Singleton {
         }
     }
 
-    // ---- Audio Cards & Profile Switching (pactl) ----
+    // ---- Audio Cards, Port Availability & Profile Switching (pactl) ----
 
     property var audioCards: []
+    property var unavailableSinkNames: ({})
+    property var unavailableSourceNames: ({})
     property bool _cardsRefreshPending: false
+    property bool _portsRefreshPending: false
+
+    function _parseUnavailableNodes(rawJson) {
+        const map = {};
+        try {
+            const arr = JSON.parse(String(rawJson || "[]"));
+            if (!Array.isArray(arr)) return map;
+            for (let i = 0; i < arr.length; i++) {
+                const item = arr[i];
+                if (!item || !item.name) continue;
+                const ports = Array.isArray(item.ports) ? item.ports : [];
+                if (ports.length === 0) continue;
+                let anyAvailable = false;
+                for (let j = 0; j < ports.length; j++) {
+                    const av = String((ports[j] && ports[j].availability) || "").toLowerCase();
+                    if (av !== "not available") {
+                        anyAvailable = true;
+                        break;
+                    }
+                }
+                if (!anyAvailable) {
+                    map[String(item.name)] = true;
+                }
+            }
+        } catch (e) {}
+        return map;
+    }
+
+    function refreshPortAvailability() {
+        if (portsProc.running) {
+            root._portsRefreshPending = true;
+            return;
+        }
+        portsProc.running = true;
+    }
 
     function refreshCards() {
+        root.refreshPortAvailability();
         if (cardsProc.running) {
             root._cardsRefreshPending = true;
             return;
         }
         cardsProc.running = true;
+    }
+
+    onAllNodesChanged: portsDebounce.restart()
+    onSinkChanged: portsDebounce.restart()
+    onSourceChanged: portsDebounce.restart()
+
+    Timer {
+        id: portsDebounce
+        interval: 220
+        repeat: false
+        onTriggered: root.refreshPortAvailability()
+    }
+
+    Process {
+        id: portsProc
+        command: [
+            "sh", "-c",
+            "pactl -f json list sinks 2>/dev/null; printf '\\n===SPLIT===\\n'; pactl -f json list sources 2>/dev/null"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const parts = String(text || "").split("\n===SPLIT===\n");
+                root.unavailableSinkNames = root._parseUnavailableNodes(parts[0] || "[]");
+                root.unavailableSourceNames = root._parseUnavailableNodes(parts[1] || "[]");
+            }
+        }
+        onExited: {
+            if (root._portsRefreshPending) {
+                root._portsRefreshPending = false;
+                root.refreshPortAvailability();
+            }
+        }
     }
 
     property var _queuedProfile: null
@@ -288,9 +386,15 @@ Singleton {
                             const profs = [];
                             const rawProfs = c.profiles || ({});
                             const pKeys = Object.keys(rawProfs);
+                            const hasSpeakerOrHp = pKeys.some(k => k.indexOf("Speaker") >= 0 || k.indexOf("Headphones") >= 0);
+                            const activeProf = String(c.active_profile || "");
                             for (let j = 0; j < pKeys.length; j++) {
                                 const pk = pKeys[j];
                                 const pv = rawProfs[pk] || ({});
+                                // Hide the non-existent phantom Line Out profile on sof-hda-dsp unless active
+                                if (hasSpeakerOrHp && pk !== activeProf && /\bLine\b/.test(pk) && pk.indexOf("Speaker") < 0 && pk.indexOf("Headphones") < 0) {
+                                    continue;
+                                }
                                 profs.push({
                                     name: pk,
                                     description: String(pv.description || pk),
@@ -387,8 +491,8 @@ Singleton {
         return root.sink;
     }
 
-    property var _iconCache: ({})
-    property int _iconCacheCount: 0
+    // Plain JS cache object (mutating inner fields never emits QML property signals, avoiding binding loops).
+    readonly property var _iconCache: ({ map: {}, count: 0 })
 
     // Resolve an application icon (file path / image URL) for a PipeWire stream node, or "".
     function nodeIcon(node) {
@@ -398,9 +502,10 @@ Singleton {
             p["application.icon_name"], p["application.process.binary"], p["application.name"],
             p["application.id"], p["node.name"], node.nickname, node.description
         ];
+        const cache = root._iconCache;
         const cacheKey = raw.map(v => String(v || "").trim()).join("\x1f");
-        if (cacheKey.length > 0 && root._iconCache.hasOwnProperty(cacheKey)) {
-            return root._iconCache[cacheKey];
+        if (cacheKey.length > 0 && Object.prototype.hasOwnProperty.call(cache.map, cacheKey)) {
+            return cache.map[cacheKey];
         }
         const seen = {};
         const cands = [];
@@ -439,12 +544,12 @@ Singleton {
             }
         }
         if (cacheKey.length > 0) {
-            if (root._iconCacheCount >= 128) {
-                root._iconCache = ({});
-                root._iconCacheCount = 0;
+            if (cache.count >= 128) {
+                cache.map = {};
+                cache.count = 0;
             }
-            root._iconCache[cacheKey] = resolved;
-            root._iconCacheCount++;
+            cache.map[cacheKey] = resolved;
+            cache.count += 1;
         }
         return resolved;
     }

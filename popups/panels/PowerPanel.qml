@@ -128,34 +128,57 @@ ColumnLayout {
 
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 6
+        spacing: Theme.listGap
 
         Repeater {
             model: root.actions
             delegate: Rectangle {
                 id: actRow
                 required property var modelData
+                required property int index
                 readonly property bool armed: root.confirmActionId === modelData.id
+                readonly property int n: root.actions.length
+                readonly property int topR: actM.pressed ? Theme.pressMorphRadius : ((armed || index === 0) ? Theme.listOuterRadius : Theme.listInnerRadius)
+                readonly property int botR: actM.pressed ? Theme.pressMorphRadius : ((armed || index === n - 1) ? Theme.listOuterRadius : Theme.listInnerRadius)
 
                 Layout.fillWidth: true
-                implicitHeight: 46
-                radius: Config.cornerRadius
+                implicitHeight: 48
+                topLeftRadius: topR
+                topRightRadius: topR
+                bottomLeftRadius: botR
+                bottomRightRadius: botR
+                clip: true
                 Accessible.role: Accessible.Button
                 Accessible.name: actRow.armed ? ("Confirm " + actRow.modelData.label) : actRow.modelData.label
                 color: armed ? (modelData.danger ? Theme.error : Theme.primary)
-                     : (actM.containsMouse
-                        ? (modelData.danger ? Theme.alpha(Theme.error, 0.16) : Theme.surface_variant)
-                        : Theme.surface_variant)
-                opacity: (!armed && !actM.containsMouse) ? 0.88 : 1.0
-                border.width: 1
-                border.color: armed ? (modelData.danger ? Theme.error : Theme.primary)
-                            : (actM.containsMouse ? (modelData.danger ? Theme.error : Theme.primary) : Theme.outline_variant)
+                     : Theme.surfaceContainerHigh
+                border.width: armed ? 1 : (Theme.expressive ? 0 : 1)
+                border.color: armed ? (modelData.danger ? Theme.error : Theme.primary) : Theme.outline_variant
 
+                Behavior on topLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+                Behavior on topRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+                Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+                Behavior on bottomRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+
+                Rectangle {
+                    anchors.fill: parent
+                    topLeftRadius: parent.topLeftRadius
+                    topRightRadius: parent.topRightRadius
+                    bottomLeftRadius: parent.bottomLeftRadius
+                    bottomRightRadius: parent.bottomRightRadius
+                    color: Theme.stateLayer(
+                        actRow.armed ? Theme.on_primary : (actRow.modelData.danger ? Theme.error : Theme.foreground),
+                        actM.containsMouse,
+                        actM.pressed,
+                        false
+                    )
+                }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
                     spacing: 10
 
                     Text {

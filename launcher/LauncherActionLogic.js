@@ -87,6 +87,7 @@ function handleKey(root, ev, api, Q) {
         widgetsMode: root.widgetsMode,
         widgetsViewItem: root.launcherBodyItem.widgetsViewItem,
         widgetDataMode: root.widgetDataMode,
+        clearSearchText: () => { root.query = ""; root.searchHeaderItem.clearText(); },
         widgetDataCtxOpen: root.widgetDataCtxOpen,
         widgetDataCtxActions: root.widgetDataCtxActions,
         widgetDataCtxIndex: root.widgetDataCtxIndex,

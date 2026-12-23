@@ -130,13 +130,55 @@ Item {
         "--"
     ]
 
+    function _cleanDesktopArgs(args) {
+        const hasFileFwd = args.some(a => String(a || "") === "--file-forwarding");
+        const cleaned = [];
+        for (let i = 0; i < args.length; i++) {
+            const tok = String(args[i] || "");
+            if (tok === "%u" || tok === "%U" || tok === "%f" || tok === "%F"
+                    || tok === "%i" || tok === "%c" || tok === "%k") continue;
+            if (!hasFileFwd && (tok === "@@" || tok === "@@u")) continue;
+            cleaned.push(tok);
+        }
+        return cleaned;
+    }
+
     function spawnScoped(args, workDir) {
         if (!args || args.length === 0) return;
+        const cleaned = _cleanDesktopArgs(args);
+        if (cleaned.length === 0) return;
+        const isFlatpak = cleaned.some(a => {
+            const s = String(a || "").toLowerCase();
+            return s === "flatpak" || s.endsWith("/flatpak");
+        });
+        const isAppImage = cleaned.some(a => /\.appimage$/i.test(String(a || "")));
+        if (isFlatpak) {
+            // Self-heal flatpak-session-helper if its p11-kit socket was cleaned out of XDG_RUNTIME_DIR.
+            const fpCmd = [
+                "sh", "-c",
+                "if [ -n \"$XDG_RUNTIME_DIR\" ] && [ -d \"$XDG_RUNTIME_DIR/.flatpak-helper\" ]; then " +
+                "  set -- \"$XDG_RUNTIME_DIR/.flatpak-helper\"/pkcs11-flatpak-*; " +
+                "  [ -e \"$1\" ] || systemctl --user restart flatpak-session-helper.service >/dev/null 2>&1 || true; " +
+                "fi; exec \"$@\"",
+                "_"
+            ];
+            for (let i = 0; i < _scrubEnvArgs.length; i++) fpCmd.push(_scrubEnvArgs[i]);
+            for (let i = 0; i < cleaned.length; i++) fpCmd.push(cleaned[i]);
+            Quickshell.execDetached(fpCmd);
+            return;
+        }
+        if (isAppImage) {
+            const direct = [];
+            for (let i = 0; i < _scrubEnvArgs.length; i++) direct.push(_scrubEnvArgs[i]);
+            for (let i = 0; i < cleaned.length; i++) direct.push(cleaned[i]);
+            Quickshell.execDetached(direct);
+            return;
+        }
         const cmd = ["systemd-run", "--user", "--scope", "--slice=app.slice", "--collect"];
         if (workDir && String(workDir).length > 0) cmd.push("--working-directory=" + String(workDir));
         cmd.push("--");
         for (let i = 0; i < _scrubEnvArgs.length; i++) cmd.push(_scrubEnvArgs[i]);
-        for (let i = 0; i < args.length; i++) cmd.push(String(args[i]));
+        for (let i = 0; i < cleaned.length; i++) cmd.push(cleaned[i]);
         Quickshell.execDetached(cmd);
     }
 
@@ -153,10 +195,21 @@ Item {
 
     function openFile(p) {
         if (!p) return;
+        const target = String(p);
+        if (/\.appimage$/i.test(target) && !/^https?:\/\//i.test(target)) {
+            Quickshell.execDetached(
+                _scrubEnvArgs.concat([
+                    "sh", "-c",
+                    "if [ -x \"$1\" ]; then exec \"$1\"; elif command -v gio >/dev/null 2>&1; then exec gio open -- \"$1\"; else exec xdg-open \"$1\"; fi",
+                    "_", target
+                ])
+            );
+            return;
+        }
         sys.spawnScoped([
             "sh", "-c",
             'if command -v gio >/dev/null 2>&1; then exec gio open -- "$1"; else exec xdg-open "$1"; fi',
-            "_", String(p)
+            "_", target
         ]);
     }
 

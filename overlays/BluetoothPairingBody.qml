@@ -65,8 +65,8 @@ ColumnLayout {
         visible: body.isConfirm
         Layout.fillWidth: true
         implicitHeight: 68
-        radius: Config.cornerRadius
-        color: Theme.surface_variant
+        radius: Theme.shapeLarge
+        color: Theme.surfaceContainerHigh
         border.width: 1
         border.color: Theme.alpha(Theme.primary, 0.45)
 
@@ -86,8 +86,8 @@ ColumnLayout {
         visible: body.isDisplay
         Layout.fillWidth: true
         implicitHeight: dispCol.implicitHeight + 24
-        radius: Config.cornerRadius
-        color: Theme.surface_variant
+        radius: Theme.shapeLarge
+        color: Theme.surfaceContainerHigh
         border.width: 1
         border.color: Theme.alpha(Theme.primary, 0.45)
 
@@ -111,8 +111,8 @@ ColumnLayout {
                         readonly property bool isTyped: index < body.enteredCount
                         width: 40
                         height: 48
-                        radius: Config.cornerRadius
-                        color: isTyped ? Theme.alpha(Theme.primary, 0.22) : Theme.surface
+                        radius: Theme.shapeMedium
+                        color: isTyped ? Theme.primaryContainer : Theme.surface
                         border.width: 1
                         border.color: isTyped ? Theme.primary : Theme.outline_variant
 
@@ -145,8 +145,8 @@ ColumnLayout {
         visible: body.isAuthorize && body.serviceUuid.length > 0
         Layout.fillWidth: true
         implicitHeight: uuidCol.implicitHeight + 16
-        radius: Config.cornerRadius
-        color: Theme.surface_variant
+        radius: Theme.shapeLarge
+        color: Theme.surfaceContainerHigh
         border.width: 1
         border.color: Theme.outline_variant
 
@@ -176,23 +176,24 @@ ColumnLayout {
         }
     }
 
-    // PIN / Passkey input box
+    // M3 Expressive Filled PIN / Passkey input box
     Rectangle {
         visible: body.isInputMode
         Layout.fillWidth: true
-        implicitHeight: 40
-        radius: Config.cornerRadius
-        color: Theme.surface_variant
-        border.width: 1
-        border.color: codeInput.activeFocus ? Theme.primary : Theme.outline_variant
+        implicitHeight: 44
+        topLeftRadius: Theme.shapeSmall
+        topRightRadius: Theme.shapeSmall
+        bottomLeftRadius: 0
+        bottomRightRadius: 0
+        color: Theme.surfaceContainerHighest
         clip: true
 
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: 2
-            color: Theme.primary
+            height: codeInput.activeFocus ? 2 : 1
+            color: codeInput.activeFocus ? Theme.primary : Theme.outline
         }
 
         TextInput {

@@ -66,67 +66,43 @@ ColumnLayout {
 
             Repeater {
                 model: form.identityList
-                delegate: Rectangle {
+                delegate: M3Chip {
                     id: idChip
                     required property var modelData
-                    readonly property string label: form.identityName(modelData)
-                    readonly property bool isCurrent: label.length > 0 && label === form.authUser
-                    height: 28
-                    width: idChipTxt.implicitWidth + 18
-                    radius: Config.cornerRadius
-                    activeFocusOnTab: true
-                    color: isCurrent ? Theme.primary : ((idChipM.containsMouse || activeFocus) ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.6))
-                    border.width: activeFocus ? 1.5 : 1
-                    border.color: activeFocus ? Theme.foreground : (isCurrent ? Theme.primary : Theme.outline_variant)
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.name: "Authenticate as " + label
-                    Keys.onReturnPressed: form.identitySelected(modelData)
-                    Keys.onEnterPressed: form.identitySelected(modelData)
-                    Keys.onSpacePressed: form.identitySelected(modelData)
-
-                    Text {
-                        id: idChipTxt
-                        anchors.centerIn: parent
-                        text: idChip.label
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.bold: idChip.isCurrent
-                        color: idChip.isCurrent ? Theme.on_primary : Theme.foreground
-                    }
-
-                    MouseArea {
-                        id: idChipM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: form.identitySelected(idChip.modelData)
-                    }
+                    readonly property string lbl: form.identityName(modelData)
+                    variant: "filter"
+                    chipHeight: 30
+                    label: lbl
+                    selected: lbl.length > 0 && lbl === form.authUser
+                    onClicked: form.identitySelected(idChip.modelData)
                 }
             }
         }
     }
 
-    // Password input box
+    // M3 Expressive Filled Password Field
     Rectangle {
         Layout.fillWidth: true
-        height: 40
-        radius: Config.cornerRadius
-        color: Theme.surface_variant
-        border.width: 1
-        border.color: pwIn.activeFocus ? Theme.primary : Theme.outline_variant
+        height: 44
+        topLeftRadius: Theme.shapeSmall
+        topRightRadius: Theme.shapeSmall
+        bottomLeftRadius: 0
+        bottomRightRadius: 0
+        color: Theme.surfaceContainerHighest
         clip: true
 
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: 2
-            color: form.isError ? Theme.error : Theme.primary
+            height: (pwIn.activeFocus || form.isError) ? 2 : 1
+            color: form.isError ? Theme.error : (pwIn.activeFocus ? Theme.primary : Theme.outline)
+            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
         }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 10
+            anchors.leftMargin: 12
             anchors.rightMargin: 6
             anchors.bottomMargin: 2
             spacing: 6
@@ -165,28 +141,15 @@ ColumnLayout {
                 }
             }
 
-            Rectangle {
-                width: 28
-                height: 28
-                radius: Config.cornerRadius
-                color: eyeM.containsMouse ? Theme.alpha(Theme.foreground, 0.1) : "transparent"
-                Accessible.role: Accessible.Button
-                Accessible.name: "Reveal password"
-                Text {
-                    anchors.centerIn: parent
-                    text: Theme.icon(form.showPw ? "󰈉" : "󰈈")
-                    color: Theme.on_surface_variant
-                    font.family: Theme.iconFontFor(form.showPw ? "󰈉" : "󰈈")
-                    font.pixelSize: Theme.fontSize
-                }
-                MouseArea {
-                    id: eyeM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onPressed: form.revealChanged(true)
-                    onReleased: { form.revealChanged(false); pwIn.forceActiveFocus(); }
-                    onCanceled: form.revealChanged(false)
+            M3IconButton {
+                icon: form.showPw ? "visibility_off" : "visibility"
+                variant: "standard"
+                buttonSize: 30
+                iconSize: Theme.sf(16)
+                accessibleName: "Reveal password"
+                onClicked: {
+                    form.revealChanged(!form.showPw);
+                    pwIn.forceActiveFocus();
                 }
             }
         }
@@ -217,70 +180,30 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        Item { Layout.fillWidth: true }
-
-        Rectangle {
-            id: cancelBtn
-            width: 92
-            height: 32
-            radius: Config.cornerRadius
-            activeFocusOnTab: true
-            color: (cM.containsMouse || activeFocus) ? Theme.surface_variant : "transparent"
-            border.width: activeFocus ? 1.5 : 1
-            border.color: activeFocus ? Theme.primary : Theme.outline_variant
-            Accessible.role: Accessible.Button
-            Accessible.name: "Cancel authentication"
-            Keys.onReturnPressed: form.cancelRequested()
-            Keys.onEnterPressed: form.cancelRequested()
-            Keys.onSpacePressed: form.cancelRequested()
-            Text {
-                anchors.centerIn: parent
-                text: "Cancel"
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-            }
-            MouseArea {
-                id: cM
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: form.cancelRequested()
-            }
+        M3LoadingIndicator {
+            visible: form.isBusy
+            running: form.isBusy
+            indicatorSize: 22
         }
 
-        Rectangle {
+        Item { Layout.fillWidth: true }
+
+        M3Button {
+            id: cancelBtn
+            variant: "outlined"
+            size: "sm"
+            label: "Cancel"
+            accessibleName: "Cancel authentication"
+            onClicked: form.cancelRequested()
+        }
+
+        M3Button {
             id: authBtn
-            width: Math.max(128, authBtnTxt.implicitWidth + 28)
-            height: 32
-            radius: Config.cornerRadius
-            activeFocusOnTab: true
-            opacity: form.isBusy ? 0.72 : 1.0
-            color: (aM.containsMouse || activeFocus) ? Qt.lighter(Theme.primary, 1.1) : Theme.primary
-            border.width: activeFocus ? 1.5 : 0
-            border.color: Theme.foreground
-            Accessible.role: Accessible.Button
-            Accessible.name: authBtnTxt.text
-            Keys.onReturnPressed: form.submitRequested()
-            Keys.onEnterPressed: form.submitRequested()
-            Keys.onSpacePressed: form.submitRequested()
-            Text {
-                id: authBtnTxt
-                anchors.centerIn: parent
-                text: form.isBusy ? "Authenticating…" : form.actionLabel
-                color: Theme.on_primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-            }
-            MouseArea {
-                id: aM
-                anchors.fill: parent
-                enabled: !form.isBusy
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: form.submitRequested()
-            }
+            variant: "filled"
+            size: "sm"
+            enabled: !form.isBusy
+            label: form.isBusy ? "Authenticating…" : form.actionLabel
+            onClicked: form.submitRequested()
         }
     }
 }

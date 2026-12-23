@@ -43,6 +43,7 @@ Item {
         spacing: 10
 
         Text {
+            id: modeGlyph
             readonly property string glyphName: header.mode === "dmenu" ? "󰘳"
                             : (header.mode === "wallpapers" ? "󰸉"
                             : (header.mode === "widgets" ? "󰕮"
@@ -58,6 +59,31 @@ Item {
             font.family: Theme.iconFontFor(glyphName)
             font.pixelSize: Theme.iconPx(glyphName, Math.max(15, Math.round(18 * Config.fontScale)))
             color: Theme.primary
+            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+            onGlyphNameChanged: {
+                if (!Config.reducedMotion) glyphPulse.restart();
+            }
+
+            ParallelAnimation {
+                id: glyphPulse
+                NumberAnimation {
+                    target: modeGlyph
+                    property: "scale"
+                    from: 0.65
+                    to: 1.0
+                    duration: Theme.motionDefaultSpatialDuration
+                    easing.type: Theme.motionSpatialEasing
+                    easing.overshoot: Theme.motionDefaultOvershoot
+                }
+                NumberAnimation {
+                    target: modeGlyph
+                    property: "opacity"
+                    from: 0.35
+                    to: 1.0
+                    duration: Theme.motionFastEffectsDuration
+                    easing.type: Easing.OutCubic
+                }
+            }
         }
 
         TextInput {
@@ -65,6 +91,7 @@ Item {
             Layout.fillWidth: true
             readOnly: header.wallpaperGrid && !header.wallpaperSearchActive
             color: Theme.on_surface
+            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
             selectionColor: Theme.primary
             selectedTextColor: Theme.on_primary
             font.family: Theme.fontFamily
@@ -97,7 +124,8 @@ Item {
             Keys.onPressed: (ev) => header.keyPressed(ev)
 
             Text {
-                visible: searchInput.text.length === 0
+                visible: opacity > 0.01
+                opacity: searchInput.text.length === 0 ? 1 : 0
                 anchors.verticalCenter: parent.verticalCenter
                 text: header.mode === "dmenu"
                     ? header.dmenuPrompt
@@ -106,64 +134,43 @@ Item {
                 font: searchInput.font
                 elide: Text.ElideRight
                 width: parent.width
+                Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
             }
         }
 
-        // Wallpaper navigation / search mode indicator pill
-        Rectangle {
+        // Wallpaper navigation / search mode M3 Filter Chip
+        M3Chip {
             visible: header.wallpaperGrid
-            Layout.preferredWidth: wpModeLbl.implicitWidth + 14
-            Layout.preferredHeight: 22
-            radius: Theme.radiusPill
-            color: header.wallpaperSearchActive ? Theme.alpha(Theme.primary, 0.20) : Theme.surface_variant
-            border.width: 1
-            border.color: header.wallpaperSearchActive ? Theme.primary : Theme.outline_variant
-            Accessible.role: Accessible.Button
-            Accessible.name: header.wallpaperSearchActive ? "Exit wallpaper filter mode" : "Filter wallpapers"
-            Text {
-                id: wpModeLbl
-                anchors.centerIn: parent
-                text: header.wallpaperSearchActive ? "FILTER · Esc nav" : "NAV · / filter"
-                color: header.wallpaperSearchActive ? Theme.primary : Theme.on_surface_variant
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-                font.bold: header.wallpaperSearchActive
+            variant: "filter"
+            chipHeight: 26
+            selected: header.wallpaperSearchActive
+            label: header.wallpaperSearchActive ? "FILTER · Esc nav" : "NAV · / filter"
+            onClicked: {
+                const next = !header.wallpaperSearchActive;
+                header.wallpaperSearchToggled(next);
+                if (!next && searchInput.text.length > 0) searchInput.text = "";
+                searchInput.forceActiveFocus();
             }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    const next = !header.wallpaperSearchActive;
-                    header.wallpaperSearchToggled(next);
-                    if (!next && searchInput.text.length > 0) searchInput.text = "";
-                    searchInput.forceActiveFocus();
+        }
+
+        M3IconButton {
+            visible: opacity > 0.01
+            opacity: searchInput.text.length > 0 ? 1 : 0
+            scale: 0.7 + 0.3 * opacity
+            icon: "close"
+            variant: "tonal"
+            buttonSize: 26
+            iconSize: Theme.sf(13)
+            accessibleName: "Clear search query"
+            Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+            Behavior on scale {
+                NumberAnimation {
+                    duration: Theme.motionFastSpatialDuration
+                    easing.type: Theme.motionSpatialEasing
+                    easing.overshoot: Theme.motionFastOvershoot
                 }
             }
-        }
-
-        Rectangle {
-            visible: searchInput.text.length > 0
-            Layout.preferredWidth: 22
-            Layout.preferredHeight: 22
-            radius: Theme.radiusPill
-            color: clearMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.14) : Theme.surface_variant
-            border.width: 1
-            border.color: Theme.outline_variant
-            Accessible.role: Accessible.Button
-            Accessible.name: "Clear search query"
-            Text {
-                anchors.centerIn: parent
-                text: "✕"
-                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                color: Theme.on_surface_variant
-            }
-            MouseArea {
-                id: clearMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { searchInput.text = ""; searchInput.forceActiveFocus(); }
-            }
+            onClicked: { searchInput.text = ""; searchInput.forceActiveFocus(); }
         }
     }
 }

@@ -62,8 +62,8 @@ function signalGlyph(strength) {
     var s = Number(strength || 0);
     if (s >= 0.75) return "󰤨";
     if (s >= 0.50) return "󰤥";
-    if (s >= 0.25) return "󰤢";
-    return "󰤟";
+    // Two bars minimum: the one-bar glyph reads like a stray bullet at UI sizes.
+    return "󰤢";
 }
 
 function formatChannelInfo(channel, band) {

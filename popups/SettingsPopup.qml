@@ -46,8 +46,9 @@ PopupBase {
         property: "viewAnim"
         from: 0.0
         to: 1.0
-        duration: 195
-        easing.type: Easing.OutCubic
+        duration: Theme.motionDefaultSpatialDuration
+        easing.type: Theme.motionSpatialEasing
+        easing.overshoot: Theme.motionDefaultOvershoot * 0.45
     }
 
     readonly property var notifDaemon: parentBar ? parentBar.notifications : null
@@ -59,14 +60,22 @@ PopupBase {
 
     escapeCloses: root.activeView === "main"
 
-    readonly property alias tileLauncher: quickGrid.tileLauncher
     readonly property alias launcherLoader: subViews.launcherLoader
 
     readonly property int activeColHeight: subViews.activeViewHeight >= 0
         ? subViews.activeViewHeight
         : mainCol.implicitHeight
 
+    function openSettingsApp(cat) {
+        root.dismiss();
+        Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open", String(cat || "")]);
+    }
+
     function openView(name) {
+        if (name === "general" || name === "appearance" || name === "launcher") {
+            root.openSettingsApp(name === "general" ? "bardock" : name);
+            return;
+        }
         if (root.activeView === name) return;
         root.viewDir = (name === "main") ? -1 : 1;
         root.activeView = name;
@@ -156,6 +165,8 @@ PopupBase {
                 subViews.generalLoader.item.goBack();
             } else if (root.activeView === "appearance" && subViews.appearanceLoader.item && subViews.appearanceLoader.item.page !== "") {
                 subViews.appearanceLoader.item.goBack();
+            } else if (root.activeView === "audio" && subViews.audioLoader.item && subViews.audioLoader.item.page !== "") {
+                subViews.audioLoader.item.goBack();
             } else {
                 root.openView("main");
             }
@@ -176,23 +187,23 @@ PopupBase {
                 subViews.generalLoader.item.goBack();
             } else if (root.activeView === "appearance" && subViews.appearanceLoader.item && subViews.appearanceLoader.item.page !== "") {
                 subViews.appearanceLoader.item.goBack();
+            } else if (root.activeView === "audio" && subViews.audioLoader.item && subViews.audioLoader.item.page !== "") {
+                subViews.audioLoader.item.goBack();
             } else {
                 root.openView("main");
             }
         }
     }
 
-    // Quick-jump numeric shortcuts matching the QuickTile grid (1-9, 0) + P for Power
+    // Quick-jump numeric shortcuts matching the QuickTile grid (1-8) + P for Power
     Shortcut { sequence: "1"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("wifi") }
     Shortcut { sequence: "2"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("bluetooth") }
     Shortcut { sequence: "3"; enabled: root.visible && root.activeView === "main"; onActivated: root.toggleDndAction() }
     Shortcut { sequence: "4"; enabled: root.visible && root.activeView === "main"; onActivated: NightLight.toggle() }
     Shortcut { sequence: "5"; enabled: root.visible && root.activeView === "main"; onActivated: Caffeine.toggle() }
-    Shortcut { sequence: "6"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("appearance") }
+    Shortcut { sequence: "6"; enabled: root.visible && root.activeView === "main"; onActivated: Theme.toggleMode() }
     Shortcut { sequence: "7"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("battery") }
     Shortcut { sequence: "8"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("display") }
-    Shortcut { sequence: "9"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("general") }
-    Shortcut { sequence: "0"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("launcher") }
     Shortcut { sequence: "P"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("power") }
 
     function applyOpenState() {
@@ -292,7 +303,7 @@ PopupBase {
                         onClearKeyboardNavRequested: root.keyboardNavActive = false
                     }
 
-                    // Quick Settings Tiles (2x5) with keyboard focus rings shown only during keyboard nav
+                    // Quick Settings Tiles (2x4) with keyboard focus rings shown only during keyboard nav
                     SettingsQuickGrid {
                         id: quickGrid
                         Layout.fillWidth: true
@@ -307,6 +318,7 @@ PopupBase {
                             root.dismiss();
                             if (root.notifDaemon) root.notifDaemon.openCenter();
                         }
+                        onOpenSettingsAppRequested: (cat) => root.openSettingsApp(cat)
                     }
 
                     // Compact Now Playing card (auto-hides when no media player is active)
@@ -316,7 +328,7 @@ PopupBase {
                         activePlayer: root.activePlayer
                         hasMedia: root.hasMedia
                         keyboardNavActive: root.keyboardNavActive
-                        upTarget: quickGrid.tileGeneralItem
+                        upTarget: quickGrid.tilePowerItem
                         downLeftTarget: slidersSection.outputSliderItem
                         downRightTarget: slidersSection.audioDetailBtnItem
                     }
@@ -329,8 +341,8 @@ PopupBase {
                         Layout.fillWidth: true
                         keyboardNavActive: root.keyboardNavActive
                         usbDrives: root.usbDrives
-                        upSliderTarget: root.hasMedia ? mediaCard.playBtnItem : quickGrid.tileGeneralItem
-                        upAudioDetailTarget: root.hasMedia ? mediaCard.nextBtnItem : quickGrid.tileGeneralItem
+                        upSliderTarget: root.hasMedia ? mediaCard.playBtnItem : quickGrid.tilePowerItem
+                        upAudioDetailTarget: root.hasMedia ? mediaCard.nextBtnItem : quickGrid.tileDisplayItem
                         downTarget: mainHeader.userPillItem
                         onOpenViewRequested: (name) => root.openView(name)
                         onClearKeyboardNavRequested: root.keyboardNavActive = false

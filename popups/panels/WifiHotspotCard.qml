@@ -15,18 +15,18 @@ Rectangle {
     function resetEditEye() { settingsDrawer.resetEye(); }
     Layout.fillWidth: true
     visible: WifiState.hotspotActive
-    implicitHeight: hsActiveCol.implicitHeight + 20
-    radius: Config.cornerRadius
-    color: Theme.surface_variant
-    border.color: Theme.alpha(Theme.primary, 0.55)
-    border.width: 1
+    implicitHeight: hsActiveCol.implicitHeight + 28
+    radius: Theme.cardRadius
+    color: Theme.surfaceContainerLow
+    border.color: Theme.outline_variant
+    border.width: Theme.expressive ? 0 : 1
 
     ColumnLayout {
         id: hsActiveCol
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 10
+        anchors.margins: 14
         spacing: 8
 
         // Row 1: Hotspot icon + full SSID + compact QR / Settings / Stop actions
@@ -50,88 +50,34 @@ Rectangle {
                 color: Theme.foreground
             }
 
-            Rectangle {
-                implicitWidth: 44
-                implicitHeight: 24
-                radius: Config.cornerRadius
-                color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName)
-                    ? Theme.primary
-                    : (hsQrM.containsMouse ? Theme.surface_variant : Theme.surface)
-                border.width: 1
-                border.color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName)
-                    ? Theme.primary
-                    : Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: "Show hotspot QR code"
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 3
-                    M3Icon {
-                        icon: "qr_code_2"
-                        size: Theme.sf(12)
-                        color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName) ? Theme.on_primary : Theme.foreground
-                    }
-                    Text {
-                        text: "QR"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: root.fontSizeMicro
-                        font.bold: true
-                        color: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName) ? Theme.on_primary : Theme.foreground
-                    }
-                }
-                MouseArea {
-                    id: hsQrM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: root.toggleQr(WifiState.hotspotName)
-                }
+            M3Button {
+                variant: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName) ? "filled" : "outlined"
+                size: "xs"
+                icon: "qr_code_2"
+                label: "QR"
+                accessibleName: "Show hotspot QR code"
+                onClicked: root.toggleQr(WifiState.hotspotName)
             }
 
-            Rectangle {
-                implicitWidth: 26
-                implicitHeight: 24
-                radius: Config.cornerRadius
-                color: root.hotspotSettingsOpen
-                    ? Theme.primary
-                    : (hsGearM.containsMouse ? Theme.surface_variant : Theme.surface)
-                border.width: 1
-                border.color: root.hotspotSettingsOpen ? Theme.primary : Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: root.hotspotSettingsOpen ? "Close hotspot settings" : "Open hotspot settings"
-                M3Icon {
-                    anchors.centerIn: parent
-                    icon: "tune"
-                    size: Theme.sf(13)
-                    color: root.hotspotSettingsOpen ? Theme.on_primary : Theme.foreground
-                }
-                MouseArea {
-                    id: hsGearM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: root.openHotspotSettings()
-                }
+            M3IconButton {
+                icon: "tune"
+                variant: root.hotspotSettingsOpen ? "filled" : "outlined"
+                buttonSize: 28
+                iconSize: Theme.sf(14)
+                accessibleName: root.hotspotSettingsOpen ? "Close hotspot settings" : "Open hotspot settings"
+                onClicked: root.openHotspotSettings()
             }
 
-            Rectangle {
-                implicitWidth: WifiState.hotspotBusy ? 62 : 46
-                implicitHeight: 24
-                radius: Config.cornerRadius
-                opacity: WifiState.hotspotBusy ? 0.65 : 1.0
-                color: hsMouse.containsMouse ? Theme.error : Theme.surface
-                border.width: 1
-                border.color: hsMouse.containsMouse ? Theme.error : Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: "Stop Wi-Fi hotspot"
-                Text {
-                    anchors.centerIn: parent
-                    text: WifiState.hotspotBusy ? "Working…" : "Stop"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: root.fontSizeMicro
-                    font.bold: true
-                    color: hsMouse.containsMouse ? Theme.on_error : Theme.foreground
-                }
-                MouseArea {
-                    id: hsMouse; anchors.fill: parent; enabled: !WifiState.hotspotBusy; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        root.setStatus("Stopping hotspot…", false);
-                        WifiState.stopHotspot();
-                    }
+            M3Button {
+                variant: "outlined"
+                size: "xs"
+                icon: "wifi_off"
+                label: WifiState.hotspotBusy ? "Working…" : "Stop"
+                enabled: !WifiState.hotspotBusy
+                accessibleName: "Stop Wi-Fi hotspot"
+                onClicked: {
+                    root.setStatus("Stopping hotspot…", false);
+                    WifiState.stopHotspot();
                 }
             }
         }
@@ -144,10 +90,9 @@ Rectangle {
             Rectangle {
                 implicitWidth: hsBadgeLbl.implicitWidth + 10
                 implicitHeight: 18
-                radius: Config.cornerRadius
-                color: Theme.alpha(Theme.primary, 0.16)
-                border.width: 1
-                border.color: Theme.alpha(Theme.primary, 0.5)
+                radius: Theme.radiusPill
+                color: Theme.primaryContainer
+                border.width: 0
 
                 Text {
                     id: hsBadgeLbl
@@ -202,7 +147,7 @@ Rectangle {
             visible: !root.hotspotSettingsOpen && WifiState.hotspotPassword.length > 0
             Layout.fillWidth: true
             implicitHeight: 28
-            radius: Config.cornerRadius
+            radius: Theme.shapeSmall
             color: Theme.surface
             border.width: 1
             border.color: Theme.outline_variant
@@ -232,7 +177,7 @@ Rectangle {
                 Rectangle {
                     implicitWidth: 22
                     implicitHeight: 20
-                    radius: Config.cornerRadius
+                    radius: Theme.shapeSmall
                     color: hsPeekM.containsMouse ? Theme.surface_variant : "transparent"
                     Accessible.role: Accessible.Button
                     Accessible.name: root.hotspotShowPass ? "Hide hotspot password" : "Show hotspot password"
@@ -251,7 +196,7 @@ Rectangle {
                 Rectangle {
                     implicitWidth: 22
                     implicitHeight: 20
-                    radius: Config.cornerRadius
+                    radius: Theme.shapeSmall
                     color: hsCopyM.containsMouse ? Theme.primary : "transparent"
                     Accessible.role: Accessible.Button
                     Accessible.name: "Copy hotspot password"

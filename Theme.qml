@@ -45,42 +45,69 @@ Singleton {
     // Fixed width of every icon module on the right (like Waybar)
     readonly property int moduleWidth: 31
 
-    // ---- Brutalist Shape & Motion Tokens (sharp 0px geometry, crisp outlines) ----
+    // ---- Material 3 Shape Scale Levels ----
+    // brutalist (0px sharp) → material3 (M3 baseline 4/8/12/16/28) →
+    // expressive (spring physics + larger shapes) → full (Material You 3 / full material).
+    readonly property string designLevel: {
+        const l = String(Config.designLevel || "brutalist").toLowerCase();
+        return (l === "material3" || l === "expressive" || l === "full") ? l : "brutalist";
+    }
+    readonly property int designLevelIndex: designLevel === "material3" ? 1 : (designLevel === "expressive" ? 2 : (designLevel === "full" ? 3 : 0))
+    readonly property bool expressive: designLevel !== "brutalist"
+    readonly property bool springMotion: designLevel === "expressive" || designLevel === "full"
+    readonly property int _baseRadius: designLevel === "material3" ? 12 : (designLevel === "expressive" ? 16 : (designLevel === "full" ? 24 : 0))
     readonly property int shapeNone: 0
-    readonly property int shapeExtraSmall: 0
-    readonly property int shapeSmall: 0
-    readonly property int shapeMedium: 0
-    readonly property int shapeLarge: 0
-    readonly property int shapeExtraLarge: 0
-    readonly property int shapeFull: 0
-    readonly property int iconMicroRadius: 0
-    readonly property int notifRadius: 0
-    readonly property int osdRadius: 0
+    readonly property int shapeExtraSmall: designLevel === "brutalist" ? 0 : (designLevel === "material3" ? 4 : (designLevel === "expressive" ? 6 : 8))
+    readonly property int shapeSmall: designLevel === "brutalist" ? 0 : (designLevel === "material3" ? 8 : (designLevel === "expressive" ? 10 : 16))
+    readonly property int shapeMedium: designLevel === "brutalist" ? 0 : (designLevel === "material3" ? 12 : (designLevel === "expressive" ? 16 : 24))
+    readonly property int shapeLarge: designLevel === "brutalist" ? 0 : (designLevel === "material3" ? 16 : (designLevel === "expressive" ? 22 : 32))
+    readonly property int shapeExtraLarge: designLevel === "brutalist" ? 0 : (designLevel === "material3" ? 28 : (designLevel === "expressive" ? 32 : 38))
+    readonly property int shapeFull: expressive ? 999 : 0
+    readonly property int iconMicroRadius: expressive ? Math.max(3, Math.round(shapeExtraSmall * 0.75)) : 0
+    readonly property int notifRadius: shapeLarge
+    readonly property int osdRadius: shapeFull
 
     readonly property int barRadius: 0
-    readonly property int popupRadius: 0
-    readonly property int dialogRadius: 0
-    readonly property int radiusLg: 0
-    readonly property int cardRadius: 0
-    readonly property int radiusMd: 0
-    readonly property int controlRadius: 0
-    readonly property int radiusSm: 0
-    readonly property int navRadius: 0
-    readonly property bool navAccentBar: true
-    readonly property int trackRadius: 0
-    readonly property int toggleRadius: 0
-    readonly property int radiusPill: 0
-    readonly property int moduleRadius: 0
+    readonly property int popupRadius: shapeLarge
+    readonly property int dialogRadius: shapeExtraLarge
+    readonly property int radiusLg: shapeLarge
+    readonly property int cardRadius: shapeMedium
+    readonly property int radiusMd: shapeMedium
+    readonly property int controlRadius: shapeSmall
+    readonly property int radiusSm: shapeSmall
+    readonly property int navRadius: shapeFull
+    readonly property bool navAccentBar: designLevel === "brutalist"
+    readonly property int trackRadius: shapeFull
+    readonly property int toggleRadius: shapeFull
+    readonly property int radiusPill: shapeFull
+    readonly property int moduleRadius: shapeFull
+    readonly property int pressMorphRadius: expressive ? shapeSmall : 0
+    // M3 Expressive Segmented List radii & gap (outer corners large, inner corners 4px w/ 2px gap)
+    readonly property int listOuterRadius: shapeLarge
+    readonly property int listInnerRadius: shapeExtraSmall
+    readonly property int listGap: expressive ? 2 : 0
 
-    // Crisp Motion Tokens
-    readonly property int motionFastSpatialDuration: 140
-    readonly property int motionDefaultSpatialDuration: 185
-    readonly property int motionSlowSpatialDuration: 240
-    readonly property int motionFastEffectsDuration: 100
-    readonly property int motionDefaultEffectsDuration: 150
-    readonly property int motionSpatialEasing: Easing.OutCubic
-    readonly property real motionFastOvershoot: 0.0
-    readonly property real motionDefaultOvershoot: 0.0
+    // Material 3 Motion Tokens (spatial springs with overshoot in Expressive/Full vs smooth effects curves)
+    readonly property int motionFastSpatialDuration: Config.reducedMotion ? 0 : (springMotion ? 175 : 140)
+    readonly property int motionDefaultSpatialDuration: Config.reducedMotion ? 0 : (springMotion ? 240 : 185)
+    readonly property int motionSlowSpatialDuration: Config.reducedMotion ? 0 : (springMotion ? 320 : 240)
+    readonly property int motionFastEffectsDuration: Config.reducedMotion ? 0 : 120
+    readonly property int motionDefaultEffectsDuration: Config.reducedMotion ? 0 : 165
+    readonly property int motionSpatialEasing: springMotion ? Easing.OutBack : Easing.OutCubic
+    readonly property int motionEffectsEasing: Easing.OutCubic
+    readonly property real motionFastOvershoot: springMotion ? 0.85 : 0.0
+    readonly property real motionDefaultOvershoot: springMotion ? 0.65 : 0.0
+
+    // M3 State Layer Opacities
+    readonly property real stateHoverOpacity: 0.08
+    readonly property real stateFocusOpacity: 0.10
+    readonly property real statePressedOpacity: 0.12
+    function stateLayer(contentColor, hovered, pressed, focused) {
+        if (pressed) return alpha(contentColor, statePressedOpacity);
+        if (focused) return alpha(contentColor, stateFocusOpacity);
+        if (hovered) return alpha(contentColor, stateHoverOpacity);
+        return "transparent";
+    }
 
     // M3 Tonal Surface Containers
     function mix(c1, c2, t) {
@@ -99,8 +126,15 @@ Singleton {
     readonly property color surfaceContainerHighest: mix(surface_variant, foreground, isDark ? 0.08 : 0.06)
     readonly property color primaryContainer: mix(surface_variant, primary, isDark ? 0.24 : 0.16)
     readonly property color on_primary_container: isDark ? mix(foreground, primary, 0.20) : mix(foreground, primary, 0.35)
-    readonly property color popupBorderColor: isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14)
-    readonly property int popupBorderWidth: 1
+    readonly property color secondaryContainer: mix(surface_variant, secondary, isDark ? 0.22 : 0.16)
+    readonly property color on_secondary_container: isDark ? mix(foreground, secondary, 0.18) : mix(foreground, secondary, 0.32)
+    readonly property color inverseSurface: isDark ? mix(foreground, surface, 0.08) : mix(foreground, background, 0.08)
+    readonly property color on_inverse_surface: isDark ? background : surface
+    readonly property color inverse_primary: isDark ? mix(primary, background, 0.22) : mix(primary, surface, 0.22)
+    readonly property color popupBorderColor: Config.highContrast
+        ? (isDark ? Qt.rgba(1, 1, 1, 0.55) : Qt.rgba(0, 0, 0, 0.55))
+        : (isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14))
+    readonly property int popupBorderWidth: Config.highContrast ? 2 : 1
     // Synced with Hyprland general:gaps_out & general:border_size so popups
     // align cleanly with tiled windows without breaking their outer border.
     property int windowGapTop: 11

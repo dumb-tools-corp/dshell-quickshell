@@ -123,7 +123,7 @@ RowLayout {
                 readonly property bool canDec: row.enabled && (Number(row.value) / row.scale) > row.min
                 Layout.preferredWidth: Theme.sf(24)
                 Layout.fillHeight: true
-                radius: Theme.controlRadius
+                radius: Theme.radiusPill
                 color: (decM.containsMouse && canDec) ? Theme.surface_variant : "transparent"
 
                 M3Icon {
@@ -194,7 +194,7 @@ RowLayout {
                 readonly property bool canInc: row.enabled && (Number(row.value) / row.scale) < row.max
                 Layout.preferredWidth: Theme.sf(24)
                 Layout.fillHeight: true
-                radius: Theme.controlRadius
+                radius: Theme.radiusPill
                 color: (incM.containsMouse && canInc) ? Theme.surface_variant : "transparent"
 
                 M3Icon {
@@ -218,49 +218,15 @@ RowLayout {
         }
     }
 
-    RowLayout {
+    M3ConnectedButtonGroup {
         visible: row.type === "choice"
-        spacing: 4
-
-        Repeater {
-            model: row.type === "choice" ? row.choices : []
-            delegate: Rectangle {
-                id: choicePill
-                required property var modelData
-                readonly property bool sel: row.value === modelData.val
-
-                implicitWidth: Math.max(Theme.sf(32), choiceLbl.implicitWidth + 14)
-                implicitHeight: Theme.sf(26)
-                radius: Theme.radiusPill
-                color: sel ? Theme.primary : (choiceM.containsMouse && row.enabled ? Theme.surfaceContainerHighest : Theme.surface)
-                border.width: 1
-                border.color: sel ? Theme.primary : Theme.outline_variant
-                Accessible.role: Accessible.RadioButton
-                Accessible.checked: sel
-                Accessible.name: row.label + " " + modelData.label
-
-                Behavior on color { ColorAnimation { duration: 100 } }
-
-                Text {
-                    id: choiceLbl
-                    anchors.centerIn: parent
-                    text: choicePill.modelData.label
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    font.bold: choicePill.sel
-                    color: choicePill.sel ? Theme.on_primary : Theme.foreground
-                }
-
-                MouseArea {
-                    id: choiceM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: row.enabled
-                    cursorShape: row.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: row.changedTo(choicePill.modelData.val)
-                }
-            }
-        }
+        options: row.type === "choice" ? row.choices.map(c => ({ value: c.val, label: c.label })) : []
+        currentValue: row.value
+        buttonHeight: Theme.sf(28)
+        horizontalPadding: 10
+        showCheckIcon: false
+        enabled: row.enabled
+        onSelected: (v) => row.changedTo(v)
     }
 
     RowLayout {

@@ -16,7 +16,7 @@ Rectangle {
     visible: !!panel && panel.hotspotOpen && !WifiState.hotspotActive
     Layout.fillWidth: true
     implicitHeight: hsFormCol.implicitHeight + 20
-    radius: Config.cornerRadius
+    radius: Theme.shapeSmall
     color: Theme.surface_variant
     border.width: 1
     border.color: Theme.alpha(Theme.warning, 0.65)
@@ -46,7 +46,7 @@ Rectangle {
             visible: WifiState.wiredConnected && !WifiState.isConnected
             Layout.fillWidth: true
             implicitHeight: wiredShareRow.implicitHeight + 12
-            radius: Config.cornerRadius
+            radius: Theme.shapeSmall
             color: Theme.alpha(Theme.success, 0.12)
             border.width: 1
             border.color: Theme.alpha(Theme.success, 0.45)
@@ -83,7 +83,7 @@ Rectangle {
             visible: WifiState.isConnected && WifiState.hotspotSupportsConcurrent
             Layout.fillWidth: true
             implicitHeight: concRow.implicitHeight + 14
-            radius: Config.cornerRadius
+            radius: Theme.shapeSmall
             color: hsFormCard.panel.hotspotKeepWifi ? Theme.alpha(Theme.primary, 0.10) : Theme.surface
             border.width: 1
             border.color: hsFormCard.panel.hotspotKeepWifi ? Theme.alpha(Theme.primary, 0.45) : Theme.outline_variant
@@ -141,7 +141,7 @@ Rectangle {
             visible: WifiState.isConnected && !WifiState.hotspotSupportsConcurrent
             Layout.fillWidth: true
             implicitHeight: exclRow.implicitHeight + 12
-            radius: Config.cornerRadius
+            radius: Theme.shapeSmall
             color: Theme.alpha(Theme.warning, 0.10)
             border.width: 1
             border.color: Theme.alpha(Theme.warning, 0.35)
@@ -176,7 +176,7 @@ Rectangle {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 30
-            radius: Config.cornerRadius
+            radius: Theme.shapeSmall
             color: Theme.surface
             border.width: 1
             border.color: hsSsidInput.activeFocus ? Theme.warning : Theme.outline_variant
@@ -213,7 +213,7 @@ Rectangle {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 30
-                radius: Config.cornerRadius
+                radius: Theme.shapeSmall
                 color: Theme.surface
                 border.width: 1
                 border.color: hsPwInput.activeFocus ? Theme.warning : Theme.outline_variant
@@ -273,7 +273,7 @@ Rectangle {
                         : (hsFormCard.panel.hotspotBand === modelData.id)
                     Layout.fillWidth: true
                     implicitHeight: 24
-                    radius: Config.cornerRadius
+                    radius: Theme.shapeSmall
                     color: sel ? Theme.warning : (bdM.containsMouse && !locked ? Theme.surface : "transparent")
                     border.width: 1
                     border.color: sel ? Theme.warning : Theme.outline_variant
@@ -304,7 +304,7 @@ Rectangle {
             Item { Layout.fillWidth: true }
 
             Rectangle {
-                implicitWidth: 64; implicitHeight: 26; radius: Config.cornerRadius
+                implicitWidth: 64; implicitHeight: 26; radius: Theme.shapeSmall
                 color: hsCanM.containsMouse ? Theme.surface : "transparent"
                 border.width: 1; border.color: Theme.outline_variant
                 Accessible.role: Accessible.Button
@@ -317,7 +317,7 @@ Rectangle {
                 id: startApBtn
                 readonly property bool validPw: hsPwInput.text.length === 0 || hsPwInput.text.length >= 8
                 readonly property bool canStart: hsSsidInput.text.trim().length > 0 && validPw
-                implicitWidth: 82; implicitHeight: 26; radius: Config.cornerRadius
+                implicitWidth: 82; implicitHeight: 26; radius: Theme.shapeSmall
                 opacity: canStart ? 1.0 : 0.5
                 color: Theme.warning
                 Accessible.role: Accessible.Button

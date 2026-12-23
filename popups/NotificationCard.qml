@@ -113,13 +113,13 @@ Rectangle {
     border.width: Theme.popupBorderWidth
     border.color: card.urgency === 2 ? Theme.alpha(Theme.error, 0.72) : Theme.popupBorderColor
 
-    // Smooth entrance animation without shifting Column layout geometry.
+    // Smooth M3 Expressive entrance animation without shifting Column layout geometry.
     property bool entered: false
     opacity: entered ? 1.0 : 0.0
-    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: Theme.motionDefaultEffectsDuration; easing.type: Easing.OutCubic } }
     transform: Translate {
-        y: card.entered ? 0 : 8
-        Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        y: card.entered ? 0 : 10
+        Behavior on y { NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.5 } }
     }
     Component.onCompleted: Qt.callLater(() => card.entered = true)
 
@@ -260,26 +260,19 @@ Rectangle {
         }
     }
 
-    // Progress bar for non-petite cards with a progress value (e.g. battery countdowns).
-    Rectangle {
+    // M3 Expressive Progress bar for non-petite cards with a progress value (e.g. battery countdowns).
+    M3ProgressBar {
         visible: !card.isPetiteOsd && card.hasValue
         x: card.accentPx + card.pad
         y: card.afterThumbY + card.barGap
         width: card.width - card.borderPx - card.pad - x
         height: card.barHeight
-        radius: Theme.notifRadius
-        color: Theme.alpha(Theme.foreground, 0.16)
-
-        Rectangle {
-            width: Math.round(parent.width * Math.max(0, Math.min(100, card.value)) / 100)
-            height: parent.height
-            radius: parent.radius
-            color: card.urgency === 2 ? Theme.error : Theme.primary
-            Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-        }
+        value: Math.max(0, Math.min(1, card.value / 100.0))
+        accentColor: card.urgency === 2 ? Theme.error : Theme.primary
+        trackHeight: card.barHeight
     }
 
-    // Action buttons (swaync: .action-button). Flow wraps 3+ or long buttons cleanly.
+    // M3 Expressive Action buttons. Flow wraps 3+ or long buttons cleanly.
     Flow {
         id: actionsFlow
         visible: !card.isPetiteOsd && card.hasActions
@@ -290,35 +283,12 @@ Rectangle {
 
         Repeater {
             model: card.actionList
-            delegate: Rectangle {
-                id: btn
+            delegate: M3Button {
                 required property var modelData
-                height: 28
-                width: Math.min(actionsFlow.width, btnText.implicitWidth + 20)
-                radius: Theme.notifRadius
-                color: Theme.alpha(Theme.primary, btnArea.containsMouse ? 0.3 : 0.15)
-                border.width: 1
-                border.color: Theme.alpha(Theme.primary, 0.35)
-
-                Text {
-                    id: btnText
-                    anchors.centerIn: parent
-                    width: Math.min(implicitWidth, parent.width - 12)
-                    elide: Text.ElideRight
-                    text: btn.modelData.text
-                    textFormat: Text.PlainText
-                    font.family: card.fontFamily
-                    font.pixelSize: card.fontPx
-                    color: Theme.foreground
-                }
-
-                MouseArea {
-                    id: btnArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: card.actionInvoked(btn.modelData.id)
-                }
+                variant: "tonal"
+                size: "xs"
+                label: modelData.text
+                onClicked: card.actionInvoked(modelData.id)
             }
         }
     }

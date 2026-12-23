@@ -342,12 +342,18 @@ PanelWindow {
 
     DesktopContextMenu {
         id: contextMenu
-        visible: root.menuOpen
-        x: Math.max(12, Math.min(root.lastContextX, root.width - width - 12))
-        y: Math.max(Config.barHeight + Config.barMargin + 8, Math.min(root.lastContextY, root.height - height - 12))
+        targetScreen: root.screen
+        open: root.menuOpen
+        anchorX: root.lastContextX
+        anchorY: root.lastContextY
         undoCount: selCtrl.undoMenuVisible ? selCtrl.desktopUndoStack.length : 0
         hasStacks: root.screenStacks().length > 0
 
+        onDismissed: root.menuOpen = false
+        onRepositionRequested: (gx, gy) => {
+            root.lastContextX = gx;
+            root.lastContextY = gy;
+        }
         onAddFolderRequested: {
             const px = Math.round(root.lastContextX - 48);
             const py = Math.round(root.lastContextY - 51);
@@ -371,7 +377,7 @@ PanelWindow {
         onWallpaperRequested: { root.releaseDesktopFocus(); root.wallpaperRequested(); }
         onOpenConfigRequested: {
             root.releaseDesktopFocus();
-            Quickshell.execDetached(["quickshell", "ipc", "call", "popup", "toggle", "settings"]);
+            Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open", ""]);
         }
         onEditConfigFilesRequested: {
             root.releaseDesktopFocus();
@@ -384,7 +390,9 @@ PanelWindow {
 
     WidgetContextMenu {
         id: widgetContextMenu
-        visible: root.widgetMenuOpen && !!root.widgetMenuTarget
+        open: root.widgetMenuOpen && !!root.widgetMenuTarget
+        anchorX: root.widgetMenuX
+        anchorY: root.widgetMenuY
         targetFrame: root.widgetMenuTarget
         x: Math.max(12, Math.min(root.widgetMenuX, root.width - width - 12))
         y: Math.max(Config.barHeight + Config.barMargin + 8, Math.min(root.widgetMenuY, root.height - height - 12))

@@ -17,7 +17,7 @@ Rectangle {
     visible: !!panel && panel.hiddenOpen
     Layout.fillWidth: true
     implicitHeight: hidCol.implicitHeight + 20
-    radius: Config.cornerRadius
+    radius: Theme.shapeSmall
     color: Theme.surface_variant
     border.width: 1
     border.color: Theme.alpha(Theme.primary, 0.65)
@@ -42,7 +42,7 @@ Rectangle {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 30
-            radius: Config.cornerRadius
+            radius: Theme.shapeSmall
             color: Theme.surface
             border.width: 1
             border.color: hiddenSsidInput.activeFocus ? Theme.primary : Theme.outline_variant
@@ -92,7 +92,7 @@ Rectangle {
                     readonly property bool sel: card.panel.hiddenSecurity === modelData.id
                     Layout.fillWidth: true
                     implicitHeight: 24
-                    radius: Config.cornerRadius
+                    radius: Theme.shapeSmall
                     color: sel ? Theme.primary : (scM.containsMouse ? Theme.surface : "transparent")
                     border.width: 1
                     border.color: sel ? Theme.primary : Theme.outline_variant
@@ -131,7 +131,7 @@ Rectangle {
                     readonly property bool sel: card.panel.hiddenEap === modelData.id
                     Layout.fillWidth: true
                     implicitHeight: 24
-                    radius: Config.cornerRadius
+                    radius: Theme.shapeSmall
                     color: sel ? Theme.primary : (hidEapM.containsMouse ? Theme.surface : "transparent")
                     border.width: 1
                     border.color: sel ? Theme.primary : Theme.outline_variant
@@ -157,7 +157,7 @@ Rectangle {
             visible: card.panel.hiddenSecurity === "wpa-eap"
             Layout.fillWidth: true
             implicitHeight: 30
-            radius: Config.cornerRadius
+            radius: Theme.shapeSmall
             color: Theme.surface
             border.width: 1
             border.color: hiddenIdentInput.activeFocus ? Theme.primary : Theme.outline_variant
@@ -192,7 +192,7 @@ Rectangle {
             visible: card.panel.hiddenSecurity === "wpa-eap" && card.panel.hiddenEap !== "pwd"
             Layout.fillWidth: true
             implicitHeight: 30
-            radius: Config.cornerRadius
+            radius: Theme.shapeSmall
             color: Theme.surface
             border.width: 1
             border.color: hiddenAnonIdentInput.activeFocus ? Theme.primary : Theme.outline_variant
@@ -231,7 +231,7 @@ Rectangle {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 30
-                radius: Config.cornerRadius
+                radius: Theme.shapeSmall
                 color: Theme.surface
                 border.width: 1
                 border.color: hiddenPwInput.activeFocus ? Theme.primary : Theme.outline_variant
@@ -277,7 +277,7 @@ Rectangle {
             Item { Layout.fillWidth: true }
 
             Rectangle {
-                implicitWidth: 64; implicitHeight: 26; radius: Config.cornerRadius
+                implicitWidth: 64; implicitHeight: 26; radius: Theme.shapeSmall
                 color: hcM.containsMouse ? Theme.surface : "transparent"
                 border.width: 1; border.color: Theme.outline_variant
                 Accessible.role: Accessible.Button
@@ -292,7 +292,7 @@ Rectangle {
                     && (card.panel.hiddenSecurity === "open"
                         || (card.panel.hiddenSecurity === "wpa-psk" && hiddenPwInput.text.length > 0)
                         || (card.panel.hiddenSecurity === "wpa-eap" && hiddenIdentInput.text.trim().length > 0 && hiddenPwInput.text.length > 0))
-                implicitWidth: 74; implicitHeight: 26; radius: Config.cornerRadius
+                implicitWidth: 74; implicitHeight: 26; radius: Theme.shapeSmall
                 opacity: canJoin ? 1.0 : 0.5
                 color: Theme.primary
                 Accessible.role: Accessible.Button

@@ -4,7 +4,7 @@ import Quickshell.Hyprland
 import ".."
 import "../services"
 
-// Roman numeral workspace switcher (I..X) — frameless by default (no per-item background color).
+// Roman numeral workspace switcher (I..X) — frameless by default (no hover preview popup).
 Row {
     id: root
 
@@ -51,95 +51,8 @@ Row {
         const dy = wheel.angleDelta.y;
         if (dy === 0) return;
         root._lastWheelMs = now;
-        root.previewWsId = -1;
         if (root.parentBar) root.parentBar.activePopup = "";
         Hyprland.dispatch(dy > 0 ? "hl.dsp.focus({ workspace = 'e-1' })" : "hl.dsp.focus({ workspace = 'e+1' })");
-    }
-
-    // ---- Live workspace hover preview state ----
-    property int previewWsId: -1
-    property var previewAnchor: null
-    property bool previewPopupHovered: false
-    property var previewClients: []
-    property string _previewClientsSig: ""
-    readonly property var allClients: ShellState.hyprClients
-    function updatePreviewClients(wsId) {
-        const next = filterPreviewClients(wsId);
-        let sig = "";
-        for (let i = 0; i < next.length; i++) {
-            const c = next[i];
-            sig += (c ? (c.address + "|" + c.title + "\n") : "");
-        }
-        if (sig === root._previewClientsSig && next.length === root.previewClients.length) return;
-        root._previewClientsSig = sig;
-        root.previewClients = next;
-    }
-    onAllClientsChanged: {
-        if (root.previewWsId > 0) root.updatePreviewClients(root.previewWsId);
-    }
-    readonly property bool previewOpen: root.previewWsId > 0 && root.previewClients.length > 0 && root.parentBar !== null && root.parentBar.activePopup === ""
-    property bool previewWindowLoaded: false
-
-    Timer {
-        id: previewTeardownTimer
-        interval: 80; repeat: false
-        onTriggered: if (!root.previewOpen) root.previewWindowLoaded = false
-    }
-    onPreviewOpenChanged: {
-        if (root.previewOpen) { previewTeardownTimer.stop(); root.previewWindowLoaded = true; }
-        else if (root.previewWindowLoaded) previewTeardownTimer.restart();
-    }
-
-    function normAddr(a) { return String(a || "").trim().replace(/^0x/i, "").toLowerCase(); }
-    function findWaylandToplevel(addr) {
-        const key = normAddr(addr);
-        if (!key || !Hyprland.toplevels || !Hyprland.toplevels.values) return null;
-        const vals = Hyprland.toplevels.values;
-        for (let i = 0; i < vals.length; i++) {
-            const tl = vals[i];
-            if (tl && normAddr(tl.address) === key) return tl.wayland;
-        }
-        return null;
-    }
-
-    function filterPreviewClients(wsId) {
-        if (wsId <= 0) return [];
-        const out = [];
-        for (let i = 0; i < root.allClients.length; i++) {
-            if (root.allClients[i].wsId === wsId) out.push(root.allClients[i]);
-        }
-        return out;
-    }
-
-    property int previewPendingWs: -1
-    property var previewPendingAnchor: null
-
-    function requestPreview(wsId, anchor) {
-        if (root.parentBar && root.parentBar.activePopup !== "") return;
-        hideDelay.stop();
-        previewPendingWs = wsId;
-        previewPendingAnchor = anchor;
-        if (root.previewWsId > 0) showPreviewNow(wsId, anchor);
-        else showDelay.restart();
-    }
-    function showPreviewNow(wsId, anchor) {
-        Hyprland.refreshToplevels();
-        root.previewAnchor = anchor;
-        root.previewWsId = wsId;
-        root.updatePreviewClients(wsId);
-    }
-    function scheduleHidePreview() { showDelay.stop(); hideDelay.restart(); }
-    function cancelHidePreview() { hideDelay.stop(); }
-
-    Timer {
-        id: showDelay
-        interval: 230; repeat: false
-        onTriggered: if (root.previewPendingWs > 0 && root.previewPendingAnchor) root.showPreviewNow(root.previewPendingWs, root.previewPendingAnchor)
-    }
-    Timer {
-        id: hideDelay
-        interval: 160; repeat: false
-        onTriggered: if (!root.previewPopupHovered) { root.previewWsId = -1; root._previewClientsSig = ""; root.previewClients = []; }
     }
 
     Repeater {
@@ -164,11 +77,6 @@ Row {
             readonly property bool isPersistent: root.persistentWorkspaces.indexOf(wsId) !== -1
             readonly property bool barHoverTarget: true
             readonly property bool isHovered: root.parentBar ? (root.parentBar.hoveredItem === wsBtn) : wsMouse.containsMouse
-
-            onIsHoveredChanged: {
-                if (isHovered && wsBtn.isOccupied) root.requestPreview(wsBtn.wsId, wsBtn);
-                else if (!isHovered && (root.previewPendingWs === wsBtn.wsId || root.previewWsId === wsBtn.wsId)) root.scheduleHidePreview();
-            }
 
             visible: isPersistent || isOccupied || isFocused || isMonitorActive || isUrgent
             width: wsText.implicitWidth + 21
@@ -213,7 +121,6 @@ Row {
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onClicked: (mouse) => {
-                    root.previewWsId = -1;
                     if (root.parentBar) root.parentBar.activePopup = "";
                     if (mouse.button === Qt.RightButton) {
                         if (!wsBtn.isFocused) Hyprland.dispatch("hl.dsp.window.move({ workspace = " + wsBtn.wsId + " })");
@@ -258,6 +165,4 @@ Row {
             }
         }
     }
-
-    WorkspacesPreview { wsRoot: root }
 }

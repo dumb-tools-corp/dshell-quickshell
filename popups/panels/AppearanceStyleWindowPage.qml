@@ -231,14 +231,14 @@ ColumnLayout {
 
             SectionCard {
                 SettingRow {
-                    label: "Tiling layout"
+                    label: "Window layout"
                     type: "choice"
-                    value: String(HyprSettings.layout || "dwindle")
+                    value: String(HyprSettings.layout || "scrolling") === "lua:floating" ? "lua:floating" : "scrolling"
                     choices: [
-                        { val: "dwindle", label: "Dwindle" },
-                        { val: "master",  label: "Master" }
+                        { val: "lua:floating", label: "Floating" },
+                        { val: "scrolling",    label: "Scrolling" }
                     ]
-                    onChangedTo: (v) => HyprSettings.setHypr("general.layout", v, "Tiling layout")
+                    onChangedTo: (v) => HyprSettings.setHypr("general.layout", v, "Window layout")
                 }
 
                 Divider { subtle: true }

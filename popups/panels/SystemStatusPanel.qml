@@ -439,4 +439,126 @@ ColumnLayout {
         id: telemetrySection
         panel: root
     }
+
+    Divider {}
+
+    // ---- SHELL CONFIG BACKUP, RESTORE & DEPENDENCY CHECK ----
+    property string depCheckResult: ""
+
+    Process {
+        id: depCheckProc
+        command: [
+            "sh", "-c",
+            "missing=''; " +
+            "for b in dctl dtheme dsearch cliphist wtype powerprofilesctl udisksctl checkupdates; do " +
+            "  command -v \"$b\" >/dev/null 2>&1 || missing=\"$missing $b\"; " +
+            "done; " +
+            "if [ -z \"$missing\" ]; then echo 'All 8 shell tools installed'; else echo \"Missing:$missing\"; fi"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: root.depCheckResult = String(text || "").trim()
+        }
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 6
+
+        SectionLabel {
+            title: "BACKUP & DIAGNOSTICS"
+            detail: root.depCheckResult.length > 0 ? root.depCheckResult : ""
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 28
+                radius: Theme.controlRadius
+                color: expM.containsMouse ? Theme.primaryContainer : Theme.surface_variant
+                border.width: 1
+                border.color: expM.containsMouse ? Theme.primary : Theme.outline_variant
+                Text {
+                    anchors.centerIn: parent
+                    text: "Export Backup"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(9)
+                    font.bold: true
+                    color: expM.containsMouse ? Theme.primary : Theme.foreground
+                }
+                MouseArea {
+                    id: expM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        Quickshell.execDetached([
+                            "sh", "-c",
+                            "ts=$(date +%Y%m%d-%H%M); cp -f -- \"$1\" \"$HOME/dshell-backup-$ts.json\"",
+                            "_", Config.configPath
+                        ]);
+                        Notify.status("Exported ~/dshell-backup-*.json");
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 28
+                radius: Theme.controlRadius
+                color: rstM.containsMouse ? Theme.surfaceContainerHigh : Theme.surface_variant
+                border.width: 1
+                border.color: rstM.containsMouse ? Theme.primary : Theme.outline_variant
+                Text {
+                    anchors.centerIn: parent
+                    text: "Restore Latest"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(9)
+                    font.bold: true
+                    color: Theme.foreground
+                }
+                MouseArea {
+                    id: rstM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        Quickshell.execDetached([
+                            "sh", "-c",
+                            "latest=$(ls -1t \"$HOME\"/dshell-backup-*.json 2>/dev/null | head -n1); " +
+                            "if [ -n \"$latest\" ]; then cp -f -- \"$latest\" \"$1\"; fi",
+                            "_", Config.configPath
+                        ]);
+                        Notify.status("Restored latest backup (if present)");
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 28
+                radius: Theme.controlRadius
+                color: depM.containsMouse ? Theme.surfaceContainerHigh : Theme.surface_variant
+                border.width: 1
+                border.color: depM.containsMouse ? Theme.primary : Theme.outline_variant
+                Text {
+                    anchors.centerIn: parent
+                    text: "Check Deps"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(9)
+                    font.bold: true
+                    color: Theme.foreground
+                }
+                MouseArea {
+                    id: depM
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: if (!depCheckProc.running) depCheckProc.running = true
+                }
+            }
+        }
+    }
 }

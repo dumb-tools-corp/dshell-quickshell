@@ -294,7 +294,7 @@ Scope {
 
     Timer {
         id: colorToastTimer
-        interval: 12000
+        interval: 2100
         repeat: false
         onTriggered: { if (!root.colorToastHovered) root.colorToastVisible = false; }
     }
@@ -317,7 +317,7 @@ Scope {
 
     Timer {
         id: toastAutoHide
-        interval: 12000
+        interval: 2100
         repeat: false
         onTriggered: {
             if (!root.toastHovered) root.toastVisible = false;

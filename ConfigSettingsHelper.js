@@ -286,6 +286,7 @@ function loadFromJson(root, raw, runtimeState, startupTimer) {
     let hadFoldersKey = false;
     let hadBarKey = false;
     let needsMigrationSave = false;
+    let hadDesignLevelKey = false;
     const legacyPayload = {};
     try {
         if (txt.trim().length > 0) {
@@ -297,10 +298,22 @@ function loadFromJson(root, raw, runtimeState, startupTimer) {
                         root[k] = parsed[k];
                         if (k === "desktopFolders") hadFoldersKey = true;
                         if (k === "bar") hadBarKey = true;
+                        if (k === "designLevel") hadDesignLevelKey = true;
                     } catch (propErr) {
                         console.warn("Config: skipped invalid value for key", k, propErr);
                     }
                 }
+            }
+            const validLevels = ["brutalist", "material3", "expressive", "full"];
+            if (!hadDesignLevelKey) {
+                // Migrate legacy numeric cornerRadius settings into shape levels.
+                const legacyRadius = parsed.hasOwnProperty("cornerRadius") ? Number(parsed.cornerRadius) : 0;
+                if (parsed.hasOwnProperty("cornerRadius")) needsMigrationSave = true;
+                root.designLevel = legacyRadius <= 0 ? "brutalist"
+                    : (legacyRadius <= 12 ? "material3"
+                    : (legacyRadius <= 20 ? "expressive" : "full"));
+            } else if (validLevels.indexOf(String(root.designLevel)) < 0) {
+                root.designLevel = "brutalist";
             }
             if (!parsed.hasOwnProperty("barMarginLeft")) root.barMarginLeft = root.barMargin;
             if (!parsed.hasOwnProperty("barMarginRight")) root.barMarginRight = root.barMargin;

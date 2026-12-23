@@ -25,7 +25,7 @@ Item {
         implicitHeight: qrCol.implicitHeight + 20
         height: implicitHeight
         opacity: Math.min(1.0, Math.max(0.0, qrSlot.reveal))
-        radius: Config.cornerRadius
+        radius: Theme.shapeSmall
         color: Theme.surface_variant
         border.width: 1
         border.color: Theme.alpha(Theme.primary, 0.55)
@@ -84,7 +84,7 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 124
                         Layout.preferredHeight: 124
-                        radius: Config.cornerRadius
+                        radius: Theme.shapeSmall
                         color: qrSlot.panel.qrSvgUri.length > 0 && !qrSlot.panel.qrLoading ? "#ffffff" : Theme.surface
                         border.width: 1
                         border.color: Theme.outline_variant
@@ -141,7 +141,7 @@ Item {
                                 font.family: Theme.fontFamily; font.pixelSize: qrSlot.panel.fontSizeMicro; font.bold: true
                             }
                             Rectangle {
-                                width: 24; height: 24; radius: Config.cornerRadius
+                                width: 24; height: 24; radius: Theme.shapeSmall
                                 color: qrPeekM.containsMouse ? Theme.surface : "transparent"
                                 border.width: 1; border.color: Theme.outline_variant
                                 Accessible.role: Accessible.Button
@@ -150,7 +150,7 @@ Item {
                                 MouseArea { id: qrPeekM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: qrSlot.panel.qrShowPass = !qrSlot.panel.qrShowPass }
                             }
                             Rectangle {
-                                width: 24; height: 24; radius: Config.cornerRadius
+                                width: 24; height: 24; radius: Theme.shapeSmall
                                 color: qrCopyM.containsMouse ? Theme.primary : Theme.surface
                                 border.width: 1; border.color: qrCopyM.containsMouse ? Theme.primary : Theme.outline_variant
                                 Accessible.role: Accessible.Button
