@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import "../popups"
+import "../popups/panels"
 import ".."
 
 // Material 3 Expressive Appearance & Color preferences pane for the standalone Settings app.
@@ -9,23 +10,6 @@ ColumnLayout {
     id: root
 
     readonly property string modeValue: Config.autoThemeSchedule ? "auto" : (Theme.isDark ? "dark" : "light")
-    readonly property bool isMaterialYou3: Theme.designLevel === "full"
-
-    function applyMaterialYou3() {
-        HyprSettings.setConfig("designLevel", "full", "Material You 3 shape level");
-        HyprSettings.setConfig("reducedMotion", false, "Material You 3 spring motion");
-        HyprSettings.setHypr("animations.enabled", true, "Compositor animations");
-        HyprSettings.setHypr("decoration.blur.enabled", true, "Backdrop blur");
-        HyprSettings.setHypr("decoration.shadow.enabled", true, "Drop shadows");
-        Theme.setStrength("accents", 0.15);
-        Notify.status("Material You 3 enabled");
-    }
-
-    function applyBrutalist() {
-        HyprSettings.setConfig("designLevel", "brutalist", "Brutalist sharp corners");
-        Theme.setStrength("accents", 0.75);
-        Notify.status("Switched to Brutalist");
-    }
 
     readonly property var presetCards: [
         { id: "vercel-black", label: "Vercel",      bg: "#050505", surf: "#141414", fg: "#ededed", acc: "#4688df", acc2: "#df8957" },
@@ -45,69 +29,6 @@ ColumnLayout {
     ]
 
     spacing: 20
-
-    // =========================================================================
-    // 0. DESIGN LANGUAGE ONE-CLICK PRESET (Material You 3 Expressive vs Brutalist)
-    // =========================================================================
-    M3Card {
-        variant: "elevated"
-        padding: 16
-        spacing: 12
-        color: root.isMaterialYou3 ? Theme.primaryContainer : Theme.surfaceContainerHigh
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 12
-
-            Rectangle {
-                Layout.preferredWidth: 40
-                Layout.preferredHeight: 40
-                radius: Theme.radiusPill
-                color: root.isMaterialYou3 ? Theme.primary : Theme.surfaceContainerHighest
-
-                M3Icon {
-                    anchors.centerIn: parent
-                    icon: "palette"
-                    size: Theme.sf(18)
-                    filled: true
-                    color: root.isMaterialYou3 ? Theme.on_primary : Theme.primary
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 2
-
-                Text {
-                    Layout.fillWidth: true
-                    text: root.isMaterialYou3 ? "Material You 3 Active" : "Material You 3"
-                    color: root.isMaterialYou3 ? Theme.on_primary_container : Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
-                    font.bold: true
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: "Full Material 3 Expressive shape scale, dynamic wallpaper accents, spring motion, blur, and drop shadows"
-                    color: root.isMaterialYou3 ? Theme.alpha(Theme.on_primary_container, 0.85) : Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    wrapMode: Text.WordWrap
-                }
-            }
-
-            ToggleSwitch {
-                checked: root.isMaterialYou3
-                Accessible.role: Accessible.CheckBox
-                Accessible.name: "Toggle Material You 3"
-                onToggled: {
-                    if (root.isMaterialYou3) root.applyBrutalist();
-                    else root.applyMaterialYou3();
-                }
-            }
-        }
-    }
 
     // =========================================================================
     // 1. COLOR MODE (M3 Expressive Connected Button Group inside M3Card)
@@ -413,6 +334,27 @@ ColumnLayout {
                     onClicked: Quickshell.execDetached(["quickshell", "ipc", "call", "wallpaper", "open"])
                 }
             }
+        }
+    }
+
+    // =========================================================================
+    // 3. WINDOW BORDERS
+    // =========================================================================
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        Text {
+            Layout.leftMargin: 4
+            text: "Window Borders"
+            color: Theme.primary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.bold: true
+        }
+
+        WindowBorderPicker {
+            Layout.fillWidth: true
         }
     }
 }

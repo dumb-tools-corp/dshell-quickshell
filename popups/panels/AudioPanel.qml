@@ -21,7 +21,11 @@ ColumnLayout {
 
     readonly property var captureStreams: Array.isArray(Audio.inputStreams) ? Audio.inputStreams : []
     readonly property var cardsList: Array.isArray(Audio.audioCards) ? Audio.audioCards : []
-    readonly property int totalStreams: Audio.appStreams.length + captureStreams.length
+    // Per-app mixer only appears when more than one app is playing; recording apps
+    // still surface even when playback gating hides the single-app mixer.
+    readonly property int mixerPlaybackCount: Audio.appStreams.length > 1 ? Audio.appStreams.length : 0
+    readonly property int totalStreams: mixerPlaybackCount + captureStreams.length
+    readonly property bool showAppMixer: mixerPlaybackCount > 0 || captureStreams.length > 0
     readonly property int fontSizeMicro: Math.max(9, Math.round(10 * Config.fontScale))
 
     property int pageDir: 1
@@ -41,15 +45,14 @@ ColumnLayout {
         "":       { title: "Audio & Mixer",     glyph: "volume_up", subtitle: "" },
         output:   { title: "Output Devices",    glyph: "speaker",   subtitle: "AUDIO" },
         apps:     { title: "App Mixer",         glyph: "tune",      subtitle: "AUDIO" },
-        input:    { title: "Input Devices",     glyph: "mic",       subtitle: "AUDIO" },
-        profiles: { title: "Hardware Profiles", glyph: "settings",  subtitle: "AUDIO" }
+        input:    { title: "Input Devices",     glyph: "mic",       subtitle: "AUDIO" }
     })
 
     readonly property string streamsSummary: {
-        const play = Audio.appStreams.length;
+        const play = mixerPlaybackCount;
         const rec = captureStreams.length;
         if (play > 0 && rec > 0) return play + " playing · " + rec + " recording";
-        if (play > 0) return play === 1 ? "1 app playing" : (play + " apps playing");
+        if (play > 0) return play + " apps playing";
         if (rec > 0) return rec === 1 ? "1 app recording" : (rec + " apps recording");
         return "No active streams";
     }
@@ -73,11 +76,10 @@ ColumnLayout {
 
     function navigate(id) {
         if (root.embeddedInSettings || id === root.page) return;
+        if (id === "profiles") return;
+        if (id === "apps" && !root.showAppMixer) return;
         root.pageDir = (id === "") ? -1 : 1;
         root.page = id;
-        if (id === "profiles" && typeof Audio.refreshCards === "function") {
-            Audio.refreshCards();
-        }
         pageTransition.restart();
     }
 
@@ -114,13 +116,6 @@ ColumnLayout {
             ? (Audio.sinkMuted ? "MUTED" : (Math.round(Audio.sinkVolume * 100) + "% · " + Audio.nodeLabel(Audio.sink, "Default Output"))).toUpperCase()
             : ((root.pageMeta[root.page] && root.pageMeta[root.page].subtitle) || "")
         onBackClicked: root.goBack()
-
-        IconButton {
-            visible: root.page === "profiles"
-            glyph: "refresh"
-            accessibleName: "Refresh audio cards"
-            onClicked: if (typeof Audio.refreshCards === "function") Audio.refreshCards()
-        }
 
         IconButton {
             visible: root.page === "" && !root.embeddedInSettings
@@ -348,6 +343,7 @@ ColumnLayout {
 
         // ---- 3. APP MIXER (INLINE PER-APP PLAYBACK & RECORDING STREAMS) ----
         ColumnLayout {
+            visible: root.showAppMixer
             Layout.fillWidth: true
             spacing: 8
 
@@ -598,12 +594,13 @@ ColumnLayout {
             }
 
             NavRow {
+                visible: root.showAppMixer
                 glyph: "tune"
                 title: "App Mixer"
                 subtitle: root.streamsSummary
                 badge: root.totalStreams > 0 ? String(root.totalStreams) : ""
                 shortcut: "2"
-                shortcutActive: root.active && !root.embeddedInSettings && root.page === ""
+                shortcutActive: root.active && !root.embeddedInSettings && root.page === "" && root.showAppMixer
                 onClicked: root.navigate("apps")
             }
 
@@ -616,17 +613,6 @@ ColumnLayout {
                 shortcut: "3"
                 shortcutActive: root.active && !root.embeddedInSettings && root.page === ""
                 onClicked: root.navigate("input")
-            }
-
-            NavRow {
-                visible: root.cardsList.length > 0
-                glyph: "settings"
-                title: "Hardware Profiles"
-                subtitle: root.primaryProfileSummary
-                badge: String(root.cardsList.length)
-                shortcut: "4"
-                shortcutActive: root.active && !root.embeddedInSettings && root.page === ""
-                onClicked: root.navigate("profiles")
             }
         }
     }
@@ -680,7 +666,7 @@ ColumnLayout {
     }
 
     ColumnLayout {
-        visible: !root.embeddedInSettings && root.page === "apps"
+        visible: !root.embeddedInSettings && root.page === "apps" && root.showAppMixer
         Layout.fillWidth: true
         spacing: 10
 
@@ -736,66 +722,4 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        visible: !root.embeddedInSettings && root.page === "profiles"
-        Layout.fillWidth: true
-        spacing: 8
-
-        Repeater {
-            model: root.cardsList
-            delegate: M3Card {
-                id: popCardBox
-                required property var modelData
-                variant: "filled"
-                padding: 10
-                spacing: 6
-
-                Text {
-                    Layout.fillWidth: true
-                    text: String(popCardBox.modelData.description || popCardBox.modelData.name || "Audio Card")
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: root.fontSizeMicro
-                    font.bold: true
-                    color: Theme.foreground
-                }
-
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    Repeater {
-                        model: {
-                            const raw = Array.isArray(popCardBox.modelData.profiles) ? popCardBox.modelData.profiles : [];
-                            const act = String(popCardBox.modelData.activeProfile || "");
-                            return raw.filter(p => p && (p.available !== false || p.name === act));
-                        }
-                        delegate: M3Chip {
-                            id: popProfChip
-                            required property var modelData
-                            variant: "filter"
-                            chipHeight: 26
-                            selected: popCardBox.modelData.activeProfile === modelData.name
-                            enabled: modelData.available !== false
-                            label: String(modelData.description || modelData.name || "")
-                            onClicked: {
-                                if (typeof Audio.setCardProfile === "function") {
-                                    Audio.setCardProfile(String(popCardBox.modelData.name || ""), String(popProfChip.modelData.name || ""));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        M3Button {
-            fillWidth: true
-            variant: "tonal"
-            size: "sm"
-            icon: "tune"
-            label: "Open Sound Settings"
-            onClicked: root.launchPulsemixer()
-        }
-    }
 }

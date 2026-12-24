@@ -15,6 +15,7 @@ RowLayout {
     property bool widgetsMode: false
     property bool widgetDataMode: false
     property bool showPreview: false
+    property bool hoverArmed: true
     property var previewData: ({ kind: "none", key: "" })
     property string emptyText: "No results"
     property var highlightFn: null
@@ -28,15 +29,8 @@ RowLayout {
     readonly property alias widgetsViewItem: widgetsViewLoader.item
     readonly property alias widgetDataViewItem: widgetDataPane.viewItem
 
-    readonly property string viewMode: body.grid ? "emoji"
-        : (body.wallpaperGrid ? "wallpapers"
-        : (body.widgetsMode ? "widgets"
-        : (body.widgetDataMode ? "widgetdata" : "list")))
     property bool previewEverShown: false
     onShowPreviewChanged: if (showPreview) previewEverShown = true
-    onViewModeChanged: {
-        if (!Config.reducedMotion) viewEnterAnim.restart();
-    }
 
     signal itemHovered(int idx)
     signal itemActivated(var item, int actIdx)
@@ -67,30 +61,6 @@ RowLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
-        property real revealShift: 0
-
-        transform: Translate { y: contentHost.revealShift }
-
-        ParallelAnimation {
-            id: viewEnterAnim
-            NumberAnimation {
-                target: contentHost
-                property: "opacity"
-                from: 0.2
-                to: 1.0
-                duration: Theme.motionFastEffectsDuration
-                easing.type: Easing.OutCubic
-            }
-            NumberAnimation {
-                target: contentHost
-                property: "revealShift"
-                from: 10
-                to: 0
-                duration: Theme.motionDefaultSpatialDuration
-                easing.type: Theme.motionSpatialEasing
-                easing.overshoot: Theme.motionDefaultOvershoot * 0.35
-            }
-        }
 
         ListView {
             id: listView
@@ -108,6 +78,7 @@ RowLayout {
                 showSectionHeader: index === 0 || !body.results[index - 1] || !modelData || body.results[index - 1].section !== modelData.section
                 highlightFn: body.highlightFn
                 iconSrcFn: body.iconSrcFn
+                hoverArmed: body.hoverArmed
                 onHovered: (rowIndex) => body.itemHovered(rowIndex)
                 onActivated: (item) => body.itemActivated(item, 0)
                 onContextRequested: (rowIndex) => body.itemContextRequested(rowIndex)
@@ -121,6 +92,7 @@ RowLayout {
             visible: body.grid && !body.wallpaperGrid && body.results.length > 0
             model: body.results
             selectedIndex: body.selected
+            hoverArmed: body.hoverArmed
             onColsChanged: (cols) => body.gridColsChanged(cols)
             onItemHovered: (idx) => body.itemHovered(idx)
             onItemActivated: (item) => body.itemActivated(item, 0)
@@ -138,6 +110,7 @@ RowLayout {
                 anchors.fill: parent
                 items: body.wallpaperGrid ? body.results : []
                 selectedIndex: body.selected
+                hoverArmed: body.hoverArmed
                 onWidthChanged: body.wallGridColsChanged(cols)
                 onItemHovered: (idx) => body.itemHovered(idx)
                 onItemActivated: (item, actIdx) => body.itemActivated(item, actIdx)
@@ -196,16 +169,11 @@ RowLayout {
         visible: body.showPreview || opacity > 0.01
         opacity: body.showPreview ? 1 : 0
         clip: true
+        // Snap the preview width so grids (e.g. emoji) never reflow column-by-column
+        // while the pane opens or closes; only the pane's opacity animates.
         Layout.preferredWidth: body.showPreview ? 295 : 0
         Layout.fillHeight: true
         Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
-        Behavior on Layout.preferredWidth {
-            NumberAnimation {
-                duration: Theme.motionDefaultSpatialDuration
-                easing.type: Theme.motionSpatialEasing
-                easing.overshoot: Theme.motionDefaultOvershoot * 0.2
-            }
-        }
         sourceComponent: PreviewPane {
             anchors.fill: parent
             previewData: body.previewData

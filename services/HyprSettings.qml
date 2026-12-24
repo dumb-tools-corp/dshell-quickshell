@@ -124,6 +124,9 @@ Singleton {
     function isValidLuaPath(path) { return HyprHelper.isValidLuaPath(path); }
     function buildLuaConfigExpr(path, val) { return HyprHelper.buildLuaConfigExpr(path, val); }
     function escapeLuaRegex(s) { return HyprHelper.escapeLuaRegex(s); }
+    function normalizeHexColor(raw, fallback) { return HyprHelper.normalizeHexColor(raw, fallback); }
+    function hyprColorFromHex(raw, alpha) { return HyprHelper.hyprColorFromHex(raw, alpha); }
+    function dimHexColor(raw, factor) { return HyprHelper.dimHexColor(raw, factor); }
 
     function _atomicWriteOverrides(txt) {
         overridesWriter.write(txt);
@@ -274,6 +277,7 @@ Singleton {
         root.history = root.history.filter(x => x.domain !== "hypr");
         root._reloadAfterOverridesWrite = true;
         root._atomicWriteOverrides("-- Auto-managed by Quickshell System Settings (dshell).\n-- No active overrides.\n");
+        borderSyncTimer.restart();
     }
 
     Timer {
@@ -500,17 +504,13 @@ Singleton {
         }
     }
 
-    // ---- Window rounding follows the shell's corner radius (Theme.shapeMedium / Config.cornerRadius) ----
-    // 0px = Brutalist, 12–20px = Material 3 Expressive; applied live + persisted to overrides.
-    readonly property int appearanceRounding: Math.max(0, Math.round(Number(Theme.shapeMedium) || 0))
-
+    // ---- Brutalist-only window corners: always force 0px rounding ----
     function syncWindowRounding() {
         if (!Config.isLoaded || !root._overridesLoaded) return;
-        const target = root.appearanceRounding;
         const saved = (root.overrides && root.overrides["decoration.rounding"] !== undefined)
             ? Number(root.overrides["decoration.rounding"]) : NaN;
-        if (root.rounding === target && saved === target) return;
-        root.setHypr("decoration.rounding", target, "Window rounding", true);
+        if (root.rounding === 0 && saved === 0) return;
+        root.setHypr("decoration.rounding", 0, "Window rounding", true);
     }
 
     Timer {
@@ -520,19 +520,78 @@ Singleton {
         onTriggered: root.syncWindowRounding()
     }
 
-    onAppearanceRoundingChanged: roundingSyncTimer.restart()
-    on_OverridesLoadedChanged: if (_overridesLoaded) roundingSyncTimer.restart()
+    // ---- Window border color sync ----
+    // Match-theme mode leaves general.col.* unmanaged so conf/decorations.lua reads
+    // the live colors.lua (Theme.color4 / color0). Custom mode persists dimmed
+    // active/inactive colors into dshell-overrides.lua and applies them live.
+    function syncWindowBorders() {
+        if (!Config.isLoaded || !root._overridesLoaded) return;
+        const activeKey = "general.col.active_border";
+        const inactiveKey = "general.col.inactive_border";
+        const matchTheme = !!Config.borderMatchTheme;
+        let activeHex;
+        let inactiveHex;
+        if (matchTheme) {
+            activeHex = root.normalizeHexColor(String(Theme.color4), "#7d8e82");
+            inactiveHex = root.normalizeHexColor(String(Theme.color0), "#0a0a0a");
+        } else {
+            activeHex = root.normalizeHexColor(Config.borderColor, "#7d8e82");
+            inactiveHex = root.dimHexColor(activeHex, 0.45);
+        }
+        const activeVal = root.hyprColorFromHex(activeHex, 255);
+        const inactiveVal = root.hyprColorFromHex(inactiveHex, 255);
+        const next = Object.assign({}, root.overrides || ({}));
+        let dirty = false;
+        if (matchTheme) {
+            if (Object.prototype.hasOwnProperty.call(next, activeKey)) { delete next[activeKey]; dirty = true; }
+            if (Object.prototype.hasOwnProperty.call(next, inactiveKey)) { delete next[inactiveKey]; dirty = true; }
+        } else {
+            if (next[activeKey] !== activeVal) { next[activeKey] = activeVal; dirty = true; }
+            if (next[inactiveKey] !== inactiveVal) { next[inactiveKey] = inactiveVal; dirty = true; }
+        }
+        if (dirty) {
+            root.overrides = next;
+            writeOverridesFile();
+        }
+        const expr = "hl.config({ general = { col = { active_border = "
+            + root.luaLiteral(activeVal)
+            + ", inactive_border = " + root.luaLiteral(inactiveVal) + " } } })";
+        Quickshell.execDetached(["hyprctl", "eval", expr]);
+    }
+
+    Timer {
+        id: borderSyncTimer
+        interval: 150
+        repeat: false
+        onTriggered: root.syncWindowBorders()
+    }
+
+    on_OverridesLoadedChanged: if (_overridesLoaded) { roundingSyncTimer.restart(); borderSyncTimer.restart(); }
+    onLoadedChanged: if (loaded) borderSyncTimer.restart()
 
     Connections {
         target: Config
-        function onIsLoadedChanged() { if (Config.isLoaded) roundingSyncTimer.restart(); }
+        function onIsLoadedChanged() {
+            if (Config.isLoaded) { roundingSyncTimer.restart(); borderSyncTimer.restart(); }
+        }
+        function onBorderMatchThemeChanged() { if (Config.isLoaded) borderSyncTimer.restart(); }
+        function onBorderColorChanged() { if (Config.isLoaded) borderSyncTimer.restart(); }
+    }
+
+    Connections {
+        target: Theme
+        function onColor4Changed() { if (Config.isLoaded) borderSyncTimer.restart(); }
+        function onColor0Changed() { if (Config.isLoaded) borderSyncTimer.restart(); }
     }
 
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            // Re-assert rounding after a Hyprland config reload resets decoration options.
-            if (event && String(event.name || "") === "configreloaded") roundingSyncTimer.restart();
+            // Re-assert square corners + border colors after a Hyprland config reload.
+            if (event && String(event.name || "") === "configreloaded") {
+                roundingSyncTimer.restart();
+                borderSyncTimer.restart();
+            }
             if (event && String(event.name || "") === "configreloaded") {
                 root._stale = true;
                 if (root._active) {

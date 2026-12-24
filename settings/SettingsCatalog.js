@@ -23,7 +23,9 @@ var CATEGORIES = [
     { id: "rules",         group: "WINDOWING",    label: "Window & WS Rules",  glyph: "window",             customPane: "rules" },
     { id: "mouse",         group: "INPUT",        label: "Mouse & Touchpad",   glyph: "mouse",              customPane: "mouse" },
     { id: "keyboard",      group: "INPUT",        label: "Keyboard",           glyph: "keyboard" },
-    { id: "shortcuts",     group: "INPUT",        label: "Keyboard Shortcuts", glyph: "keyboard_alt",       customPane: "shortcuts" }
+    { id: "shortcuts",     group: "INPUT",        label: "Keyboard Shortcuts", glyph: "keyboard_alt",       customPane: "shortcuts" },
+    // ---- SYSTEM ----
+    { id: "backup",        group: "SYSTEM",       label: "Backup & Diagnostics", glyph: "folder_zip",       customPane: "backup" }
 ];
 
 var CAT_META = {
@@ -32,16 +34,17 @@ var CAT_META = {
     audio:         { label: "Sound & Audio",      shortLabel: "AUDIO",       desc: "Output devices, microphones, per-app volume streams, and hardware profiles." },
     display:       { label: "Display & Color",    shortLabel: "DISPLAY",     desc: "Monitor arrangement, resolution, refresh rate, scaling, and Night Light." },
     power:         { label: "Power & Battery",    shortLabel: "POWER",       desc: "Power profiles, battery health, charge thresholds, and lock screen behavior." },
-    appearance:    { label: "Appearance & Color", shortLabel: "APPEARANCE",  desc: "Color themes, wallpaper matching, Material 3 shape levels, and visual accessibility." },
+    appearance:    { label: "Appearance & Color", shortLabel: "APPEARANCE",  desc: "Color themes, wallpaper matching, effects, and visual accessibility." },
     bardock:       { label: "Bar & Dock",         shortLabel: "BAR & DOCK",  desc: "Top bar behavior, bar modules, and application dock configuration." },
     desktop:       { label: "Desktop & OSD",      shortLabel: "DESKTOP",     desc: "Desktop widgets, alignment grid, folder labels, and on-screen display." },
     notifications: { label: "Notifications",      shortLabel: "NOTIFS",      desc: "Notification chimes and automatic Do Not Disturb triggers." },
     launcher:      { label: "Launcher & Search",  shortLabel: "LAUNCHER",    desc: "Launcher preferences, default terminal, and dsearch file/semantic indexing." },
-    layout:        { label: "Layout & Snap",      shortLabel: "LAYOUT",      desc: "Floating and Scrolling window layouts, gaps, borders, and edge snapping." },
+    layout:        { label: "Layout & Snap",      shortLabel: "LAYOUT",      desc: "Dwindle, Master, Scrolling and Floating layouts, gaps, borders, and edge snapping." },
     rules:         { label: "Window & WS Rules",  shortLabel: "RULES",       desc: "Per-application window rules and per-workspace layout overrides." },
     mouse:         { label: "Mouse & Touchpad",   shortLabel: "POINTER",     desc: "Primary button, pointer speed, scroll direction, and touchpad gestures." },
     keyboard:      { label: "Keyboard",           shortLabel: "KEYBOARD",    desc: "Keyboard layouts, XKB key remapping, and key repeat speed." },
-    shortcuts:     { label: "Keyboard Shortcuts", shortLabel: "SHORTCUTS",   desc: "Create custom keybindings and browse active system shortcuts." }
+    shortcuts:     { label: "Keyboard Shortcuts", shortLabel: "SHORTCUTS",   desc: "Create custom keybindings and browse active system shortcuts." },
+    backup:        { label: "Backup & Diagnostics", shortLabel: "BACKUP", desc: "Export or restore shell configuration backups and verify required shell tools." }
 };
 
 var ITEMS = [
@@ -49,19 +52,7 @@ var ITEMS = [
     // APPEARANCE & COLOR (supplements SettingsAppearancePane)
     // =========================================================================
     {
-        id: "design_level", cat: "appearance", section: "Shape & Rounding", domain: "config", path: "designLevel", prop: "designLevel",
-        title: "Material 3 Shape Level", desc: "Shape scale & motion from Brutalist (0px) through Material 3 to full Material You 3",
-        kind: "choice",
-        choices: [
-            { v: "brutalist",  l: "Brutalist" },
-            { v: "material3",  l: "M3" },
-            { v: "expressive", l: "Expressive" },
-            { v: "full",       l: "Full" }
-        ],
-        kw: "corner rounding radius corners brutalist smooth rounded shape material you 3 expressive level design tokens m3"
-    },
-    {
-        id: "animations", cat: "appearance", section: "Shape & Rounding", domain: "hypr", path: "animations.enabled", prop: "animationsEnabled",
+        id: "animations", cat: "appearance", section: "Visual Effects", domain: "hypr", path: "animations.enabled", prop: "animationsEnabled",
         title: "Compositor Animations", desc: "Smooth window, workspace, and Windows 11 minimize/maximize motion",
         kind: "bool", kw: "animations motion transitions speed"
     },
@@ -151,9 +142,14 @@ var ITEMS = [
     // =========================================================================
     {
         id: "layout", cat: "layout", section: "Workspace Layout", domain: "hypr", path: "general.layout", prop: "layout",
-        title: "Default Layout", desc: "Primary Hyprland layout engine (Floating or Scrolling)",
-        kind: "choice", choices: [{ v: "lua:floating", l: "Floating" }, { v: "scrolling", l: "Scrolling" }],
-        kw: "layout tiling scrolling floating lua"
+        title: "Default Layout", desc: "Primary Hyprland layout engine (Dwindle, Master, Scrolling or Floating)",
+        kind: "choice", choices: [
+            { v: "dwindle", l: "Dwindle" },
+            { v: "master", l: "Master" },
+            { v: "scrolling", l: "Scrolling" },
+            { v: "lua:floating", l: "Floating" }
+        ],
+        kw: "layout tiling dwindle master scrolling floating lua"
     },
     {
         id: "gaps_in", cat: "layout", section: "Workspace Layout", domain: "hypr", path: "general.gaps_in", prop: "gapsIn",
@@ -426,6 +422,7 @@ function validCategoryId(catId) {
     if (s === "input" || s === "touchpad") return "mouse";
     if (s === "battery" || s === "lock") return "power";
     if (s === "keybinds" || s === "keymaps") return "shortcuts";
+    if (s === "system" || s === "diagnostics" || s === "export" || s === "restore") return "backup";
     for (var i = 0; i < CATEGORIES.length; i++) {
         if (CATEGORIES[i].id === s) return s;
     }
@@ -433,7 +430,7 @@ function validCategoryId(catId) {
 }
 
 function hasAdvancedItems(catId) {
-    if (catId === "mouse") return true;
+    if (catId === "mouse" || catId === "bardock") return true;
     for (var i = 0; i < ITEMS.length; i++) {
         if (ITEMS[i].cat === catId && ITEMS[i].advanced) return true;
     }

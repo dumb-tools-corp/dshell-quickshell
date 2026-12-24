@@ -23,8 +23,12 @@ Rectangle {
 
     color: "transparent"
 
-    onPreviewKeyChanged: if (!Config.reducedMotion) contentEnter.restart()
-    Component.onCompleted: if (!Config.reducedMotion) contentEnter.restart()
+    onPreviewKeyChanged: {
+        // Clearing the selection while switching to a grid mode should not replay
+        // the enter animation on the (possibly collapsed) preview pane.
+        if (pane.previewKey.length > 0 && !Config.reducedMotion) contentEnter.restart();
+    }
+    Component.onCompleted: if (pane.previewKey.length > 0 && !Config.reducedMotion) contentEnter.restart()
 
     Rectangle {
         anchors.left: parent.left

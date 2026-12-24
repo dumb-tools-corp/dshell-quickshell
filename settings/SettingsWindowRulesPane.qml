@@ -574,14 +574,24 @@ ColumnLayout {
                         }
 
                         RuleFlagChip {
-                            label: "Floating"
-                            checked: root.wsRuleLayout === "lua:floating"
-                            onToggled: root.wsRuleLayout = "lua:floating"
+                            label: "Dwindle"
+                            checked: root.wsRuleLayout === "dwindle"
+                            onToggled: root.wsRuleLayout = "dwindle"
+                        }
+                        RuleFlagChip {
+                            label: "Master"
+                            checked: root.wsRuleLayout === "master"
+                            onToggled: root.wsRuleLayout = "master"
                         }
                         RuleFlagChip {
                             label: "Scrolling"
                             checked: root.wsRuleLayout === "scrolling"
                             onToggled: root.wsRuleLayout = "scrolling"
+                        }
+                        RuleFlagChip {
+                            label: "Floating"
+                            checked: root.wsRuleLayout === "lua:floating"
+                            onToggled: root.wsRuleLayout = "lua:floating"
                         }
                         RuleFlagChip {
                             label: "Persistent"
@@ -682,7 +692,15 @@ ColumnLayout {
                                     Text {
                                         text: {
                                             const parts = [];
-                                            parts.push(wRow.modelData.layout === "scrolling" ? "Scrolling" : "Floating");
+                                            const lay = String(wRow.modelData.layout || "dwindle");
+                                            const names = {
+                                                dwindle: "Dwindle",
+                                                master: "Master",
+                                                scrolling: "Scrolling",
+                                                floating: "Floating",
+                                                "lua:floating": "Floating"
+                                            };
+                                            parts.push(names[lay] || "Dwindle");
                                             if (wRow.modelData.persistent) parts.push("Persistent");
                                             return parts.join(" · ");
                                         }

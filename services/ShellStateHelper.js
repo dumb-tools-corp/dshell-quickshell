@@ -106,7 +106,10 @@ function parseOcclusionBatch(raw) {
         activeWorkspaceName = String(activeWs.name || "");
         var rawLayout = String(activeWs.tiledLayout || "").trim().toLowerCase();
         if (rawLayout.length > 0) {
-            activeLayout = (rawLayout === "lua:floating" || rawLayout === "floating") ? "lua:floating" : "scrolling";
+            if (rawLayout === "lua:floating" || rawLayout === "floating") activeLayout = "lua:floating";
+            else if (rawLayout === "scrolling") activeLayout = "scrolling";
+            else if (rawLayout === "master") activeLayout = "master";
+            else activeLayout = "dwindle";
         }
     }
 

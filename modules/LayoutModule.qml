@@ -7,7 +7,7 @@ import Quickshell.Hyprland
 import ".."
 
 // Standalone Hyprland Layout Mode bar module (toggleable via Config.showLayout).
-// Supports Floating (`lua:floating`) and Scrolling (`scrolling`) layouts.
+// Cycles Dwindle -> Master -> Scrolling -> Floating (`lua:floating`).
 // Left-click / scroll = switch layout; Right-click = open layout picker popover.
 Rectangle {
     id: root
@@ -21,17 +21,22 @@ Rectangle {
     property color scrimBorder: "transparent"
 
     readonly property var hyprLayouts: [
-        { id: "lua:floating", label: "Floating",  glyph: "󰖲", desc: "Free-floating & snapped windows" },
-        { id: "scrolling",    label: "Scrolling", glyph: "󰌨", desc: "Horizontal scrolling columns" }
+        { id: "dwindle",     label: "Dwindle",   glyph: "view_quilt",    desc: "Automatic dynamic split tiling" },
+        { id: "master",      label: "Master",    glyph: "dashboard",     desc: "Master area with stacked windows" },
+        { id: "scrolling",   label: "Scrolling", glyph: "view_carousel", desc: "Horizontal scrolling columns" },
+        { id: "lua:floating", label: "Floating", glyph: "window",        desc: "Free-floating & snapped windows" }
     ]
 
     function normalizeLayout(layoutId) {
-        const clean = String(layoutId || "scrolling").trim().toLowerCase().replace(/[^a-z0-9_:-]/g, "");
+        const clean = String(layoutId || "dwindle").trim().toLowerCase().replace(/[^a-z0-9_:-]/g, "");
+        if (clean === "dwindle") return "dwindle";
+        if (clean === "master") return "master";
+        if (clean === "scrolling") return "scrolling";
         if (clean === "floating" || clean === "lua:floating") return "lua:floating";
-        return "scrolling";
+        return "dwindle";
     }
 
-    property string currentLayout: normalizeLayout(ShellState.activeLayout || "scrolling")
+    property string currentLayout: normalizeLayout(ShellState.activeLayout || "dwindle")
     property bool menuOpen: false
     property bool _menuClosing: false
     property bool _menuShown: false
@@ -78,7 +83,7 @@ Rectangle {
     }
 
     readonly property var currentLayoutMeta: {
-        const k = root.normalizeLayout(root.currentLayout || "scrolling");
+        const k = root.normalizeLayout(root.currentLayout || "dwindle");
         for (let i = 0; i < hyprLayouts.length; i++) {
             if (hyprLayouts[i].id === k) return hyprLayouts[i];
         }
@@ -107,7 +112,7 @@ Rectangle {
 
     function cycleLayout(step) {
         const list = root.hyprLayouts;
-        const cur = root.normalizeLayout(root.currentLayout || "scrolling");
+        const cur = root.normalizeLayout(root.currentLayout || "dwindle");
         let idx = 0;
         for (let i = 0; i < list.length; i++) {
             if (list[i].id === cur) { idx = i; break; }
@@ -193,11 +198,11 @@ Rectangle {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: root.currentLayoutMeta.glyph
+            text: Theme.icon(root.currentLayoutMeta.glyph)
             color: root.currentLayout === "scrolling" ? root.mutedColor : Theme.primary
             opacity: root.currentLayout === "scrolling" ? 0.85 : 1.0
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall + 1
+            font.family: Theme.iconFontFor(root.currentLayoutMeta.glyph)
+            font.pixelSize: Theme.iconPx(root.currentLayoutMeta.glyph, Theme.fontSizeSmall + 1)
             style: Text.Normal
             Behavior on color { ColorAnimation { duration: 180 } }
         }

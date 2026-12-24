@@ -28,13 +28,14 @@ Singleton {
     property var _legacyWidgetDataFromConfig: null
     property var _legacySnoozeFromConfig: null
 
-    // Appearance & Material 3 Shape Scale Levels (Brutalist → Material 3 → Expressive → Full Material You 3)
+    // Appearance (brutalist-only shape system: all corners are square)
     property string fontFamily: "JetBrainsMono Nerd Font Propo"
     property real fontScale: 1.0
-    property string designLevel: "brutalist"
-    // Derived corner radius kept for components/widgets that read Config.cornerRadius directly.
-    readonly property int cornerRadius: designLevel === "material3" ? 12 : (designLevel === "expressive" ? 16 : (designLevel === "full" ? 24 : 0))
+    // Kept for legacy components/widgets that read Config.cornerRadius directly.
+    readonly property int cornerRadius: 0
     property bool themeMatchWallpaper: true
+    property bool borderMatchTheme: true
+    property string borderColor: "#7d8e82"
     property var customWorkspaceRules: []
     property var customKeybinds: []
 
@@ -158,7 +159,7 @@ Singleton {
 
     // Keys persisted to settings.json (legacy bar keys, transient snoozes & widget content are excluded).
     readonly property var persistedKeys: [
-        "fontFamily", "fontScale", "themeMatchWallpaper",
+        "fontFamily", "fontScale", "themeMatchWallpaper", "borderMatchTheme", "borderColor",
         "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar",
         "showDock", "dockAutoHide", "dockDodgeWindows", "dockOffset", "dockPosition", "dockAlignment",
         "dockIconSize", "dockTransparent", "dockOpacity", "dockDynamicOpacity", "dockShowTooltips", "dockPinnedApps", "dockPinnedFiles",
@@ -166,7 +167,7 @@ Singleton {
         "trayCollapsible", "trayHiddenApps",
         "notificationSounds", "notificationAutoDndFullscreen", "notificationAutoDndRecording",
         "notificationMutedApps", "notificationPriorityApps",
-        "reducedMotion", "highContrast", "clockFormat", "designLevel",
+        "reducedMotion", "highContrast", "clockFormat",
         "floatSnapEnabled", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
         "autoPowerProfile", "acPowerProfile", "batteryPowerProfile", "lowBatteryPowerSaverThreshold",
         "launcherCollapsible", "launcherExcludedExtensions", "launcherAllowedExtensions", "launcherSearchUrl", "launcherEditorInTerminal", "launcherEditorCmd", "launcherPdfViewerCmd", "customWindowRules", "customWorkspaceRules", "customKeybinds",

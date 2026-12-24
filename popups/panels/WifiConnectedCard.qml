@@ -22,15 +22,15 @@ M3Card {
         spacing: 12
 
         Rectangle {
-            Layout.preferredWidth: 38
-            Layout.preferredHeight: 38
+            Layout.preferredWidth: 40
+            Layout.preferredHeight: 40
             radius: Theme.radiusPill
             color: Theme.primaryContainer
 
             M3Icon {
                 anchors.centerIn: parent
                 icon: WifiState.signalGlyph(WifiState.signalStrength)
-                size: Theme.sf(18)
+                size: Theme.sf(19)
                 filled: true
                 color: Theme.on_primary_container
             }
@@ -53,9 +53,8 @@ M3Card {
             Text {
                 Layout.fillWidth: true
                 text: {
-                    const parts = ["Connected", "Signal " + Math.round(WifiState.signalStrength * 100) + "%"];
+                    const parts = ["Connected", Math.round(WifiState.signalStrength * 100) + "%"];
                     if (WifiState.wifiIp) parts.push(WifiState.wifiIp);
-                    if (WifiState.wifiDev) parts.push(WifiState.wifiDev.name);
                     return parts.join(" · ");
                 }
                 elide: Text.ElideRight
@@ -64,15 +63,22 @@ M3Card {
                 color: Theme.on_surface_variant
             }
         }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
 
         M3Button {
-            variant: (card.root.qrOpen && card.root.qrTargetConn === "") ? "filled" : "outlined"
+            variant: (card.root.qrOpen && card.root.qrTargetConn === "") ? "filled" : "tonal"
             size: "xs"
             icon: "qr_code_2"
-            label: "QR"
+            label: "Share QR"
             accessibleName: "Show Wi-Fi QR code"
             onClicked: card.root.toggleQr("")
         }
+
+        Item { Layout.fillWidth: true }
 
         M3Button {
             variant: "outlined"

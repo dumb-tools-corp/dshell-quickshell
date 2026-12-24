@@ -51,9 +51,11 @@ ColumnLayout {
             { v: "move_prev",  l: "Move Win → Prev" }
         ],
         layout: [
-            { v: "toggle",     l: "Toggle Float / Scroll" },
-            { v: "floating",   l: "Floating Mode" },
-            { v: "scrolling",  l: "Scrolling Mode" }
+            { v: "toggle",     l: "Cycle Layouts" },
+            { v: "dwindle",    l: "Dwindle Mode" },
+            { v: "master",     l: "Master Mode" },
+            { v: "scrolling",  l: "Scrolling Mode" },
+            { v: "floating",   l: "Floating Mode" }
         ],
         media: [
             { v: "play_pause", l: "Play / Pause" },

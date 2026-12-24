@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../.."
 import ".."
 
-// Sub-page of AppearancePanel: 14 V dtheme visual palette cards + wallpaper matching & accent blend.
+// Sub-page of AppearancePanel: M3 Expressive palette preset carousel + wallpaper matching & accent blend.
 ColumnLayout {
     id: pg
 
@@ -30,129 +30,152 @@ ColumnLayout {
         { id: "oxocarbon",    label: "Oxocarbon",   bg: "#161616", surf: "#262626", fg: "#f2f4f8", acc: "#ff7eb6", acc2: "#3ddbd9" }
     ]
 
-    SectionLabel {
-        title: "PALETTE PRESETS"
-        detail: Theme.inspiration
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        SectionLabel {
+            title: "PALETTE PRESETS"
+            detail: Theme.inspiration
+        }
+
+        M3Button {
+            variant: "tonal"
+            size: "xs"
+            icon: "refresh"
+            label: "Reapply"
+            accessibleName: "Reapply theme palette"
+            onClicked: {
+                Theme.reapply();
+                Notify.status("Reapplying theme palette…");
+            }
+        }
     }
 
-    GridLayout {
-        Layout.fillWidth: true
-        columns: 2
-        columnSpacing: 8
-        rowSpacing: 8
+    // Material 3 Expressive horizontal preset carousel (scroll wheel or drag to browse)
+    M3Carousel {
+        carouselHeight: 92
+        itemSpacing: 10
+        model: pg.presetCards
+        delegate: Rectangle {
+            id: pCard
+            required property var modelData
+            readonly property bool sel: Theme.inspiration === modelData.id
 
-        Repeater {
-            model: pg.presetCards
-            delegate: Rectangle {
-                id: pCard
-                required property var modelData
-                readonly property bool sel: Theme.inspiration === modelData.id
+            width: sel ? 184 : 156
+            height: 88
+            radius: pcM.pressed ? Theme.shapeMedium : Theme.shapeExtraLarge
+            color: pCard.modelData.bg
+            border.width: pCard.sel ? 2 : 1
+            border.color: pCard.sel ? Theme.primary : (pcM.containsMouse ? Theme.alpha(Theme.primary, 0.72) : Theme.outline_variant)
+            clip: true
 
-                Layout.fillWidth: true
-                implicitHeight: 74
-                radius: Theme.cardRadius
-                color: pCard.modelData.bg
-                border.width: pCard.sel ? 2 : 1
-                border.color: pCard.sel ? Theme.primary : (pcM.containsMouse ? Theme.alpha(Theme.primary, 0.72) : Theme.outline_variant)
-                clip: true
-                scale: pcM.pressed ? 0.96 : 1.0
-                Accessible.role: Accessible.Button
-                Accessible.name: pCard.modelData.label + " theme preset"
-
-                Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Theme.motionFastSpatialDuration
-                        easing.type: Theme.motionSpatialEasing
-                        easing.overshoot: Theme.motionFastOvershoot
-                    }
+            Behavior on width {
+                NumberAnimation {
+                    duration: Theme.motionDefaultSpatialDuration
+                    easing.type: Theme.motionSpatialEasing
+                    easing.overshoot: Theme.motionDefaultOvershoot * 0.45
                 }
+            }
+            Behavior on radius {
+                NumberAnimation {
+                    duration: Theme.motionFastSpatialDuration
+                    easing.type: Theme.motionSpatialEasing
+                    easing.overshoot: Theme.motionFastOvershoot
+                }
+            }
 
-                // Mini UI preview bar
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: Theme.stateLayer(Qt.color(pCard.modelData.fg), pcM.containsMouse, pcM.pressed, false)
+            }
+
+            // Mini UI preview bar
+            Rectangle {
+                x: 10; y: 10; width: parent.width - 20; height: 7
+                radius: Theme.iconMicroRadius
+                color: pCard.modelData.surf
+                Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 3; radius: Theme.shapeFull; color: pCard.modelData.acc }
+                Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 3; radius: Theme.shapeFull; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.55) }
+            }
+
+            // Mini surface & accent swatch pair
+            RowLayout {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                anchors.topMargin: 24
+                spacing: 6
+
                 Rectangle {
-                    x: 8; y: 8; width: parent.width - 16; height: 7
-                    radius: Theme.iconMicroRadius
+                    Layout.fillWidth: true
+                    implicitHeight: 24
+                    radius: Theme.shapeExtraSmall
                     color: pCard.modelData.surf
-                    Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 3; radius: Theme.shapeFull; color: pCard.modelData.acc }
-                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 3; radius: Theme.shapeFull; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.55) }
-                }
-
-                // Mini surface & accent swatch pair
-                RowLayout {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    anchors.topMargin: 20
-                    spacing: 6
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 24
-                        radius: Theme.shapeExtraSmall
-                        color: pCard.modelData.surf
-                        Column {
-                            x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                            Rectangle { width: 28; height: 3; radius: Theme.shapeFull; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.86) }
-                            Rectangle { width: 20; height: 2.5; radius: Theme.shapeFull; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.36) }
-                        }
-                    }
-
-                    Row {
-                        spacing: 4
-                        Rectangle { width: 18; height: 24; radius: Theme.shapeExtraSmall; color: pCard.modelData.acc }
-                        Rectangle { width: 18; height: 24; radius: Theme.shapeExtraSmall; color: pCard.modelData.acc2 }
+                    Column {
+                        x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 3
+                        Rectangle { width: 26; height: 3; radius: Theme.shapeFull; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.86) }
+                        Rectangle { width: 18; height: 2.5; radius: Theme.shapeFull; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.36) }
                     }
                 }
 
-                // Label + active check footer
-                RowLayout {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 6
-                    anchors.bottomMargin: 5
+                Row {
                     spacing: 4
+                    Rectangle { width: 18; height: 24; radius: Theme.shapeExtraSmall; color: pCard.modelData.acc }
+                    Rectangle { width: 18; height: 24; radius: Theme.shapeExtraSmall; color: pCard.modelData.acc2 }
+                }
+            }
 
-                    Text {
-                        Layout.fillWidth: true
-                        text: pCard.modelData.label
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        font.bold: true
-                        color: pCard.modelData.fg
-                    }
+            // Label + active check footer
+            RowLayout {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: 10
+                anchors.rightMargin: 8
+                anchors.bottomMargin: 8
+                spacing: 4
 
-                    Rectangle {
-                        visible: pCard.sel
-                        Layout.preferredWidth: 16
-                        Layout.preferredHeight: 16
-                        radius: Theme.radiusPill
-                        color: Theme.primary
-
-                        M3Icon {
-                            anchors.centerIn: parent
-                            icon: "check"
-                            size: Theme.sf(10)
-                            color: Theme.on_primary
-                        }
-                    }
+                Text {
+                    Layout.fillWidth: true
+                    text: pCard.modelData.label
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(10)
+                    font.bold: true
+                    color: pCard.modelData.fg
                 }
 
-                MouseArea {
-                    id: pcM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        Theme.setPreset(pCard.modelData.id, Config.themeMatchWallpaper);
-                        Notify.status(Config.themeMatchWallpaper
-                            ? ("Theme: " + pCard.modelData.label + " + matched wallpaper")
-                            : ("Theme: " + pCard.modelData.label));
+                Rectangle {
+                    visible: pCard.sel
+                    Layout.preferredWidth: 18
+                    Layout.preferredHeight: 18
+                    radius: Theme.radiusPill
+                    color: Theme.primary
+
+                    M3Icon {
+                        anchors.centerIn: parent
+                        icon: "check"
+                        size: Theme.sf(11)
+                        weight: 600
+                        color: Theme.on_primary
                     }
+                }
+            }
+
+            MouseArea {
+                id: pcM
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    Theme.setPreset(pCard.modelData.id, Config.themeMatchWallpaper);
+                    Notify.status(Config.themeMatchWallpaper
+                        ? ("Theme: " + pCard.modelData.label + " + matched wallpaper")
+                        : ("Theme: " + pCard.modelData.label));
                 }
             }
         }
@@ -160,68 +183,44 @@ ColumnLayout {
 
     SectionLabel { title: "PALETTE BEHAVIOUR" }
 
-    SectionCard {
-        SettingRow {
-            label: "Match wallpaper to theme"
-            hint: "Switch to closest wallpaper classified under palette"
-            type: "bool"
-            value: Config.themeMatchWallpaper
-            onChangedTo: (v) => HyprSettings.setConfig("themeMatchWallpaper", v, "Match wallpaper to theme")
-        }
-
-        Divider { subtle: true }
-
-        SettingRow {
-            label: "Accent blend"
-            hint: "Balance wallpaper tones with preset palette colors"
-            type: "choice"
-            value: Theme.accentStrength <= 0.35 ? "wp" : (Theme.accentStrength >= 0.9 ? "preset" : "balanced")
-            choices: [
-                { val: "wp",       label: "Wallpaper" },
-                { val: "balanced", label: "Balanced" },
-                { val: "preset",   label: "Preset" }
-            ]
-            onChangedTo: (v) => Theme.setStrength("accents", v === "wp" ? 0.15 : (v === "preset" ? 1.0 : 0.75))
-        }
-    }
-
-    Rectangle {
+    ColumnLayout {
         Layout.fillWidth: true
-        implicitHeight: 32
-        radius: Theme.controlRadius
-        color: reapBtnM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
-        border.width: 1
-        border.color: reapBtnM.containsMouse ? Theme.primary : Theme.outline_variant
-        Accessible.role: Accessible.Button
-        Accessible.name: "Reapply theme palette"
+        spacing: Theme.listGap
 
-        Row {
-            anchors.centerIn: parent
-            spacing: 6
-            M3Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: "refresh"
-                size: Theme.fontSize
-                color: Theme.primary
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Reapply Palette"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-                color: Theme.foreground
+        M3ListItem {
+            position: "first"
+            showDivider: true
+            interactive: true
+            headline: "Match Wallpaper to Palette"
+            supportingText: "Auto-switch wallpaper to chosen palette"
+            onClicked: HyprSettings.setConfig("themeMatchWallpaper", !Config.themeMatchWallpaper, "Match wallpaper to theme")
+
+            ToggleSwitch {
+                checked: Config.themeMatchWallpaper
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: "Match wallpaper to palette"
+                onToggled: HyprSettings.setConfig("themeMatchWallpaper", !Config.themeMatchWallpaper, "Match wallpaper to theme")
             }
         }
 
-        MouseArea {
-            id: reapBtnM
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                Theme.reapply();
-                Notify.status("Reapplying theme palette…");
+        M3ListItem {
+            position: "last"
+            headline: "Accent Color Source"
+
+            M3ConnectedButtonGroup {
+                buttonHeight: 28
+                horizontalPadding: 8
+                showCheckIcon: false
+                currentValue: Theme.accentStrength <= 0.35 ? "wp" : (Theme.accentStrength >= 0.9 ? "preset" : "balanced")
+                options: [
+                    { value: "wp",       label: "Wallpaper" },
+                    { value: "balanced", label: "Balanced" },
+                    { value: "preset",   label: "Preset" }
+                ]
+                onSelected: (v) => {
+                    const s = String(v);
+                    Theme.setStrength("accents", s === "wp" ? 0.15 : (s === "preset" ? 1.0 : 0.75));
+                }
             }
         }
     }

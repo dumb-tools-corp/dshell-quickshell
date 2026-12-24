@@ -364,10 +364,7 @@ ColumnLayout {
             active: WifiState.rescanning
             Accessible.role: Accessible.Button
             Accessible.name: "Rescan Wi-Fi networks"
-            onClicked: {
-                root.setStatus("Refreshing network…", false);
-                WifiState.rescan();
-            }
+            onClicked: WifiState.rescan()
         }
 
         ToggleSwitch {
@@ -422,10 +419,7 @@ ColumnLayout {
                 buttonSize: 30
                 iconSize: Theme.sf(15)
                 accessibleName: "Rescan Wi-Fi networks"
-                onClicked: {
-                    root.setStatus("Refreshing network…", false);
-                    WifiState.rescan();
-                }
+                onClicked: WifiState.rescan()
             }
 
             ToggleSwitch {
@@ -438,14 +432,46 @@ ColumnLayout {
         }
     }
 
-    Text {
+    Rectangle {
+        id: statusBanner
+        readonly property string message: WifiState.hwBlocked
+            ? "Wi-Fi is blocked by a hardware switch"
+            : root.statusText
+        readonly property color tone: (WifiState.hwBlocked || root.statusIsError) ? Theme.error : Theme.primary
+
         Layout.fillWidth: true
-        visible: text.length > 0
-        text: WifiState.hwBlocked ? "Wi-Fi is blocked by a hardware switch" : root.statusText
-        wrapMode: Text.WordWrap
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        color: (WifiState.hwBlocked || root.statusIsError) ? Theme.error : Theme.on_surface_variant
+        visible: message.length > 0
+        implicitHeight: statusRow.implicitHeight + 14
+        radius: Theme.shapeMedium
+        color: Theme.alpha(tone, 0.10)
+        border.width: 1
+        border.color: Theme.alpha(tone, 0.32)
+
+        RowLayout {
+            id: statusRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            spacing: 8
+
+            M3Icon {
+                Layout.alignment: Qt.AlignVCenter
+                icon: (WifiState.hwBlocked || root.statusIsError) ? "error" : "info"
+                size: Theme.sf(14)
+                color: statusBanner.tone
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: statusBanner.message
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.foreground
+            }
+        }
     }
 
     // ---- CAPTIVE PORTAL BANNER (W-02) ----

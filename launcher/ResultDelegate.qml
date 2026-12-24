@@ -14,6 +14,7 @@ Item {
     required property bool showSectionHeader
     required property var highlightFn
     required property var iconSrcFn
+    property bool hoverArmed: true
 
     signal hovered(int rowIndex)
     signal activated(var item)
@@ -44,7 +45,7 @@ Item {
         anchors.bottom: parent.bottom
         height: 52
         radius: row.cur ? Theme.shapeMedium : Theme.controlRadius
-        color: row.cur ? Theme.primaryContainer : (rowHover.hovered ? Theme.alpha(Theme.foreground, 0.05) : "transparent")
+        color: row.cur ? Theme.primaryContainer : ((row.hoverArmed && rowHover.hovered) ? Theme.alpha(Theme.foreground, 0.05) : "transparent")
         border.width: row.cur ? 1 : 0
         border.color: Theme.alpha(Theme.primary, 0.45)
         scale: rowPress.pressed ? 0.988 : 1.0
@@ -187,8 +188,8 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onEntered: row.hovered(row.index)
-            onPositionChanged: row.hovered(row.index)
+            onEntered: if (row.hoverArmed) row.hovered(row.index)
+            onPositionChanged: if (row.hoverArmed) row.hovered(row.index)
             onClicked: (m) => {
                 row.hovered(row.index);
                 if (m.button === Qt.RightButton) row.contextRequested(row.index);

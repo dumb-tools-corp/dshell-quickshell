@@ -5,7 +5,7 @@ import "../.."
 import ".."
 
 // Sub-pages of AppearancePanel: Typography & Motion ("style"), Window & Compositor ("window"),
-// and Wallpaper & Slideshow ("wallpaper").
+// and Wallpaper & Slideshow ("wallpaper"), built with M3 Expressive list items and controls.
 ColumnLayout {
     id: pgs
 
@@ -22,34 +22,31 @@ ColumnLayout {
     ColumnLayout {
         visible: pgs.root.page === "style"
         Layout.fillWidth: true
-        spacing: 12
+        spacing: 6
+
+        SectionLabel { title: "TYPOGRAPHY & MOTION" }
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.listGap
 
-            SectionLabel { title: "TYPOGRAPHY & MOTION" }
+            AppearanceSliderRow {
+                position: "first"
+                showDivider: true
+                label: "Font scale"
+                unit: "%"
+                numericValue: Math.round(Number(Config.fontScale || 1.0) * 100)
+                minValue: 80
+                maxValue: 140
+                stepSize: 5
+                onValueMoved: (v) => HyprSettings.setConfig("fontScale", Math.round(v) / 100.0, "Font scale")
+            }
 
-            SectionCard {
-                SettingRow {
-                    label: "Font scale"
-                    type: "int"
-                    unit: "%"
-                    min: 80; max: 140; step: 5
-                    value: Math.round(Number(Config.fontScale || 1.0) * 100)
-                    onChangedTo: (v) => HyprSettings.setConfig("fontScale", Math.round(v) / 100.0, "Font scale")
-                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
-                }
-
-                Divider { subtle: true }
-
-                SettingRow {
-                    label: "Animations"
-                    hint: "Window & shell motion"
-                    type: "bool"
-                    value: HyprSettings.animationsEnabled
-                    onChangedTo: (v) => HyprSettings.setHypr("animations.enabled", v, "Animations")
-                }
+            AppearanceSwitchRow {
+                position: "last"
+                label: "Animations"
+                isOn: HyprSettings.animationsEnabled
+                onSwitched: HyprSettings.setHypr("animations.enabled", !HyprSettings.animationsEnabled, "Animations")
             }
         }
     }
@@ -71,66 +68,70 @@ ColumnLayout {
                 detail: "Hyprland"
             }
 
-            SectionCard {
-                SettingRow {
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.listGap
+
+                AppearanceSliderRow {
+                    position: "first"
+                    showDivider: true
                     label: "Active opacity"
-                    type: "int"
                     unit: "%"
-                    min: 70; max: 100; step: 2
-                    value: Math.round(Number(HyprSettings.activeOpacity || 0.98) * 100)
-                    onChangedTo: (v) => HyprSettings.setHypr("decoration.active_opacity", Math.round(v) / 100.0, "Active opacity")
-                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                    numericValue: Math.round(Number(HyprSettings.activeOpacity) * 100)
+                    minValue: 70
+                    maxValue: 100
+                    stepSize: 2
+                    onValueMoved: (v) => HyprSettings.setHypr("decoration.active_opacity", Math.round(v) / 100.0, "Active opacity")
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
+                AppearanceSliderRow {
+                    position: "middle"
+                    showDivider: true
                     label: "Inactive opacity"
-                    type: "int"
                     unit: "%"
-                    min: 60; max: 100; step: 2
-                    value: Math.round(Number(HyprSettings.inactiveOpacity || 0.93) * 100)
-                    onChangedTo: (v) => HyprSettings.setHypr("decoration.inactive_opacity", Math.round(v) / 100.0, "Inactive opacity")
-                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                    numericValue: Math.round(Number(HyprSettings.inactiveOpacity) * 100)
+                    minValue: 60
+                    maxValue: 100
+                    stepSize: 2
+                    onValueMoved: (v) => HyprSettings.setHypr("decoration.inactive_opacity", Math.round(v) / 100.0, "Inactive opacity")
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
+                AppearanceSwitchRow {
+                    position: "middle"
+                    showDivider: true
                     label: "Dim inactive windows"
-                    type: "bool"
-                    value: HyprSettings.dimInactive
-                    onChangedTo: (v) => HyprSettings.setHypr("decoration.dim_inactive", v, "Dim inactive windows")
+                    isOn: HyprSettings.dimInactive
+                    onSwitched: HyprSettings.setHypr("decoration.dim_inactive", !HyprSettings.dimInactive, "Dim inactive windows")
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
-                    label: "Dim strength"
-                    type: "int"
-                    unit: "%"
-                    min: 0; max: 50; step: 5
+                AppearanceSliderRow {
+                    position: "middle"
+                    showDivider: true
                     enabled: HyprSettings.dimInactive
-                    value: Math.round(Number(HyprSettings.dimStrength || 0.05) * 100)
-                    onChangedTo: (v) => HyprSettings.setHypr("decoration.dim_strength", Math.round(v) / 100.0, "Dim strength")
-                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                    label: "Dim strength"
+                    unit: "%"
+                    numericValue: Math.round(Number(HyprSettings.dimStrength) * 100)
+                    minValue: 0
+                    maxValue: 50
+                    stepSize: 5
+                    onValueMoved: (v) => HyprSettings.setHypr("decoration.dim_strength", Math.round(v) / 100.0, "Dim strength")
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
+                AppearanceChoiceRow {
+                    position: "middle"
+                    showDivider: true
                     label: "Window blur"
-                    type: "choice"
-                    value: !HyprSettings.blurEnabled ? "off" : (HyprSettings.blurSize >= 10 ? "heavy" : "std")
+                    currentValue: !HyprSettings.blurEnabled ? "off" : (HyprSettings.blurSize >= 10 ? "heavy" : "std")
                     choices: [
-                        { val: "off",   label: "Off" },
-                        { val: "std",   label: "Standard" },
-                        { val: "heavy", label: "Heavy" }
+                        { value: "off",   label: "Off" },
+                        { value: "std",   label: "Standard" },
+                        { value: "heavy", label: "Heavy" }
                     ]
-                    onChangedTo: (v) => {
-                        if (v === "off") {
+                    onChoiceSelected: (v) => {
+                        const s = String(v);
+                        if (s === "off") {
                             HyprSettings.setHypr("decoration.blur.enabled", false, "Window blur");
-                        } else if (v === "std") {
+                        } else if (s === "std") {
                             HyprSettings.setHypr("decoration.blur.enabled", true, "Window blur");
                             HyprSettings.setHypr("decoration.blur.size", 6, "Blur size");
                             HyprSettings.setHypr("decoration.blur.passes", 1, "Blur passes");
@@ -142,28 +143,27 @@ ColumnLayout {
                     }
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
-                    label: "Blur radius"
-                    type: "int"
-                    min: 1; max: 20; step: 1
+                AppearanceSliderRow {
+                    position: "middle"
+                    showDivider: true
                     enabled: HyprSettings.blurEnabled
-                    value: HyprSettings.blurSize
-                    onChangedTo: (v) => HyprSettings.setHypr("decoration.blur.size", v, "Blur radius")
-                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                    label: "Blur radius"
+                    numericValue: HyprSettings.blurSize
+                    minValue: 1
+                    maxValue: 20
+                    stepSize: 1
+                    onValueMoved: (v) => HyprSettings.setHypr("decoration.blur.size", Math.round(v), "Blur radius")
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
-                    label: "Blur passes"
-                    type: "int"
-                    min: 1; max: 4; step: 1
+                AppearanceSliderRow {
+                    position: "last"
                     enabled: HyprSettings.blurEnabled
-                    value: HyprSettings.blurPasses
-                    onChangedTo: (v) => HyprSettings.setHypr("decoration.blur.passes", v, "Blur passes")
-                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                    label: "Blur passes"
+                    numericValue: HyprSettings.blurPasses
+                    minValue: 1
+                    maxValue: 4
+                    stepSize: 1
+                    onValueMoved: (v) => HyprSettings.setHypr("decoration.blur.passes", Math.round(v), "Blur passes")
                 }
             }
         }
@@ -174,51 +174,48 @@ ColumnLayout {
 
             SectionLabel { title: "GAPS & BORDERS" }
 
-            SectionCard {
-                SettingRow {
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.listGap
+
+                AppearanceSliderRow {
+                    position: "first"
+                    showDivider: true
                     label: "Inner gaps"
-                    type: "int"
                     unit: "px"
-                    min: 0; max: 24; step: 1
-                    value: HyprSettings.gapsIn
-                    onChangedTo: (v) => HyprSettings.setHypr("general.gaps_in", v, "Inner gaps")
-                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                    numericValue: HyprSettings.gapsIn
+                    minValue: 0
+                    maxValue: 24
+                    stepSize: 1
+                    onValueMoved: (v) => HyprSettings.setHypr("general.gaps_in", Math.round(v), "Inner gaps")
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
+                AppearanceSliderRow {
+                    position: "middle"
+                    showDivider: true
                     label: "Outer gaps"
-                    type: "int"
                     unit: "px"
-                    min: 0; max: 36; step: 1
-                    value: HyprSettings.gapsOut
-                    onChangedTo: (v) => HyprSettings.setHypr("general.gaps_out", v, "Outer gaps")
-                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                    numericValue: HyprSettings.gapsOut
+                    minValue: 0
+                    maxValue: 36
+                    stepSize: 1
+                    onValueMoved: (v) => HyprSettings.setHypr("general.gaps_out", Math.round(v), "Outer gaps")
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
+                AppearanceSliderRow {
+                    position: "middle"
+                    showDivider: true
                     label: "Border width"
-                    type: "int"
                     unit: "px"
-                    min: 0; max: 6; step: 1
-                    value: HyprSettings.borderSize
-                    onChangedTo: (v) => HyprSettings.setHypr("general.border_size", v, "Border width")
-                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                    numericValue: HyprSettings.borderSize
+                    minValue: 0
+                    maxValue: 6
+                    stepSize: 1
+                    onValueMoved: (v) => HyprSettings.setHypr("general.border_size", Math.round(v), "Border width")
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
-                    label: "Window rounding"
-                    type: "int"
-                    unit: "px"
-                    min: 0; max: 20; step: 1
-                    value: HyprSettings.rounding
-                    onChangedTo: (v) => HyprSettings.setHypr("decoration.rounding", v, "Window rounding")
-                    onEditFocusChanged: (ed, a) => pgs.root.setEditing(ed, a)
+                WindowBorderPicker {
+                    Layout.fillWidth: true
                 }
             }
         }
@@ -229,60 +226,52 @@ ColumnLayout {
 
             SectionLabel { title: "LAYOUT & FOCUS" }
 
-            SectionCard {
-                SettingRow {
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.listGap
+
+                AppearanceChoiceRow {
+                    position: "first"
+                    showDivider: true
                     label: "Window layout"
-                    type: "choice"
-                    value: String(HyprSettings.layout || "scrolling") === "lua:floating" ? "lua:floating" : "scrolling"
+                    currentValue: {
+                        const raw = String(HyprSettings.layout || "lua:floating").trim().toLowerCase();
+                        if (raw === "dwindle" || raw === "master" || raw === "scrolling") return raw;
+                        if (raw === "floating" || raw === "lua:floating") return "lua:floating";
+                        return "dwindle";
+                    }
                     choices: [
-                        { val: "lua:floating", label: "Floating" },
-                        { val: "scrolling",    label: "Scrolling" }
+                        { value: "dwindle",     label: "Dwindle" },
+                        { value: "master",      label: "Master" },
+                        { value: "scrolling",   label: "Scrolling" },
+                        { value: "lua:floating", label: "Floating" }
                     ]
-                    onChangedTo: (v) => HyprSettings.setHypr("general.layout", v, "Window layout")
+                    onChoiceSelected: (v) => HyprSettings.setHypr("general.layout", v, "Window layout")
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
+                AppearanceChoiceRow {
+                    position: "last"
                     label: "Mouse focus"
-                    hint: "How pointer movement changes focused window"
-                    type: "choice"
-                    value: Number(HyprSettings.followMouse)
+                    currentValue: Number(HyprSettings.followMouse)
                     choices: [
-                        { val: 0, label: "Click" },
-                        { val: 1, label: "Follow" },
-                        { val: 2, label: "Loose" }
+                        { value: 0, label: "Click" },
+                        { value: 1, label: "Follow" },
+                        { value: 2, label: "Loose" }
                     ]
-                    onChangedTo: (v) => HyprSettings.setHypr("input.follow_mouse", v, "Mouse focus")
+                    onChoiceSelected: (v) => HyprSettings.setHypr("input.follow_mouse", Number(v), "Mouse focus")
                 }
             }
         }
 
-        Rectangle {
+        M3Button {
             visible: Object.keys(HyprSettings.overrides || {}).length > 0
-            Layout.fillWidth: true
-            implicitHeight: 32
-            radius: Theme.controlRadius
-            color: rstHyprM.containsMouse ? Theme.alpha(Theme.error, 0.18) : Theme.surfaceContainerHigh
-            border.width: 1
-            border.color: rstHyprM.containsMouse ? Theme.error : Theme.outline_variant
-            Accessible.role: Accessible.Button
-            Accessible.name: "Reset Hyprland overrides"
-
-            Row {
-                anchors.centerIn: parent
-                spacing: 6
-                M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "restart_alt"; size: Theme.fontSize; color: rstHyprM.containsMouse ? Theme.error : Theme.on_surface_variant }
-                Text { anchors.verticalCenter: parent.verticalCenter; text: "Reset Hyprland Overrides"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: rstHyprM.containsMouse ? Theme.error : Theme.foreground }
-            }
-
-            MouseArea {
-                id: rstHyprM
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: HyprSettings.resetHyprOverrides()
-            }
+            fillWidth: true
+            variant: "outlined"
+            size: "sm"
+            icon: "restart_alt"
+            label: "Reset Hyprland Overrides"
+            accessibleName: "Reset Hyprland overrides"
+            onClicked: HyprSettings.resetHyprOverrides()
         }
     }
 
@@ -296,61 +285,28 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 8
 
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 34
-                radius: Theme.controlRadius
-                color: pickWpM.containsMouse ? Theme.primary : Theme.primaryContainer
-                border.width: 1
-                border.color: Theme.primary
-                Accessible.role: Accessible.Button
-                Accessible.name: "Open wallpaper picker"
-
-                Row {
-                    anchors.centerIn: parent
-                    spacing: 6
-                    M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "wallpaper"; size: Theme.fontSize; color: pickWpM.containsMouse ? Theme.on_primary : Theme.on_primary_container }
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: "Pick Wallpaper"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: pickWpM.containsMouse ? Theme.on_primary : Theme.on_primary_container }
-                }
-
-                MouseArea {
-                    id: pickWpM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        pgs.root.requestDismiss();
-                        Quickshell.execDetached(["quickshell", "ipc", "call", "wallpaper", "open"]);
-                    }
+            M3Button {
+                fillWidth: true
+                variant: "filled"
+                size: "sm"
+                icon: "wallpaper"
+                label: "Pick Wallpaper"
+                accessibleName: "Open wallpaper picker"
+                onClicked: {
+                    pgs.root.requestDismiss();
+                    Quickshell.execDetached(["quickshell", "ipc", "call", "wallpaper", "open"]);
                 }
             }
 
-            Rectangle {
-                Layout.preferredWidth: 104
-                implicitHeight: 34
-                radius: Theme.controlRadius
-                color: randWpM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
-                border.width: 1
-                border.color: randWpM.containsMouse ? Theme.primary : Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: "Apply random wallpaper"
-
-                Row {
-                    anchors.centerIn: parent
-                    spacing: 5
-                    M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "shuffle"; size: Theme.fontSize; color: Theme.primary }
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: "Random"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground }
-                }
-
-                MouseArea {
-                    id: randWpM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Quickshell.execDetached(["quickshell", "ipc", "call", "wallpaper", "random"])
-                }
+            M3Button {
+                variant: "tonal"
+                size: "sm"
+                icon: "shuffle"
+                label: "Random"
+                accessibleName: "Apply random wallpaper"
+                onClicked: Quickshell.execDetached(["quickshell", "ipc", "call", "wallpaper", "random"])
             }
         }
 
@@ -360,41 +316,41 @@ ColumnLayout {
 
             SectionLabel {
                 title: "SLIDESHOW & SCHEDULE"
-                detail: Config.wallpaperSlideshowMinutes > 0 ? ("Every " + Config.wallpaperSlideshowMinutes + "m") : "Static"
+                detail: Number(Config.wallpaperSlideshowMinutes) > 0 ? ("Every " + Config.wallpaperSlideshowMinutes + "m") : "Static"
             }
 
-            SectionCard {
-                SettingRow {
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.listGap
+
+                AppearanceChoiceRow {
+                    position: "first"
+                    showDivider: true
                     label: "Rotation interval"
-                    type: "choice"
-                    value: Number(Config.wallpaperSlideshowMinutes)
+                    currentValue: Number(Config.wallpaperSlideshowMinutes)
                     choices: [
-                        { val: 0,  label: "Off" },
-                        { val: 15, label: "15m" },
-                        { val: 30, label: "30m" },
-                        { val: 60, label: "1h" }
+                        { value: 0,  label: "Off" },
+                        { value: 15, label: "15m" },
+                        { value: 30, label: "30m" },
+                        { value: 60, label: "1h" }
                     ]
-                    onChangedTo: (v) => Config.set("wallpaperSlideshowMinutes", v)
+                    onChoiceSelected: (v) => Config.set("wallpaperSlideshowMinutes", Number(v))
                 }
 
-                Divider { subtle: true; visible: Number(Config.wallpaperSlideshowMinutes) > 0 }
-
-                SettingRow {
+                AppearanceSwitchRow {
+                    position: "middle"
+                    showDivider: true
                     visible: Number(Config.wallpaperSlideshowMinutes) > 0
                     label: "Pause on battery"
-                    type: "bool"
-                    value: Config.wallpaperSlideshowPauseBattery
-                    onChangedTo: (v) => Config.set("wallpaperSlideshowPauseBattery", v)
+                    isOn: Config.wallpaperSlideshowPauseBattery
+                    onSwitched: Config.set("wallpaperSlideshowPauseBattery", !Config.wallpaperSlideshowPauseBattery)
                 }
 
-                Divider { subtle: true }
-
-                SettingRow {
+                AppearanceSwitchRow {
+                    position: "last"
                     label: "Auto day/night schedule"
-                    hint: "Light at " + Config.dayThemeHour + ":00 · Dark at " + Config.nightThemeHour + ":00"
-                    type: "bool"
-                    value: Config.autoThemeSchedule
-                    onChangedTo: (v) => HyprSettings.setConfig("autoThemeSchedule", v, "Auto day/night schedule")
+                    isOn: Config.autoThemeSchedule
+                    onSwitched: HyprSettings.setConfig("autoThemeSchedule", !Config.autoThemeSchedule, "Auto day/night schedule")
                 }
             }
         }

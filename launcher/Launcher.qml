@@ -82,6 +82,13 @@ PanelWindow {
     property real _openedAtMs: 0
     property bool navExpanded: false
 
+    // Ignore hover selection caused by the launcher appearing or scrolling under a
+    // stationary cursor. Hover is armed again only after real pointer movement.
+    property bool hoverArmed: false
+    property real _hoverBaselineX: 0
+    property real _hoverBaselineY: 0
+    property bool _hoverBaselineSet: false
+
     // Universal dmenu state
     property var dmenuLines: []
     property string dmenuPrompt: "Select…"
@@ -216,9 +223,33 @@ PanelWindow {
     Component.onCompleted: {
         launcherStore.load(sysActions.runCapture);
         fileProvider.ensureFileCache();
+        // Warm the emoji catalog in the background so opening the emoji picker
+        // never flashes an empty/loading grid before painting.
+        emojiSnippet.loadEmoji();
     }
 
-    onOpenChanged: if (!open) navExpanded = false
+    onOpenChanged: {
+        if (!open) navExpanded = false;
+        resetHoverArming();
+    }
+
+    function resetHoverArming() {
+        hoverArmed = false;
+        _hoverBaselineSet = false;
+    }
+
+    function notePointerPosition(x, y) {
+        if (!open) return;
+        if (!_hoverBaselineSet) {
+            _hoverBaselineX = x;
+            _hoverBaselineY = y;
+            _hoverBaselineSet = true;
+            return;
+        }
+        if (!hoverArmed && (Math.abs(x - _hoverBaselineX) > 0.5 || Math.abs(y - _hoverBaselineY) > 0.5)) {
+            hoverArmed = true;
+        }
+    }
 
     // ------------------------------------------------------------------ public API & lifecycle
     function normalizeMode(m) { return ModeLogic.normalizeMode(root, m, _modeApi); }
@@ -367,6 +398,14 @@ PanelWindow {
 
         MouseArea { anchors.fill: parent }
 
+        HoverHandler {
+            id: pointerHover
+            // Use scene coordinates so the open scale/translate animations and list
+            // scrolling never look like pointer movement.
+            onPointChanged: root.notePointerPosition(point.scenePosition.x, point.scenePosition.y)
+            onHoveredChanged: if (hovered) root.notePointerPosition(point.scenePosition.x, point.scenePosition.y)
+        }
+
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
@@ -418,6 +457,7 @@ PanelWindow {
                 widgetsMode: root.widgetsMode
                 widgetDataMode: root.widgetDataMode
                 showPreview: root.showPreview
+                hoverArmed: root.hoverArmed
                 previewData: previewController.previewData
                 emptyText: root.emptyText()
                 highlightFn: root.highlight
@@ -426,7 +466,7 @@ PanelWindow {
                 widgetDataCtxTitle: root.widgetDataCtxTitle
                 widgetDataCtxActions: root.widgetDataCtxActions
                 widgetDataCtxIndex: root.widgetDataCtxIndex
-                onItemHovered: (idx) => { root.selected = idx; }
+                onItemHovered: (idx) => { if (root.hoverArmed) root.selected = idx; }
                 onItemActivated: (item, actIdx) => {
                     if (item && item.actions && item.actions[actIdx]) root.runAction(item, item.actions[actIdx]);
                 }

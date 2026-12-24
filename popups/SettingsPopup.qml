@@ -318,7 +318,6 @@ PopupBase {
                             root.dismiss();
                             if (root.notifDaemon) root.notifDaemon.openCenter();
                         }
-                        onOpenSettingsAppRequested: (cat) => root.openSettingsApp(cat)
                     }
 
                     // Compact Now Playing card (auto-hides when no media player is active)

@@ -10,13 +10,13 @@ ColumnLayout {
     required property var captureStreams
     readonly property int fontSizeMicro: Math.max(9, Math.round(10 * Config.fontScale))
 
-    visible: Audio.appStreams.length > 0 || streamsRoot.captureStreams.length > 0
+    visible: Audio.appStreams.length > 1 || streamsRoot.captureStreams.length > 0
     Layout.fillWidth: true
     spacing: 10
 
     // ---- PER-APP PLAYBACK MIXER + PER-APP SINK ROUTING
     ColumnLayout {
-        visible: Audio.appStreams.length > 0
+        visible: Audio.appStreams.length > 1
         Layout.fillWidth: true
         spacing: 6
 

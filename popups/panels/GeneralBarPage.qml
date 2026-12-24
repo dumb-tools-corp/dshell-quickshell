@@ -10,7 +10,7 @@ ColumnLayout {
 
     required property var panel
 
-    visible: pg.panel.page === "bar"
+    visible: pg.panel.page === "bar" || pg.panel.singlePage
     Layout.fillWidth: true
     spacing: 12
 

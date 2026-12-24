@@ -115,6 +115,7 @@ PanelWindow {
     }
 
     Component.onCompleted: {
+        restorePinnedIconCache();
         refreshFileThumbs();
         ShellState.scheduleOcclusionRefresh();
         publishDockInset();
@@ -346,6 +347,7 @@ PanelWindow {
                 if (changed) {
                     dockWindow.fileThumbCache = next;
                     dockWindow._thumbRev++;
+                    dockWindow._schedulePinnedIconCacheSave();
                 }
             }
         }
@@ -377,7 +379,128 @@ PanelWindow {
 
     Connections {
         target: Config
-        function onDockPinnedFilesChanged() { dockWindow.refreshFileThumbs(); }
+        function onDockPinnedFilesChanged() {
+            dockWindow.refreshFileThumbs();
+            dockWindow._schedulePinnedIconCacheSave();
+        }
+        function onDockPinnedAppsChanged() { dockWindow._schedulePinnedIconCacheSave(); }
+    }
+
+    // ---- Persistent pinned item icon cache (RuntimeState cache_dock_pinned_*) ----
+    // Pinned app icons require a full icon-theme lookup from disk via Quickshell.iconPath
+    // and pinned file icons require theme lookups/thumbnail stats. Persist the resolved
+    // paths so the dock renders from cache at startup and refreshes in memory.
+    property bool _pinnedIconCacheReady: false
+    property int _pinnedIconCacheRev: 0
+    readonly property var _pinnedIconCacheState: ({
+        apps: {},
+        files: {},
+        savedIconsJson: "",
+        savedThumbsJson: ""
+    })
+
+    Timer {
+        id: pinnedIconCacheSaveTimer
+        interval: 500
+        repeat: false
+        onTriggered: dockWindow.savePinnedIconCache()
+    }
+
+    Connections {
+        target: RuntimeState
+        function onIsLoadedChanged() {
+            if (RuntimeState.isLoaded) dockWindow.restorePinnedIconCache();
+        }
+    }
+
+    function restorePinnedIconCache() {
+        if (dockWindow._pinnedIconCacheReady || !RuntimeState.isLoaded) return;
+        const state = dockWindow._pinnedIconCacheState;
+        const cachedIcons = RuntimeState.getCache("dock_pinned_icons", 30 * 24 * 60 * 60 * 1000, "v1");
+        if (cachedIcons && cachedIcons.hit && cachedIcons.data && typeof cachedIcons.data === "object") {
+            const data = cachedIcons.data;
+            const apps = (data.apps && typeof data.apps === "object") ? data.apps : {};
+            for (const id in apps) {
+                if (!Object.prototype.hasOwnProperty.call(state.apps, id)) {
+                    state.apps[id] = apps[id];
+                }
+            }
+            const files = (data.files && typeof data.files === "object") ? data.files : {};
+            for (const path in files) {
+                if (!Object.prototype.hasOwnProperty.call(state.files, path)) {
+                    state.files[path] = files[path];
+                }
+            }
+            state.savedIconsJson = JSON.stringify({ apps: apps, files: files });
+        }
+        const cachedThumbs = RuntimeState.getCache("dock_pinned_thumbs", 30 * 24 * 60 * 60 * 1000, "v1");
+        if (cachedThumbs && cachedThumbs.hit && cachedThumbs.data && typeof cachedThumbs.data === "object") {
+            const current = dockWindow.fileThumbCache || {};
+            const merged = Object.assign({}, current);
+            let added = false;
+            for (const path in cachedThumbs.data) {
+                const url = String(cachedThumbs.data[path] || "");
+                if (url.length > 0 && !merged[path]) {
+                    merged[path] = url;
+                    added = true;
+                }
+            }
+            if (added) {
+                dockWindow.fileThumbCache = merged;
+                dockWindow._thumbRev++;
+            }
+            state.savedThumbsJson = JSON.stringify(cachedThumbs.data);
+        }
+        dockWindow._pinnedIconCacheReady = true;
+        dockWindow._pinnedIconCacheRev++;
+    }
+
+    function _schedulePinnedIconCacheSave() {
+        if (!RuntimeState.isLoaded || !dockWindow._pinnedIconCacheReady) return;
+        pinnedIconCacheSaveTimer.restart();
+    }
+
+    function savePinnedIconCache() {
+        if (!RuntimeState.isLoaded || !dockWindow._pinnedIconCacheReady) return;
+        const state = dockWindow._pinnedIconCacheState;
+        const pinnedApps = Config.dockPinnedApps || [];
+        const pinnedFiles = Config.dockPinnedFiles || [];
+        const allowedApps = {};
+        for (let i = 0; i < pinnedApps.length; i++) {
+            const id = normalizeId(pinnedApps[i]);
+            if (id) allowedApps[id] = true;
+        }
+        const allowedFiles = {};
+        for (let i = 0; i < pinnedFiles.length; i++) {
+            const path = String(pinnedFiles[i] || "").trim();
+            if (path) allowedFiles[path] = true;
+        }
+        const apps = {};
+        for (const id in state.apps) {
+            if (allowedApps[id]) apps[id] = state.apps[id];
+        }
+        const files = {};
+        for (const path in state.files) {
+            if (allowedFiles[path]) files[path] = state.files[path];
+        }
+        state.apps = apps;
+        state.files = files;
+        const iconsJson = JSON.stringify({ apps: apps, files: files });
+        if (iconsJson !== state.savedIconsJson) {
+            state.savedIconsJson = iconsJson;
+            RuntimeState.setCache("dock_pinned_icons", { apps: apps, files: files }, "v1");
+        }
+        const thumbs = {};
+        const fileThumbs = dockWindow.fileThumbCache || {};
+        for (const path in allowedFiles) {
+            const url = String(fileThumbs[path] || "");
+            if (url.length > 0) thumbs[path] = url;
+        }
+        const thumbsJson = JSON.stringify(thumbs);
+        if (thumbsJson !== state.savedThumbsJson) {
+            state.savedThumbsJson = thumbsJson;
+            RuntimeState.setCache("dock_pinned_thumbs", thumbs, "v1");
+        }
     }
 
     function normalizeId(raw) {
@@ -433,6 +556,23 @@ PanelWindow {
         return Quickshell.iconPath(appId, true) || "";
     }
 
+    function resolvePinnedAppIcon(appId, entry) {
+        const id = normalizeId(appId);
+        const state = dockWindow._pinnedIconCacheState;
+        const iconName = (entry && entry.icon) ? String(entry.icon) : "";
+        const rec = id ? state.apps[id] : null;
+        if (rec && typeof rec === "object" && String(rec.icon || "") === iconName) {
+            const cachedPath = String(rec.path || "");
+            if (cachedPath.length > 0) return cachedPath;
+        }
+        const resolved = dockWindow.resolveIcon(appId, entry);
+        if (id && resolved) {
+            state.apps[id] = { icon: iconName, path: resolved };
+            dockWindow._schedulePinnedIconCacheSave();
+        }
+        return resolved;
+    }
+
     function fileDisplayName(path) {
         const clean = String(path || "").replace(/\/+$/, "");
         const idx = clean.lastIndexOf("/");
@@ -460,24 +600,44 @@ PanelWindow {
     function resolveFileIcon(path) {
         const _tr = dockWindow._thumbRev;
         const lower = String(path || "").toLowerCase();
-        if (isImageFile(lower)) return "file://" + path;
+        const state = dockWindow._pinnedIconCacheState;
+        const cachedIcon = String(state.files[path] || "");
+        if (isImageFile(lower)) {
+            const imageUrl = "file://" + path;
+            if (cachedIcon === imageUrl) return imageUrl;
+            state.files[path] = imageUrl;
+            dockWindow._schedulePinnedIconCacheSave();
+            return imageUrl;
+        }
         if (dockWindow.fileThumbCache && dockWindow.fileThumbCache[path]) return dockWindow.fileThumbCache[path];
+        if (cachedIcon.length > 0) return cachedIcon;
         const name = fileDisplayName(path);
+        let resolved = "";
         if (isFolderPath(path)) {
             const n = name.toLowerCase();
-            if (n === "downloads") return firstThemeIcon(["folder-download", "folder", "inode-directory"]);
-            if (n === "documents") return firstThemeIcon(["folder-documents", "folder", "inode-directory"]);
-            if (n === "pictures") return firstThemeIcon(["folder-pictures", "folder", "inode-directory"]);
-            if (n === "music") return firstThemeIcon(["folder-music", "folder", "inode-directory"]);
-            if (n === "videos") return firstThemeIcon(["folder-videos", "folder", "inode-directory"]);
-            if (n === "desktop") return firstThemeIcon(["user-desktop", "folder", "inode-directory"]);
-            return firstThemeIcon(["folder", "inode-directory", "folder-symbolic"]);
+            if (n === "downloads") resolved = firstThemeIcon(["folder-download", "folder", "inode-directory"]);
+            else if (n === "documents") resolved = firstThemeIcon(["folder-documents", "folder", "inode-directory"]);
+            else if (n === "pictures") resolved = firstThemeIcon(["folder-pictures", "folder", "inode-directory"]);
+            else if (n === "music") resolved = firstThemeIcon(["folder-music", "folder", "inode-directory"]);
+            else if (n === "videos") resolved = firstThemeIcon(["folder-videos", "folder", "inode-directory"]);
+            else if (n === "desktop") resolved = firstThemeIcon(["user-desktop", "folder", "inode-directory"]);
+            else resolved = firstThemeIcon(["folder", "inode-directory", "folder-symbolic"]);
+        } else if (/\.(mp4|mkv|webm|mov)$/.test(lower)) {
+            resolved = firstThemeIcon(["video-x-generic", "media-playback-start"]);
+        } else if (/\.(mp3|flac|ogg|wav)$/.test(lower)) {
+            resolved = firstThemeIcon(["audio-x-generic"]);
+        } else if (/\.(zip|tar|gz|xz|zst|7z)$/.test(lower)) {
+            resolved = firstThemeIcon(["package-x-generic", "application-x-archive"]);
+        } else if (/\.(csv|xls|xlsx|ods)$/.test(lower)) {
+            resolved = firstThemeIcon(["x-office-spreadsheet", "text-x-generic"]);
+        } else {
+            resolved = firstThemeIcon(["x-office-document", "text-x-generic", "application-x-generic"]);
         }
-        if (/\.(mp4|mkv|webm|mov)$/.test(lower)) return firstThemeIcon(["video-x-generic", "media-playback-start"]);
-        if (/\.(mp3|flac|ogg|wav)$/.test(lower)) return firstThemeIcon(["audio-x-generic"]);
-        if (/\.(zip|tar|gz|xz|zst|7z)$/.test(lower)) return firstThemeIcon(["package-x-generic", "application-x-archive"]);
-        if (/\.(csv|xls|xlsx|ods)$/.test(lower)) return firstThemeIcon(["x-office-spreadsheet", "text-x-generic"]);
-        return firstThemeIcon(["x-office-document", "text-x-generic", "application-x-generic"]);
+        if (resolved) {
+            state.files[path] = resolved;
+            dockWindow._schedulePinnedIconCacheSave();
+        }
+        return resolved;
     }
 
     function resolveFileFallbackGlyph(path) {
@@ -622,7 +782,9 @@ PanelWindow {
     }
 
     readonly property var dockItems: {
+        if (!dockWindow._pinnedIconCacheReady) return [];
         const _tr = dockWindow._thumbRev;
+        const _ir = dockWindow._pinnedIconCacheRev;
         const pinned = Config.dockPinnedApps || [];
         const files = Config.dockPinnedFiles || [];
         const groups = dockWindow.runningGroups || [];
@@ -655,7 +817,7 @@ PanelWindow {
                 appId: raw,
                 name: entry ? entry.name : raw,
                 entry: entry,
-                icon: resolveIcon(raw, entry),
+                icon: resolvePinnedAppIcon(raw, entry),
                 running: !!run || !!trayIt,
                 focused: !!(run && run.focused),
                 windows: run ? run.windows : [],

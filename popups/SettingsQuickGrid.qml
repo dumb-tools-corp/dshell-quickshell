@@ -20,7 +20,6 @@ GridLayout {
     signal openViewRequested(string name)
     signal toggleDndRequested()
     signal openNotifCenterRequested()
-    signal openSettingsAppRequested(string cat)
 
     function focusPrimaryTile() {
         tileNetwork.forceActiveFocus();
@@ -121,13 +120,11 @@ GridLayout {
     QuickTile {
         id: tileTheme
         showFocusRing: gridRoot.keyboardNavActive
-        glyph: Theme.isDark ? "󰖔" : "󰖙"
-        title: Theme.isDark ? "Dark Mode" : "Light Mode"
-        subtitle: "Appearance"
-        active: !Theme.isDark
-        hasDetail: true
+        glyph: Theme.isDark ? "dark_mode" : "light_mode"
+        title: "Dark Mode"
+        subtitle: Theme.isDark ? "On" : "Off"
+        active: Theme.isDark
         onClicked: Theme.toggleMode()
-        onDetailClicked: gridRoot.openSettingsAppRequested("appearance")
         KeyNavigation.up: tileNightLight
         KeyNavigation.left: tileCaffeine
         KeyNavigation.down: tileDisplay

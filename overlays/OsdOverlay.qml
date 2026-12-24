@@ -322,14 +322,18 @@ Scope {
             root.queryLockState("num");
         }
         function layout(name: string): void {
-            const raw = String(name || "scrolling").trim().toLowerCase();
-            const k = (raw === "floating" || raw === "lua:floating") ? "lua:floating" : "scrolling";
+            const raw = String(name || "dwindle").trim().toLowerCase();
+            const k = (raw === "dwindle" || raw === "master" || raw === "scrolling")
+                ? raw
+                : ((raw === "floating" || raw === "lua:floating") ? "lua:floating" : "dwindle");
             ShellState.activeLayout = k;
             const meta = {
-                "scrolling":    { icon: "󰌨", label: "Layout: Scrolling", col: Theme.warning },
-                "lua:floating": { icon: "󰖲", label: "Layout: Floating",  col: Theme.secondary }
+                "dwindle":     { icon: "view_quilt",    label: "Layout: Dwindle",   col: Theme.primary },
+                "master":      { icon: "dashboard",     label: "Layout: Master",    col: Theme.success },
+                "scrolling":   { icon: "view_carousel", label: "Layout: Scrolling", col: Theme.warning },
+                "lua:floating": { icon: "window",       label: "Layout: Floating",  col: Theme.secondary }
             };
-            const m = meta[k] || meta["scrolling"];
+            const m = meta[k] || meta.dwindle;
             root.present(m.icon, m.label, -1, m.col);
         }
     }

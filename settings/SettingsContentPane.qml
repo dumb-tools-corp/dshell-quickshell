@@ -35,6 +35,7 @@ Rectangle {
     readonly property bool isShortcutsView: !isSearching && activeCat === "shortcuts"
     readonly property bool isMouseView: !isSearching && activeCat === "mouse"
     readonly property bool isAppearanceView: !isSearching && activeCat === "appearance"
+    readonly property bool isBackupView: !isSearching && activeCat === "backup"
     readonly property bool hasAdv: !isSearching && Cat.hasAdvancedItems(activeCat)
     readonly property var activeMeta: Cat.CAT_META[activeCat] || { label: "Settings", desc: "" }
 
@@ -229,17 +230,6 @@ Rectangle {
                     anchors.right: parent.right
                     spacing: 20
 
-                    // Page description (hidden during search or inside sub-pages)
-                    Text {
-                        visible: !contentPane.isSearching && contentPane.activeSubPageTitle.length === 0 && contentPane.activeMeta.desc.length > 0
-                        Layout.fillWidth: true
-                        text: contentPane.activeMeta.desc
-                        color: Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        wrapMode: Text.WordWrap
-                    }
-
                     // ---- NATIVE SYSTEM PREFERENCE PANES (no redundant popup cards or headers) ----
                     Loader {
                         id: wifiLoader
@@ -331,6 +321,7 @@ Rectangle {
                             embeddedInSettings: true
                             showBack: false
                             active: true
+                            showAdvanced: contentPane.showAdvanced
                         }
                     }
 
@@ -377,9 +368,18 @@ Rectangle {
                         }
                     }
 
+                    Loader {
+                        Layout.fillWidth: true
+                        active: contentPane.isBackupView
+                        visible: active
+                        sourceComponent: SettingsBackupPane {
+                            width: parent ? parent.width : 640
+                        }
+                    }
+
                     // ---- MATERIAL 3 EXPRESSIVE SEGMENTED PREFERENCE LISTS ----
                     Repeater {
-                        model: (contentPane.isRulesView || contentPane.isShortcutsView) ? [] : contentPane.displaySections
+                        model: (contentPane.isRulesView || contentPane.isShortcutsView || contentPane.isBackupView) ? [] : contentPane.displaySections
 
                         delegate: ColumnLayout {
                             id: grpCol
@@ -422,6 +422,14 @@ Rectangle {
                                         onStepped: (d) => contentPane.itemStepped(prefRow.modelData, d)
                                         onResetRequested: contentPane.itemResetRequested(prefRow.modelData.path)
                                     }
+                                }
+
+                                WindowBorderPicker {
+                                    visible: !contentPane.isSearching
+                                        && contentPane.activeCat === "layout"
+                                        && String(grpCol.modelData.title || "") === "Workspace Layout"
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: 6
                                 }
                             }
                         }

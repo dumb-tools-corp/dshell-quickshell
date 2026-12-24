@@ -5,6 +5,7 @@ import ".."
 GridView {
     id: gridView
     property int selectedIndex: 0
+    property bool hoverArmed: true
     signal colsChanged(int cols)
     signal itemHovered(int index)
     signal itemActivated(var item)
@@ -34,7 +35,7 @@ GridView {
             anchors.fill: parent
             anchors.margins: 3
             radius: cell.cur ? Theme.shapeMedium : Theme.controlRadius
-            color: cell.cur ? Theme.primaryContainer : (cellHover.hovered ? Theme.alpha(Theme.foreground, 0.05) : "transparent")
+            color: cell.cur ? Theme.primaryContainer : ((gridView.hoverArmed && cellHover.hovered) ? Theme.alpha(Theme.foreground, 0.05) : "transparent")
             border.width: cell.cur ? 1 : 0
             border.color: Theme.alpha(Theme.primary, 0.6)
             scale: cellPress.pressed ? 0.92 : (cell.cur ? 1.03 : 1.0)
@@ -57,7 +58,7 @@ GridView {
                 anchors.fill: parent
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onPositionChanged: gridView.itemHovered(cell.index)
+                onPositionChanged: if (gridView.hoverArmed) gridView.itemHovered(cell.index)
                 onClicked: (m) => {
                     gridView.itemHovered(cell.index);
                     if (m.button === Qt.RightButton) {

@@ -11,7 +11,7 @@ ColumnLayout {
     required property var panel
     readonly property var root: pgs.panel
 
-    visible: pgs.root.page === "elements" || pgs.root.page === "desktop" || pgs.root.page === "lock"
+    visible: pgs.root.page === "elements" || pgs.root.singlePage
     Layout.fillWidth: true
     spacing: 12
 
@@ -19,7 +19,7 @@ ColumnLayout {
     // SUB-PAGE: BAR ELEMENTS & HIDDEN TRAY APPS
     // =========================================================================
     ColumnLayout {
-        visible: pgs.root.page === "elements"
+        visible: pgs.root.page === "elements" || pgs.root.singlePage
         Layout.fillWidth: true
         spacing: 12
 
@@ -29,7 +29,7 @@ ColumnLayout {
         }
 
         ColumnLayout {
-            visible: Array.isArray(Config.trayHiddenApps) && Config.trayHiddenApps.length > 0
+            visible: pgs.root.advancedVisible && Array.isArray(Config.trayHiddenApps) && Config.trayHiddenApps.length > 0
             Layout.fillWidth: true
             spacing: 6
 
@@ -101,7 +101,7 @@ ColumnLayout {
     // SUB-PAGE: DESKTOP & OVERLAYS
     // =========================================================================
     ColumnLayout {
-        visible: pgs.root.page === "desktop"
+        visible: !pgs.root.singlePage && pgs.root.page === "desktop"
         Layout.fillWidth: true
         spacing: 12
 
@@ -182,7 +182,7 @@ ColumnLayout {
     // SUB-PAGE: LOCK SCREEN
     // =========================================================================
     ColumnLayout {
-        visible: pgs.root.page === "lock"
+        visible: !pgs.root.singlePage && pgs.root.page === "lock"
         Layout.fillWidth: true
         spacing: 6
 

@@ -318,11 +318,12 @@ ColumnLayout {
             M3ListItem {
                 position: "first"
                 showDivider: true
+                interactive: !Battery.limitBusy
                 leadingIcon: "battery_alert"
                 leadingIconBadge: true
                 selected: root.limit80Active
                 headline: "Charge to only " + Battery.chargeLimitPercent + "%"
-                supportingText: "Stop charging at the limit to extend battery lifespan"
+                onClicked: if (!Battery.limitBusy) Battery.setHealthMode(!root.limit80Active)
 
                 ToggleSwitch {
                     checked: root.limit80Active
@@ -335,13 +336,12 @@ ColumnLayout {
 
             M3ListItem {
                 position: "last"
+                interactive: !Battery.limitBusy && !root.topUpAlreadyFull
                 leadingIcon: "battery_charging_full"
                 leadingIconBadge: true
                 selected: Battery.topUpOnce
                 headline: root.topUpAlreadyFull ? "Top up to 100% once (already full)" : "Top up to 100% once"
-                supportingText: root.topUpAlreadyFull
-                    ? "Battery is already at full capacity"
-                    : "Temporarily override the charge limit for one full cycle"
+                onClicked: if (!Battery.limitBusy && !root.topUpAlreadyFull) Battery.setTopUpOnce(!Battery.topUpOnce)
 
                 ToggleSwitch {
                     checked: Battery.topUpOnce

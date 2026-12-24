@@ -92,52 +92,6 @@ ColumnLayout {
         }
     }
 
-    // CPU meter row
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 3
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-            Text {
-                text: Theme.icon("󰻠")
-                color: telemetry.root.usageColor(telemetry.root.cpuPercent)
-                font.family: Theme.iconFontFor("󰻠")
-                font.pixelSize: Theme.fontSize
-            }
-            Text {
-                text: "CPU"
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-            }
-            Item { Layout.fillWidth: true }
-            Text {
-                visible: telemetry.root.loadText !== "—"
-                text: "load " + telemetry.root.loadText
-                color: Theme.on_surface_variant
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-            }
-            Text {
-                text: Math.round(telemetry.root.cpuPercent) + "%"
-                color: telemetry.root.usageColor(telemetry.root.cpuPercent)
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-            }
-        }
-
-        M3ProgressBar {
-            Layout.fillWidth: true
-            value: Math.max(0, Math.min(1, telemetry.root.cpuPercent / 100.0))
-            accentColor: telemetry.root.usageColor(telemetry.root.cpuPercent)
-            trackHeight: Theme.expressive ? 6 : 4
-        }
-    }
-
     // Live CPU history sparkline
     Rectangle {
         Layout.fillWidth: true
@@ -185,82 +139,6 @@ ColumnLayout {
                 ctx.lineWidth = 1.6;
                 ctx.stroke();
             }
-        }
-    }
-
-    // RAM meter row
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 3
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-            Text {
-                text: Theme.icon("󰍛")
-                color: Theme.secondary
-                font.family: Theme.iconFontFor("󰍛")
-                font.pixelSize: Theme.fontSize
-            }
-            Text {
-                text: "RAM"
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-            }
-            Item { Layout.fillWidth: true }
-            Text {
-                text: telemetry.root.memText + " (" + Math.round(telemetry.root.memPercent) + "%)"
-                color: Theme.on_surface_variant
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-            }
-        }
-
-        M3ProgressBar {
-            Layout.fillWidth: true
-            value: Math.max(0, Math.min(1, telemetry.root.memPercent / 100.0))
-            accentColor: telemetry.root.memPercent >= 85 ? Theme.error : Theme.secondary
-            trackHeight: Theme.expressive ? 6 : 4
-        }
-    }
-
-    // Disk / meter row
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 3
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-            Text {
-                text: Theme.icon("󰋊")
-                color: Theme.color6
-                font.family: Theme.iconFontFor("󰋊")
-                font.pixelSize: Theme.fontSize
-            }
-            Text {
-                text: "Disk /"
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-            }
-            Item { Layout.fillWidth: true }
-            Text {
-                text: telemetry.root.diskText + " (" + Math.round(telemetry.root.diskPercent) + "%)"
-                color: Theme.on_surface_variant
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-            }
-        }
-
-        M3ProgressBar {
-            Layout.fillWidth: true
-            value: Math.max(0, Math.min(1, telemetry.root.diskPercent / 100.0))
-            accentColor: telemetry.root.diskPercent >= 90 ? Theme.error : Theme.color6
-            trackHeight: Theme.expressive ? 6 : 4
         }
     }
 

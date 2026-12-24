@@ -10,6 +10,7 @@ ColumnLayout {
 
     property var items: []
     property int selectedIndex: 0
+    property bool hoverArmed: true
     readonly property int cols: 3
 
     signal itemHovered(int index)
@@ -136,7 +137,7 @@ ColumnLayout {
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
-                    onEntered: root.itemHovered(wCell.index)
+                    onEntered: if (root.hoverArmed) root.itemHovered(wCell.index)
                     onClicked: (ev) => {
                         root.itemHovered(wCell.index);
                         if (ev.button === Qt.RightButton) { root.itemContextRequested(wCell.index); return; }

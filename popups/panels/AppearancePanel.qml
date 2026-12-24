@@ -71,6 +71,28 @@ ColumnLayout {
     Component.onCompleted: if (active) HyprSettings.markActive(true)
     Component.onDestruction: HyprSettings.markActive(false)
 
+    // Hub keyboard shortcuts
+    Shortcut {
+        sequence: "P"
+        enabled: root.active && root.page === "" && !root.editingText
+        onActivated: root.navigate("presets")
+    }
+    Shortcut {
+        sequence: "T"
+        enabled: root.active && root.page === "" && !root.editingText
+        onActivated: root.navigate("style")
+    }
+    Shortcut {
+        sequence: "W"
+        enabled: root.active && root.page === "" && !root.editingText
+        onActivated: root.navigate("window")
+    }
+    Shortcut {
+        sequence: "S"
+        enabled: root.active && root.page === "" && !root.editingText
+        onActivated: root.navigate("wallpaper")
+    }
+
     PanelHeader {
         showBack: root.showBack || root.page !== ""
         glyph: (root.pageMeta[root.page] && root.pageMeta[root.page].glyph) || "palette"
@@ -85,7 +107,7 @@ ColumnLayout {
         }
 
         IconButton {
-            visible: root.page === "" || root.page === "presets"
+            visible: root.page === ""
             glyph: "refresh"
             accessibleName: "Reapply wallpaper palette"
             onClicked: {
@@ -105,137 +127,154 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 12
 
-        // Quick Theme Mode row: Light | Dark | Auto
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 6
+        // Mode selector: Light | Dark | Auto + optional hourly schedule pickers
+        M3Card {
+            variant: "elevated"
+            padding: 14
+            spacing: 12
 
-            SectionLabel {
-                title: "APPEARANCE MODE"
-                detail: Config.autoThemeSchedule ? "Auto" : (Theme.isDark ? "Dark" : "Light")
+            M3ConnectedButtonGroup {
+                Layout.fillWidth: true
+                fillWidth: true
+                buttonHeight: 36
+                showCheckIcon: false
+                currentValue: root.modeValue
+                options: [
+                    { id: "light", label: "Light", icon: "light_mode" },
+                    { id: "dark",  label: "Dark",  icon: "dark_mode" },
+                    { id: "auto",  label: "Auto",  icon: "schedule" }
+                ]
+                onSelected: (v) => {
+                    const s = String(v);
+                    if (s === "auto") {
+                        HyprSettings.setConfig("autoThemeSchedule", true, "Auto day/night schedule");
+                    } else {
+                        HyprSettings.setConfig("autoThemeSchedule", false, "Auto day/night schedule");
+                        Theme.setMode(s);
+                    }
+                }
             }
 
             RowLayout {
+                visible: Config.autoThemeSchedule
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: 12
 
-                Repeater {
-                    model: [
-                        { id: "light", label: "Light", icon: "light_mode" },
-                        { id: "dark",  label: "Dark",  icon: "dark_mode" },
-                        { id: "auto",  label: "Auto",  icon: "schedule" }
-                    ]
-                    delegate: Rectangle {
-                        id: modePill
-                        required property var modelData
-                        readonly property bool sel: root.modeValue === modelData.id
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
 
+                    Text {
                         Layout.fillWidth: true
-                        implicitHeight: 32
-                        radius: Theme.controlRadius
-                        color: sel ? Theme.primary : (modeM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
-                        border.width: 1
-                        border.color: sel ? Theme.primary : Theme.outline_variant
-                        scale: modeM.pressed ? 0.96 : 1.0
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.checked: sel
-                        Accessible.name: modePill.modelData.label + " theme mode"
-
-                        Behavior on scale {
-                            NumberAnimation {
-                                duration: Theme.motionFastSpatialDuration
-                                easing.type: Theme.motionSpatialEasing
-                                easing.overshoot: Theme.motionFastOvershoot
-                            }
-                        }
-
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 5
-                            M3Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                icon: modePill.modelData.icon
-                                size: Theme.fontSize
-                                color: modePill.sel ? Theme.on_primary : Theme.primary
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: modePill.modelData.label
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.bold: modePill.sel
-                                color: modePill.sel ? Theme.on_primary : Theme.foreground
-                            }
-                        }
-
-                        MouseArea {
-                            id: modeM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                const v = modePill.modelData.id;
-                                if (v === "auto") {
-                                    HyprSettings.setConfig("autoThemeSchedule", true, "Auto day/night schedule");
-                                } else {
-                                    HyprSettings.setConfig("autoThemeSchedule", false, "Auto day/night schedule");
-                                    Theme.setMode(v);
-                                }
-                            }
-                        }
+                        text: "Day / Night"
+                        color: Theme.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.weight: Font.Medium
                     }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: Config.dayThemeHour + ":00 light · " + Config.nightThemeHour + ":00 dark"
+                        color: Theme.on_surface_variant
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(10)
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                M3ScrollField {
+                    label: "Day theme hour"
+                    fieldWidth: 64
+                    fieldHeight: 68
+                    currentValue: Config.dayThemeHour
+                    values: [5, 6, 7, 8, 9, 10, 11].map(h => ({ value: h, label: h + ":00" }))
+                    onValueSelected: (h) => HyprSettings.setConfig("dayThemeHour", Number(h), "Day theme hour")
+                }
+
+                M3ScrollField {
+                    label: "Night theme hour"
+                    fieldWidth: 64
+                    fieldHeight: 68
+                    currentValue: Config.nightThemeHour
+                    values: [16, 17, 18, 19, 20, 21, 22, 23].map(h => ({ value: h, label: h + ":00" }))
+                    onValueSelected: (h) => HyprSettings.setConfig("nightThemeHour", Number(h), "Night theme hour")
                 }
             }
         }
 
-        // Grouped drill-in categories
+        // Drill-in customization categories
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.listGap
 
-            SectionLabel {
-                title: "CUSTOMIZE"
+            M3ListItem {
+                position: "first"
+                showDivider: true
+                interactive: true
+                leadingIcon: "palette"
+                leadingIconBadge: true
+                headline: "Theme Presets"
+                supportingText: Theme.inspiration + (Config.themeMatchWallpaper ? " · Match wallpaper" : " · Keep wallpaper")
+                onClicked: root.navigate("presets")
+
+                M3Icon {
+                    icon: "chevron_right"
+                    size: Theme.sf(16)
+                    color: Theme.outline
+                }
             }
 
-            SectionCard {
-                NavRow {
-                    glyph: "palette"
-                    title: "Theme Presets"
-                    shortcut: "P"
-                    shortcutActive: root.active && root.page === "" && !root.editingText
-                    badge: "14"
-                    subtitle: Theme.inspiration + (Config.themeMatchWallpaper ? " · Match wallpaper" : " · Keep wallpaper")
-                    onClicked: root.navigate("presets")
+            M3ListItem {
+                position: "middle"
+                showDivider: true
+                interactive: true
+                leadingIcon: "text_fields"
+                leadingIconBadge: true
+                headline: "Typography & Motion"
+                supportingText: Math.round(Number(Config.fontScale || 1.0) * 100) + "% font scale" + (HyprSettings.animationsEnabled ? " · Animations on" : " · Animations off")
+                onClicked: root.navigate("style")
+
+                M3Icon {
+                    icon: "chevron_right"
+                    size: Theme.sf(16)
+                    color: Theme.outline
                 }
-                Divider { subtle: true }
-                NavRow {
-                    glyph: "text_fields"
-                    title: "Typography & Motion"
-                    shortcut: "T"
-                    shortcutActive: root.active && root.page === "" && !root.editingText
-                    subtitle: Math.round(Number(Config.fontScale || 1.0) * 100) + "% font scale" + (HyprSettings.animationsEnabled ? " · Animations on" : " · Animations off")
-                    onClicked: root.navigate("style")
+            }
+
+            M3ListItem {
+                position: "middle"
+                showDivider: true
+                interactive: true
+                leadingIcon: "layers"
+                leadingIconBadge: true
+                headline: "Window & Compositor"
+                supportingText: Math.round(Number(HyprSettings.activeOpacity || 0.98) * 100) + "% · Blur "
+                    + (!HyprSettings.blurEnabled ? "off" : (HyprSettings.blurSize >= 10 ? "heavy" : "std"))
+                    + " · Gaps " + HyprSettings.gapsIn + "/" + HyprSettings.gapsOut
+                onClicked: root.navigate("window")
+
+                M3Icon {
+                    icon: "chevron_right"
+                    size: Theme.sf(16)
+                    color: Theme.outline
                 }
-                Divider { subtle: true }
-                NavRow {
-                    glyph: "layers"
-                    title: "Window & Compositor"
-                    shortcut: "W"
-                    shortcutActive: root.active && root.page === "" && !root.editingText
-                    subtitle: Math.round(Number(HyprSettings.activeOpacity || 0.98) * 100) + "% · Blur "
-                        + (!HyprSettings.blurEnabled ? "off" : (HyprSettings.blurSize >= 10 ? "heavy" : "std"))
-                        + " · Gaps " + HyprSettings.gapsIn + "/" + HyprSettings.gapsOut
-                    onClicked: root.navigate("window")
-                }
-                Divider { subtle: true }
-                NavRow {
-                    glyph: "wallpaper"
-                    title: "Wallpaper & Schedule"
-                    shortcut: "S"
-                    shortcutActive: root.active && root.page === "" && !root.editingText
-                    subtitle: (Config.wallpaperSlideshowMinutes > 0 ? ("Every " + Config.wallpaperSlideshowMinutes + "m") : "Static")
-                        + (Config.autoThemeSchedule ? (" · Auto " + Config.dayThemeHour + "h/" + Config.nightThemeHour + "h") : "")
-                    onClicked: root.navigate("wallpaper")
+            }
+
+            M3ListItem {
+                position: "last"
+                interactive: true
+                leadingIcon: "wallpaper"
+                leadingIconBadge: true
+                headline: "Wallpaper & Schedule"
+                supportingText: (Config.wallpaperSlideshowMinutes > 0 ? ("Every " + Config.wallpaperSlideshowMinutes + "m") : "Static")
+                    + (Config.autoThemeSchedule ? (" · Auto " + Config.dayThemeHour + "h/" + Config.nightThemeHour + "h") : "")
+                onClicked: root.navigate("wallpaper")
+
+                M3Icon {
+                    icon: "chevron_right"
+                    size: Theme.sf(16)
+                    color: Theme.outline
                 }
             }
         }

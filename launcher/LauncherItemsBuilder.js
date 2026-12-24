@@ -236,7 +236,7 @@ function buildSettingEntry(st, s, hits, ctx) {
         hits: hits || [],
         score: s || 0,
         actions: [
-            { label: "Open in Control Center", run: () => ctx.openSettings(st.view, st.page) },
+            { label: "Open in Settings", run: () => ctx.openSettings(st.view, st.page) },
             {
                 label: pinnedState ? "Unpin Favorite (Alt+P)" : "Pin Favorite (Alt+P)",
                 keepOpen: true,

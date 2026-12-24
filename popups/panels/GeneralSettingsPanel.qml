@@ -12,6 +12,11 @@ ColumnLayout {
     property bool embeddedInSettings: false
     property bool active: false
     property string page: ""          // "" | "bar" | "elements" | "dock" | "desktop" | "lock"
+    // Embedded in the Settings app: flatten all Bar & Dock sub-pages onto one page.
+    readonly property bool singlePage: root.embeddedInSettings
+    readonly property bool advancedVisible: root.showAdvanced || root.localAdvanced
+    property bool showAdvanced: false
+    property bool localAdvanced: false
     readonly property string subPageTitle: (page !== "" && pageMeta[page]) ? pageMeta[page].title : ""
     signal backClicked()
 
@@ -76,9 +81,12 @@ ColumnLayout {
 
     onActiveChanged: {
         HyprSettings.markActive(active);
-        if (!active) { page = ""; activeEditor = null; }
+        if (!active) { page = ""; activeEditor = null; localAdvanced = false; }
     }
-    onPageChanged: root.activeEditor = null
+    onPageChanged: {
+        root.activeEditor = null;
+        if (!root.singlePage && root.page !== "dock") root.localAdvanced = false;
+    }
     Component.onCompleted: if (active) HyprSettings.markActive(true)
     Component.onDestruction: HyprSettings.markActive(false)
 
@@ -101,7 +109,7 @@ ColumnLayout {
     // HUB VIEW
     // =========================================================================
     ColumnLayout {
-        visible: root.page === ""
+        visible: root.page === "" && !root.singlePage
         Layout.fillWidth: true
         spacing: 6
 
@@ -181,9 +189,21 @@ ColumnLayout {
         }
     }
 
-    // Sub-pages
+    // Sub-pages (flattened into one scrollable page when embedded in Settings)
     GeneralBarPage { panel: root }
-    GeneralDockPage { panel: root }
     GeneralDesktopLockPage { panel: root }
+    GeneralDockPage { panel: root }
     GeneralInputAccessibilityPage { panel: root }
+
+    // Popup-only advanced toggle for the Dock sub-page (Settings app uses its
+    // shared bottom Advanced Options button in SettingsContentPane).
+    M3Button {
+        visible: !root.embeddedInSettings && root.page === "dock"
+        Layout.alignment: Qt.AlignHCenter
+        variant: root.localAdvanced ? "tonal" : "outlined"
+        size: "sm"
+        icon: root.localAdvanced ? "expand_less" : "expand_more"
+        label: root.localAdvanced ? "Hide Advanced Options" : "Show Advanced Options"
+        onClicked: root.localAdvanced = !root.localAdvanced
+    }
 }

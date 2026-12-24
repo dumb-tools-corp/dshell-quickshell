@@ -4,13 +4,14 @@ import Quickshell
 import "../.."
 import ".."
 
-// Compact Bar Elements Editor: interactive 3-zone tabs, drag-to-reorder &
-// drag-across-zones chip canvas, and a wrapping Flow pool of available elements.
+// Drag-based Bar Elements Editor with a live mini bar preview.
+// Modules can be dragged between the Left / Center / Right zones, reordered
+// inside a zone, or dropped back onto the Available Elements pool to remove.
 ColumnLayout {
     id: root
 
     property bool showHeader: true
-    property string activeZone: "left" // "left" | "center" | "right"
+    property string activeZone: "right" // target zone for click-to-add
 
     // Drag state (committed on release so Repeater never destroys the active grab)
     property bool dragging: false
@@ -29,14 +30,11 @@ ColumnLayout {
     readonly property var leftIds: (Config.bar && Array.isArray(Config.bar.left)) ? Config.bar.left : []
     readonly property var centerIds: (Config.bar && Array.isArray(Config.bar.center)) ? Config.bar.center : []
     readonly property var rightIds: (Config.bar && Array.isArray(Config.bar.right)) ? Config.bar.right : []
-    readonly property var activeItems: activeZone === "left" ? leftIds : (activeZone === "center" ? centerIds : rightIds)
-    readonly property var availableModules: {
-        const _b = Config.bar;
-        return Config.barAvailableModules();
-    }
+    readonly property var availableModules: Config.barAvailableModules()
 
     function zoneLabel(z) { return z === "left" ? "Left" : (z === "center" ? "Center" : "Right"); }
     function zoneItems(z) { return z === "left" ? leftIds : (z === "center" ? centerIds : rightIds); }
+    function zoneDrop(z) { return z === "left" ? leftZone : (z === "center" ? centerZone : rightZone); }
 
     function clearDrag() {
         root.dragging = false;
@@ -48,28 +46,37 @@ ColumnLayout {
         root.dragOverPool = false;
     }
 
+    function computeInsertIndex(zone, sceneX, sceneY) {
+        const items = root.zoneItems(zone);
+        if (items.length === 0) return 0;
+        const flow = root.zoneDrop(zone).flow;
+        const pt = flow.mapFromItem(null, sceneX, sceneY);
+        let bestIdx = items.length;
+        let bestDist = 1e9;
+        for (let i = 0; i < flow.children.length; i++) {
+            const ch = flow.children[i];
+            if (!ch || ch.itemIndex === undefined) continue;
+            const cx = ch.x + ch.width * 0.5;
+            const cy = ch.y + ch.height * 0.5;
+            const d = Math.hypot(pt.x - cx, (pt.y - cy) * 2.2);
+            if (d < bestDist) {
+                bestDist = d;
+                bestIdx = (pt.x < cx) ? ch.itemIndex : (ch.itemIndex + 1);
+            }
+        }
+        return bestIdx;
+    }
+
     function updateDragTarget(sceneX, sceneY) {
         const ptRoot = root.mapFromItem(null, sceneX, sceneY);
         root.dragGhostX = ptRoot.x;
         root.dragGhostY = ptRoot.y;
 
-        // 1. Check if hovering over one of the 3 zone tabs
-        const ptTabs = zoneTabsRow.mapFromItem(null, sceneX, sceneY);
-        if (ptTabs.y >= -4 && ptTabs.y <= zoneTabsRow.height + 4
-            && ptTabs.x >= 0 && ptTabs.x <= zoneTabsRow.width) {
-            const third = zoneTabsRow.width / 3;
-            const z = ptTabs.x < third ? "left" : (ptTabs.x < third * 2 ? "center" : "right");
-            root.dragHoverZone = z;
-            root.dragInsertIndex = -1;
-            root.dragOverPool = false;
-            return;
-        }
-
-        // 2. Check if dragging an active chip back over the available pool to remove it
+        // Dragging an active module back over the pool removes it from the bar
         if (root.dragFromZone !== "") {
             const ptPool = poolDropArea.mapFromItem(null, sceneX, sceneY);
             if (ptPool.x >= -8 && ptPool.x <= poolDropArea.width + 8
-                && ptPool.y >= -8 && ptPool.y <= poolDropArea.height + 8) {
+                    && ptPool.y >= -8 && ptPool.y <= poolDropArea.height + 8) {
                 root.dragOverPool = true;
                 root.dragHoverZone = "";
                 root.dragInsertIndex = -1;
@@ -78,38 +85,21 @@ ColumnLayout {
         }
         root.dragOverPool = false;
 
-        // 3. Check if hovering over the active zone drop area
-        root.dragHoverZone = "";
-        const ptDrop = activeDropArea.mapFromItem(null, sceneX, sceneY);
-        const insideDrop = ptDrop.x >= -8 && ptDrop.x <= activeDropArea.width + 8
-            && ptDrop.y >= -8 && ptDrop.y <= activeDropArea.height + 8;
-
-        // Pool drags cancel if released outside the tabs and active drop area
-        if (root.dragFromZone === "" && !insideDrop) {
-            root.dragInsertIndex = -1;
-            return;
-        }
-
-        if (root.activeItems.length === 0) {
-            root.dragInsertIndex = 0;
-            return;
-        }
-
-        const ptFlow = activeFlow.mapFromItem(null, sceneX, sceneY);
-        let bestIdx = root.activeItems.length;
-        let bestDist = 1e9;
-        for (let i = 0; i < activeFlow.children.length; i++) {
-            const ch = activeFlow.children[i];
-            if (!ch || ch.itemIndex === undefined) continue;
-            const cx = ch.x + ch.width * 0.5;
-            const cy = ch.y + ch.height * 0.5;
-            const d = Math.hypot(ptFlow.x - cx, (ptFlow.y - cy) * 2.2);
-            if (d < bestDist) {
-                bestDist = d;
-                bestIdx = (ptFlow.x < cx) ? ch.itemIndex : (ch.itemIndex + 1);
+        const zones = ["left", "center", "right"];
+        for (let i = 0; i < zones.length; i++) {
+            const z = zones[i];
+            const drop = root.zoneDrop(z);
+            if (!drop) continue;
+            const pt = drop.mapFromItem(null, sceneX, sceneY);
+            if (pt.x >= -6 && pt.x <= drop.width + 6 && pt.y >= -6 && pt.y <= drop.height + 6) {
+                root.dragHoverZone = z;
+                root.dragInsertIndex = root.computeInsertIndex(z, sceneX, sceneY);
+                return;
             }
         }
-        root.dragInsertIndex = bestIdx;
+
+        root.dragHoverZone = "";
+        root.dragInsertIndex = -1;
     }
 
     function commitDrag() {
@@ -125,10 +115,8 @@ ColumnLayout {
         // Dragged from the available elements pool
         if (fromZone === "") {
             if (hoverZone.length > 0) {
-                Config.barAddModule(id, hoverZone);
+                Config.barInsertAt(hoverZone, id, insertIdx >= 0 ? insertIdx : -1);
                 root.activeZone = hoverZone;
-            } else if (insertIdx >= 0) {
-                Config.barInsertAt(root.activeZone, id, insertIdx);
             }
             return;
         }
@@ -144,16 +132,17 @@ ColumnLayout {
         if (hoverZone.length > 0 && hoverZone !== fromZone) {
             if (id === "sep") {
                 Config.barRemoveAt(fromZone, fromIdx);
-                Config.barAddModule("sep", hoverZone);
+                Config.barInsertAt(hoverZone, "sep", insertIdx >= 0 ? insertIdx : -1);
             } else {
-                Config.barAddModule(id, hoverZone);
+                Config.barInsertAt(hoverZone, id, insertIdx >= 0 ? insertIdx : -1);
             }
             root.activeZone = hoverZone;
             return;
         }
 
-        if (insertIdx >= 0) {
+        if (hoverZone === fromZone && insertIdx >= 0) {
             Config.barReorderInZone(fromZone, fromIdx, insertIdx);
+            root.activeZone = fromZone;
         }
     }
 
@@ -165,7 +154,7 @@ ColumnLayout {
 
         SectionLabel {
             Layout.fillWidth: true
-            title: "BAR LAYOUT"
+            title: "BAR ELEMENTS"
             detail: (leftIds.length + centerIds.length + rightIds.length) + " active"
         }
 
@@ -187,240 +176,73 @@ ColumnLayout {
         }
     }
 
-    // Zone switcher + active chip canvas in one unified card
-    SectionCard {
-        spacing: 8
+    // Live mini bar preview + drag canvas
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 6
 
-        // 3-Zone Segmented Tabs (also drop targets for moving chips between zones)
-        RowLayout {
-            id: zoneTabsRow
-            Layout.fillWidth: true
-            spacing: 4
+        SectionLabel {
+            title: "BAR PREVIEW"
+            detail: "Clicks add to " + root.zoneLabel(root.activeZone)
+        }
 
-            Repeater {
-                model: ["left", "center", "right"]
-                delegate: Rectangle {
-                    id: zTab
-                    required property string modelData
-                    readonly property bool sel: root.activeZone === modelData
-                    readonly property bool dropTarget: root.dragging && root.dragHoverZone === modelData && root.dragFromZone !== modelData
-                    readonly property int count: root.zoneItems(modelData).length
+        SectionCard {
+            spacing: 8
 
-                    Layout.fillWidth: true
-                    implicitHeight: 28
-                    radius: Theme.controlRadius
-                    color: dropTarget
-                        ? Theme.alpha(Theme.primary, 0.28)
-                        : (sel ? Theme.primary : (ztM.containsMouse ? Theme.surfaceContainerHighest : Theme.surface))
-                    border.width: dropTarget ? 2 : 1
-                    border.color: (sel || dropTarget) ? Theme.primary : Theme.outline_variant
+            // Miniature top bar with three drag/drop zones
+            Rectangle {
+                id: miniBar
+                Layout.fillWidth: true
+                implicitHeight: barRow.implicitHeight + 12
+                radius: Theme.controlRadius
+                color: Config.barTransparent
+                    ? Theme.alpha(Theme.surfaceContainerHigh, 0.58)
+                    : Theme.surfaceContainerHigh
+                border.width: 1
+                border.color: Theme.outline_variant
+                clip: true
 
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: 5
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.zoneLabel(zTab.modelData)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
-                            color: (zTab.sel && !zTab.dropTarget) ? Theme.on_primary : Theme.foreground
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: String(zTab.count)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(9)
-                            font.bold: true
-                            color: (zTab.sel && !zTab.dropTarget) ? Theme.alpha(Theme.on_primary, 0.78) : Theme.on_surface_variant
-                        }
+                RowLayout {
+                    id: barRow
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 6
+                    spacing: 4
+
+                    BarZone {
+                        id: leftZone
+                        controller: root
+                        Layout.preferredWidth: Math.max(64, root.leftIds.length * 48 + 12)
+                        zoneId: "left"
+                        items: root.leftIds
                     }
-
-                    MouseArea {
-                        id: ztM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.activeZone = zTab.modelData
+                    BarZone {
+                        id: centerZone
+                        controller: root
+                        Layout.preferredWidth: Math.max(58, root.centerIds.length * 48 + 12)
+                        zoneId: "center"
+                        items: root.centerIds
+                    }
+                    BarZone {
+                        id: rightZone
+                        controller: root
+                        Layout.preferredWidth: Math.max(64, root.rightIds.length * 48 + 12)
+                        zoneId: "right"
+                        items: root.rightIds
                     }
                 }
             }
-        }
-
-        Divider { subtle: true }
-
-        // Active zone drop container (wraps both empty state and chip Flow)
-        Rectangle {
-            id: activeDropArea
-            Layout.fillWidth: true
-            implicitHeight: root.activeItems.length > 0 ? activeFlow.implicitHeight + 8 : 36
-            radius: Theme.controlRadius
-            readonly property bool poolDropHighlight: root.dragging && root.dragFromZone === "" && root.dragHoverZone === "" && root.dragInsertIndex >= 0
-            color: poolDropHighlight ? Theme.alpha(Theme.primary, 0.08) : "transparent"
-            border.width: poolDropHighlight ? 1 : 0
-            border.color: Theme.primary
 
             Text {
-                visible: root.activeItems.length === 0
-                anchors.centerIn: parent
-                text: activeDropArea.poolDropHighlight
-                    ? ("Drop to add to " + root.zoneLabel(root.activeZone))
-                    : ("No elements in " + root.zoneLabel(root.activeZone) + " — drag or click below")
+                Layout.fillWidth: true
+                text: "Drag modules to reorder or move them between zones · Drop on Available Elements to remove · Right-click or × to delete"
+                wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(10)
-                color: activeDropArea.poolDropHighlight ? Theme.primary : Theme.on_surface_variant
+                font.pixelSize: Theme.sf(9)
+                color: Theme.on_surface_variant
             }
-
-            // Active zone draggable chips
-            Flow {
-                id: activeFlow
-                visible: root.activeItems.length > 0
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 4
-                spacing: 6
-
-                Repeater {
-                    model: root.activeItems
-                    delegate: Rectangle {
-                        id: chip
-                        required property string modelData
-                        required property int index
-                        readonly property int itemIndex: index
-                        readonly property var meta: Config.barMeta(modelData)
-                        readonly property bool isBeingDragged: root.dragging && root.dragFromZone === root.activeZone && root.dragFromIndex === index
-                        readonly property bool showBeforeIndicator: root.dragging && root.dragHoverZone === "" && root.dragInsertIndex === index && (root.dragFromIndex < 0 || (root.dragFromIndex !== index && root.dragFromIndex !== index - 1))
-                        readonly property bool showAfterIndicator: root.dragging && root.dragHoverZone === "" && index === root.activeItems.length - 1 && root.dragInsertIndex === root.activeItems.length && (root.dragFromIndex < 0 || root.dragFromIndex !== index)
-
-                    implicitWidth: chipRow.implicitWidth + 12
-                    implicitHeight: 28
-                    radius: Theme.controlRadius
-                    color: isBeingDragged
-                        ? Theme.alpha(Theme.primary, 0.10)
-                        : (chipMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surface)
-                    border.width: 1
-                    border.color: isBeingDragged ? Theme.primary : (chipMouse.containsMouse ? Theme.primary : Theme.outline_variant)
-                    opacity: isBeingDragged ? 0.45 : 1.0
-
-                    // Insertion markers
-                    Rectangle {
-                        visible: chip.showBeforeIndicator
-                        x: -4; y: 3; width: 2; height: parent.height - 6
-                        color: Theme.primary
-                    }
-                    Rectangle {
-                        visible: chip.showAfterIndicator
-                        x: parent.width + 2; y: 3; width: 2; height: parent.height - 6
-                        color: Theme.primary
-                    }
-
-                    Row {
-                        id: chipRow
-                        anchors.centerIn: parent
-                        spacing: 5
-
-                        M3Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            icon: chip.modelData === "sep" ? "more_vert" : chip.meta.icon
-                            size: Theme.sf(12)
-                            color: Theme.primary
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: chip.meta.label
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
-                            color: Theme.foreground
-                        }
-
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 16
-                            height: 16
-                            radius: Theme.radiusSm
-                            color: rmM.containsMouse ? Theme.alpha(Theme.error, 0.22) : "transparent"
-
-                            M3Icon {
-                                anchors.centerIn: parent
-                                icon: "close"
-                                size: Theme.sf(11)
-                                color: rmM.containsMouse ? Theme.error : Theme.on_surface_variant
-                            }
-
-                            MouseArea {
-                                id: rmM
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Config.barRemoveAt(root.activeZone, chip.index)
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        id: chipMouse
-                        anchors.fill: parent
-                        anchors.rightMargin: 20
-                        hoverEnabled: true
-                        preventStealing: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                        property real pressX: 0
-                        property real pressY: 0
-                        property bool moved: false
-
-                        onPressed: (mouse) => {
-                            if (mouse.button === Qt.LeftButton) {
-                                pressX = mouse.x;
-                                pressY = mouse.y;
-                                moved = false;
-                            }
-                        }
-                        onPositionChanged: (mouse) => {
-                            if (!(mouse.buttons & Qt.LeftButton)) return;
-                            if (!moved && Math.hypot(mouse.x - pressX, mouse.y - pressY) > 6) {
-                                moved = true;
-                                root.dragging = true;
-                                root.dragId = chip.modelData;
-                                root.dragFromZone = root.activeZone;
-                                root.dragFromIndex = chip.index;
-                            }
-                            if (moved) {
-                                const sc = chipMouse.mapToItem(null, mouse.x, mouse.y);
-                                root.updateDragTarget(sc.x, sc.y);
-                            }
-                        }
-                        onReleased: {
-                            if (moved) {
-                                moved = false;
-                                root.commitDrag();
-                            }
-                        }
-                        onCanceled: {
-                            moved = false;
-                            root.clearDrag();
-                        }
-                        onClicked: (mouse) => {
-                            if (mouse.button === Qt.RightButton) {
-                                Config.barRemoveAt(root.activeZone, chip.index);
-                            }
-                        }
-                    }
-                }
-            }
-            }
-        }
-
-        Text {
-            visible: root.activeItems.length > 0
-            Layout.fillWidth: true
-            text: "Drag to reorder or drop onto a zone tab · Right-click or × to remove"
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.sf(9)
-            color: Theme.on_surface_variant
         }
     }
 
@@ -429,7 +251,7 @@ ColumnLayout {
         title: "AVAILABLE ELEMENTS"
         detail: root.dragOverPool
             ? "Drop to remove"
-            : ((root.availableModules.length + 1) + " available")
+            : ((root.availableModules.length + 1) + " available · click adds " + root.zoneLabel(root.activeZone))
     }
 
     Rectangle {
@@ -449,46 +271,116 @@ ColumnLayout {
             anchors.margins: 6
             spacing: 6
 
-        Repeater {
-            model: root.availableModules
-            delegate: Rectangle {
-                id: poolChip
-                required property var modelData
-                implicitWidth: poolRow.implicitWidth + 14
+            Repeater {
+                model: root.availableModules
+                delegate: Rectangle {
+                    id: poolChip
+                    required property var modelData
+                    implicitWidth: poolRow.implicitWidth + 14
+                    implicitHeight: 28
+                    radius: Theme.controlRadius
+                    color: pM.containsMouse ? Theme.alpha(Theme.primary, 0.16) : Theme.surfaceContainerHigh
+                    border.width: 1
+                    border.color: pM.containsMouse ? Theme.primary : Theme.outline_variant
+
+                    Row {
+                        id: poolRow
+                        anchors.centerIn: parent
+                        spacing: 5
+                        M3Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            icon: poolChip.modelData.icon
+                            size: Theme.sf(12)
+                            color: pM.containsMouse ? Theme.primary : Theme.on_surface_variant
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: poolChip.modelData.label
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sf(10)
+                            font.bold: true
+                            color: Theme.foreground
+                        }
+                        M3Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            icon: "add"
+                            size: Theme.sf(11)
+                            color: Theme.primary
+                        }
+                    }
+
+                    MouseArea {
+                        id: pM
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        preventStealing: true
+                        cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        property real pressX: 0
+                        property real pressY: 0
+                        property bool moved: false
+
+                        onPressed: (mouse) => {
+                            const p = pM.mapToItem(null, mouse.x, mouse.y);
+                            pressX = p.x;
+                            pressY = p.y;
+                            moved = false;
+                        }
+                        onPositionChanged: (mouse) => {
+                            if (!(mouse.buttons & Qt.LeftButton)) return;
+                            const p = pM.mapToItem(null, mouse.x, mouse.y);
+                            if (!moved && Math.hypot(p.x - pressX, p.y - pressY) > 6) {
+                                moved = true;
+                                root.dragging = true;
+                                root.dragId = poolChip.modelData.id;
+                                root.dragFromZone = "";
+                                root.dragFromIndex = -1;
+                                root.dragOverPool = false;
+                                root.dragHoverZone = "";
+                                root.dragInsertIndex = -1;
+                            }
+                            if (moved) root.updateDragTarget(p.x, p.y);
+                        }
+                        onReleased: {
+                            if (moved) root.commitDrag();
+                        }
+                        onCanceled: {
+                            moved = false;
+                            root.clearDrag();
+                        }
+                        onClicked: {
+                            if (!moved) Config.barAddModule(poolChip.modelData.id, root.activeZone);
+                        }
+                    }
+                }
+            }
+
+            // Repeatable Separator chip
+            Rectangle {
+                implicitWidth: sepRow.implicitWidth + 14
                 implicitHeight: 28
                 radius: Theme.controlRadius
-                color: pM.containsMouse ? Theme.alpha(Theme.primary, 0.16) : Theme.surfaceContainerHigh
+                color: sepM.containsMouse ? Theme.alpha(Theme.primary, 0.16) : Theme.surfaceContainerHigh
                 border.width: 1
-                border.color: pM.containsMouse ? Theme.primary : Theme.outline_variant
+                border.color: sepM.containsMouse ? Theme.primary : Theme.outline_variant
 
                 Row {
-                    id: poolRow
+                    id: sepRow
                     anchors.centerIn: parent
                     spacing: 5
-                    M3Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        icon: poolChip.modelData.icon
-                        size: Theme.sf(12)
-                        color: pM.containsMouse ? Theme.primary : Theme.on_surface_variant
-                    }
+                    M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "more_vert"; size: Theme.sf(12); color: sepM.containsMouse ? Theme.primary : Theme.on_surface_variant }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: poolChip.modelData.label
+                        text: "Separator"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(10)
                         font.bold: true
                         color: Theme.foreground
                     }
-                    M3Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        icon: "add"
-                        size: Theme.sf(11)
-                        color: Theme.primary
-                    }
+                    M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "add"; size: Theme.sf(11); color: Theme.primary }
                 }
 
                 MouseArea {
-                    id: pM
+                    id: sepM
                     anchors.fill: parent
                     hoverEnabled: true
                     preventStealing: true
@@ -498,110 +390,38 @@ ColumnLayout {
                     property bool moved: false
 
                     onPressed: (mouse) => {
-                        pressX = mouse.x;
-                        pressY = mouse.y;
+                        const p = sepM.mapToItem(null, mouse.x, mouse.y);
+                        pressX = p.x;
+                        pressY = p.y;
                         moved = false;
                     }
                     onPositionChanged: (mouse) => {
                         if (!(mouse.buttons & Qt.LeftButton)) return;
-                        if (!moved && Math.hypot(mouse.x - pressX, mouse.y - pressY) > 6) {
+                        const p = sepM.mapToItem(null, mouse.x, mouse.y);
+                        if (!moved && Math.hypot(p.x - pressX, p.y - pressY) > 6) {
                             moved = true;
                             root.dragging = true;
-                            root.dragId = poolChip.modelData.id;
+                            root.dragId = "sep";
                             root.dragFromZone = "";
                             root.dragFromIndex = -1;
+                            root.dragOverPool = false;
+                            root.dragHoverZone = "";
+                            root.dragInsertIndex = -1;
                         }
-                        if (moved) {
-                            const sc = pM.mapToItem(null, mouse.x, mouse.y);
-                            root.updateDragTarget(sc.x, sc.y);
-                        }
+                        if (moved) root.updateDragTarget(p.x, p.y);
                     }
                     onReleased: {
-                        if (moved) {
-                            moved = false;
-                            root.commitDrag();
-                        }
+                        if (moved) root.commitDrag();
                     }
                     onCanceled: {
                         moved = false;
                         root.clearDrag();
                     }
                     onClicked: {
-                        if (!moved) Config.barAddModule(poolChip.modelData.id, root.activeZone);
+                        if (!moved) Config.barAddModule("sep", root.activeZone);
                     }
                 }
             }
-        }
-
-        // Repeatable Separator chip
-        Rectangle {
-            implicitWidth: sepRow.implicitWidth + 14
-            implicitHeight: 28
-            radius: Theme.controlRadius
-            color: sepM.containsMouse ? Theme.alpha(Theme.primary, 0.16) : Theme.surfaceContainerHigh
-            border.width: 1
-            border.color: sepM.containsMouse ? Theme.primary : Theme.outline_variant
-
-            Row {
-                id: sepRow
-                anchors.centerIn: parent
-                spacing: 5
-                M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "more_vert"; size: Theme.sf(12); color: sepM.containsMouse ? Theme.primary : Theme.on_surface_variant }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Separator"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    font.bold: true
-                    color: Theme.foreground
-                }
-                M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "add"; size: Theme.sf(11); color: Theme.primary }
-            }
-
-            MouseArea {
-                id: sepM
-                anchors.fill: parent
-                hoverEnabled: true
-                preventStealing: true
-                cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                property real pressX: 0
-                property real pressY: 0
-                property bool moved: false
-
-                onPressed: (mouse) => {
-                    pressX = mouse.x;
-                    pressY = mouse.y;
-                    moved = false;
-                }
-                onPositionChanged: (mouse) => {
-                    if (!(mouse.buttons & Qt.LeftButton)) return;
-                    if (!moved && Math.hypot(mouse.x - pressX, mouse.y - pressY) > 6) {
-                        moved = true;
-                        root.dragging = true;
-                        root.dragId = "sep";
-                        root.dragFromZone = "";
-                        root.dragFromIndex = -1;
-                    }
-                    if (moved) {
-                        const sc = sepM.mapToItem(null, mouse.x, mouse.y);
-                        root.updateDragTarget(sc.x, sc.y);
-                    }
-                }
-                onReleased: {
-                    if (moved) {
-                        moved = false;
-                        root.commitDrag();
-                    }
-                }
-                onCanceled: {
-                    moved = false;
-                    root.clearDrag();
-                }
-                onClicked: {
-                    if (!moved) Config.barAddModule("sep", root.activeZone);
-                }
-            }
-        }
         }
     }
 

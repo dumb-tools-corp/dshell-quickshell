@@ -175,6 +175,64 @@ function coerceValue(type, val) {
     return Number(val);
 }
 
+// ---- Window border color helpers ----
+function parseHexColor(raw) {
+    var s = String(raw === undefined || raw === null ? "" : raw).trim().toLowerCase();
+    if (s.indexOf("0x") === 0) s = s.slice(2);
+    if (s.charAt(0) === "#") s = s.slice(1);
+    if (/^[0-9a-f]{3}$/.test(s)) {
+        s = s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+    } else if (/^[0-9a-f]{4}$/.test(s)) {
+        s = s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2) + s.charAt(3) + s.charAt(3);
+    } else if (/^[0-9a-f]{8}$/.test(s)) {
+        s = s.slice(2);
+    }
+    if (!/^[0-9a-f]{6}$/.test(s)) return null;
+    return {
+        r: parseInt(s.slice(0, 2), 16),
+        g: parseInt(s.slice(2, 4), 16),
+        b: parseInt(s.slice(4, 6), 16),
+        hex: "#" + s
+    };
+}
+
+function normalizeHexColor(raw, fallback) {
+    var p = parseHexColor(raw);
+    if (p) return p.hex;
+    var f = parseHexColor(fallback);
+    return f ? f.hex : "#7d8e82";
+}
+
+function rgbToHex(r, g, b) {
+    function h2(v) {
+        var n = Math.max(0, Math.min(255, Math.round(Number(v) || 0)));
+        return (n < 16 ? "0" : "") + n.toString(16);
+    }
+    return "#" + h2(r) + h2(g) + h2(b);
+}
+
+function hexToRgb(raw) {
+    var p = parseHexColor(raw);
+    return p ? [p.r, p.g, p.b] : [125, 142, 130];
+}
+
+function hyprColorFromHex(raw, alpha) {
+    var p = parseHexColor(raw);
+    if (!p) return "0xff7d8e82";
+    var a = (alpha === undefined) ? 255 : Math.max(0, Math.min(255, Math.round(Number(alpha))));
+    var ah = (a < 16 ? "0" : "") + a.toString(16);
+    return "0x" + ah + p.hex.slice(1);
+}
+
+function dimHexColor(raw, factor) {
+    var p = parseHexColor(raw);
+    if (!p) return "#0a0a0a";
+    var f = Number(factor);
+    if (isNaN(f)) f = 0.45;
+    f = Math.max(0, Math.min(1, f));
+    return rgbToHex(p.r * f, p.g * f, p.b * f);
+}
+
 function coalesceHistory(history, nextId, label, domain, path, oldVal, newVal) {
     if (String(oldVal) === String(newVal)) return { changed: false, history: history, nextId: nextId };
     var list = Array.isArray(history) ? history.slice() : [];
@@ -397,8 +455,10 @@ function formatWindowRulesLua(rules, workspaceRules) {
         lines.push("");
         lines.push("hl.workspace_rule({");
         lines.push("\tworkspace = " + luaLiteral(String(wsNum)) + ",");
-        if (wr.layout === "lua:floating" || wr.layout === "scrolling") {
-            lines.push("\tlayout = " + luaLiteral(wr.layout) + ",");
+        if (wr.layout === "dwindle" || wr.layout === "master"
+                || wr.layout === "scrolling" || wr.layout === "lua:floating" || wr.layout === "floating") {
+            var wl = wr.layout === "floating" ? "lua:floating" : wr.layout;
+            lines.push("\tlayout = " + luaLiteral(wl) + ",");
         }
         if (wr.persistent) lines.push("\tpersistent = true,");
         var mon = String(wr.monitor || "").trim();
@@ -503,8 +563,15 @@ function _buildKeybindActionLua(kb) {
         if (v === "toggle") {
             return "function() local fl = require('conf.floating_layout'); local nxt = fl.toggle_workspace_layout(); if nxt then hl.exec_cmd('quickshell ipc call osd layout ' .. nxt) end end";
         }
-        if (v === "floating" || v === "scrolling") {
-            var lay = v === "floating" ? "lua:floating" : "scrolling";
+        var layoutMap = {
+            dwindle: "dwindle",
+            master: "master",
+            scrolling: "scrolling",
+            floating: "lua:floating",
+            "lua:floating": "lua:floating"
+        };
+        var lay = layoutMap[v];
+        if (lay) {
             return "function() local fl = require('conf.floating_layout'); local ws = hl.get_active_workspace(); if ws then fl.set_workspace_layout(ws, " + luaLiteral(lay) + "); hl.exec_cmd('quickshell ipc call osd layout ' .. " + luaLiteral(lay) + ") end end";
         }
         return "";

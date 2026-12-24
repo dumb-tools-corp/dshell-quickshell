@@ -41,7 +41,7 @@ const SYS_COMMANDS = [
     { id: "mode-foc",     title: "Toggle Focus Mode",                      kw: "focus mode dnd pomodoro work",                              glyph: "󰔟", handlerKey: "mode-foc" },
     { id: "mode-pre",     title: "Toggle Presentation Mode",               kw: "presentation screen share dnd caffeine",                    glyph: "󰐨", handlerKey: "mode-pre" },
     { id: "mode-ngt",     title: "Toggle Night Mode",                      kw: "night mode dark warm light dnd",                            glyph: "󰖔", handlerKey: "mode-ngt" },
-    { id: "wifi",         title: "Wi-Fi Panel",                            kw: "wifi wi-fi network internet",                               glyph: "󰖩", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "wifi"] },
+    { id: "wifi",         title: "Wi-Fi & Network Settings",               kw: "wifi wi-fi network internet ethernet wired hotspot vpn",     glyph: "󰖩", cmd: ["quickshell", "ipc", "call", "settings", "open", "wifi"] },
     { id: "bluetooth",    title: "Bluetooth Panel",                        kw: "bluetooth devices pair",                                    glyph: "󰂯", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "bluetooth"] },
     { id: "drives",       title: "Removable Drives & USB",                 kw: "usb drive disk mount unmount eject removable storage",       glyph: "󰕓", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "drives"] },
     { id: "updates",      title: "System Updates (Arch / AUR)",            kw: "updates upgrade pacman paru yay packages arch aur",         glyph: "󰚰", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "updates"] },

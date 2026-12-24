@@ -219,7 +219,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: netModel.values.length === 0
         horizontalAlignment: Text.AlignHCenter
-        text: "No other networks found. Try the rescan button."
+        text: "No networks found"
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.on_surface_variant
