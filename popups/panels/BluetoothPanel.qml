@@ -344,7 +344,7 @@ ColumnLayout {
                         implicitWidth: 74
                         implicitHeight: 24
                         radius: Config.cornerRadius
-                        opacity: devRow.isBusy ? 0.65 : 1.0
+                        opacity: devRow.isBusy ? 0.7 : 1.0
                         Accessible.role: Accessible.Button
                         Accessible.name: ((devRow.dev && devRow.dev.connected) ? "Disconnect " : "Connect ") + (devRow.dev ? (devRow.dev.name || devRow.dev.address) : "")
                         color: (!devRow.isBusy && btnMouse.containsMouse)
@@ -353,17 +353,29 @@ ColumnLayout {
                         border.color: Theme.outline_variant
                         border.width: 1
 
+                        Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration } }
+                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+
                         Text {
                             anchors.centerIn: parent
-                            text: devRow.isBusy
-                                  ? "…"
-                                  : ((devRow.dev && devRow.dev.connected) ? "Disconnect" : "Connect")
+                            visible: !devRow.isBusy
+                            text: (devRow.dev && devRow.dev.connected) ? "Disconnect" : "Connect"
                             font.family: Theme.fontFamily
                             font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
                             font.bold: true
                             color: (!devRow.isBusy && btnMouse.containsMouse)
                                    ? ((devRow.dev && devRow.dev.connected) ? Theme.on_error : Theme.on_primary)
                                    : ((devRow.dev && devRow.dev.connected) ? Theme.error : Theme.foreground)
+                        }
+
+                        M3CircularProgress {
+                            anchors.centerIn: parent
+                            visible: devRow.isBusy
+                            indeterminate: true
+                            size: 16
+                            strokeWidth: 2
+                            accentColor: (devRow.dev && devRow.dev.connected) ? Theme.error : Theme.primary
+                            trackColor: Theme.alpha(Theme.on_surface_variant, 0.22)
                         }
 
                         MouseArea {
@@ -503,16 +515,26 @@ ColumnLayout {
 
                     Rectangle {
                         implicitWidth: 56; implicitHeight: 24; radius: Config.cornerRadius
-                        opacity: nearRow.isBusy ? 0.65 : 1.0
+                        opacity: nearRow.isBusy ? 0.7 : 1.0
                         Accessible.role: Accessible.Button
                         Accessible.name: "Pair " + (nearRow.dev ? (nearRow.dev.name || nearRow.dev.address) : "")
                         color: (!nearRow.isBusy && pairM.containsMouse) ? Theme.primary : Theme.surface
                         border.width: 1; border.color: (!nearRow.isBusy && pairM.containsMouse) ? Theme.primary : Theme.outline_variant
                         Text {
                             anchors.centerIn: parent
-                            text: nearRow.isBusy ? "…" : "Pair"
+                            visible: !nearRow.isBusy
+                            text: "Pair"
                             font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: true
                             color: (!nearRow.isBusy && pairM.containsMouse) ? Theme.on_primary : Theme.foreground
+                        }
+                        M3CircularProgress {
+                            anchors.centerIn: parent
+                            visible: nearRow.isBusy
+                            indeterminate: true
+                            size: 16
+                            strokeWidth: 2
+                            accentColor: Theme.primary
+                            trackColor: Theme.alpha(Theme.on_surface_variant, 0.22)
                         }
                         MouseArea {
                             id: pairM
