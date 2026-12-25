@@ -43,9 +43,7 @@ ColumnLayout {
 
     readonly property var pageMeta: ({
         "":       { title: "Audio & Mixer",     glyph: "volume_up", subtitle: "" },
-        output:   { title: "Output Devices",    glyph: "speaker",   subtitle: "AUDIO" },
-        apps:     { title: "App Mixer",         glyph: "tune",      subtitle: "AUDIO" },
-        input:    { title: "Input Devices",     glyph: "mic",       subtitle: "AUDIO" }
+        apps:     { title: "App Mixer",         glyph: "tune",      subtitle: "AUDIO" }
     })
 
     readonly property string streamsSummary: {
@@ -76,7 +74,7 @@ ColumnLayout {
 
     function navigate(id) {
         if (root.embeddedInSettings || id === root.page) return;
-        if (id === "profiles") return;
+        if (id !== "" && id !== "apps") return;
         if (id === "apps" && !root.showAppMixer) return;
         root.pageDir = (id === "") ? -1 : 1;
         root.page = id;
@@ -515,15 +513,6 @@ ColumnLayout {
                     font.bold: true
                     color: Theme.foreground
                 }
-
-                M3Chip {
-                    variant: "filter"
-                    chipHeight: 22
-                    icon: "bolt"
-                    label: "150%"
-                    selected: !!Audio.overAmplification
-                    onClicked: Config.set("audioOverAmplification", !Audio.overAmplification)
-                }
             }
 
             QsSlider {
@@ -577,82 +566,6 @@ ColumnLayout {
             }
         }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 4
-
-            SectionLabel { title: "AUDIO SETTINGS" }
-
-            NavRow {
-                glyph: "speaker"
-                title: "Output Devices"
-                subtitle: Audio.nodeLabel(Audio.sink, "Default Output")
-                badge: Audio.outputDevices.length > 0 ? String(Audio.outputDevices.length) : ""
-                shortcut: "1"
-                shortcutActive: root.active && !root.embeddedInSettings && root.page === ""
-                onClicked: root.navigate("output")
-            }
-
-            NavRow {
-                visible: root.showAppMixer
-                glyph: "tune"
-                title: "App Mixer"
-                subtitle: root.streamsSummary
-                badge: root.totalStreams > 0 ? String(root.totalStreams) : ""
-                shortcut: "2"
-                shortcutActive: root.active && !root.embeddedInSettings && root.page === "" && root.showAppMixer
-                onClicked: root.navigate("apps")
-            }
-
-            NavRow {
-                visible: !!Audio.source
-                glyph: "mic"
-                title: "Input Devices"
-                subtitle: Audio.nodeLabel(Audio.source, "Default Input")
-                badge: Audio.inputDevices.length > 0 ? String(Audio.inputDevices.length) : ""
-                shortcut: "3"
-                shortcutActive: root.active && !root.embeddedInSettings && root.page === ""
-                onClicked: root.navigate("input")
-            }
-        }
-    }
-
-    // =========================================================================
-    // BAR POPUP SUB-PAGES (when !embeddedInSettings)
-    // =========================================================================
-    ColumnLayout {
-        visible: !root.embeddedInSettings && root.page === "output"
-        Layout.fillWidth: true
-        spacing: 10
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.listGap
-
-            Repeater {
-                model: Audio.outputDevices
-                delegate: M3ListItem {
-                    required property var modelData
-                    required property int index
-                    readonly property int n: Audio.outputDevices.length
-                    readonly property bool isSel: !!(Audio.sink && modelData && Audio.sink.id === modelData.id)
-                    position: n <= 1 ? "single" : (index === 0 ? "first" : (index === n - 1 ? "last" : "middle"))
-                    interactive: true
-                    selected: isSel
-                    padX: 12
-                    padY: 8
-                    leadingIcon: "speaker"
-                    headline: Audio.nodeLabel(modelData, "Output")
-                    onClicked: Audio.setDefaultOutput(modelData)
-
-                    M3RadioButton {
-                        checked: isSel
-                        onClicked: Audio.setDefaultOutput(modelData)
-                    }
-                }
-            }
-        }
-
         M3ListItem {
             position: "single"
             leadingIcon: "bolt"
@@ -663,8 +576,29 @@ ColumnLayout {
                 onToggled: Config.set("audioOverAmplification", !Audio.overAmplification)
             }
         }
+
+        ColumnLayout {
+            visible: root.showAppMixer
+            Layout.fillWidth: true
+            spacing: 4
+
+            SectionLabel { title: "AUDIO SETTINGS" }
+
+            NavRow {
+                glyph: "tune"
+                title: "App Mixer"
+                subtitle: root.streamsSummary
+                badge: root.totalStreams > 0 ? String(root.totalStreams) : ""
+                shortcut: "1"
+                shortcutActive: root.active && !root.embeddedInSettings && root.page === "" && root.showAppMixer
+                onClicked: root.navigate("apps")
+            }
+        }
     }
 
+    // =========================================================================
+    // BAR POPUP SUB-PAGES (when !embeddedInSettings)
+    // =========================================================================
     ColumnLayout {
         visible: !root.embeddedInSettings && root.page === "apps" && root.showAppMixer
         Layout.fillWidth: true
@@ -684,40 +618,6 @@ ColumnLayout {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.on_surface_variant
-            }
-        }
-    }
-
-    ColumnLayout {
-        visible: !root.embeddedInSettings && root.page === "input"
-        Layout.fillWidth: true
-        spacing: 10
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.listGap
-
-            Repeater {
-                model: Audio.inputDevices
-                delegate: M3ListItem {
-                    required property var modelData
-                    required property int index
-                    readonly property int n: Audio.inputDevices.length
-                    readonly property bool isSel: !!(Audio.source && modelData && Audio.source.id === modelData.id)
-                    position: n <= 1 ? "single" : (index === 0 ? "first" : (index === n - 1 ? "last" : "middle"))
-                    interactive: true
-                    selected: isSel
-                    padX: 12
-                    padY: 8
-                    leadingIcon: "mic"
-                    headline: Audio.nodeLabel(modelData, "Input")
-                    onClicked: Audio.setDefaultInput(modelData)
-
-                    M3RadioButton {
-                        checked: isSel
-                        onClicked: Audio.setDefaultInput(modelData)
-                    }
-                }
             }
         }
     }

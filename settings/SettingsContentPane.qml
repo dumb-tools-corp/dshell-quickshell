@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import "SettingsCatalog.js" as Cat
 import "../popups/panels"
@@ -21,6 +22,9 @@ Rectangle {
     property var valueForFn: null
     property var isOverriddenFn: null
     property string pointerSubTab: "mouse" // "mouse" | "touchpad"
+    property string highlightedItemId: ""
+    property string _targetItemId: ""
+    property int _focusAttempts: 0
 
     signal sidebarToggleRequested()
     signal undoRequested()
@@ -34,6 +38,7 @@ Rectangle {
     readonly property bool isRulesView: !isSearching && activeCat === "rules"
     readonly property bool isShortcutsView: !isSearching && activeCat === "shortcuts"
     readonly property bool isMouseView: !isSearching && activeCat === "mouse"
+    readonly property bool isKeyboardView: !isSearching && activeCat === "keyboard"
     readonly property bool isAppearanceView: !isSearching && activeCat === "appearance"
     readonly property bool isBackupView: !isSearching && activeCat === "backup"
     readonly property bool hasAdv: !isSearching && Cat.hasAdvancedItems(activeCat)
@@ -63,7 +68,8 @@ Rectangle {
 
     function cancelKeybindRecording() {
         if (shortcutsLoader.item && shortcutsLoader.item.recording) {
-            shortcutsLoader.item.recording = false;
+            if (typeof shortcutsLoader.item.cancelRecording === "function") shortcutsLoader.item.cancelRecording();
+            else shortcutsLoader.item.recording = false;
             return true;
         }
         return false;
@@ -108,6 +114,75 @@ Rectangle {
 
     function scrollToTop() {
         pageFlick.contentY = 0;
+    }
+
+    function _findVisualByObjectName(item, name) {
+        if (!item) return null;
+        if (item.objectName === name) return item;
+        const loaded = item.item;
+        if (loaded && loaded !== item) {
+            const found = _findVisualByObjectName(loaded, name);
+            if (found) return found;
+        }
+        const kids = item.children || [];
+        for (let i = 0; i < kids.length; i++) {
+            const found = _findVisualByObjectName(kids[i], name);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    function _revealTargetItem() {
+        if (_targetItemId.length === 0) return true;
+        const row = _findVisualByObjectName(pageCol, "setting-item:" + _targetItemId);
+        if (!row) return false;
+        const maxY = Math.max(0, pageFlick.contentHeight - pageFlick.height);
+        const rowY = row.mapToItem(pageFlick.contentItem, 0, 0).y;
+        pageFlick.contentY = Math.max(0, Math.min(maxY, rowY - 72));
+        return true;
+    }
+
+    function focusItem(itemId) {
+        const id = String(itemId || "").trim();
+        _targetItemId = id;
+        highlightedItemId = id;
+        highlightClearTimer.stop();
+        itemFocusTimer.stop();
+        _focusAttempts = 0;
+        if (id.length === 0) return;
+        highlightClearTimer.restart();
+        itemFocusTimer.restart();
+    }
+
+    function clearItemTarget() {
+        _targetItemId = "";
+        highlightedItemId = "";
+        _focusAttempts = 0;
+        itemFocusTimer.stop();
+        highlightClearTimer.stop();
+    }
+
+    Timer {
+        id: itemFocusTimer
+        interval: 70
+        repeat: true
+        onTriggered: {
+            contentPane._focusAttempts += 1;
+            if (contentPane._revealTargetItem() || contentPane._focusAttempts > 40) {
+                contentPane.itemFocusTimer.stop();
+                contentPane._focusAttempts = 0;
+            }
+        }
+    }
+
+    Timer {
+        id: highlightClearTimer
+        interval: 2800
+        repeat: false
+        onTriggered: {
+            contentPane.highlightedItemId = "";
+            contentPane._targetItemId = "";
+        }
     }
 
     color: Theme.background
@@ -207,6 +282,7 @@ Rectangle {
             boundsBehavior: Flickable.StopAtBounds
             contentWidth: width
             contentHeight: clampWrap.implicitHeight + 48
+            ScrollBar.vertical: M3ScrollBar {}
 
             M3PageTransition {
                 id: clampWrap
@@ -346,6 +422,17 @@ Rectangle {
                             width: parent ? parent.width : 640
                             subTab: contentPane.pointerSubTab
                             showAdvanced: contentPane.showAdvanced
+                            highlightedItemId: contentPane.highlightedItemId
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        active: contentPane.isKeyboardView
+                        visible: active
+                        sourceComponent: SettingsKeyboardPane {
+                            width: parent ? parent.width : 640
+                            highlightedItemId: contentPane.highlightedItemId
                         }
                     }
 
@@ -379,7 +466,7 @@ Rectangle {
 
                     // ---- MATERIAL 3 EXPRESSIVE SEGMENTED PREFERENCE LISTS ----
                     Repeater {
-                        model: (contentPane.isRulesView || contentPane.isShortcutsView || contentPane.isBackupView) ? [] : contentPane.displaySections
+                        model: (contentPane.isRulesView || contentPane.isShortcutsView || contentPane.isBackupView || contentPane.isKeyboardView) ? [] : contentPane.displaySections
 
                         delegate: ColumnLayout {
                             id: grpCol
@@ -414,6 +501,7 @@ Rectangle {
                                         currentValue: contentPane.valueForFn ? contentPane.valueForFn(prefRow.modelData) : null
                                         modified: prefRow.modelData.domain === "hypr"
                                             && (contentPane.isOverriddenFn ? contentPane.isOverriddenFn(prefRow.modelData.path) : false)
+                                        highlighted: contentPane.highlightedItemId === String(prefRow.modelData.id || "")
                                         listPosition: itemCount <= 1 ? "single"
                                             : (prefRow.index === 0 ? "first"
                                             : (prefRow.index === itemCount - 1 ? "last" : "middle"))
@@ -425,6 +513,14 @@ Rectangle {
                                 }
 
                                 WindowBorderPicker {
+                                    visible: !contentPane.isSearching
+                                        && contentPane.activeCat === "layout"
+                                        && String(grpCol.modelData.title || "") === "Workspace Layout"
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: 6
+                                }
+
+                                SettingsWorkspaceLayouts {
                                     visible: !contentPane.isSearching
                                         && contentPane.activeCat === "layout"
                                         && String(grpCol.modelData.title || "") === "Workspace Layout"

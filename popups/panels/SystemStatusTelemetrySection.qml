@@ -39,20 +39,24 @@ ColumnLayout {
         }
     }
 
-    // M3 Expressive Circular Progress Gauges (CPU / RAM / Disk)
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
 
         Repeater {
-            model: [
-                { label: "CPU",  pct: telemetry.root.cpuPercent,  col: telemetry.root.usageColor(telemetry.root.cpuPercent) },
-                { label: "RAM",  pct: telemetry.root.memPercent,  col: telemetry.root.memPercent >= 85 ? Theme.error : Theme.secondary },
-                { label: "DISK", pct: telemetry.root.diskPercent, col: telemetry.root.diskPercent >= 90 ? Theme.error : Theme.color6 }
-            ]
+            model: ["cpu", "ram", "disk"]
             delegate: M3Card {
                 id: gCard
-                required property var modelData
+                required property string modelData
+                readonly property string gaugeLabel: modelData === "cpu" ? "CPU" : (modelData === "ram" ? "RAM" : "DISK")
+                readonly property real gaugePct: modelData === "cpu"
+                    ? Number(telemetry.root.cpuPercent) || 0
+                    : (modelData === "ram" ? Number(telemetry.root.memPercent) || 0 : Number(telemetry.root.diskPercent) || 0)
+                readonly property color gaugeCol: modelData === "cpu"
+                    ? telemetry.root.usageColor(telemetry.root.cpuPercent)
+                    : (modelData === "ram"
+                        ? (telemetry.root.memPercent >= 85 ? Theme.error : Theme.secondary)
+                        : (telemetry.root.diskPercent >= 90 ? Theme.error : Theme.color6))
                 variant: "filled"
                 padding: 8
                 spacing: 4
@@ -66,13 +70,13 @@ ColumnLayout {
                         anchors.centerIn: parent
                         size: 44
                         strokeWidth: 4
-                        value: Math.max(0, Math.min(1, Number(gCard.modelData.pct) / 100.0))
-                        accentColor: gCard.modelData.col
+                        value: Math.max(0, Math.min(1, gCard.gaugePct / 100.0))
+                        accentColor: gCard.gaugeCol
                     }
 
                     Text {
                         anchors.centerIn: parent
-                        text: Math.round(Number(gCard.modelData.pct) || 0) + "%"
+                        text: Math.round(gCard.gaugePct) + "%"
                         color: Theme.foreground
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(9)
@@ -82,7 +86,7 @@ ColumnLayout {
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: gCard.modelData.label
+                    text: gCard.gaugeLabel
                     color: Theme.on_surface_variant
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sf(9)

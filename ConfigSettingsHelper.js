@@ -48,6 +48,19 @@ function _buildFloatingSnapLua(root) {
         + ",edge_threshold=" + edge
         + ",gap=" + gap
         + ",auto_commit_ms=" + autoMs
+        + "}) end; " + _buildFocusPolicyLua(root);
+}
+
+function _safeFocusMode(v, fallback) {
+    const s = String(v || "");
+    return (s === "hover" || s === "loose" || s === "click") ? s : fallback;
+}
+
+function _buildFocusPolicyLua(root) {
+    return "if hypr_floating_layout and hypr_floating_layout.configure_focus then hypr_floating_layout.configure_focus({"
+        + "tiled='" + _safeFocusMode(root.focusTiled, "hover") + "'"
+        + ",floating_tiled='" + _safeFocusMode(root.focusFloatingTiled, "hover") + "'"
+        + ",floating_free='" + _safeFocusMode(root.focusFloatingFree, "loose") + "'"
         + "}) end";
 }
 
@@ -68,11 +81,15 @@ function set(root, key, value) {
         return;
     }
     if (k === "barDynamicOpacity" && value && !root.barTransparent) return;
+    if (k === "workspaceCount") {
+        const n = Math.round(Number(value) || 5);
+        value = Math.max(1, Math.min(10, n));
+    }
     if (k === "trayCollapsible" && value && barZoneOf(root, "tray") === "") return;
     if (root[k] === value) return;
     root[k] = value;
     root.save();
-    if (k.indexOf("floatSnap") === 0) {
+    if (k.indexOf("floatSnap") === 0 || k.indexOf("focus") === 0) {
         root.syncFloatingSnapToHypr();
     }
 }
@@ -329,6 +346,7 @@ function loadFromJson(root, raw, runtimeState, startupTimer) {
     } catch (e) {
         console.warn("Config: failed to parse settings.json:", e);
     }
+    root.workspaceCount = Math.max(1, Math.min(10, Math.round(Number(root.workspaceCount) || 5)));
     normalizeBarState(root, hadBarKey, legacyPayload);
     if (barZoneOf(root, "tray") === "") root.trayCollapsible = false;
     DesktopHelper.ensureDesktopDefaults(root, hadFoldersKey);

@@ -5,7 +5,8 @@ import ".."
 Canvas {
     id: root
 
-    property real value: 0.0 // 0.0 .. 1.0
+    property real value: 0.0
+    property real _displayValue: value
     property bool indeterminate: false
     property int size: 28
     property int strokeWidth: 3
@@ -13,6 +14,19 @@ Canvas {
     property color trackColor: Theme.surfaceContainerHighest
 
     property real _angle: 0.0
+
+    Behavior on _displayValue {
+        enabled: !Config.reducedMotion
+        NumberAnimation {
+            duration: 320
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Behavior on accentColor {
+        enabled: !Config.reducedMotion
+        ColorAnimation { duration: Theme.motionFastEffectsDuration }
+    }
 
     implicitWidth: size
     implicitHeight: size
@@ -27,7 +41,7 @@ Canvas {
         duration: 1200
     }
 
-    onValueChanged: requestPaint()
+    on_DisplayValueChanged: requestPaint()
     on_AngleChanged: requestPaint()
     onAccentColorChanged: requestPaint()
     onTrackColorChanged: requestPaint()
@@ -57,7 +71,7 @@ Canvas {
             ctx.arc(cx, cy, r, startBase + root._angle, startBase + root._angle + sweep, false);
             ctx.stroke();
         } else {
-            const norm = Math.max(0.0, Math.min(1.0, Number(root.value) || 0.0));
+            const norm = Math.max(0.0, Math.min(1.0, Number(root._displayValue) || 0.0));
             const gapRad = (Theme.expressive && norm > 0.02 && norm < 0.98) ? (strokeWidth * 1.4 / r) : 0;
             const activeEnd = startBase + Math.PI * 2 * norm;
 

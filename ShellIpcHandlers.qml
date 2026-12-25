@@ -194,9 +194,10 @@ Scope {
 
     IpcHandler {
         target: "settings"
-        function open(category: string): void { ipc.shellRoot.callSettings("open", category || ""); }
-        function toggle(category: string): void { ipc.shellRoot.callSettings("toggle", category || ""); }
-        function close(): void { ipc.shellRoot.callSettings("close", ""); }
+        function open(category: string): void { ipc.shellRoot.callSettings("open", category || "", ""); }
+        function openItem(category: string, item: string): void { ipc.shellRoot.callSettings("open", category || "", item || ""); }
+        function toggle(category: string): void { ipc.shellRoot.callSettings("toggle", category || "", ""); }
+        function close(): void { ipc.shellRoot.callSettings("close", "", ""); }
     }
 
     IpcHandler {

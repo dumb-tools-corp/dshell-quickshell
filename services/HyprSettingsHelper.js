@@ -398,12 +398,11 @@ function escapeLuaRegex(s) {
     return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function formatWindowRulesLua(rules, workspaceRules) {
+function formatWindowRulesLua(rules) {
     var list = Array.isArray(rules) ? rules : [];
-    var wsList = Array.isArray(workspaceRules) ? workspaceRules : [];
     var lines = [
         "-- Auto-managed by Quickshell System Settings (dshell).",
-        "-- Custom per-app Hyprland window & workspace rules (hand-edited conf/windowrules.lua is untouched)."
+        "-- Custom per-app Hyprland window rules (hand-edited conf/windowrules.lua is untouched)."
     ];
     for (var i = 0; i < list.length; i++) {
         var r = list[i];
@@ -425,11 +424,26 @@ function formatWindowRulesLua(rules, workspaceRules) {
             lines.push("\t\ttitle = " + luaLiteral(tExpr) + ",");
         }
         lines.push("\t},");
-        if (r.floating) lines.push("\tfloat = true,");
-        else if (r.tile) lines.push("\ttile = true,");
+        var placement = String(r.placement || "");
+        if (!placement) {
+            if (r.floating) placement = "float";
+            else if (r.tile) placement = "tile";
+        }
+        if (placement === "float") lines.push("\tfloat = true,");
+        else if (placement === "tile") lines.push("\ttile = true,");
+        else if (placement === "maximize") lines.push("\tmaximize = true,");
+        else if (placement === "fullscreen") lines.push("\tfullscreen = true,");
+
         if (r.center) lines.push("\tcenter = true,");
         if (r.pin) lines.push("\tpin = true,");
         if (r.noBlur) lines.push("\tno_blur = true,");
+        if (r.noAnim) lines.push("\tno_anim = true,");
+        if (r.noShadow) lines.push("\tno_shadow = true,");
+        if (r.stayFocused) lines.push("\tstay_focused = true,");
+        var inh = String(r.idleInhibit || "");
+        if (inh === "focus" || inh === "fullscreen" || inh === "always") {
+            lines.push("\tidle_inhibit = " + luaLiteral(inh) + ",");
+        }
         var ws = Number(r.workspace) || 0;
         if (ws >= 1 && ws <= 10) {
             lines.push("\tworkspace = " + luaLiteral(String(ws) + (r.silent ? " silent" : "")) + ",");
@@ -446,51 +460,37 @@ function formatWindowRulesLua(rules, workspaceRules) {
         }
         lines.push("})");
     }
-
-    for (var j = 0; j < wsList.length; j++) {
-        var wr = wsList[j];
-        if (!wr || wr.enabled === false) continue;
-        var wsNum = Math.max(1, Math.min(10, Math.round(Number(wr.workspace) || 0)));
-        if (!wsNum) continue;
-        lines.push("");
-        lines.push("hl.workspace_rule({");
-        lines.push("\tworkspace = " + luaLiteral(String(wsNum)) + ",");
-        if (wr.layout === "dwindle" || wr.layout === "master"
-                || wr.layout === "scrolling" || wr.layout === "lua:floating" || wr.layout === "floating") {
-            var wl = wr.layout === "floating" ? "lua:floating" : wr.layout;
-            lines.push("\tlayout = " + luaLiteral(wl) + ",");
-        }
-        if (wr.persistent) lines.push("\tpersistent = true,");
-        var mon = String(wr.monitor || "").trim();
-        if (mon.length > 0) lines.push("\tmonitor = " + luaLiteral(mon) + ",");
-        var gi = Number(wr.gapsIn);
-        if (!isNaN(gi) && gi >= 0) lines.push("\tgapsin = " + Math.round(gi) + ",");
-        var go = Number(wr.gapsOut);
-        if (!isNaN(go) && go >= 0) lines.push("\tgapsout = " + Math.round(go) + ",");
-        var bs = Number(wr.borderSize);
-        if (!isNaN(bs) && bs >= 0) lines.push("\tbordersize = " + Math.round(bs) + ",");
-        lines.push("})");
-    }
     return lines.join("\n") + "\n";
 }
 
 function makeWindowRuleEntry(rule, nowMs) {
-    return Object.assign({
+    var base = Object.assign({
         id: "dshell-rule-" + nowMs,
         enabled: true,
         matchClass: "",
         matchTitle: "",
+        placement: "default",
         floating: false,
         tile: false,
         center: false,
         pin: false,
         noBlur: false,
+        noAnim: false,
+        noShadow: false,
+        stayFocused: false,
+        idleInhibit: "",
         workspace: 0,
         silent: false,
         opacity: 1.0,
         width: 0,
         height: 0
     }, rule || {});
+    if (base.placement === "float") { base.floating = true; base.tile = false; }
+    else if (base.placement === "tile") { base.floating = false; base.tile = true; }
+    else if (base.placement === "maximize" || base.placement === "fullscreen" || base.placement === "default") {
+        base.floating = false; base.tile = false;
+    }
+    return base;
 }
 
 function makeWorkspaceRuleEntry(rule, nowMs) {
@@ -591,6 +591,36 @@ function _buildKeybindActionLua(kb) {
         return mc ? ("hl.dsp.exec_cmd(" + luaLiteral(mc) + ")") : "";
     }
     return "";
+}
+
+function formatKeybindOverridesLua(overrides) {
+    var map = (overrides && typeof overrides === "object") ? overrides : {};
+    var keys = Object.keys(map).sort();
+    var lines = [
+        "-- Auto-managed by Quickshell System Settings (dshell).",
+        "-- User overrides for built-in keybinds in conf/keymaps.lua.",
+        "return {"
+    ];
+    for (var i = 0; i < keys.length; i++) {
+        var id = String(keys[i] || "").replace(/[^a-zA-Z0-9_.-]/g, "");
+        if (!id) continue;
+        var ov = map[keys[i]];
+        if (!ov || typeof ov !== "object") continue;
+        var fields = [];
+        if (ov.enabled === false) fields.push("enabled = false");
+        else if (ov.enabled === true) fields.push("enabled = true");
+        if (typeof ov.combo === "string" && ov.combo.trim().length > 0) {
+            fields.push("combo = " + luaLiteral(ov.combo.trim()));
+        }
+        if (typeof ov.cmd === "string" && ov.cmd.trim().length > 0) {
+            fields.push("cmd = " + luaLiteral(ov.cmd.trim()));
+        }
+        if (fields.length > 0) {
+            lines.push("\t[" + luaLiteral(id) + "] = { " + fields.join(", ") + " },");
+        }
+    }
+    lines.push("}");
+    return lines.join("\n") + "\n";
 }
 
 function formatKeybindsLua(keybinds) {

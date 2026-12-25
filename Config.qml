@@ -38,6 +38,7 @@ Singleton {
     property string borderColor: "#7d8e82"
     property var customWorkspaceRules: []
     property var customKeybinds: []
+    property var keybindOverrides: ({})
 
     // Bar
     property int barHeight: 22
@@ -66,6 +67,7 @@ Singleton {
     property bool barTransparent: false
     property real barOpacity: 1.0
     property bool barDynamicOpacity: true
+    property int workspaceCount: 5
     property bool folderSmartContrast: true
     property bool trayCollapsible: false
     property var trayHiddenApps: []
@@ -81,6 +83,7 @@ Singleton {
 
     // Floating layout Windows 11-style Snap
     property bool floatSnapEnabled: true
+    property bool floatingTitlebars: true
     property bool floatSnapTopBar: true
     property bool floatSnapDirectional: true
     property bool floatSnapAssist: true
@@ -90,6 +93,10 @@ Singleton {
     property int floatSnapEdgeThreshold: 24
     property int floatSnapGap: 8
     property int floatSnapAutoCommitMs: 1500
+    // Pointer focus policy per layout ("hover" | "loose" | "click"), applied by conf/focus_policy.lua
+    property string focusTiled: "hover"
+    property string focusFloatingTiled: "hover"
+    property string focusFloatingFree: "loose"
 
     // Auto Power Profile rules (BatteryMonitor)
     property bool autoPowerProfile: false
@@ -160,7 +167,7 @@ Singleton {
     // Keys persisted to settings.json (legacy bar keys, transient snoozes & widget content are excluded).
     readonly property var persistedKeys: [
         "fontFamily", "fontScale", "themeMatchWallpaper", "borderMatchTheme", "borderColor",
-        "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar",
+        "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar", "workspaceCount",
         "showDock", "dockAutoHide", "dockDodgeWindows", "dockOffset", "dockPosition", "dockAlignment",
         "dockIconSize", "dockTransparent", "dockOpacity", "dockDynamicOpacity", "dockShowTooltips", "dockPinnedApps", "dockPinnedFiles",
         "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
@@ -168,9 +175,10 @@ Singleton {
         "notificationSounds", "notificationAutoDndFullscreen", "notificationAutoDndRecording",
         "notificationMutedApps", "notificationPriorityApps",
         "reducedMotion", "highContrast", "clockFormat",
-        "floatSnapEnabled", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
+        "floatSnapEnabled", "floatingTitlebars", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
+        "focusTiled", "focusFloatingTiled", "focusFloatingFree",
         "autoPowerProfile", "acPowerProfile", "batteryPowerProfile", "lowBatteryPowerSaverThreshold",
-        "launcherCollapsible", "launcherExcludedExtensions", "launcherAllowedExtensions", "launcherSearchUrl", "launcherEditorInTerminal", "launcherEditorCmd", "launcherPdfViewerCmd", "customWindowRules", "customWorkspaceRules", "customKeybinds",
+        "launcherCollapsible", "launcherExcludedExtensions", "launcherAllowedExtensions", "launcherSearchUrl", "launcherEditorInTerminal", "launcherEditorCmd", "launcherPdfViewerCmd", "customWindowRules", "customWorkspaceRules", "customKeybinds", "keybindOverrides",
         "desktopWidgetsEnabled", "showDesktopWidgetsButton", "desktopGridSnap", "nativeOsdEnabled", "osdSuppressFullscreen", "autoPresetOnFocusMode", "stackAutoRotateSeconds", "desktopClockX", "desktopClockY", "desktopSystemX", "desktopSystemY",
         "desktopWidgets", "desktopWidgetsByMonitor", "desktopLayoutPresets", "activeLayoutPreset",
         "desktopFolders", "desktopWidgetStacks", "desktopWeatherCity", "desktopWeatherUnits",

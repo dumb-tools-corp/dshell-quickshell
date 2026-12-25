@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import "../.."
 
-// Material 3 Expressive Quick Wi-Fi Tools row: equal-width pill buttons.
+// Material 3 Expressive Quick Wi-Fi Tools row (equal-width pills), shown while no Wi-Fi network is
+// connected. When connected, the same tools live as icon buttons in WifiConnectedCard's action row.
 RowLayout {
     id: toolsRow
 
@@ -13,9 +14,15 @@ RowLayout {
     signal toggleHotspotRequested()
     signal extendWifiRequested()
 
+    readonly property bool showPortal: WifiState.captivePortal
+    readonly property bool showExtend: !WifiState.captivePortal && !WifiState.hotspotActive
+        && WifiState.isConnected && WifiState.hotspotSupportsConcurrent
+    readonly property bool showHotspot: !WifiState.captivePortal && !WifiState.hotspotActive
+
     Layout.fillWidth: true
     spacing: 8
 
+    // ---- Full-width labelled pills (disconnected state) ----
     M3Button {
         fillWidth: true
         Layout.preferredWidth: 0
@@ -31,7 +38,7 @@ RowLayout {
     }
 
     M3Button {
-        visible: WifiState.captivePortal
+        visible: toolsRow.showPortal
         fillWidth: true
         Layout.preferredWidth: 0
         Layout.minimumWidth: 0
@@ -44,7 +51,7 @@ RowLayout {
     }
 
     M3Button {
-        visible: !WifiState.captivePortal && !WifiState.hotspotActive && WifiState.isConnected && WifiState.hotspotSupportsConcurrent
+        visible: toolsRow.showExtend
         fillWidth: true
         Layout.preferredWidth: 0
         Layout.minimumWidth: 0
@@ -58,7 +65,7 @@ RowLayout {
     }
 
     M3Button {
-        visible: !WifiState.captivePortal && !WifiState.hotspotActive
+        visible: toolsRow.showHotspot
         fillWidth: true
         Layout.preferredWidth: 0
         Layout.minimumWidth: 0

@@ -14,6 +14,7 @@ ThemeSddmSync 1.0 ThemeSddmSync.qml
 M3Button 1.0 m3/M3Button.qml
 M3IconButton 1.0 m3/M3IconButton.qml
 M3ConnectedButtonGroup 1.0 m3/M3ConnectedButtonGroup.qml
+M3Dropdown 1.0 m3/M3Dropdown.qml
 M3Chip 1.0 m3/M3Chip.qml
 M3Checkbox 1.0 m3/M3Checkbox.qml
 M3RadioButton 1.0 m3/M3RadioButton.qml
@@ -34,6 +35,7 @@ M3Carousel 1.0 m3/M3Carousel.qml
 M3Snackbar 1.0 m3/M3Snackbar.qml
 M3PageTransition 1.0 m3/M3PageTransition.qml
 M3ScrollField 1.0 m3/M3ScrollField.qml
+M3ScrollBar 1.0 m3/M3ScrollBar.qml
 
 # Domain state singletons (services/)
 singleton Notify 1.0 services/Notify.qml

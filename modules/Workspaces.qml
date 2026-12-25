@@ -21,7 +21,12 @@ Row {
     spacing: 1
 
     readonly property var romanNumerals: ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
-    readonly property var persistentWorkspaces: [1, 2, 3, 4, 5]
+    readonly property int workspaceCount: Math.max(1, Math.min(10, Math.round(Number(Config.workspaceCount) || 5)))
+    readonly property var persistentWorkspaces: {
+        const out = [];
+        for (let i = 1; i <= workspaceCount; i++) out.push(i);
+        return out;
+    }
 
     readonly property var barScreen: root.parentBar ? root.parentBar.screen : null
     readonly property var hyprMonitor: {

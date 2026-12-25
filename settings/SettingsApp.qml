@@ -49,6 +49,7 @@ FloatingWindow {
 
     function selectCategory(catId, pushHistory) {
         const target = Cat.validCategoryId(catId);
+        contentPane.clearItemTarget();
         if (pushHistory && target !== win.activeCat) {
             const hist = (win.navHistory || []).slice(-15);
             hist.push(win.activeCat);
@@ -63,6 +64,29 @@ FloatingWindow {
         keyScope.forceActiveFocus();
     }
 
+    function _findCatalogItem(itemId) {
+        const id = String(itemId || "").trim();
+        if (id.length === 0) return null;
+        for (let i = 0; i < Cat.ITEMS.length; i++) {
+            if (String(Cat.ITEMS[i].id) === id) return Cat.ITEMS[i];
+        }
+        return null;
+    }
+
+    function _focusCatalogItem(itemId) {
+        const id = String(itemId || "").trim();
+        if (id.length === 0) return;
+        const item = win._findCatalogItem(id);
+        if (item) {
+            if (item.advanced && !win.showAdvanced) win.showAdvanced = true;
+            if (item.cat === "mouse") {
+                const touchpadIds = ["natural_scroll", "tap_to_click", "dwt", "drag_lock", "tp_scroll"];
+                contentPane.pointerSubTab = touchpadIds.indexOf(id) >= 0 ? "touchpad" : "mouse";
+            }
+        }
+        contentPane.focusItem(id);
+    }
+
     function isTextInputFocused() {
         const item = win.activeFocusItem;
         if (!item) return false;
@@ -71,7 +95,8 @@ FloatingWindow {
             || item.cursorPosition !== undefined;
     }
 
-    function openApp(catId) {
+    function openApp(catId, itemId) {
+        const item = String(itemId || "").trim();
         if (catId && String(catId).trim().length > 0) {
             win.selectCategory(catId, false);
             win.searchOpen = false;
@@ -80,6 +105,7 @@ FloatingWindow {
         win.confirmReset = false;
         win.open = true;
         HyprSettings.markActive(true);
+        if (item.length > 0) Qt.callLater(() => win._focusCatalogItem(item));
         Qt.callLater(() => keyScope.forceActiveFocus());
     }
 
@@ -309,6 +335,7 @@ FloatingWindow {
                 onSearchToggled: win.toggleSearch()
                 onSearchQueryEdited: (txt) => {
                     win.searchQuery = txt;
+                    contentPane.clearItemTarget();
                     contentPane.scrollToTop();
                 }
                 onMenuToggled: {

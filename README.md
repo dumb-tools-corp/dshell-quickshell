@@ -18,11 +18,11 @@ A fast, modular desktop shell for **Hyprland** on Arch Linux, built with **Quick
 
 ## Features
 
-- **Minimal Top Bar:** 3-zone configurable bar with Roman numeral workspaces, auto-hide, adaptive opacity, and lazy-loaded popups.
-- **Control Center:** Unified panel for Wi-Fi, Bluetooth, Audio, Displays, Battery, Appearance, and System Status.
-- **Launcher & Search:** Keyboard-driven search for apps, files (`dsearch` + OCR + HTML previews), clipboard, emoji, snippets, wallpapers, calculator, and `!` bangs.
+- **Minimal Top Bar & Dock:** 3-zone configurable bar with Roman numeral workspaces, auto-hide, adaptive opacity, lazy-loaded popups, drag-to-reorder dock, minimization/restoration (`special:minimized`), and `Super+Space` peek with `1`–`9` quick-select.
+- **Standalone Settings & Control Center:** GNOME-inspired Settings app with visual keyboard layout schematics, live-editable Hyprland keybinds (`conf/keymaps.lua`), M3 Window Rules editor, per-workspace layouts & workspace count slider, per-layout focus policies, custom window border color picker, and full launcher settings search.
+- **Launcher & Search:** Keyboard-driven search for apps, Flatpaks/AppImages, settings, files (`dsearch` + OCR + HTML previews), clipboard, emoji, wallpapers, calculator, and `!` bangs.
 - **Desktop Widgets:** 7 built-in widgets plus installable SQLite-backed external widgets with per-widget permissions and occlusion pausing.
-- **Theming & Overlays:** Adaptive OKLab palettes (`dtheme`), 4 Material 3 shape levels (`Brutalist`, `M3`, `Expressive`, `Full`), PAM lock screen (+ SDDM theme), Capture Studio, and native OSD.
+- **Theming & Overlays:** Adaptive OKLab palettes (`dtheme`), sharp Brutalist geometry with Material 3 Expressive components, PAM lock screen (+ SDDM theme), Capture Studio, floating CSD-aware titlebars (`dshell-titlebars`), and native OSD.
 
 ---
 
@@ -38,6 +38,7 @@ Optional companions on `PATH`:
 - **`dsearch`** — file/content indexing, semantic/visual search, OCR, and local RAG.
 - **`dctl`** (`~/Projects/dctl`) — V-native helper binary for atomic writes, Wi-Fi QR/hotspot, wallpaper thumbnails, battery history, doc previews, and the SQLite widget registry.
 - **`dtheme`** (`~/Projects/dtheme`) — V-native OKLab palette generator and template engine.
+- **`dshell-titlebars`** (`~/Projects/dshell-titlebars`) — patched `omarchy-hyprland-titlebars` Hyprland plugin providing CSD-aware floating titlebars with fullscreen auto-hide, snap-offset queries, and live dark/light theme syncing.
 
 ### 2. Build, Install & Verify
 
@@ -139,7 +140,8 @@ See [Architecture & Developer Guide](docs/ARCHITECTURE.md#4-complete-ipc-referen
 | Path | Responsibility |
 | --- | --- |
 | `shell.qml`, `ShellIpcHandlers.qml`, `Config.qml`, `Theme.qml` | Shell root, IPC targets, atomic settings persistence, and design tokens |
-| `bar/`, `modules/` | Minimal top bar, 3-zone module host, lazy popup host, and status pills |
+| `bar/`, `modules/`, `dock/` | Minimal top bar, 3-zone module host, lazy popup host, status pills, and application dock |
+| `settings/` | Standalone GNOME/M3 Settings app (Layout & Snap, Window Rules, Mouse/Touchpad, Keyboard schematics, Editable Shortcuts) |
 | `popups/`, `popups/panels/` | Shared UI primitives, direct bar popups, Control Center, and reusable panels |
 | `launcher/` | Multi-mode launcher UI, `dsearch` integration, previews, wallpapers, and widgets manager |
 | `widgets/` | Desktop widget layer, `ExternalWidgetHost`, and 7 built-in pure-QML widgets |
@@ -156,7 +158,7 @@ See [Architecture & Developer Guide](docs/ARCHITECTURE.md#4-complete-ipc-referen
 | [Architecture & Developer Guide](docs/ARCHITECTURE.md) | System diagram, directory map, lifecycle strategy, complete IPC reference, and extension recipes |
 | [Launcher Guide](docs/LAUNCHER.md) | Modes, shortcuts, `dsearch` semantic/visual indexing, OCR, HTML previews, and local RAG |
 | [Bangs Guide](docs/BANGS.md) | Built-in `!` bangs, custom URL/command/shell bangs, and live reload |
-| [Theming & Design System](docs/THEMING.md) | `dtheme` presets, OKLab wallpaper matching, Material 3 shape levels (`Brutalist`/`M3`/`Expressive`/`Full`), and templates |
+| [Theming & Design System](docs/THEMING.md) | `dtheme` presets, OKLab wallpaper matching, Brutalist/M3 design tokens, and templates |
 | [Widget Platform](docs/WIDGETS_PLATFORM.md) | Package layout, `manifest.json`, permissions, SQLite schema, `dctl widget` CLI, and `widgetApi` |
 | [Notifications & Native OSD](docs/NOTIFICATIONS.md) | `NotificationDaemon` vs. `OsdOverlay`, hardware keybinds, privacy gating, and IPC |
 | [Performance & Memory Tuning](docs/PERFORMANCE.md) | Lazy loading, warm caches, occlusion gating, software backend trade-offs, and RSS measurement |

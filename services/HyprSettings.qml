@@ -18,6 +18,8 @@ Singleton {
     readonly property string overridesPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-overrides.lua"
     readonly property string windowRulesPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-windowrules.lua"
     readonly property string keybindsPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-keybinds.lua"
+    readonly property string keybindOverridesPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-keybind-overrides.lua"
+    readonly property string keybindsCatalogPath: Quickshell.env("HOME") + "/.local/state/quickshell/hypr_keybinds_catalog.json"
     readonly property string userOverridesPath: Quickshell.env("HOME") + "/.config/hypr/conf/user.lua"
     readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
 
@@ -26,13 +28,16 @@ Singleton {
     property bool _stale: true
     property bool _active: false
     property var overrides: ({})       // "section.key" -> value (written to dshell-overrides.lua)
+    property var systemKeybinds: []    // exported live by ~/.config/hypr/conf/keymaps.lua
     property var history: []           // [{ id, label, domain, path, oldVal, newVal }]
     property int _nextHistoryId: 1
     property bool _reloadAfterOverridesWrite: false
     property bool _reloadAfterRulesWrite: false
     property bool _reloadAfterKeybindsWrite: false
+    property bool _reloadAfterKeybindOverridesWrite: false
     property var _pendingEvalMap: ({})
     property bool _pendingEvalSyncLayout: false
+    property string _pendingEvalLayoutValue: ""
 
     // ---- Live Hyprland state (aligned with conf/decorations.lua defaults) ----
     property int gapsIn: 5
@@ -150,15 +155,22 @@ Singleton {
         const map = root._pendingEvalMap || ({});
         const keys = Object.keys(map);
         const syncLayout = root._pendingEvalSyncLayout;
+        const layoutValue = String(root._pendingEvalLayoutValue || "");
         root._pendingEvalMap = ({});
         root._pendingEvalSyncLayout = false;
+        root._pendingEvalLayoutValue = "";
         const parts = [];
         for (let i = 0; i < keys.length; i++) {
             const expr = buildLuaConfigExpr(keys[i], map[keys[i]]);
             if (expr.length > 0) parts.push(expr);
         }
         if (syncLayout) {
-            parts.push("if hypr_floating_layout then hypr_floating_layout.sync_all() end");
+            if (layoutValue.length > 0) {
+                parts.push("if hypr_floating_layout and hypr_floating_layout.apply_default_layout then hypr_floating_layout.apply_default_layout("
+                    + root.luaLiteral(layoutValue) + ") end");
+            } else {
+                parts.push("if hypr_floating_layout then hypr_floating_layout.sync_all() end");
+            }
         }
         if (parts.length > 0) {
             Quickshell.execDetached(["hyprctl", "eval", parts.join("; ")]);
@@ -190,7 +202,10 @@ Singleton {
         const nextEval = Object.assign({}, root._pendingEvalMap || ({}));
         nextEval[path] = val;
         root._pendingEvalMap = nextEval;
-        if (path === "general.layout") root._pendingEvalSyncLayout = true;
+        if (path === "general.layout") {
+            root._pendingEvalSyncLayout = true;
+            root._pendingEvalLayoutValue = String(val);
+        }
         evalCoalesceTimer.restart();
 
         if (path === "general.gaps_out" || path === "general.border_size") {
@@ -273,6 +288,7 @@ Singleton {
         evalCoalesceTimer.stop();
         root._pendingEvalMap = ({});
         root._pendingEvalSyncLayout = false;
+        root._pendingEvalLayoutValue = "";
         root.overrides = ({});
         root.history = root.history.filter(x => x.domain !== "hypr");
         root._reloadAfterOverridesWrite = true;
@@ -313,7 +329,7 @@ Singleton {
 
     function writeWindowRulesFile() {
         root._reloadAfterRulesWrite = true;
-        root._atomicWriteRules(HyprHelper.formatWindowRulesLua(Config.customWindowRules, Config.customWorkspaceRules));
+        root._atomicWriteRules(HyprHelper.formatWindowRulesLua(Config.customWindowRules));
     }
 
     function addWorkspaceRule(rule) {
@@ -378,6 +394,49 @@ Singleton {
         Notify.status("Shortcut removed");
     }
 
+    function writeKeybindOverridesFile() {
+        root._reloadAfterKeybindOverridesWrite = true;
+        keybindOverridesWriter.write(HyprHelper.formatKeybindOverridesLua(Config.keybindOverrides));
+    }
+
+    function setSystemKeybindOverride(id, patch) {
+        const key = String(id || "").trim();
+        if (!key) return;
+        const cur = (Config.keybindOverrides && typeof Config.keybindOverrides === "object")
+            ? Object.assign({}, Config.keybindOverrides) : ({});
+        const prev = (cur[key] && typeof cur[key] === "object") ? Object.assign({}, cur[key]) : ({});
+        const merged = Object.assign(prev, patch || {});
+        // Clean up empty override if it matches default
+        const def = root.systemKeybinds.find(b => b && b.id === key);
+        if (def) {
+            if (merged.combo !== undefined && String(merged.combo) === String(def.defaultCombo)) delete merged.combo;
+            if (merged.cmd !== undefined && String(merged.cmd) === String(def.defaultCmd)) delete merged.cmd;
+            if (merged.enabled === true) delete merged.enabled;
+        }
+        if (Object.keys(merged).length === 0) delete cur[key];
+        else cur[key] = merged;
+        Config.set("keybindOverrides", cur);
+        writeKeybindOverridesFile();
+    }
+
+    function resetSystemKeybind(id) {
+        const key = String(id || "").trim();
+        if (!key) return;
+        const cur = (Config.keybindOverrides && typeof Config.keybindOverrides === "object")
+            ? Object.assign({}, Config.keybindOverrides) : ({});
+        if (!Object.prototype.hasOwnProperty.call(cur, key)) return;
+        delete cur[key];
+        Config.set("keybindOverrides", cur);
+        writeKeybindOverridesFile();
+        Notify.status("Shortcut reset to default");
+    }
+
+    function resetAllSystemKeybinds() {
+        Config.set("keybindOverrides", ({}));
+        writeKeybindOverridesFile();
+        Notify.status("All system shortcuts reset to defaults");
+    }
+
     function addWindowRule(rule) {
         const list = (Array.isArray(Config.customWindowRules) ? Config.customWindowRules : []).slice();
         const entry = HyprHelper.makeWindowRuleEntry(rule, Date.now());
@@ -385,6 +444,23 @@ Singleton {
         Config.set("customWindowRules", list);
         writeWindowRulesFile();
         Notify.status("Window rule added: " + (entry.matchClass || entry.matchTitle));
+    }
+
+    function updateWindowRule(ruleId, patch) {
+        const list = (Array.isArray(Config.customWindowRules) ? Config.customWindowRules : []).slice();
+        let updatedName = "";
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].id === ruleId) {
+                const merged = HyprHelper.makeWindowRuleEntry(Object.assign({}, list[i], patch, { id: ruleId }), Date.now());
+                list[i] = merged;
+                updatedName = merged.matchClass || merged.matchTitle || "Rule";
+                break;
+            }
+        }
+        if (!updatedName) return;
+        Config.set("customWindowRules", list);
+        writeWindowRulesFile();
+        Notify.status("Window rule updated: " + updatedName);
     }
 
     function toggleWindowRule(ruleId) {
@@ -454,6 +530,49 @@ Singleton {
                     Notify.status("Failed to save window rules");
                 }
             }
+        }
+    }
+
+    FileView {
+        id: keybindsCatalogFile
+        path: root.keybindsCatalogPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(String(text() || "[]"));
+                if (Array.isArray(parsed)) root.systemKeybinds = parsed;
+            } catch (e) {}
+        }
+    }
+
+    AtomicFileWriter {
+        id: keybindOverridesWriter
+        helperBin: root.helperBin
+        targetPath: root.keybindOverridesPath
+        label: "HyprSettings (keybind-overrides)"
+        onFinished: function (ok) {
+            if (root._reloadAfterKeybindOverridesWrite) {
+                root._reloadAfterKeybindOverridesWrite = false;
+                if (ok) {
+                    Quickshell.execDetached(["hyprctl", "reload"]);
+                    reloadRefreshTimer.restart();
+                    keybindsCatalogReloadTimer.restart();
+                } else {
+                    Notify.status("Failed to save keybind overrides");
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: keybindsCatalogReloadTimer
+        interval: 450
+        repeat: false
+        onTriggered: {
+            keybindsCatalogFile.reload();
+            Keybinds.refresh();
         }
     }
 
@@ -566,33 +685,86 @@ Singleton {
         onTriggered: root.syncWindowBorders()
     }
 
-    on_OverridesLoadedChanged: if (_overridesLoaded) { roundingSyncTimer.restart(); borderSyncTimer.restart(); }
-    onLoadedChanged: if (loaded) borderSyncTimer.restart()
+    function _hexToRgbParts(hex, fbR, fbG, fbB) {
+        const clean = root.normalizeHexColor(hex, "").replace("#", "");
+        if (clean.length !== 6) return [fbR, fbG, fbB];
+        return [
+            parseInt(clean.slice(0, 2), 16),
+            parseInt(clean.slice(2, 4), 16),
+            parseInt(clean.slice(4, 6), 16)
+        ];
+    }
+
+    function _rgbCss(r, g, b) {
+        const h = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+        return "rgb(" + h(r) + h(g) + h(b) + ")";
+    }
+
+    function syncTitlebars() {
+        if (!Config.isLoaded) return;
+        const bg = root._hexToRgbParts(String(Theme.background), 5, 5, 5);
+        const srf = root._hexToRgbParts(String(Theme.surface), bg[0], bg[1], bg[2]);
+        const fg = root._hexToRgbParts(String(Theme.foreground), 237, 237, 237);
+        const activeCol = root._rgbCss(bg[0], bg[1], bg[2]);
+        const inactiveCol = root._rgbCss(srf[0], srf[1], srf[2]);
+        const inkCol = root._rgbCss(fg[0], fg[1], fg[2]);
+        const fontFam = String(Config.fontFamily || "JetBrainsMono Nerd Font");
+        const textSz = Math.max(9, Math.round(11 * (Number(Config.fontScale) || 0.85)));
+        const enabledVal = Config.floatingTitlebars ? "true" : "false";
+        const expr = "if hl.plugin and hl.plugin.hyprbars then "
+            + "hl.config({ plugin = { hyprbars = { "
+            + "enabled = " + enabledVal
+            + ", bar_color = " + root.luaLiteral(activeCol)
+            + ", bar_color_inactive = " + root.luaLiteral(inactiveCol)
+            + ", col = { text = " + root.luaLiteral(inkCol) + " }"
+            + ", inactive_button_color = 'rgba(00000000)'"
+            + ", bar_text_font = " + root.luaLiteral(fontFam)
+            + ", bar_text_size = " + textSz
+            + " } } }); "
+            + "if hl.plugin.hyprbars.set_button_fg then hl.plugin.hyprbars.set_button_fg(" + root.luaLiteral(inkCol) + ") end "
+            + "end";
+        Quickshell.execDetached(["hyprctl", "eval", expr]);
+    }
+
+    Timer {
+        id: titlebarsSyncTimer
+        interval: 150
+        repeat: false
+        onTriggered: root.syncTitlebars()
+    }
+
+    on_OverridesLoadedChanged: if (_overridesLoaded) { roundingSyncTimer.restart(); borderSyncTimer.restart(); titlebarsSyncTimer.restart(); }
+    onLoadedChanged: if (loaded) { borderSyncTimer.restart(); titlebarsSyncTimer.restart(); }
 
     Connections {
         target: Config
         function onIsLoadedChanged() {
-            if (Config.isLoaded) { roundingSyncTimer.restart(); borderSyncTimer.restart(); }
+            if (Config.isLoaded) { roundingSyncTimer.restart(); borderSyncTimer.restart(); titlebarsSyncTimer.restart(); }
         }
         function onBorderMatchThemeChanged() { if (Config.isLoaded) borderSyncTimer.restart(); }
         function onBorderColorChanged() { if (Config.isLoaded) borderSyncTimer.restart(); }
+        function onFloatingTitlebarsChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
+        function onFontFamilyChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
+        function onFontScaleChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
     }
 
     Connections {
         target: Theme
         function onColor4Changed() { if (Config.isLoaded) borderSyncTimer.restart(); }
         function onColor0Changed() { if (Config.isLoaded) borderSyncTimer.restart(); }
+        function onBackgroundChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
+        function onSurfaceChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
+        function onForegroundChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
+        function onModeChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
     }
 
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            // Re-assert square corners + border colors after a Hyprland config reload.
             if (event && String(event.name || "") === "configreloaded") {
                 roundingSyncTimer.restart();
                 borderSyncTimer.restart();
-            }
-            if (event && String(event.name || "") === "configreloaded") {
+                titlebarsSyncTimer.restart();
                 root._stale = true;
                 if (root._active) {
                     root.refreshAll();

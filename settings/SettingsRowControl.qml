@@ -12,8 +12,11 @@ Rectangle {
     required property var itemData
     required property var currentValue
     property bool modified: false
+    property bool highlighted: false
     property bool showDivider: true
     property string listPosition: "single" // "single" | "first" | "middle" | "last"
+
+    objectName: "setting-item:" + String(row.itemData && row.itemData.id ? row.itemData.id : "")
 
     signal valueChanged(var newValue)
     signal stepped(int delta)
@@ -30,8 +33,8 @@ Rectangle {
     bottomLeftRadius: _botR
     bottomRightRadius: _botR
     color: Theme.surfaceContainer
-    border.width: Theme.expressive ? 0 : 1
-    border.color: Theme.outline_variant
+    border.width: row.highlighted ? 2 : (Theme.expressive ? 0 : 1)
+    border.color: row.highlighted ? Theme.primary : Theme.outline_variant
     clip: true
 
     Behavior on topLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
@@ -46,7 +49,9 @@ Rectangle {
         topRightRadius: parent.topRightRadius
         bottomLeftRadius: parent.bottomLeftRadius
         bottomRightRadius: parent.bottomRightRadius
-        color: Theme.stateLayer(Theme.foreground, rowHover.hovered, false, false)
+        color: row.highlighted
+            ? Theme.alpha(Theme.primary, 0.14)
+            : Theme.stateLayer(Theme.foreground, rowHover.hovered, false, false)
         Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
     }
 
@@ -199,9 +204,20 @@ Rectangle {
                 }
             }
 
+            // ---- CHOICE DROPDOWN (M3 Select field for long/option-heavy choices) ----
+            M3Dropdown {
+                visible: row.itemData.kind === "choice" && !!row.itemData.dropdown
+                Layout.preferredWidth: Math.max(150, Math.round(164 * Config.fontScale))
+                controlHeight: 30
+                options: row.itemData.kind === "choice" ? (row.itemData.choices || []) : []
+                currentValue: row.currentValue
+                accessibleName: row.itemData.title
+                onSelected: (v) => row.valueChanged(v)
+            }
+
             // ---- CHOICE SEGMENTED CONTROL (M3 Expressive Connected Button Group) ----
             M3ConnectedButtonGroup {
-                visible: row.itemData.kind === "choice"
+                visible: row.itemData.kind === "choice" && !row.itemData.dropdown
                 options: row.itemData.kind === "choice" ? row.itemData.choices : []
                 currentValue: row.currentValue
                 buttonHeight: 30

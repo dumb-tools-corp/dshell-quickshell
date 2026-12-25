@@ -20,9 +20,9 @@ var CATEGORIES = [
     { id: "launcher",      group: "SHELL",        label: "Launcher & Search",  glyph: "search",             nativePanel: true },
     // ---- WINDOWING & INPUT ----
     { id: "layout",        group: "WINDOWING",    label: "Layout & Snap",      glyph: "view_quilt" },
-    { id: "rules",         group: "WINDOWING",    label: "Window & WS Rules",  glyph: "window",             customPane: "rules" },
+    { id: "rules",         group: "WINDOWING",    label: "Window Rules",       glyph: "window",             customPane: "rules" },
     { id: "mouse",         group: "INPUT",        label: "Mouse & Touchpad",   glyph: "mouse",              customPane: "mouse" },
-    { id: "keyboard",      group: "INPUT",        label: "Keyboard",           glyph: "keyboard" },
+    { id: "keyboard",      group: "INPUT",        label: "Keyboard",           glyph: "keyboard",           customPane: "keyboard" },
     { id: "shortcuts",     group: "INPUT",        label: "Keyboard Shortcuts", glyph: "keyboard_alt",       customPane: "shortcuts" },
     // ---- SYSTEM ----
     { id: "backup",        group: "SYSTEM",       label: "Backup & Diagnostics", glyph: "folder_zip",       customPane: "backup" }
@@ -40,7 +40,7 @@ var CAT_META = {
     notifications: { label: "Notifications",      shortLabel: "NOTIFS",      desc: "Notification chimes and automatic Do Not Disturb triggers." },
     launcher:      { label: "Launcher & Search",  shortLabel: "LAUNCHER",    desc: "Launcher preferences, default terminal, and dsearch file/semantic indexing." },
     layout:        { label: "Layout & Snap",      shortLabel: "LAYOUT",      desc: "Dwindle, Master, Scrolling and Floating layouts, gaps, borders, and edge snapping." },
-    rules:         { label: "Window & WS Rules",  shortLabel: "RULES",       desc: "Per-application window rules and per-workspace layout overrides." },
+    rules:         { label: "Window Rules",       shortLabel: "RULES",       desc: "Per-application window placement, size, opacity, and compositor rules." },
     mouse:         { label: "Mouse & Touchpad",   shortLabel: "POINTER",     desc: "Primary button, pointer speed, scroll direction, and touchpad gestures." },
     keyboard:      { label: "Keyboard",           shortLabel: "KEYBOARD",    desc: "Keyboard layouts, XKB key remapping, and key repeat speed." },
     shortcuts:     { label: "Keyboard Shortcuts", shortLabel: "SHORTCUTS",   desc: "Create custom keybindings and browse active system shortcuts." },
@@ -143,13 +143,19 @@ var ITEMS = [
     {
         id: "layout", cat: "layout", section: "Workspace Layout", domain: "hypr", path: "general.layout", prop: "layout",
         title: "Default Layout", desc: "Primary Hyprland layout engine (Dwindle, Master, Scrolling or Floating)",
-        kind: "choice", choices: [
+        kind: "choice", dropdown: true, choices: [
             { v: "dwindle", l: "Dwindle" },
             { v: "master", l: "Master" },
             { v: "scrolling", l: "Scrolling" },
             { v: "lua:floating", l: "Floating" }
         ],
         kw: "layout tiling dwindle master scrolling floating lua"
+    },
+    {
+        id: "workspace_count", cat: "layout", section: "Workspace Layout", domain: "config", path: "workspaceCount", prop: "workspaceCount",
+        title: "Workspace Count", desc: "How many workspaces are available in the bar and settings (max 10)",
+        kind: "int", min: 1, max: 10, step: 1,
+        kw: "workspaces workspace count number how many possible total persistent bar roman numerals switcher"
     },
     {
         id: "gaps_in", cat: "layout", section: "Workspace Layout", domain: "hypr", path: "general.gaps_in", prop: "gapsIn",
@@ -168,6 +174,11 @@ var ITEMS = [
         title: "Border Width", desc: "Window border thickness in pixels",
         kind: "int", min: 0, max: 6, step: 1, unit: "px",
         kw: "border size width outline"
+    },
+    {
+        id: "floating_titlebars", cat: "layout", section: "Floating Window Snapping", domain: "config", path: "floatingTitlebars", prop: "floatingTitlebars",
+        title: "Floating Window Titlebars", desc: "Show theme-colored titlebars on floating non-CSD windows",
+        kind: "bool", kw: "floating titlebars csd ssd hyprbars window decorations header bar"
     },
     {
         id: "float_snap_enabled", cat: "layout", section: "Floating Window Snapping", domain: "config", path: "floatSnapEnabled", prop: "floatSnapEnabled",
@@ -245,10 +256,10 @@ var ITEMS = [
         kw: "keyboard layout xkb language us gb de fr"
     },
     {
-        id: "kb_options", cat: "keyboard", section: "Input Sources", domain: "hypr", path: "input.kb_options", prop: "kbOptions",
+        id: "kb_options", cat: "shortcuts", section: "Key Remapping (XKB)", domain: "hypr", path: "input.kb_options", prop: "kbOptions",
         title: "Key Remapping (XKB)", desc: "Remap Caps Lock or layout switch shortcuts",
-        kind: "string", presets: ["", "caps:escape", "caps:ctrl_modifier", "grp:alt_shift_toggle"],
-        kw: "keyboard options caps escape ctrl alt shift toggle"
+        kind: "string", presets: ["", "caps:escape", "caps:ctrl_modifier", "caps:swapescape", "grp:alt_shift_toggle", "grp:win_space_toggle"],
+        kw: "keyboard options xkb remap caps escape ctrl alt shift toggle"
     },
     {
         id: "repeat_rate", cat: "keyboard", section: "Key Repeat", domain: "hypr", path: "input.repeat_rate", prop: "repeatRate",
@@ -294,10 +305,22 @@ var ITEMS = [
         kind: "bool", kw: "mouse wheel natural scroll direction invert"
     },
     {
-        id: "follow_mouse", cat: "mouse", section: "General", domain: "hypr", path: "input.follow_mouse", prop: "followMouse",
-        title: "Window Focus Mode", desc: "How pointer movement updates keyboard focus",
-        kind: "choice", choices: [{ v: 0, l: "Click" }, { v: 1, l: "Hover" }, { v: 2, l: "Loose" }],
-        kw: "follow mouse focus hover click"
+        id: "focus_tiled", cat: "mouse", section: "General", domain: "config", path: "focusTiled", prop: "focusTiled",
+        title: "Focus in Tiled Layouts", desc: "Dwindle, Master and Scrolling workspaces",
+        kind: "choice", choices: [{ v: "hover", l: "Hover" }, { v: "loose", l: "Loose" }, { v: "click", l: "Click" }],
+        kw: "focus follow mouse window policy hover loose click pointer tiled layout dwindle master scrolling"
+    },
+    {
+        id: "focus_floating_tiled", cat: "mouse", section: "General", domain: "config", path: "focusFloatingTiled", prop: "focusFloatingTiled",
+        title: "Focus on Snapped Windows", desc: "Floating layout: windows tiled/snapped into a layout",
+        kind: "choice", choices: [{ v: "hover", l: "Hover" }, { v: "loose", l: "Loose" }, { v: "click", l: "Click" }],
+        kw: "focus follow mouse window policy hover loose click pointer floating layout snapped tiled windows"
+    },
+    {
+        id: "focus_floating_free", cat: "mouse", section: "General", domain: "config", path: "focusFloatingFree", prop: "focusFloatingFree",
+        title: "Focus on Free Windows", desc: "Floating layout: free (not tiled) floating windows",
+        kind: "choice", choices: [{ v: "hover", l: "Hover" }, { v: "loose", l: "Loose" }, { v: "click", l: "Click" }],
+        kw: "focus follow mouse window policy hover loose click pointer floating layout free windows"
     },
     {
         id: "natural_scroll", cat: "mouse", section: "Touchpad", domain: "hypr", path: "input.touchpad.natural_scroll", prop: "naturalScroll",

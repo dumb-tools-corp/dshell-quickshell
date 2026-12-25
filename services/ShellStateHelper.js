@@ -180,12 +180,20 @@ function parseOcclusionBatch(raw) {
                 var cAt = (Array.isArray(c.at) && c.at.length >= 2) ? [Number(c.at[0]) || 0, Number(c.at[1]) || 0] : null;
                 var cSize = (Array.isArray(c.size) && c.size.length >= 2) ? [Number(c.size[0]) || 0, Number(c.size[1]) || 0] : null;
                 var isMin = (wname === "special:minimized") || !!c.hidden;
+                var originWsId = cWsId;
+                if (isMin && Array.isArray(c.tags)) {
+                    for (var ti = 0; ti < c.tags.length; ti++) {
+                        var mTag = String(c.tags[ti] || "").match(/^dshell-minimized-from-(\d+)\*?$/);
+                        if (mTag) { originWsId = Number(mTag[1]); break; }
+                    }
+                }
                 dockClients.push({
                     address: normAddr,
                     className: String(c.class || ""),
                     initialClass: String(c.initialClass || ""),
                     title: String(c.title || c.initialTitle || c.class || "Window"),
-                    wsId: cWsId,
+                    wsId: isMin ? originWsId : cWsId,
+                    originWsId: originWsId,
                     wsName: wname,
                     monitorId: cMonId,
                     monitorName: monNameById[cMonId] || "",

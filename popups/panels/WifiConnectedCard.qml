@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import "../.."
 
-// Material 3 Expressive Active Connected Wi-Fi Hero Card with QR share and Disconnect pills.
+// Material 3 Expressive Active Connected Wi-Fi Hero Card with QR share, quick-tool icon buttons
+// (Hidden Network, Extend Wi-Fi, Start Hotspot) and Disconnect in a single action row.
 M3Card {
     id: card
 
@@ -65,9 +66,17 @@ M3Card {
         }
     }
 
+    // Share QR · Hidden Network · [Captive Portal] · [Extend Wi-Fi] · [Start Hotspot] · Disconnect
+    // Every visible button is separated by an equal flexible spacer, so gaps stay uniform.
     RowLayout {
+        id: actionRow
         Layout.fillWidth: true
-        spacing: 8
+        spacing: 0
+
+        readonly property bool showPortal: WifiState.captivePortal
+        readonly property bool showExtend: !WifiState.captivePortal && !WifiState.hotspotActive
+            && WifiState.isConnected && WifiState.hotspotSupportsConcurrent
+        readonly property bool showHotspot: !WifiState.captivePortal && !WifiState.hotspotActive
 
         M3Button {
             variant: (card.root.qrOpen && card.root.qrTargetConn === "") ? "filled" : "tonal"
@@ -78,7 +87,60 @@ M3Card {
             onClicked: card.root.toggleQr("")
         }
 
-        Item { Layout.fillWidth: true }
+        Item { Layout.fillWidth: true; Layout.minimumWidth: 6 }
+
+        M3IconButton {
+            variant: "tonal"
+            buttonSize: 28
+            iconSize: Theme.sf(13)
+            checkable: true
+            checked: card.root.hiddenOpen
+            icon: "wifi_find"
+            accessibleName: "Join hidden Wi-Fi network"
+            onClicked: card.root.toggleHiddenForm()
+        }
+
+        Item { visible: actionRow.showPortal; Layout.fillWidth: true; Layout.minimumWidth: 6 }
+
+        M3IconButton {
+            visible: actionRow.showPortal
+            variant: "filled"
+            buttonSize: 28
+            iconSize: Theme.sf(13)
+            icon: "captive_portal"
+            accessibleName: "Open Captive Portal"
+            onClicked: WifiState.openCaptivePortal()
+        }
+
+        Item { visible: actionRow.showExtend; Layout.fillWidth: true; Layout.minimumWidth: 6 }
+
+        M3IconButton {
+            visible: actionRow.showExtend
+            variant: "tonal"
+            buttonSize: 28
+            iconSize: Theme.sf(13)
+            enabled: !WifiState.hotspotBusy
+            opacity: enabled ? 1 : 0.5
+            icon: "wifi_tethering"
+            accessibleName: WifiState.hotspotBusy ? "Extending Wi-Fi…" : "Extend current Wi-Fi range"
+            onClicked: card.root.startExtendWifi()
+        }
+
+        Item { visible: actionRow.showHotspot; Layout.fillWidth: true; Layout.minimumWidth: 6 }
+
+        M3IconButton {
+            visible: actionRow.showHotspot
+            variant: "tonal"
+            buttonSize: 28
+            iconSize: Theme.sf(13)
+            checkable: true
+            checked: card.root.hotspotOpen
+            icon: "router"
+            accessibleName: "Create Wi-Fi hotspot"
+            onClicked: card.root.toggleHotspotForm()
+        }
+
+        Item { Layout.fillWidth: true; Layout.minimumWidth: 6 }
 
         M3Button {
             variant: "outlined"

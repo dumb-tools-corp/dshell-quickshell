@@ -19,6 +19,7 @@ ShellRoot {
     property var pendingLauncherArgs: []
     property string pendingSettingsAction: ""
     property string pendingSettingsCat: ""
+    property string pendingSettingsItem: ""
     property string pendingCaptureAction: ""
     property var pendingCaptureArgs: []
     // Instantiates HyprSettings at boot so square window corners stay enforced.
@@ -133,11 +134,12 @@ ShellRoot {
         }
     }
 
-    function callSettings(action, cat) {
+    function callSettings(action, cat, item) {
         if (ShellState.screenLocked && action !== "close") return;
         if (action === "close") {
             pendingSettingsAction = "";
             pendingSettingsCat = "";
+            pendingSettingsItem = "";
             if (settingsLoader.active && settingsLoader.item) {
                 settingsLoader.item.closeApp();
                 settingsUnloadTimer.restart();
@@ -146,6 +148,7 @@ ShellRoot {
         }
         pendingSettingsAction = action;
         pendingSettingsCat = String(cat || "");
+        pendingSettingsItem = String(item || "");
         if (settingsLoader.active) dispatchSettingsAction();
         else settingsLoader.activeAsync = true;
     }
@@ -154,11 +157,13 @@ ShellRoot {
         const target = settingsLoader.item;
         const action = pendingSettingsAction;
         const cat = pendingSettingsCat;
+        const item = pendingSettingsItem;
         if (!target || action.length === 0) return;
         pendingSettingsAction = "";
         pendingSettingsCat = "";
+        pendingSettingsItem = "";
         settingsUnloadTimer.stop();
-        if (action === "open") target.openApp(cat);
+        if (action === "open") target.openApp(cat, item);
         else if (action === "toggle") target.toggleApp(cat);
         else if (action === "close") target.closeApp();
     }

@@ -225,6 +225,13 @@ ColumnLayout {
         }
     }
 
+    function startExtendWifi() {
+        root.hotspotOpen = false;
+        root.hiddenOpen = false;
+        root.setStatus("Starting Wi-Fi extender…", false);
+        WifiState.extendWifi("", "");
+    }
+
     function toggleHotspotForm() {
         root.hotspotOpen = !root.hotspotOpen;
         if (root.hotspotOpen) {
@@ -530,17 +537,14 @@ ColumnLayout {
             panel: root
         }
 
-        // Quick Wi-Fi Tools: Join Hidden Network, Extend Wi-Fi & Start Hotspot
+        // Quick Wi-Fi Tools (labelled pills) only while disconnected; when connected they live
+        // as icon buttons in the connected card's Share QR / Disconnect row.
         WifiQuickToolsRow {
+            visible: WifiState.connectedNetwork === null
             panel: root
             onToggleHiddenRequested: root.toggleHiddenForm()
             onToggleHotspotRequested: root.toggleHotspotForm()
-            onExtendWifiRequested: {
-                root.hotspotOpen = false;
-                root.hiddenOpen = false;
-                root.setStatus("Starting Wi-Fi extender…", false);
-                WifiState.extendWifi("", "");
-            }
+            onExtendWifiRequested: root.startExtendWifi()
         }
 
         // Collapsible Join Hidden Network form (extracted to WifiHiddenForm.qml)

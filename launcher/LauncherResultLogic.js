@@ -78,19 +78,29 @@ function itemCtx(root, api) {
         store: root.launcherStoreItem.store,
         sysCommands: root.sysCommands,
         settingsCatalog: root.settingsCatalog,
-        openSettings: (view, page) => {
+        openSettings: (view, page, item, cat) => {
             const v = String(view || "").trim().toLowerCase();
             const p = String(page || "").trim().toLowerCase();
-            let cat = v;
-            if (v === "general") {
-                if (p === "desktop") cat = "desktop";
-                else if (p === "lock") cat = "power";
-                else if (p === "input") cat = "mouse";
-                else cat = "bardock";
-            } else if (v === "battery") {
-                cat = "power";
+            let targetCat = String(cat || "").trim().toLowerCase();
+            if (targetCat.length === 0) {
+                targetCat = v;
+                if (v === "general") {
+                    if (p === "desktop") targetCat = "desktop";
+                    else if (p === "lock") targetCat = "power";
+                    else if (p === "input") targetCat = "mouse";
+                    else targetCat = "bardock";
+                } else if (v === "battery") {
+                    targetCat = "power";
+                } else if (v === "status") {
+                    targetCat = "backup";
+                }
             }
-            api.quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open", cat]);
+            const targetItem = String(item || "").trim();
+            if (targetItem.length > 0) {
+                api.quickshell.execDetached(["quickshell", "ipc", "call", "settings", "openItem", targetCat, targetItem]);
+            } else {
+                api.quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open", targetCat]);
+            }
         },
         openWindows: root.sysActionsItem.openWindows,
         dmenuLines: root.dmenuLines,

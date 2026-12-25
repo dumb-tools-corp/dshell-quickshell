@@ -131,13 +131,12 @@ Item {
     ]
 
     function _cleanDesktopArgs(args) {
-        const hasFileFwd = args.some(a => String(a || "") === "--file-forwarding");
         const cleaned = [];
         for (let i = 0; i < args.length; i++) {
             const tok = String(args[i] || "");
             if (tok === "%u" || tok === "%U" || tok === "%f" || tok === "%F"
-                    || tok === "%i" || tok === "%c" || tok === "%k") continue;
-            if (!hasFileFwd && (tok === "@@" || tok === "@@u")) continue;
+                    || tok === "%i" || tok === "%c" || tok === "%k"
+                    || tok === "@@" || tok === "@@u") continue;
             cleaned.push(tok);
         }
         return cleaned;
@@ -153,12 +152,11 @@ Item {
         });
         const isAppImage = cleaned.some(a => /\.appimage$/i.test(String(a || "")));
         if (isFlatpak) {
-            // Self-heal flatpak-session-helper if its p11-kit socket was cleaned out of XDG_RUNTIME_DIR.
             const fpCmd = [
                 "sh", "-c",
                 "if [ -n \"$XDG_RUNTIME_DIR\" ] && [ -d \"$XDG_RUNTIME_DIR/.flatpak-helper\" ]; then " +
-                "  set -- \"$XDG_RUNTIME_DIR/.flatpak-helper\"/pkcs11-flatpak-*; " +
-                "  [ -e \"$1\" ] || systemctl --user restart flatpak-session-helper.service >/dev/null 2>&1 || true; " +
+                "  _fp_ok=0; for _fp_p in \"$XDG_RUNTIME_DIR/.flatpak-helper\"/pkcs11-flatpak-*; do [ -e \"$_fp_p\" ] && _fp_ok=1 && break; done; " +
+                "  [ \"$_fp_ok\" -eq 1 ] || systemctl --user restart flatpak-session-helper.service >/dev/null 2>&1 || true; " +
                 "fi; exec \"$@\"",
                 "_"
             ];

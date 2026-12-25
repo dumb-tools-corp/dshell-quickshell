@@ -4,13 +4,14 @@ import "../popups"
 import ".."
 
 // GNOME Settings-inspired Mouse & Touchpad preferences pane, styled in Quickshell's theme.
-// Features General (Primary Button, Window Focus), Pointer Speed slider (Slow -> Fast),
+// Features General (Primary Button, per-layout Window Focus: Hover / Loose / Click), Pointer Speed slider (Slow -> Fast),
 // Mouse Acceleration toggle, and themed schematic Scroll Direction cards (Traditional vs Natural).
 ColumnLayout {
     id: root
 
     property string subTab: "mouse" // "mouse" | "touchpad"
     property bool showAdvanced: false
+    property string highlightedItemId: ""
 
     spacing: 20
 
@@ -51,6 +52,7 @@ ColumnLayout {
 
                     // Primary Button (Left | Right)
                     Item {
+                        objectName: "setting-item:left_handed"
                         Layout.fillWidth: true
                         implicitHeight: 58
 
@@ -97,45 +99,73 @@ ColumnLayout {
                         }
                     }
 
-                    // Focus Behavior (Click | Hover | Loose)
-                    Item {
-                        Layout.fillWidth: true
-                        implicitHeight: 58
+                    // Window focus policy per layout type (applied live by conf/focus_policy.lua)
+                    Repeater {
+                        model: [
+                            { key: "focusTiled", itemId: "focus_tiled", title: "Focus in Tiled Layouts",
+                              desc: "Dwindle, Master and Scrolling workspaces" },
+                            { key: "focusFloatingTiled", itemId: "focus_floating_tiled", title: "Focus on Snapped Windows",
+                              desc: "Floating layout: windows tiled/snapped into a layout" },
+                            { key: "focusFloatingFree", itemId: "focus_floating_free", title: "Focus on Free Windows",
+                              desc: "Floating layout: free (not tiled) floating windows" }
+                        ]
+                        delegate: Item {
+                            id: focusRow
+                            required property var modelData
+                            required property int index
+                            objectName: "setting-item:" + focusRow.modelData.itemId
+                            Layout.fillWidth: true
+                            implicitHeight: 58
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
-                            spacing: 12
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-                                Text {
-                                    text: "Window Focus"
-                                    color: Theme.foreground
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSizeSmall
-                                    font.weight: Font.Medium
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "Click keeps floating windows on top without accidental focus loss"
-                                    color: Theme.on_surface_variant
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.sf(10)
-                                    elide: Text.ElideRight
-                                }
+                            Rectangle {
+                                anchors.fill: parent
+                                color: Theme.alpha(Theme.primary, 0.12)
+                                visible: root.highlightedItemId === focusRow.modelData.itemId
                             }
 
-                            SegmentedPair {
-                                options: [
-                                    { id: 0, label: "Click" },
-                                    { id: 1, label: "Hover" },
-                                    { id: 2, label: "Loose" }
-                                ]
-                                currentVal: Number(HyprSettings.followMouse)
-                                onSelected: (v) => HyprSettings.setHypr("input.follow_mouse", Number(v), "Window Focus")
+                            Rectangle {
+                                anchors.top: parent.top
+                                anchors.left: parent.left; anchors.right: parent.right
+                                anchors.leftMargin: 16; anchors.rightMargin: 16
+                                height: 1; color: Theme.outline_variant
+                                visible: focusRow.index > 0
+                            }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 16
+                                anchors.rightMargin: 16
+                                spacing: 12
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    Text {
+                                        text: focusRow.modelData.title
+                                        color: Theme.foreground
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSizeSmall
+                                        font.weight: Font.Medium
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: focusRow.modelData.desc
+                                        color: Theme.on_surface_variant
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.sf(10)
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                SegmentedPair {
+                                    options: [
+                                        { id: "hover", label: "Hover" },
+                                        { id: "loose", label: "Loose" },
+                                        { id: "click", label: "Click" }
+                                    ]
+                                    currentVal: String(Config[focusRow.modelData.key] || "")
+                                    onSelected: (v) => HyprSettings.setConfig(focusRow.modelData.key, String(v), focusRow.modelData.title)
+                                }
                             }
                         }
                     }
@@ -172,6 +202,7 @@ ColumnLayout {
 
                     // Pointer Speed (Slow ----o---- Fast)
                     SpeedSliderRow {
+                        objectName: "setting-item:sensitivity"
                         title: "Pointer Speed"
                         minVal: -1.0
                         maxVal: 1.0
@@ -183,6 +214,7 @@ ColumnLayout {
 
                     // Mouse Acceleration
                     Item {
+                        objectName: "setting-item:accel_profile"
                         Layout.fillWidth: true
                         implicitHeight: 58
 
@@ -244,6 +276,7 @@ ColumnLayout {
 
         // ---- MOUSE SCROLL DIRECTION ----
         ScrollDirectionSection {
+            objectName: "setting-item:mouse_natural_scroll"
             isTouchpad: false
             naturalEnabled: HyprSettings.mouseNaturalScroll
             onNaturalSelected: (nat) => HyprSettings.setHypr("input.natural_scroll", nat, "Mouse Scroll Direction")
@@ -286,6 +319,7 @@ ColumnLayout {
 
                     // Tap to Click
                     Item {
+                        objectName: "setting-item:tap_to_click"
                         Layout.fillWidth: true
                         implicitHeight: 58
 
@@ -330,6 +364,7 @@ ColumnLayout {
 
                     // Disable While Typing
                     Item {
+                        objectName: "setting-item:dwt"
                         Layout.fillWidth: true
                         implicitHeight: 58
 
@@ -374,6 +409,7 @@ ColumnLayout {
 
                     // Touchpad Scroll Speed
                     SpeedSliderRow {
+                        objectName: "setting-item:tp_scroll"
                         title: "Two-Finger Scroll Speed"
                         minVal: 0.4
                         maxVal: 2.4
@@ -385,6 +421,7 @@ ColumnLayout {
 
                     // Drag Lock (Advanced)
                     Item {
+                        objectName: "setting-item:drag_lock"
                         visible: root.showAdvanced
                         Layout.fillWidth: true
                         implicitHeight: 58
@@ -427,6 +464,7 @@ ColumnLayout {
 
         // ---- TOUCHPAD SCROLL DIRECTION ----
         ScrollDirectionSection {
+            objectName: "setting-item:natural_scroll"
             isTouchpad: true
             naturalEnabled: HyprSettings.naturalScroll
             onNaturalSelected: (nat) => HyprSettings.setHypr("input.touchpad.natural_scroll", nat, "Touchpad Scroll Direction")

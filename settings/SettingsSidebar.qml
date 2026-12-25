@@ -123,7 +123,6 @@ Rectangle {
                 required property int index
                 readonly property bool showGroupHeader: modelData.group.length > 0
                     && (index === 0 || Cat.CATEGORIES[index - 1].group !== modelData.group)
-                readonly property int badgeCount: sidebar.overrideCountFn ? sidebar.overrideCountFn(catWrap.modelData.id) : 0
                 width: ListView.view.width
 
                 Item {
@@ -170,7 +169,6 @@ Rectangle {
                         icon: catWrap.modelData.glyph
                         label: catWrap.modelData.label
                         selected: sidebar.activeCat === catWrap.modelData.id && sidebar.searchQuery.trim().length === 0
-                        badge: catWrap.badgeCount > 0 ? String(catWrap.badgeCount) : ""
                         onClicked: sidebar.categorySelected(catWrap.modelData.id)
                     }
                 }

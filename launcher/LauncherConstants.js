@@ -1,4 +1,5 @@
 .pragma library
+.import "../settings/SettingsCatalog.js" as SettingsLibrary
 
 // Static configuration metadata and system command catalog for Launcher.qml.
 
@@ -57,8 +58,8 @@ const SYS_COMMANDS = [
     { id: "m-emoji",      title: "Emoji Picker",                           kw: "emoji emoticon smiley",                                     glyph: "󰞅", mode: "emoji" }
 ];
 
-// Searchable Control Center settings catalog (opens directly to view + sub-page).
-const SETTINGS_CATALOG = [
+// Searchable Settings catalog (opens directly to view + sub-page).
+const LEGACY_SETTINGS_CATALOG = [
     // Bar & Shell
     { id: "general",          title: "Bar & Shell",             subtitle: "Control Center",                  view: "general",    page: "",          glyph: "󰕮", kw: "bar shell settings general dock lock desktop overlays" },
     { id: "general-bar",      title: "Bar & Behaviour",         subtitle: "Bar & Shell",                     view: "general",    page: "bar",       glyph: "󰕮", kw: "bar height transparent opacity dynamic top bar status bar" },
@@ -95,6 +96,91 @@ const SETTINGS_CATALOG = [
     { id: "status",    title: "System Status & Health",   subtitle: "Control Center", view: "status",    page: "", glyph: "󰄬", kw: "system status health diagnostics cpu memory ram disk updates privacy camera mic" },
     { id: "power",     title: "Power & Session",          subtitle: "Control Center", view: "power",     page: "", glyph: "󰐥", kw: "power session shutdown reboot restart sleep suspend lock logout" }
 ];
+
+function _legacySettingsCat(view, page) {
+    const v = String(view || "").trim().toLowerCase();
+    const p = String(page || "").trim().toLowerCase();
+    if (v === "general") {
+        if (p === "desktop") return "desktop";
+        if (p === "lock") return "power";
+        if (p === "input") return "mouse";
+        return "bardock";
+    }
+    if (v === "battery") return "power";
+    if (v === "status") return "backup";
+    return SettingsLibrary.validCategoryId(v);
+}
+
+// Full Settings catalog: every category and preference item from the Settings app,
+// plus legacy view/sub-page shortcuts with their keywords merged where titles match.
+function _buildSettingsCatalog() {
+    const out = [];
+    const titleIndex = {};
+    const add = (entry, allowTitleMerge) => {
+        if (!entry || !entry.id) return;
+        const title = String(entry.title || "").trim();
+        const tk = title.toLowerCase();
+        if (allowTitleMerge && tk.length > 0 && titleIndex[tk] !== undefined) {
+            const existing = out[titleIndex[tk]];
+            if (existing) existing.kw = String(existing.kw || "") + " " + String(entry.kw || "");
+            return;
+        }
+        if (titleIndex[tk] !== undefined) return;
+        titleIndex[tk] = out.length;
+        out.push(entry);
+    };
+
+    const catGlyph = {};
+    for (let i = 0; i < SettingsLibrary.CATEGORIES.length; i++) {
+        const cat = SettingsLibrary.CATEGORIES[i];
+        catGlyph[cat.id] = cat.glyph || "󰒓";
+        const meta = SettingsLibrary.CAT_META[cat.id] || {};
+        add({
+            id: "cat-" + cat.id,
+            title: meta.label || cat.label,
+            subtitle: "Settings",
+            cat: cat.id,
+            view: cat.id,
+            page: "",
+            glyph: cat.glyph || "󰒓",
+            kw: [cat.label, meta.label, meta.shortLabel, meta.desc].join(" ")
+        }, false);
+    }
+
+    for (let i = 0; i < SettingsLibrary.ITEMS.length; i++) {
+        const it = SettingsLibrary.ITEMS[i];
+        const meta = SettingsLibrary.CAT_META[it.cat] || {};
+        add({
+            id: "item-" + it.cat + "-" + it.id,
+            title: it.title,
+            subtitle: (meta.label || it.cat) + (it.section ? " › " + it.section : ""),
+            cat: it.cat,
+            view: it.cat,
+            page: it.section || "",
+            item: it.id,
+            glyph: catGlyph[it.cat] || "󰒓",
+            kw: [it.desc, it.kw, it.path, it.section, meta.label, meta.shortLabel].join(" ")
+        }, false);
+    }
+
+    for (let i = 0; i < LEGACY_SETTINGS_CATALOG.length; i++) {
+        const legacy = LEGACY_SETTINGS_CATALOG[i];
+        const cat = _legacySettingsCat(legacy.view, legacy.page);
+        add({
+            id: "nav-" + legacy.id,
+            title: legacy.title,
+            subtitle: legacy.subtitle || "Settings",
+            cat: cat,
+            view: cat,
+            page: legacy.page || "",
+            glyph: legacy.glyph || catGlyph[cat] || "󰒓",
+            kw: legacy.kw || ""
+        }, true);
+    }
+    return out;
+}
+
+const SETTINGS_CATALOG = _buildSettingsCatalog();
 
 function emptyText(opts) {
     const mode = opts.mode;

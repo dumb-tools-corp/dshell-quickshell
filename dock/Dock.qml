@@ -205,6 +205,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
     WlrLayershell.layer: (autoHideActive || activeWsFullscreen || peekActive) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.keyboardFocus: dockWindow.peekActive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "quickshell-dock"
 
     mask: Region { item: dockHitbox }
@@ -228,16 +229,28 @@ PanelWindow {
     property bool dockShown: !autoHideActive
     property bool peekActive: false
 
+    function activateDockSlot(slotNumber) {
+        const idx = Number(slotNumber);
+        if (isNaN(idx) || idx < 1 || idx > 9) return false;
+        const items = dockWindow.dockItems || [];
+        let pos = 0;
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            if (!it || it.kind === "divider") continue;
+            pos++;
+            if (pos === idx) {
+                dockWindow.dismissPeek();
+                dockWindow.activateItem(it, false);
+                return true;
+            }
+        }
+        dockWindow.dismissPeek();
+        return false;
+    }
+
     function peek(durationMs) {
         if (!Config.showDock) return;
-        if (!dockWindow.autoHideActive) {
-            hideTimer.stop();
-            peekTimer.stop();
-            dockWindow.peekActive = false;
-            dockWindow.dockShown = true;
-            return;
-        }
-        if (dockWindow.dockShown && dockWindow.peekActive && !dockWindow.pointerInside && dockWindow.contextMenuItem === null) {
+        if (dockWindow.peekActive && dockWindow.contextMenuItem === null) {
             dockWindow.dismissPeek();
             return;
         }
@@ -245,9 +258,10 @@ PanelWindow {
         dockWindow.dockShown = true;
         dockWindow.peekActive = true;
         ShellState.scheduleOcclusionRefresh();
-        const ms = Math.max(800, Math.min(10000, Math.round(Number(durationMs) || 2600)));
+        const ms = Math.max(800, Math.min(10000, Math.round(Number(durationMs) || 3500)));
         peekTimer.interval = ms;
         peekTimer.restart();
+        Qt.callLater(() => dockPeekKeyScope.forceActiveFocus());
     }
 
     function dismissPeek() {
@@ -953,13 +967,12 @@ PanelWindow {
     }
 
     function _cleanDesktopArgs(args) {
-        const hasFileFwd = args.some(a => String(a || "") === "--file-forwarding");
         const cleaned = [];
         for (let i = 0; i < args.length; i++) {
             const tok = String(args[i] || "");
             if (tok === "%u" || tok === "%U" || tok === "%f" || tok === "%F"
-                    || tok === "%i" || tok === "%c" || tok === "%k") continue;
-            if (!hasFileFwd && (tok === "@@" || tok === "@@u")) continue;
+                    || tok === "%i" || tok === "%c" || tok === "%k"
+                    || tok === "@@" || tok === "@@u") continue;
             cleaned.push(tok);
         }
         return cleaned;
@@ -978,8 +991,8 @@ PanelWindow {
             const fpCmd = [
                 "sh", "-c",
                 "if [ -n \"$XDG_RUNTIME_DIR\" ] && [ -d \"$XDG_RUNTIME_DIR/.flatpak-helper\" ]; then " +
-                "  set -- \"$XDG_RUNTIME_DIR/.flatpak-helper\"/pkcs11-flatpak-*; " +
-                "  [ -e \"$1\" ] || systemctl --user restart flatpak-session-helper.service >/dev/null 2>&1 || true; " +
+                "  _fp_ok=0; for _fp_p in \"$XDG_RUNTIME_DIR/.flatpak-helper\"/pkcs11-flatpak-*; do [ -e \"$_fp_p\" ] && _fp_ok=1 && break; done; " +
+                "  [ \"$_fp_ok\" -eq 1 ] || systemctl --user restart flatpak-session-helper.service >/dev/null 2>&1 || true; " +
                 "fi; exec \"$@\"",
                 "_"
             ];
@@ -1005,10 +1018,21 @@ PanelWindow {
 
     function launchApp(item) {
         if (item.kind === "file") {
+            const p = String(item.path || "");
+            if (/\.appimage$/i.test(p)) {
+                Quickshell.execDetached(
+                    dockWindow._scrubEnvArgs.concat([
+                        "sh", "-c",
+                        "if [ -x \"$1\" ]; then exec \"$1\"; elif command -v gio >/dev/null 2>&1; then exec gio open -- \"$1\"; else exec xdg-open \"$1\"; fi",
+                        "_", p
+                    ])
+                );
+                return;
+            }
             dockWindow.spawnScoped([
                 "sh", "-c",
                 'if command -v gio >/dev/null 2>&1; then exec gio open "$1"; else exec xdg-open "$1"; fi',
-                "_", String(item.path)
+                "_", p
             ]);
             return;
         }
@@ -1039,6 +1063,18 @@ PanelWindow {
                     + "hl.dispatch(hl.dsp.window.bring_to_top())"
             ]);
         }
+        ShellState.scheduleOcclusionRefresh();
+    }
+
+    function minimizeWindowAddr(addr) {
+        const cleanAddr = formatHyprAddr(addr);
+        if (!cleanAddr) return;
+        Quickshell.execDetached([
+            "hyprctl", "eval",
+            "local w = hl.get_window('address:" + cleanAddr + "'); "
+                + "if w and hypr_floating_layout and hypr_floating_layout.minimize_window then "
+                + "hypr_floating_layout.minimize_window(w) end"
+        ]);
         ShellState.scheduleOcclusionRefresh();
     }
 
@@ -1150,7 +1186,12 @@ PanelWindow {
         const entry = item.entry || dockWindow.resolveEntry(item.appId);
         const pinId = (entry && entry.id) ? entry.id : item.appId;
         if (item.running) {
-            out.push({ label: "Focus", icon: "open_in_new", run: () => dockWindow.activateItem(item, true) });
+            const firstWin = (item.windows && item.windows.length > 0) ? item.windows[0] : null;
+            const anyMin = item.windows && item.windows.some(w => w && w.minimized);
+            out.push({ label: anyMin ? "Restore" : "Focus", icon: "open_in_new", run: () => dockWindow.activateItem(item, true) });
+            if (firstWin && !firstWin.minimized && firstWin.address) {
+                out.push({ label: "Minimize", icon: "remove", run: () => dockWindow.minimizeWindowAddr(firstWin.address) });
+            }
             out.push({ label: "New Window", icon: "add_box", run: () => dockWindow.launchApp(item) });
         } else {
             out.push({ label: "Open", icon: "open_in_new", run: () => dockWindow.launchApp(item) });
@@ -1179,7 +1220,33 @@ PanelWindow {
         return out;
     }
 
-    // Input mask region: either the visible dock surface (with tooltip headroom) or a 4px reveal strip
+    FocusScope {
+        id: dockPeekKeyScope
+        width: 0
+        height: 0
+        focus: dockWindow.peekActive
+        Keys.onPressed: (ev) => {
+            if (!dockWindow.peekActive) return;
+            if (ev.key === Qt.Key_Escape) {
+                ev.accepted = true;
+                dockWindow.dismissPeek();
+                return;
+            }
+            if (ev.key >= Qt.Key_1 && ev.key <= Qt.Key_9) {
+                ev.accepted = true;
+                dockWindow.activateDockSlot(ev.key - Qt.Key_0);
+                return;
+            }
+            if (ev.key === Qt.Key_Super_L || ev.key === Qt.Key_Super_R
+                || ev.key === Qt.Key_Meta || ev.key === Qt.Key_Control
+                || ev.key === Qt.Key_Alt || ev.key === Qt.Key_Shift
+                || ev.key === Qt.Key_Space) {
+                return;
+            }
+            dockWindow.dismissPeek();
+        }
+    }
+
     Item {
         id: dockHitbox
         x: {

@@ -60,10 +60,6 @@ Scope {
             { text: "Customize widgets…", bold: true }
         ];
         if (menu.undoCount > 0) out.push({ text: "Undo layout (" + menu.undoCount + ")", bold: true });
-        if (menu.hasStacks) {
-            out.push({ text: "Equalize stack sizes", bold: false });
-            out.push({ text: "Unstack all widgets", bold: false });
-        }
         out.push({ text: "Change wallpaper…", bold: false });
         out.push({ text: "Settings…", bold: false });
         out.push({ text: "Edit config files in editor", bold: false });
@@ -181,22 +177,8 @@ Scope {
                         onClicked: menu.undoRequested()
                     }
 
-                    MenuRow {
-                        visible: menu.hasStacks
-                        icon: "auto_awesome"
-                        label: "Equalize stack sizes"
-                        onClicked: menu.equalizeStacksRequested()
-                    }
-
-                    MenuRow {
-                        visible: menu.hasStacks
-                        icon: "layers_clear"
-                        label: "Unstack all widgets"
-                        onClicked: menu.unstackAllRequested()
-                    }
-
                     Rectangle {
-                        visible: menu.undoCount > 0 || menu.hasStacks
+                        visible: menu.undoCount > 0
                         width: parent.width
                         height: 1
                         color: Theme.alpha(Theme.outline_variant, 0.7)
