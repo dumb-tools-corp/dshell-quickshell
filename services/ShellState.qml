@@ -95,8 +95,6 @@ Singleton {
     property var hyprClients: []
     property var dockClients: []
     property string activeWindowAddress: ""
-    property int specialWindowCount: 0
-    property string specialWorkspaceName: ""
 
     function isMonitorOccluded(screenName) {
         const s = String(screenName || "");
@@ -265,8 +263,6 @@ Singleton {
             if (parsed.activeLayout && root.activeLayout !== parsed.activeLayout) {
                 root.activeLayout = parsed.activeLayout;
             }
-            if (root.specialWindowCount !== parsed.specialWindowCount) root.specialWindowCount = parsed.specialWindowCount;
-            if (root.specialWorkspaceName !== parsed.specialWorkspaceName) root.specialWorkspaceName = parsed.specialWorkspaceName;
             if (root.activeWindowFullscreen !== parsed.activeWindowFullscreen) root.activeWindowFullscreen = parsed.activeWindowFullscreen;
             if (!StateHelper.shallowBoolMapEqual(root.occludedMonitors, parsed.occludedMonitors)) {
                 root.occludedMonitors = parsed.occludedMonitors;

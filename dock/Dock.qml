@@ -570,14 +570,21 @@ PanelWindow {
         return Quickshell.iconPath(appId, true) || "";
     }
 
+    readonly property var _desktopEntries: (typeof DesktopEntries !== "undefined" && DesktopEntries && DesktopEntries.applications)
+        ? DesktopEntries.applications.values
+        : []
+
     function resolvePinnedAppIcon(appId, entry) {
         const id = normalizeId(appId);
         const state = dockWindow._pinnedIconCacheState;
         const iconName = (entry && entry.icon) ? String(entry.icon) : "";
         const rec = id ? state.apps[id] : null;
-        if (rec && typeof rec === "object" && String(rec.icon || "") === iconName) {
+        if (rec && typeof rec === "object") {
             const cachedPath = String(rec.path || "");
-            if (cachedPath.length > 0) return cachedPath;
+            const cachedIcon = String(rec.icon || "");
+            if (cachedPath.length > 0 && (!iconName || cachedIcon === iconName)) {
+                return cachedPath;
+            }
         }
         const resolved = dockWindow.resolveIcon(appId, entry);
         if (id && resolved) {
@@ -715,6 +722,7 @@ PanelWindow {
     }
 
     readonly property var runningGroups: {
+        const _de = dockWindow._desktopEntries;
         const map = {};
         const groups = [];
         const list = ShellState.dockClients || [];
@@ -765,6 +773,7 @@ PanelWindow {
     }
 
     readonly property var runningTrayItems: {
+        const _de = dockWindow._desktopEntries;
         const vals = (SystemTray.items && SystemTray.items.values) ? SystemTray.items.values : [];
         const out = [];
         for (let i = 0; i < vals.length; i++) {
@@ -797,6 +806,7 @@ PanelWindow {
 
     readonly property var dockItems: {
         if (!dockWindow._pinnedIconCacheReady) return [];
+        const _de = dockWindow._desktopEntries;
         const _tr = dockWindow._thumbRev;
         const _ir = dockWindow._pinnedIconCacheRev;
         const pinned = Config.dockPinnedApps || [];

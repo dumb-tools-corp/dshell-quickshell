@@ -153,7 +153,11 @@ Singleton {
             "ADDR=\"$1\"; " +
             "bluetoothctl trust \"$ADDR\" >/dev/null 2>&1 || true; " +
             "OUT=$(bluetoothctl connect \"$ADDR\" 2>&1); RC=$?; " +
-            "if [ \"$RC\" -ne 0 ]; then sleep 0.6; OUT=$(bluetoothctl connect \"$ADDR\" 2>&1); RC=$?; fi; " +
+            "if [ \"$RC\" -ne 0 ]; then " +
+            "  case \"$OUT\" in *InProgress*|*br-connection-busy*) sleep 1.5 ;; *) sleep 0.6 ;; esac; " +
+            "  if bluetoothctl info \"$ADDR\" 2>/dev/null | grep -q 'Connected: yes'; then RC=0; " +
+            "  else OUT=$(bluetoothctl connect \"$ADDR\" 2>&1); RC=$?; fi; " +
+            "fi; " +
             "printf '%s\\n' \"$OUT\"; exit \"$RC\"",
             "sh", addr
         ], "Connected to " + label, "Failed to connect to " + label);

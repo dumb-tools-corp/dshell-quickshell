@@ -493,9 +493,19 @@ Singleton {
 
     // Plain JS cache object (mutating inner fields never emits QML property signals, avoiding binding loops).
     readonly property var _iconCache: ({ map: {}, count: 0 })
+    readonly property var desktopEntriesList: (typeof DesktopEntries !== "undefined" && DesktopEntries && DesktopEntries.applications)
+        ? DesktopEntries.applications.values
+        : []
+    property int _desktopEntriesRev: 0
+    onDesktopEntriesListChanged: {
+        root._iconCache.map = {};
+        root._iconCache.count = 0;
+        root._desktopEntriesRev++;
+    }
 
     // Resolve an application icon (file path / image URL) for a PipeWire stream node, or "".
     function nodeIcon(node) {
+        const _rev = root._desktopEntriesRev;
         if (!node) return "";
         const p = node.properties || ({});
         const raw = [
@@ -543,7 +553,7 @@ Singleton {
                 if (ip && ip.length > 0) { resolved = ip; break; }
             }
         }
-        if (cacheKey.length > 0) {
+        if (cacheKey.length > 0 && (resolved.length > 0 || root.desktopEntriesList.length > 0)) {
             if (cache.count >= 128) {
                 cache.map = {};
                 cache.count = 0;

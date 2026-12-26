@@ -170,14 +170,34 @@ Item {
 
                 Image {
                     id: artImg
+                    property int retryCount: 0
+                    property string baseUrl: root.trackArtUrl
+                    onBaseUrlChanged: { retryCount = 0; artRetryTimer.stop(); }
                     anchors.fill: parent
-                    source: root.trackArtUrl
+                    source: baseUrl.length > 0
+                        ? (retryCount > 0 ? (baseUrl + (baseUrl.indexOf("?") >= 0 ? "&" : "?") + "_r=" + retryCount) : baseUrl)
+                        : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
                     sourceSize.width: 240
                     sourceSize.height: 240
                     visible: status === Image.Ready
+                    onStatusChanged: {
+                        if (status === Image.Ready) {
+                            retryCount = 0;
+                            artRetryTimer.stop();
+                        } else if (status === Image.Error && /^https?:\/\//i.test(baseUrl) && retryCount < 2) {
+                            artRetryTimer.interval = retryCount === 0 ? 5000 : 15000;
+                            artRetryTimer.restart();
+                        }
+                    }
+                }
+
+                Timer {
+                    id: artRetryTimer
+                    repeat: false
+                    onTriggered: artImg.retryCount++
                 }
 
                 Text {

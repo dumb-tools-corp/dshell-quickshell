@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import ".."
-import "../services"
 
 // Roman numeral workspace switcher (I..X) — frameless by default (no hover preview popup).
 Row {
@@ -46,8 +45,6 @@ Row {
     readonly property int monitorActiveWsId: (hyprMonitor && hyprMonitor.activeWorkspace) ? hyprMonitor.activeWorkspace.id : -1
     readonly property bool isFocusedMonitor: !barScreen || !Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === barScreen.name
 
-    readonly property int specialCount: ShellState.specialWindowCount
-    readonly property string specialName: ShellState.specialWorkspaceName
     property double _lastWheelMs: 0
 
     function handleWheel(wheel) {
@@ -134,39 +131,6 @@ Row {
                     Hyprland.dispatch("hl.dsp.focus({ workspace = " + wsBtn.wsId + " })");
                 }
                 onWheel: (wheel) => root.handleWheel(wheel)
-            }
-        }
-    }
-
-    // Special / Scratchpad Workspace Badge
-    Rectangle {
-        id: specialPill
-        visible: root.specialCount > 0
-        readonly property bool barHoverTarget: true
-        readonly property bool isHovered: root.parentBar ? (root.parentBar.hoveredItem === specialPill) : spMouse.containsMouse
-        width: visible ? (spRow.implicitWidth + 14) : 0
-        height: Theme.barHeight
-        radius: Theme.moduleRadius
-        color: isHovered ? root.hoverColor : "transparent"
-
-        Row {
-            id: spRow
-            anchors.centerIn: parent
-            spacing: 4
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "󰖲"; color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1 }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: String(root.specialCount); color: root.fgColor; font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true }
-        }
-
-        MouseArea {
-            id: spMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (root.parentBar) root.parentBar.activePopup = "";
-                const nm = String(root.specialName || "").replace(/[^a-zA-Z0-9_-]/g, "");
-                if (nm.length > 0) Quickshell.execDetached(["hyprctl", "dispatch", "togglespecialworkspace", nm]);
-                else Quickshell.execDetached(["hyprctl", "dispatch", "togglespecialworkspace"]);
             }
         }
     }

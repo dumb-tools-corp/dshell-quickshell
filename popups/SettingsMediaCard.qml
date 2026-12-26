@@ -40,13 +40,33 @@ Rectangle {
 
             Image {
                 id: artImg
+                property int retryCount: 0
+                property string baseUrl: (mediaCard.activePlayer && mediaCard.activePlayer.trackArtUrl) ? String(mediaCard.activePlayer.trackArtUrl) : ""
+                onBaseUrlChanged: { retryCount = 0; artRetryTimer.stop(); }
                 anchors.fill: parent
-                source: (mediaCard.activePlayer && mediaCard.activePlayer.trackArtUrl) ? mediaCard.activePlayer.trackArtUrl : ""
+                source: baseUrl.length > 0
+                    ? (retryCount > 0 ? (baseUrl + (baseUrl.indexOf("?") >= 0 ? "&" : "?") + "_r=" + retryCount) : baseUrl)
+                    : ""
                 sourceSize: Qt.size(40, 40)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
                 visible: status === Image.Ready
+                onStatusChanged: {
+                    if (status === Image.Ready) {
+                        retryCount = 0;
+                        artRetryTimer.stop();
+                    } else if (status === Image.Error && /^https?:\/\//i.test(baseUrl) && retryCount < 2) {
+                        artRetryTimer.interval = retryCount === 0 ? 5000 : 15000;
+                        artRetryTimer.restart();
+                    }
+                }
+            }
+
+            Timer {
+                id: artRetryTimer
+                repeat: false
+                onTriggered: artImg.retryCount++
             }
 
             Text {
