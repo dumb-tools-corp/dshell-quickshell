@@ -43,12 +43,12 @@ ColumnLayout {
         if (aid === "lock") {
             Quickshell.execDetached([
                 "sh", "-c",
-                "timeout 2 quickshell ipc call lockscreen lock >/dev/null 2>&1 || pidof hyprlock >/dev/null 2>&1 || exec hyprlock"
+                "timeout 2 quickshell ipc call lockscreen lock >/dev/null 2>&1 || [ \"$(timeout 1 quickshell ipc call lockscreen isLocked 2>/dev/null)\" = \"true\" ] || pidof hyprlock >/dev/null 2>&1 || exec hyprlock --immediate-render"
             ]);
         } else if (aid === "sleep") {
             Quickshell.execDetached([
                 "sh", "-c",
-                "(timeout 2 quickshell ipc call lockscreen lock >/dev/null 2>&1 || pidof hyprlock >/dev/null 2>&1 || (hyprlock >/dev/null 2>&1 &)); sleep 0.2; exec \"$1\" graceful-sleep --force",
+                "(timeout 2 quickshell ipc call lockscreen lockImmediate >/dev/null 2>&1 || [ \"$(timeout 1 quickshell ipc call lockscreen isLocked 2>/dev/null)\" = \"true\" ] || pidof hyprlock >/dev/null 2>&1 || (hyprlock --immediate-render >/dev/null 2>&1 &)); sleep 0.2; exec \"$1\" graceful-sleep --force",
                 "_", Config.helperBin
             ]);
         } else if (aid === "logout") {
@@ -152,8 +152,10 @@ ColumnLayout {
                 Accessible.name: actRow.armed ? ("Confirm " + actRow.modelData.label) : actRow.modelData.label
                 color: armed ? (modelData.danger ? Theme.error : Theme.primary)
                      : Theme.surfaceContainerHigh
-                border.width: armed ? 1 : (Theme.expressive ? 0 : 1)
-                border.color: armed ? (modelData.danger ? Theme.error : Theme.primary) : Theme.outline_variant
+                border.width: 1
+                border.color: armed
+                    ? (modelData.danger ? Theme.error : Theme.primary)
+                    : (actM.containsMouse ? (modelData.danger ? Theme.alpha(Theme.error, 0.7) : Theme.alpha(Theme.foreground, 0.30)) : Theme.outline_variant)
 
                 Behavior on topLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
                 Behavior on topRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }

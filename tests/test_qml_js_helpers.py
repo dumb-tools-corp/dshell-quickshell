@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import unittest
@@ -19,17 +20,37 @@ def _find_js_runtime():
     return None
 
 
+def _load_qml_js_source(full_path: str) -> str:
+    with open(full_path, "r", encoding="utf-8") as f:
+        src = f.read()
+    base_dir = os.path.dirname(full_path)
+    out_lines = []
+    for line in src.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(".pragma"):
+            continue
+        m = re.match(r'^\.import\s+"([^"]+)"\s+as\s+([A-Za-z0-9_]+)\s*$', stripped)
+        if m:
+            imp_path = os.path.normpath(os.path.join(base_dir, m.group(1)))
+            alias = m.group(2)
+            with open(imp_path, "r", encoding="utf-8") as imp_f:
+                raw_imp_src = imp_f.read()
+            imp_src = _load_qml_js_source(imp_path)
+            fn_names = re.findall(r'^function\s+([A-Za-z0-9_]+)\s*\(', raw_imp_src, flags=re.M)
+            var_names = re.findall(r'^(?:var|let|const)\s+([A-Za-z0-9_]+)\s*=', raw_imp_src, flags=re.M)
+            exports = ", ".join(dict.fromkeys(fn_names + var_names))
+            out_lines.append(f"const {alias} = (() => {{\n{imp_src}\nreturn {{ {exports} }};\n}})();")
+            continue
+        out_lines.append(line)
+    return "\n".join(out_lines)
+
+
 def _run_qml_js(rel_path: str, expr: str):
     runtime = _find_js_runtime()
     if not runtime:
         raise unittest.SkipTest("Neither bun nor node is available to run JS helper tests")
     full_path = os.path.join(REPO_ROOT, rel_path)
-    with open(full_path, "r", encoding="utf-8") as f:
-        src = f.read()
-    # Strip QML-specific `.pragma library` directive before evaluating in JS runtime.
-    cleaned = "\n".join(
-        line for line in src.splitlines() if not line.strip().startswith(".pragma")
-    )
+    cleaned = _load_qml_js_source(full_path)
     script = f"{cleaned}\nconsole.log(JSON.stringify((() => {{ {expr} }})()));\n"
     res = subprocess.run(
         [runtime, "-e", script],
@@ -67,6 +88,28 @@ class TestQmlJsHelpers(unittest.TestCase):
         )
         self.assertEqual(out["matched"], "file:///dp1.png")
         self.assertEqual(out["fallback"], "file:///fallback.png")
+
+    def test_lockscreen_grace_window_expires_across_suspend(self):
+        out = _run_qml_js(
+            "overlays/LockScreenLogic.js",
+            '''
+            const t0 = 1798402660000;
+            return {
+                active: isGraceWindowValid(5, t0, t0 + 2000, true),
+                expiredAfterSuspend: isGraceWindowValid(5, t0, t0 + 3600000, true),
+                expiredAtBoundary: isGraceWindowValid(5, t0, t0 + 5000, true),
+                backwardJumpFailClosed: isGraceWindowValid(5, t0, t0 - 5000, true),
+                timerStopped: isGraceWindowValid(5, t0, t0 + 1000, false),
+                zeroGrace: isGraceWindowValid(0, t0, t0 + 1000, true),
+            };
+            ''',
+        )
+        self.assertTrue(out["active"])
+        self.assertFalse(out["expiredAfterSuspend"])
+        self.assertFalse(out["expiredAtBoundary"])
+        self.assertFalse(out["backwardJumpFailClosed"])
+        self.assertFalse(out["timerStopped"])
+        self.assertFalse(out["zeroGrace"])
 
     def test_wifi_helper_signal_and_channel(self):
         out = _run_qml_js(
@@ -412,6 +455,474 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertIn("tp_scroll", out["searchMatches"])
         self.assertEqual(out["fmtPct"], "55%")
         self.assertEqual(out["fmtBool"], "ON")
+
+    def test_desktop_stack_hydration_ignores_active_drag(self):
+        out = _run_qml_js(
+            "widgets/DesktopStackHelpers.js",
+            r"""
+            let switches = 0;
+            const weatherItem = {
+                x: 500, y: 300, width: 268, height: 132,
+                dragging: true, resizing: false, hasData: false,
+                stackId: "s1", stackCount: 2, stackIndex: 0,
+                stackMemberNames: [], stackSwitchDir: 1, isStackTop: true,
+            };
+            const mediaItem = {
+                x: 500, y: 300, width: 268, height: 132,
+                dragging: false, resizing: false, hasData: true,
+                stackId: "s1", stackCount: 2, stackIndex: 0,
+                stackMemberNames: [], stackSwitchDir: 1, isStackTop: false,
+            };
+            const loaders = [
+                { active: true, modelData: { id: "weather" }, item: weatherItem, z: 10 },
+                { active: true, modelData: { id: "media" }, item: mediaItem, z: 1 },
+            ];
+            const root = {
+                screenName: "eDP-1", isPrimaryScreen: true, topZ: 10,
+                stackSwitchDirs: {}, _prevHasData: { media: false, weather: true },
+            };
+            const ctx = {
+                config: {
+                    desktopWidgetStacks: [{ id: "s1", members: ["weather", "media"], activeIndex: 0, screen: "eDP-1" }],
+                    setStackActiveIndex: () => { switches += 1; },
+                },
+                widgetRegistry: { byId: (id) => ({ id, name: id }) },
+                widgetRepeater: { count: 2, itemAt: (i) => loaders[i] },
+            };
+            handleWidgetHydrationChange(root, ctx, "media", true);
+            weatherItem.dragging = false;
+            root._prevHasData = { media: false, weather: true };
+            handleWidgetHydrationChange(root, ctx, "media", true);
+            return { switches };
+            """,
+        )
+        self.assertEqual(out["switches"], 1)
+
+    def test_desktop_clamped_spacing_prevents_bottom_stacking(self):
+        out = _run_qml_js(
+            "widgets/DesktopStackHelpers.js",
+            r"""
+            // Two 102px tall desktop file icons near the bottom of a 1080p screen (topSafe=50, maxY=1072)
+            const bottomTwo = computeClampedLinearLayout([102, 102], 950, 16, 50, 1072);
+            // Overflowing total height shrinks gap instead of overlapping items
+            const tight = computeClampedLinearLayout([100, 100, 100], 200, 40, 50, 380);
+            // Grid near bottom-right shifts origin inward so rows/columns don't stack
+            const grid = computeClampedGridLayout(1800, 960, 2, 2, 96, 102, 16, 8, 1912, 50, 1072);
+            return { bottomTwo, tight, grid };
+            """,
+        )
+        pos = out["bottomTwo"]["positions"]
+        self.assertEqual(out["bottomTwo"]["gap"], 16)
+        self.assertEqual(pos[1] - (pos[0] + 102), 16)
+        self.assertLessEqual(pos[1] + 102, 1072)
+        self.assertGreaterEqual(pos[0], 50)
+
+        tight_pos = out["tight"]["positions"]
+        self.assertEqual(out["tight"]["gap"], 15)
+        self.assertEqual(tight_pos[0], 50)
+        self.assertEqual(tight_pos[1], 165)
+        self.assertEqual(tight_pos[2], 280)
+
+        g = out["grid"]
+        self.assertLessEqual(g["originX"] + 2 * 96 + g["gapX"], 1912)
+        self.assertLessEqual(g["originY"] + 2 * 102 + g["gapY"], 1072)
+
+    def test_sync_desktop_dir_entries_adds_preserves_and_prunes(self):
+        out = _run_qml_js(
+            "ConfigDesktopHelper.js",
+            r"""
+            let saves = 0;
+            const root = {
+                homeDir: "/home/u",
+                desktopWidgets: {},
+                desktopWidgetsByMonitor: {},
+                desktopFolders: [],
+                desktopWidgetStacks: [],
+                desktopClockX: 40, desktopClockY: 80,
+                desktopSystemX: 40, desktopSystemY: 220,
+                desktopLayoutRevision: 0,
+                save: () => { saves += 1; },
+            };
+            const screens = [{ name: "eDP-1", width: 1920, height: 1080 }];
+            const entries1 = [
+                { name: "steam.desktop", path: "/home/u/Desktop/steam.desktop", isDir: false },
+                { name: "Notes", path: "/home/u/Desktop/Notes", isDir: true },
+            ];
+            const changed1 = syncDesktopDirEntries(root, screens, entries1, "eDP-1");
+            const countAfterAdd = root.desktopFolders.length;
+            // Move steam.desktop to a custom dragged position
+            root.desktopFolders[0].x = 777;
+            root.desktopFolders[0].y = 444;
+            // Re-sync with same files -> no-op, preserves position, zero extra saves
+            const changed2 = syncDesktopDirEntries(root, screens, entries1, "eDP-1");
+            const movedPos = { x: root.desktopFolders[0].x, y: root.desktopFolders[0].y };
+            // Delete Notes from ~/Desktop -> pruned automatically
+            const changed3 = syncDesktopDirEntries(root, screens, [entries1[0]], "eDP-1");
+            const remaining = root.desktopFolders.map(f => ({ label: f.label, isFile: f.isFile, sync: !!f.desktopDirSync }));
+            return { changed1, changed2, changed3, countAfterAdd, movedPos, remaining, saves };
+            """,
+        )
+        self.assertTrue(out["changed1"])
+        self.assertFalse(out["changed2"])
+        self.assertTrue(out["changed3"])
+        self.assertEqual(out["countAfterAdd"], 2)
+        self.assertEqual(out["movedPos"], {"x": 777, "y": 444})
+        self.assertEqual(out["remaining"], [{"label": "steam.desktop", "isFile": True, "sync": True}])
+        self.assertEqual(out["saves"], 2)
+
+    def test_parse_desktop_entry_and_exec_args(self):
+        out = _run_qml_js(
+            "widgets/WidgetUtils.js",
+            r"""
+            const sample = [
+                "[Desktop Entry]",
+                "Name=Steam",
+                "Name[fr]=Steam FR",
+                "Comment=Application for playing games",
+                "Comment[de]=Deutsch",
+                'Exec=/usr/bin/steam --title "My Game" %U %i %c %%',
+                "Icon=steam",
+                "Terminal=false",
+                "Type=Application",
+                "Path=/home/u/Games",
+                "Actions=Store;BigPicture;",
+                "",
+                "[Desktop Action Store]",
+                "Name=Store",
+                "Exec=steam steam://store",
+                "",
+                "[Desktop Action BigPicture]",
+                "Name=Big Picture",
+                "Exec=steam -tenfoot",
+            ].join("\n");
+            const parsed = parseDesktopEntry(sample);
+            const argv = parseDesktopExecArgs(parsed.exec, "/home/u/Desktop/steam.desktop", parsed.name, parsed.icon);
+            return { parsed, argv };
+            """,
+        )
+        p = out["parsed"]
+        self.assertTrue(p["valid"])
+        self.assertEqual(p["name"], "Steam")
+        self.assertEqual(p["comment"], "Application for playing games")
+        self.assertEqual(p["icon"], "steam")
+        self.assertEqual(p["workDir"], "/home/u/Games")
+        self.assertFalse(p["terminal"])
+        self.assertEqual([a["name"] for a in p["actions"]], ["Store", "Big Picture"])
+        self.assertEqual(
+            out["argv"],
+            ["/usr/bin/steam", "--title", "My Game", "--icon", "steam", "Steam", "%"],
+        )
+
+    def test_desktop_non_overlapping_pos_avoids_docks_widgets_and_files(self):
+        out = _run_qml_js(
+            "widgets/DesktopStackHelpers.js",
+            r"""
+            const obstacles = [
+                { x: 100, y: 100, w: 268, h: 132 }, // a desktop widget
+                { x: 400, y: 300, w: 96, h: 102 },  // another desktop file
+            ];
+            // Dropping a 96x102 file right on top of the widget pushes it cleanly outside with zero overlap
+            const onWidget = resolveNonOverlappingPos(150, 120, 96, 102, obstacles, 72, 1848, 48, 1012, 8);
+            // Dropping a file behind a left dock (x=10) clamps it clear of the left safe bound (72)
+            const behindLeftDock = resolveNonOverlappingPos(10, 500, 96, 102, obstacles, 72, 1848, 48, 1012, 8);
+            // Dropping a file behind a bottom dock (y=980) clamps it above bottom safe bound (1012 - 102 = 910)
+            const behindBottomDock = resolveNonOverlappingPos(600, 980, 96, 102, obstacles, 72, 1848, 48, 1012, 8);
+            return { onWidget, behindLeftDock, behindBottomDock };
+            """,
+        )
+        ow = out["onWidget"]
+        # Must not overlap widget {100..368, 100..232}
+        overlaps_widget = (ow["x"] < 368 and ow["x"] + 96 > 100 and ow["y"] < 232 and ow["y"] + 102 > 100)
+        self.assertFalse(overlaps_widget)
+        self.assertGreaterEqual(ow["x"], 72)
+        self.assertGreaterEqual(ow["y"], 48)
+        self.assertEqual(out["behindLeftDock"]["x"], 72)
+        self.assertEqual(out["behindBottomDock"]["y"], 910)
+
+    def test_shell_geometry_popup_anchor_and_osd_alignment(self):
+        out = _run_qml_js(
+            "services/PopupAnchor.js",
+            r"""
+            const bottomDock = computeSafeMetrics({
+                showDock: true,
+                dockPosition: "bottom",
+                dockIconSize: 28,
+                dockStyle: "panel",
+                dockOffset: false,
+                barHeight: 32,
+                barMargin: 0,
+                popupGapTop: 12,
+                popupGapRight: 12,
+                popupGapLeft: 12,
+                windowGapBottom: 11,
+            });
+            const osdNoDock = computeOsdBottomMargin(bottomDock, 0);
+            const osdAboveDock = computeOsdBottomMargin(bottomDock, 48);
+
+            const rightDock = computeSafeMetrics({
+                showDock: true,
+                dockPosition: "right",
+                dockIconSize: 36,
+                dockStyle: "floating",
+                dockOffset: true,
+                barHeight: 32,
+                barMargin: 4,
+                popupGapTop: 12,
+                popupGapRight: 12,
+                popupGapLeft: 12,
+                windowGapBottom: 11,
+            });
+
+            // Top bar right-tray module anchors near right edge, never center
+            const trayPopup = computePopupAnchor({
+                barEdge: "top",
+                anchorX: 1480,
+                anchorY: 0,
+                anchorW: 90,
+                anchorH: 32,
+                popupW: 340,
+                popupH: 420,
+                screenW: 1600,
+                screenH: 900,
+                gravity: "left",
+                gapTop: 12,
+                gapLeft: 12,
+                gapRight: 12,
+            });
+            // Context menu near bottom-right clamps cleanly above bottom dock
+            const ctxClamped = clampContextMenu(1550, 880, 240, 300, 1600, 900, {
+                top: bottomDock.desktopSafeTop,
+                bottom: bottomDock.desktopSafeBottom,
+                left: bottomDock.desktopSafeLeft,
+                right: bottomDock.desktopSafeRight,
+            });
+            return { bottomDock, osdNoDock, osdAboveDock, rightDock, trayPopup, ctxClamped };
+            """,
+        )
+        b = out["bottomDock"]
+        self.assertEqual(b["effectiveDockPos"], "bottom")
+        self.assertEqual(b["dockBarThickness"], 48)
+        self.assertEqual(b["dockWindowOffset"], 0)
+        self.assertEqual(b["dockReservedBand"], 48)
+        self.assertFalse(b["notificationsAtBottom"])
+        self.assertEqual(b["notificationTopMargin"], 44)
+        self.assertEqual(b["desktopSafeBottom"], 60)
+        # OSD clears bottom dock inset cleanly
+        self.assertEqual(out["osdNoDock"], 15)
+        self.assertEqual(out["osdAboveDock"], 63)
+        # Right floating dock puts notifications top-right clear of dock
+        rd = out["rightDock"]
+        self.assertFalse(rd["notificationsAtBottom"])
+        self.assertEqual(rd["notificationTopMargin"], 48)
+        self.assertEqual(rd["notificationRightMargin"], 76)
+        # Tray popup aligns under right-side module (1480 + 90 - 340 = 1230), not centered
+        self.assertEqual(out["trayPopup"]["left"], 1230)
+        # Context menu clamped clear of right edge & 60px bottom safe band
+        self.assertEqual(out["ctxClamped"]["x"], 1348)
+        self.assertEqual(out["ctxClamped"]["y"], 540)
+
+    def test_desktop_entity_model_classification_and_menu_clamping(self):
+        out = _run_qml_js(
+            "widgets/DesktopEntityModel.js",
+            r"""
+            const pdf = classifyDesktopEntry(true, "/home/u/Desktop/notes.pdf", null);
+            const app = classifyDesktopEntry(true, "/home/u/Desktop/steam.desktop", { valid: true, name: "Steam" });
+            const dir = classifyDesktopEntry(false, "/home/u/Desktop/Projects", null);
+            const clamped = clampMenuRelativeToAnchor(
+                1480, 780, 96, 248, 300, 1600, 900,
+                { top: 12, bottom: 60, left: 12, right: 12 }, 10
+            );
+            return { pdf, app, dir, clamped };
+            """,
+        )
+        # PDF file NEVER gets folder style editor or folder peek
+        self.assertEqual(out["pdf"]["kind"], "file")
+        self.assertFalse(out["pdf"]["canEditFolderStyle"])
+        self.assertFalse(out["pdf"]["canPeekFolder"])
+        self.assertTrue(out["pdf"]["hasNativeFileMenu"])
+        # .desktop entry gets native desktop_app classification
+        self.assertEqual(out["app"]["kind"], "desktop_app")
+        self.assertTrue(out["app"]["canLaunchDesktopApp"])
+        self.assertFalse(out["app"]["canEditFolderStyle"])
+        # Folder gets folder editor & quick-peek
+        self.assertEqual(out["dir"]["kind"], "folder")
+        self.assertTrue(out["dir"]["canEditFolderStyle"])
+        self.assertTrue(out["dir"]["canPeekFolder"])
+        self.assertFalse(out["dir"]["hasNativeFileMenu"])
+        # Menu near bottom-right flips left and clamps above the 60px bottom safe zone
+        self.assertTrue(out["clamped"]["opensLeft"])
+        self.assertEqual(out["clamped"]["x"], -258)
+        # absY = 780 + y -> must satisfy absY + 300 <= 900 - 60 = 840 => y <= -240
+        self.assertEqual(out["clamped"]["y"], -240)
+
+    def test_dock_projection_unpinned_order_stable_on_focus_and_peek_labels(self):
+        out = _run_qml_js(
+            "dock/DockProjection.js",
+            r"""
+            const tracker = { order: {}, seq: 0 };
+            const makeItems = (clients, activeAddr) => {
+                const groups = buildRunningGroups(clients, activeAddr, () => null);
+                return buildDockItems({
+                    pinnedApps: ["ghostty"],
+                    pinnedFiles: ["/home/u/notes.pdf"],
+                    runningGroups: groups,
+                    unpinnedTracker: tracker,
+                    fileDisplayName: (p) => p.split("/").pop(),
+                });
+            };
+            // Frame 1: Spotify focused first, then T3Code, then Scrivano
+            const frame1 = makeItems([
+                { address: "0x1", className: "Spotify", focusHistoryID: 0 },
+                { address: "0x2", className: "T3Code", focusHistoryID: 1 },
+                { address: "0x3", className: "Scrivano", focusHistoryID: 2 },
+            ], "0x1");
+            // Frame 2: Focus switches to Scrivano (now focusHistoryID=0 -> first in dockClients!)
+            const frame2 = makeItems([
+                { address: "0x3", className: "Scrivano", focusHistoryID: 0 },
+                { address: "0x1", className: "Spotify", focusHistoryID: 1 },
+                { address: "0x2", className: "T3Code", focusHistoryID: 2 },
+            ], "0x3");
+            // Frame 3: Spotify closes, then reopens in Frame 4 -> rejoins at the end
+            const frame3 = makeItems([
+                { address: "0x3", className: "Scrivano", focusHistoryID: 0 },
+                { address: "0x2", className: "T3Code", focusHistoryID: 1 },
+            ], "0x3");
+            const frame4 = makeItems([
+                { address: "0x4", className: "Spotify", focusHistoryID: 0 },
+                { address: "0x3", className: "Scrivano", focusHistoryID: 1 },
+                { address: "0x2", className: "T3Code", focusHistoryID: 2 },
+            ], "0x4");
+
+            const unpinnedKeys = (items) => items.filter(x => x.kind === "app" && !x.pinned).map(x => x.key);
+            const labels = [1, 9, 10, 11, 35, 36].map(slotNumberToLabel);
+            return {
+                f1: unpinnedKeys(frame1),
+                f2: unpinnedKeys(frame2),
+                f2Focused: frame2.find(x => x.key === "scrivano").focused,
+                f3: unpinnedKeys(frame3),
+                f4: unpinnedKeys(frame4),
+                slots: frame1.filter(x => x.kind !== "divider").map(x => x.slotNumber),
+                labels,
+            };
+            """,
+        )
+        # Focus switch MUST NOT swap unpinned positions!
+        self.assertEqual(out["f1"], ["spotify", "t3code", "scrivano"])
+        self.assertEqual(out["f2"], ["spotify", "t3code", "scrivano"])
+        self.assertTrue(out["f2Focused"])
+        # Closing Spotify prunes it; reopening places it cleanly at the end
+        self.assertEqual(out["f3"], ["t3code", "scrivano"])
+        self.assertEqual(out["f4"], ["t3code", "scrivano", "spotify"])
+        # Slot numbers skip dividers (1 pinned + 3 unpinned + 1 file = slots 1..5)
+        self.assertEqual(out["slots"], [1, 2, 3, 4, 5])
+        # Peek labels cover 1..9 then A..Z (slots 1..35)
+        self.assertEqual(out["labels"], ["1", "9", "A", "B", "Z", ""])
+
+    def test_launcher_sub_settings_search_covers_all_tabs(self):
+        out = _run_qml_js(
+            "launcher/LauncherConstants.js",
+            r"""
+            const find = (q) => {
+                const toks = q.toLowerCase().split(/\s+/);
+                const matches = SETTINGS_CATALOG.filter(st => {
+                    const hay = (st.title + " " + (st.subtitle || "") + " " + (st.kw || "")).toLowerCase();
+                    return toks.every(t => hay.indexOf(t) >= 0);
+                });
+                matches.sort((a, b) => {
+                    const at = a.title.toLowerCase();
+                    const bt = b.title.toLowerCase();
+                    const aTitle = toks.every(t => at.indexOf(t) >= 0) ? 1 : 0;
+                    const bTitle = toks.every(t => bt.indexOf(t) >= 0) ? 1 : 0;
+                    return bTitle - aTitle;
+                });
+                return matches[0] || null;
+            };
+            return {
+                totalCount: SETTINGS_CATALOG.length,
+                barAndDock: find("bar and dock"),
+                openedSquare: find("opened item square"),
+                dockVis: find("auto hide dock"),
+                hotspot: find("hotspot repeater"),
+                overAmp: find("over amplification"),
+                chargeLimit: find("charge threshold"),
+                borderless: find("borderless solo"),
+                windowRules: find("window rules"),
+                gestures: find("touchpad multi finger gestures"),
+                shortcuts: find("custom keybinds"),
+                dictation: find("whisperflow tinyasr"),
+                notifSounds: find("notification sounds"),
+                backup: find("restore settings backup"),
+            };
+            """,
+        )
+        self.assertGreaterEqual(out["totalCount"], 80)
+        self.assertEqual(out["barAndDock"]["cat"], "bardock")
+        self.assertEqual(out["openedSquare"]["cat"], "bardock")
+        self.assertEqual(out["openedSquare"]["subTab"], "dock")
+        self.assertEqual(out["dockVis"]["subTab"], "dock")
+        self.assertEqual(out["hotspot"]["cat"], "wifi")
+        self.assertEqual(out["overAmp"]["cat"], "audio")
+        self.assertEqual(out["chargeLimit"]["cat"], "power")
+        self.assertEqual(out["borderless"]["cat"], "layout")
+        self.assertEqual(out["windowRules"]["cat"], "layout")
+        self.assertEqual(out["windowRules"]["subTab"], "rules")
+        self.assertEqual(out["gestures"]["cat"], "mouse")
+        self.assertEqual(out["gestures"]["subTab"], "gestures")
+        self.assertEqual(out["shortcuts"]["cat"], "keyboard")
+        self.assertEqual(out["shortcuts"]["subTab"], "shortcuts")
+        self.assertEqual(out["dictation"]["cat"], "keyboard")
+        self.assertEqual(out["dictation"]["subTab"], "dictation")
+        self.assertEqual(out["notifSounds"]["cat"], "bardock")
+        self.assertEqual(out["notifSounds"]["subTab"], "desktop")
+        self.assertEqual(out["backup"]["cat"], "backup")
+
+    def test_dictation_helper_commands_injection_and_history(self):
+        out = _run_qml_js(
+            "services/DictationHelper.js",
+            r"""
+            const vocab = parseVocabulary("Quickshell, Hyprland, quickshell\nTinyASR");
+            const cmd = buildStartCommand({
+                model: "en-es-it-pt",
+                lang: "en",
+                vocabulary: vocab,
+                snippets: [{ trigger: "my email", value: "a@b.com" }],
+                cleanFillers: true,
+                voiceCommands: true,
+                autoStopMs: 3000,
+            });
+            const h1 = appendHistory([], { text: "Hello world.", lang: "en", words: 2, durationMs: 1200 }, 2);
+            const h2 = appendHistory(h1, { text: "Second entry.", lang: "es", words: 2, durationMs: 2400 }, 2);
+            const h3 = appendHistory(h2, { text: "Third entry.", lang: "en", words: 2, durationMs: 900 }, 2);
+            return {
+                vocab,
+                cmd,
+                stratGhostty: resolveInjectStrategy("auto", "com.mitchellh.ghostty"),
+                stratBrowser: resolveInjectStrategy("auto", "helium-browser"),
+                stratCopy: resolveInjectStrategy("copy", "com.mitchellh.ghostty"),
+                stratType: resolveInjectStrategy("type", "helium-browser"),
+                elapsed: formatElapsed(65400),
+                badgeAuto: langBadge("auto"),
+                badgePt: langBadge("pt-BR"),
+                histLen: h3.length,
+                histTexts: h3.map(x => x.text),
+            };
+            """,
+        )
+        self.assertEqual(out["vocab"], ["Quickshell", "Hyprland", "TinyASR"])
+        self.assertEqual(out["cmd"]["cmd"], "start")
+        self.assertEqual(out["cmd"]["model"], "en-es-it-pt")
+        self.assertEqual(out["cmd"]["context_words"], ["Quickshell", "Hyprland", "TinyASR", "my email"])
+        self.assertEqual(out["cmd"]["replacements"], {"my email": "a@b.com"})
+        self.assertEqual(out["cmd"]["auto_stop_silence_ms"], 3000)
+        self.assertEqual(out["stratGhostty"], "paste_terminal")
+        self.assertEqual(out["stratBrowser"], "paste_gui")
+        self.assertEqual(out["stratCopy"], "copy")
+        self.assertEqual(out["stratType"], "type")
+        self.assertEqual(out["elapsed"], "1:05")
+        self.assertEqual(out["badgeAuto"], "AUTO")
+        self.assertEqual(out["badgePt"], "PT")
+        self.assertEqual(out["histLen"], 2)
+        self.assertEqual(out["histTexts"], ["Third entry.", "Second entry."])
 
 
 if __name__ == "__main__":

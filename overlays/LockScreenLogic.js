@@ -37,3 +37,20 @@ function wallpaperForScreen(root, scr) {
     }
     return root.wallpaperUrl;
 }
+
+// Validate whether the lockscreen grace window is still active.
+// QTimer runs on CLOCK_MONOTONIC (which pauses during suspend), so wall-clock
+// elapsed time must also be checked so waking from sleep cannot bypass PAM.
+function isGraceWindowValid(graceSec, lockedAtMs, nowMs, timerRunning) {
+    const sec = Number(graceSec || 0);
+    if (!timerRunning || sec <= 0) return false;
+    const locked = Number(lockedAtMs || 0);
+    const now = Number(nowMs || 0);
+    if (locked > 0 && now > 0) {
+        const wallElapsed = now - locked;
+        if (wallElapsed >= sec * 1000 || wallElapsed < -2000) {
+            return false;
+        }
+    }
+    return true;
+}

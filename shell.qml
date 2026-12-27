@@ -22,8 +22,31 @@ ShellRoot {
     property string pendingSettingsItem: ""
     property string pendingCaptureAction: ""
     property var pendingCaptureArgs: []
-    // Instantiates HyprSettings at boot so square window corners stay enforced.
-    readonly property bool _windowRoundingSync: HyprSettings.loaded
+    // Staged boot flags so the top bar paints on frame 0 before heavier docks,
+    // desktop widgets, monitors, and background dialogs compile/instantiate.
+    property bool _stage1Ready: false
+    property bool _stage2Ready: false
+    property bool _stage3Ready: false
+    readonly property bool _windowRoundingSync: root._stage2Ready ? HyprSettings.loaded : false
+
+    Timer {
+        interval: 16
+        running: true
+        repeat: false
+        onTriggered: root._stage1Ready = true
+    }
+    Timer {
+        interval: 160
+        running: true
+        repeat: false
+        onTriggered: root._stage2Ready = true
+    }
+    Timer {
+        interval: 360
+        running: true
+        repeat: false
+        onTriggered: root._stage3Ready = true
+    }
 
     function dismissAllOverlaysForLock() {
         for (let i = 0; i < bars.instances.length; i++) {
@@ -48,8 +71,9 @@ ShellRoot {
             }
         }
         if (keybindsLoader.item) keybindsLoader.item.close();
-        if (windowOverview) windowOverview.doClose();
-        if (snapOverlay) snapOverlay.hideAll();
+        if (overviewLoader.item) overviewLoader.item.doClose();
+        if (snapOverlayLoader.item) snapOverlayLoader.item.hideAll();
+        if (Dictation.active) Dictation.cancel();
     }
 
     Connections {
@@ -295,16 +319,23 @@ ShellRoot {
         Component.onCompleted: ShellState.notificationDaemon = notificationDaemon
     }
 
-    BatteryMonitor {
-        notifications: notificationDaemon
+    LazyLoader {
+        activeAsync: root._stage2Ready
+        BatteryMonitor {
+            notifications: notificationDaemon
+        }
     }
 
-    ShellClipboardGuard {}
+    LazyLoader {
+        activeAsync: root._stage2Ready
+        ShellClipboardGuard {}
+    }
 
     // Lazy-load the lock screen to avoid its boot-time cost; IPC activates it on demand,
     // and an idle unload timer reclaims its QML tree after unlocking.
     property bool _lockScreenWanted: false
     property bool _lockScreenPendingLock: false
+    property bool _lockScreenPendingNoGrace: false
     Timer {
         id: lockScreenUnloadTimer
         interval: 45000
@@ -328,8 +359,10 @@ ShellRoot {
         onActiveChanged: if (!active) Qt.callLater(gc)
         onItemChanged: {
             if (item && root._lockScreenPendingLock) {
+                const noGrace = root._lockScreenPendingNoGrace;
                 root._lockScreenPendingLock = false;
-                item.lock();
+                root._lockScreenPendingNoGrace = false;
+                item.lock(noGrace);
             }
         }
         LockScreen { }
@@ -338,18 +371,29 @@ ShellRoot {
         target: "lockscreen"
         function lock(): void {
             lockScreenUnloadTimer.stop();
-            if (lockScreenLoader.item) { lockScreenLoader.item.lock(); return; }
+            if (lockScreenLoader.item) { lockScreenLoader.item.lock(false); return; }
+            root._lockScreenPendingNoGrace = false;
             root._lockScreenPendingLock = true;
             root._lockScreenWanted = true;
+        }
+        function lockImmediate(): void {
+            lockScreenUnloadTimer.stop();
+            if (lockScreenLoader.item) { lockScreenLoader.item.lock(true); return; }
+            root._lockScreenPendingNoGrace = true;
+            root._lockScreenPendingLock = true;
+            root._lockScreenWanted = true;
+        }
+        function expireGrace(): void {
+            if (lockScreenLoader.item) lockScreenLoader.item.expireGrace();
         }
         function isLocked(): bool { return lockScreenLoader.item ? lockScreenLoader.item.isLocked() : false; }
         function testPam(): string { return lockScreenLoader.item ? lockScreenLoader.item.testPam() : (root._lockScreenWanted ? "pending" : "ok:ready:config=/etc/pam.d/login:user=" + (Quickshell.env("USER") || "user")); }
         function lastProbe(): string { return lockScreenLoader.item ? lockScreenLoader.item.lastProbe() : ""; }
     }
 
-    PolkitDialog {}
-    BluetoothPairingDialog {}
-    WidgetPermissionDialog {}
+    LazyLoader { activeAsync: root._stage3Ready; PolkitDialog {} }
+    LazyLoader { activeAsync: root._stage3Ready; BluetoothPairingDialog {} }
+    LazyLoader { activeAsync: root._stage3Ready; WidgetPermissionDialog {} }
     // Lazy-load window switcher (heavy) but keep IPC available; unload after 45s idle.
     property bool _switcherWanted: false
     property string _switcherPending: ""
@@ -437,18 +481,54 @@ ShellRoot {
         function open(): void { if (ShellState.screenLocked) return; keybindsUnloadTimer.stop(); if (keybindsLoader.item) { keybindsLoader.item.doOpen(); return; } root._keybindsPending = "open"; root._keybindsWanted = true; }
         function close(): void { if (keybindsLoader.item) keybindsLoader.item.close(); }
     }
-    OsdOverlay {}
-    SnapOverlay { id: snapOverlay }
-    WindowOverview { id: windowOverview }
+    LazyLoader { activeAsync: root._stage2Ready; OsdOverlay {} }
+    LazyLoader { active: Dictation.overlayVisible; DictationOverlay {} }
+    LazyLoader { id: snapOverlayLoader; activeAsync: root._stage2Ready; SnapOverlay {} }
+
+    // Lazy-load Mission Control overview; unload after 45s idle.
+    property bool _overviewWanted: false
+    property string _overviewPending: ""
+    Timer {
+        id: overviewUnloadTimer
+        interval: 45000
+        repeat: false
+        onTriggered: {
+            const it = overviewLoader.item;
+            if (!it || it.open || it.windowLoaded || root._overviewPending.length > 0) return;
+            root._overviewWanted = false;
+        }
+    }
+    Connections {
+        target: overviewLoader.active ? overviewLoader.item : null
+        ignoreUnknownSignals: true
+        function onOpenChanged() {
+            const it = overviewLoader.item;
+            if (!it) return;
+            if (it.open) overviewUnloadTimer.stop();
+            else overviewUnloadTimer.restart();
+        }
+    }
+    LazyLoader {
+        id: overviewLoader
+        active: root._overviewWanted
+        onActiveChanged: if (!active) Qt.callLater(gc)
+        onItemChanged: {
+            if (!item || !root._overviewPending) return;
+            const a = root._overviewPending; root._overviewPending = "";
+            if (a === "toggle") item.doToggle();
+            else if (a === "open") item.doOpen();
+        }
+        WindowOverview {}
+    }
     IpcHandler {
         target: "overview"
-        function toggle(): void { windowOverview.doToggle(); }
-        function open(): void { windowOverview.doOpen(); }
-        function close(): void { windowOverview.doClose(); }
+        function toggle(): void { if (ShellState.screenLocked) return; overviewUnloadTimer.stop(); if (overviewLoader.item) { overviewLoader.item.doToggle(); return; } root._overviewPending = "toggle"; root._overviewWanted = true; }
+        function open(): void { if (ShellState.screenLocked) return; overviewUnloadTimer.stop(); if (overviewLoader.item) { overviewLoader.item.doOpen(); return; } root._overviewPending = "open"; root._overviewWanted = true; }
+        function close(): void { if (overviewLoader.item) overviewLoader.item.doClose(); }
     }
     Variants {
         id: docks
-        model: Config.showDock ? Quickshell.screens : []
+        model: (Config.showDock && root._stage1Ready) ? Quickshell.screens : []
         Dock {}
     }
     // Desktop layer: widgets sit above the wallpaper and below normal windows.
@@ -458,7 +538,7 @@ ShellRoot {
         delegate: LazyLoader {
             id: deskLoader
             required property var modelData
-            active: Config.desktopWidgetsEnabled
+            activeAsync: Config.desktopWidgetsEnabled && root._stage1Ready
             onActiveChanged: if (!active) Qt.callLater(gc)
 
             Desktop {

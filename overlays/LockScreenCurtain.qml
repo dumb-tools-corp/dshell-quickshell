@@ -33,7 +33,10 @@ Item {
                 capsDelayCurtain.restart();
                 return;
             }
-            if (ev.key === Qt.Key_Shift || ev.key === Qt.Key_Control || ev.key === Qt.Key_Alt || ev.key === Qt.Key_Meta) {
+            if (ev.key === Qt.Key_Shift || ev.key === Qt.Key_Control || ev.key === Qt.Key_Alt || ev.key === Qt.Key_Meta
+                || ev.key === Qt.Key_WakeUp || ev.key === Qt.Key_Sleep || ev.key === Qt.Key_Suspend
+                || ev.key === Qt.Key_Hibernate || ev.key === Qt.Key_PowerOff || ev.key === Qt.Key_PowerDown
+                || ev.key === Qt.Key_unknown || ev.key === 0) {
                 return;
             }
             if (lockRoot.tryGraceUnlock()) {
@@ -122,11 +125,11 @@ Item {
             Rectangle {
                 visible: !Config.lockScreenPrivacy && nextEventText.length > 0
                 height: 30
-                width: Math.min(440, evRow.implicitWidth + 22)
-                radius: Config.cornerRadius > 0 ? Config.cornerRadius : 15
-                color: Qt.rgba(0, 0, 0, 0.36)
+                width: Math.min(440, evRow.implicitWidth + 24)
+                radius: Theme.controlRadius
+                color: Qt.rgba(0, 0, 0, 0.46)
                 border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.16)
+                border.color: Qt.rgba(1, 1, 1, 0.20)
 
                 Row {
                     id: evRow
@@ -134,8 +137,9 @@ Item {
                     spacing: 7
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰃭"
-                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize
+                        text: Theme.icon("calendar_month")
+                        font.family: Theme.iconFontFor("calendar_month")
+                        font.pixelSize: Theme.iconPx("calendar_month", Theme.fontSize)
                         color: Theme.primary
                     }
                     Text {
@@ -153,10 +157,10 @@ Item {
                 visible: !Config.lockScreenPrivacy && unreadNotifications > 0
                 height: 30
                 width: unreadRow.implicitWidth + 20
-                radius: Config.cornerRadius > 0 ? Config.cornerRadius : 15
-                color: Qt.rgba(0, 0, 0, 0.36)
+                radius: Theme.controlRadius
+                color: Qt.rgba(0, 0, 0, 0.46)
                 border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.16)
+                border.color: Qt.rgba(1, 1, 1, 0.20)
 
                 Row {
                     id: unreadRow
@@ -164,8 +168,9 @@ Item {
                     spacing: 6
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰂚"
-                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize
+                        text: Theme.icon("notifications")
+                        font.family: Theme.iconFontFor("notifications")
+                        font.pixelSize: Theme.iconPx("notifications", Theme.fontSize)
                         color: Theme.secondary
                     }
                     Text {
@@ -180,15 +185,35 @@ Item {
     }
 
     // Bottom-center subtle unlock cue
-    Text {
+    Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 32
-        text: "Click or press any key to unlock"
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.sf(12)
-        color: Qt.rgba(1, 1, 1, 0.72)
-        style: Text.Raised
-        styleColor: Qt.rgba(0, 0, 0, 0.45)
+        anchors.bottomMargin: 28
+        height: 32
+        width: cueRow.implicitWidth + 22
+        radius: Theme.controlRadius
+        color: Qt.rgba(0, 0, 0, 0.32)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.16)
+
+        Row {
+            id: cueRow
+            anchors.centerIn: parent
+            spacing: 7
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Theme.icon("keyboard")
+                font.family: Theme.iconFontFor("keyboard")
+                font.pixelSize: Theme.iconPx("keyboard", Theme.fontSize)
+                color: Qt.rgba(1, 1, 1, 0.86)
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Click or press any key to unlock"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(12)
+                color: Qt.rgba(1, 1, 1, 0.82)
+            }
+        }
     }
 }

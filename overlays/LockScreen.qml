@@ -63,9 +63,9 @@ Scope {
     readonly property bool allowPowerActions: Config.lockScreenAllowPowerActions !== false
     readonly property string keyboardLayout: String(ShellState.keyboardLayout || "")
     readonly property var powerActions: [
-        { id: "sleep",    glyph: "󰤄", label: "Sleep",     danger: false },
-        { id: "reboot",   glyph: "󰑐", label: "Restart",   danger: true  },
-        { id: "poweroff", glyph: "󰐥", label: "Shut down", danger: true  }
+        { id: "sleep",    glyph: "bedtime",            label: "Sleep",     danger: false },
+        { id: "reboot",   glyph: "restart_alt",        label: "Restart",   danger: true  },
+        { id: "poweroff", glyph: "power_settings_new", label: "Shut down", danger: true  }
     ]
 
     // Safe PAM status check (never submits credentials to PAM or triggers pam_faillock)
@@ -154,11 +154,22 @@ Scope {
         curtainIdleTimer.restart();
     }
 
+    function expireGrace() {
+        graceTimer.stop();
+        root._graceActive = false;
+    }
+
     function inGracePeriod() {
         if (!sessionLock.locked || !root._graceActive) return false;
-        const graceSec = Number(Config.lockScreenGraceSeconds || 0);
-        if (graceSec <= 0) return false;
-        return graceTimer.running;
+        if (!LockScreenLogic.isGraceWindowValid(
+                Config.lockScreenGraceSeconds,
+                root.lockedAtMs,
+                Date.now(),
+                graceTimer.running)) {
+            expireGrace();
+            return false;
+        }
+        return true;
     }
 
     function tryGraceUnlock() {
@@ -181,8 +192,11 @@ Scope {
         return true;
     }
 
-    function lock() {
-        if (sessionLock.locked) return;
+    function lock(noGrace) {
+        if (sessionLock.locked) {
+            if (noGrace) expireGrace();
+            return;
+        }
         if (pam.active) pam.abort();
         root.signInOpen = false;
         root.showPassword = false;
@@ -197,7 +211,7 @@ Scope {
         root.authenticating = false;
         root.now = new Date();
         root.lockedAtMs = Date.now();
-        const graceSec = Math.max(0, Math.min(60, Number(Config.lockScreenGraceSeconds || 0)));
+        const graceSec = noGrace ? 0 : Math.max(0, Math.min(60, Number(Config.lockScreenGraceSeconds || 0)));
         if (graceSec > 0) {
             graceTimer.interval = Math.round(graceSec * 1000);
             root._graceActive = true;
