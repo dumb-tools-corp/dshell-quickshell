@@ -24,7 +24,7 @@ const SYS_COMMANDS = [
     { id: "settings",     title: "Control Center",                         kw: "settings preferences control center appearance theme bar launcher config", glyph: "󰒓", cmd: ["quickshell", "ipc", "call", "popup", "toggle", "settings"] },
     { id: "hyprland",     title: "General Settings",                       kw: "general settings hyprland compositor floating snap tiling gaps borders rounding blur shadows animations input keyboard mouse touchpad natural scroll tap to click cursor zoom vrr vfr xwayland window rules layout scrolling appearance bar dock desktop osd lock power audio notifications launcher", glyph: "󰒓", cmd: ["quickshell", "ipc", "call", "settings", "open", ""] },
     { id: "powermenu",    title: "Power / Session Menu",                   kw: "power session menu shutdown reboot sleep lock logout",      glyph: "󰐥", cmd: ["quickshell", "ipc", "call", "powermenu", "toggle"] },
-    { id: "lock",         title: "Lock Screen",                            kw: "lock hyprlock screen",                                      glyph: "󰌾", cmd: ["quickshell", "ipc", "call", "lockscreen", "lock"] },
+    { id: "lock",         title: "Lock Screen",                            kw: "lock hyprlock screen",                                      glyph: "󰌾", cmd: ["sh", "-c", "pidof hyprlock >/dev/null 2>&1 || exec hyprlock --immediate-render"] },
     { id: "sleep",        title: "Sleep",                                  kw: "suspend sleep",                                             glyph: "󰒲", cmd: ["systemctl", "suspend"] },
     { id: "logout",       title: "Log Out",                                kw: "logout sign out exit",                                      glyph: "󰍃", confirm: true, cmd: ["sh", "-c", "if [ -n \"$XDG_SESSION_ID\" ]; then loginctl terminate-session \"$XDG_SESSION_ID\"; else hyprctl dispatch exit; fi"] },
     { id: "reboot",       title: "Restart",                                kw: "reboot restart",                                            glyph: "󰜉", confirm: true, cmd: ["systemctl", "reboot"] },
@@ -101,7 +101,6 @@ function _legacySettingsCat(view, page) {
     const v = String(view || "").trim().toLowerCase();
     const p = String(page || "").trim().toLowerCase();
     if (v === "general") {
-        if (p === "desktop") return "desktop";
         if (p === "lock") return "power";
         if (p === "input") return "mouse";
         return "bardock";
@@ -111,7 +110,7 @@ function _legacySettingsCat(view, page) {
     return SettingsLibrary.validCategoryId(v);
 }
 
-// Full Settings catalog: every category and preference item from the Settings app,
+// Full Settings catalog: every category, preference item, sub-setting across all tabs/panels,
 // plus legacy view/sub-page shortcuts with their keywords merged where titles match.
 function _buildSettingsCatalog() {
     const out = [];
@@ -140,6 +139,7 @@ function _buildSettingsCatalog() {
             title: meta.label || cat.label,
             subtitle: "Settings",
             cat: cat.id,
+            subTab: "",
             view: cat.id,
             page: "",
             glyph: cat.glyph || "󰒓",
@@ -155,6 +155,7 @@ function _buildSettingsCatalog() {
             title: it.title,
             subtitle: (meta.label || it.cat) + (it.section ? " › " + it.section : ""),
             cat: it.cat,
+            subTab: it.subTab || "",
             view: it.cat,
             page: it.section || "",
             item: it.id,
@@ -163,14 +164,34 @@ function _buildSettingsCatalog() {
         }, false);
     }
 
+    const subIndex = SettingsLibrary.SUB_SETTINGS_INDEX || [];
+    for (let i = 0; i < subIndex.length; i++) {
+        const sub = subIndex[i];
+        const meta = SettingsLibrary.CAT_META[sub.cat] || {};
+        add({
+            id: "sub-" + sub.cat + "-" + sub.id,
+            title: sub.title,
+            subtitle: sub.subtitle || (meta.label || sub.cat),
+            cat: sub.cat,
+            subTab: sub.subTab || "",
+            view: sub.cat,
+            page: sub.subTab || "",
+            item: sub.item || "",
+            glyph: sub.glyph || catGlyph[sub.cat] || "󰒓",
+            kw: [sub.kw, sub.subtitle, meta.label, meta.shortLabel].join(" ")
+        }, true);
+    }
+
     for (let i = 0; i < LEGACY_SETTINGS_CATALOG.length; i++) {
         const legacy = LEGACY_SETTINGS_CATALOG[i];
         const cat = _legacySettingsCat(legacy.view, legacy.page);
+        const subTab = SettingsLibrary.subTabForLegacyCat(legacy.page || legacy.view);
         add({
             id: "nav-" + legacy.id,
             title: legacy.title,
             subtitle: legacy.subtitle || "Settings",
             cat: cat,
+            subTab: subTab,
             view: cat,
             page: legacy.page || "",
             glyph: legacy.glyph || catGlyph[cat] || "󰒓",

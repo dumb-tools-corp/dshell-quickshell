@@ -43,12 +43,12 @@ ColumnLayout {
         if (aid === "lock") {
             Quickshell.execDetached([
                 "sh", "-c",
-                "timeout 2 quickshell ipc call lockscreen lock >/dev/null 2>&1 || [ \"$(timeout 1 quickshell ipc call lockscreen isLocked 2>/dev/null)\" = \"true\" ] || pidof hyprlock >/dev/null 2>&1 || exec hyprlock --immediate-render"
+                "pidof hyprlock >/dev/null 2>&1 || exec hyprlock --immediate-render"
             ]);
         } else if (aid === "sleep") {
             Quickshell.execDetached([
                 "sh", "-c",
-                "(timeout 2 quickshell ipc call lockscreen lockImmediate >/dev/null 2>&1 || [ \"$(timeout 1 quickshell ipc call lockscreen isLocked 2>/dev/null)\" = \"true\" ] || pidof hyprlock >/dev/null 2>&1 || (hyprlock --immediate-render >/dev/null 2>&1 &)); sleep 0.2; exec \"$1\" graceful-sleep --force",
+                "exec \"$1\" graceful-sleep --force",
                 "_", Config.helperBin
             ]);
         } else if (aid === "logout") {
