@@ -110,6 +110,11 @@ PanelWindow {
     }
 
     function isPopupClosing(name) { return !!(barWindow._closingPopups && barWindow._closingPopups[name]); }
+    function togglePopup(name) {
+        const key = String(name || "");
+        if (!key) return;
+        barWindow.activePopup = (barWindow.activePopup === key) ? "" : key;
+    }
 
     readonly property real baseBgAlpha: Math.max(0.0, Math.min(1.0, Config.barOpacity))
     readonly property bool dynamicOpacityActive: Config.barTransparent && Config.barDynamicOpacity

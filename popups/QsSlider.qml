@@ -52,15 +52,14 @@ Item {
         Rectangle {
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
-            radius: glyphMouse.pressed ? Theme.pressMorphRadius : Theme.radiusPill
+            radius: 0
             color: root.muted
                 ? Theme.surfaceContainerHighest
                 : (glyphMouse.containsMouse ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
             border.color: root.focusHighlighted ? Theme.primary : Theme.outline_variant
-            border.width: root.focusHighlighted ? 2 : (Theme.expressive ? 0 : 1)
+            border.width: root.focusHighlighted ? 2 : 1
 
             Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-            Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
 
             Image {
                 id: appIconImg

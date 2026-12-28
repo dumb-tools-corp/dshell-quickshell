@@ -83,7 +83,9 @@ PopupBase {
     PopupSurface {
         id: surfaceCard
         animProgress: root.animProgress
-        surfaceHeight: Math.min(root.maxPopupHeight, Math.max(150, contentCol.implicitHeight + 28))
+        contentHeight: contentCol.implicitHeight
+        contentPadding: 14
+        maxSurfaceHeight: root.maxPopupHeight
         animateHeight: root.open && root._animShown
         clip: true
 
@@ -130,16 +132,11 @@ PopupBase {
                     id: pkgRow
                     required property var modelData
                     required property int index
-                    readonly property int topR: index === 0 ? Theme.listOuterRadius : Theme.listInnerRadius
-                    readonly property int botR: index === pkgList.count - 1 ? Theme.listOuterRadius : Theme.listInnerRadius
                     width: ListView.view.width
                     height: 34
-                    topLeftRadius: topR
-                    topRightRadius: topR
-                    bottomLeftRadius: botR
-                    bottomRightRadius: botR
+                    radius: 0
                     color: pkgRow.modelData.critical ? Theme.alpha(Theme.warning, 0.14) : Theme.surfaceContainerLow
-                    border.width: pkgRow.modelData.critical ? 1 : (Theme.expressive ? 0 : 1)
+                    border.width: 1
                     border.color: pkgRow.modelData.critical ? Theme.alpha(Theme.warning, 0.45) : Theme.alpha(Theme.outline_variant, 0.6)
 
                     RowLayout {

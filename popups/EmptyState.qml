@@ -11,7 +11,7 @@ Item {
     property string subtitle: ""
 
     Layout.fillWidth: true
-    Layout.preferredHeight: 112
+    Layout.preferredHeight: 148
 
     Column {
         anchors.centerIn: parent

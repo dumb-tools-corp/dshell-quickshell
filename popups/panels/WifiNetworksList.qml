@@ -82,36 +82,22 @@ ColumnLayout {
             readonly property bool armedForget: !!net && section.confirmForgetSsid === net.name
             readonly property bool isFirst: index === 0
             readonly property bool isLast: index === netList.count - 1
-            readonly property int topR: (rowMouse.pressed ? Theme.pressMorphRadius : ((isFirst || isPrompt || (net && net.connected)) ? Theme.listOuterRadius : Theme.listInnerRadius))
-            readonly property int botR: (rowMouse.pressed ? Theme.pressMorphRadius : ((isLast || isPrompt || (net && net.connected)) ? Theme.listOuterRadius : Theme.listInnerRadius))
-
             width: netList.width
             height: 52
-            topLeftRadius: topR
-            topRightRadius: topR
-            bottomLeftRadius: botR
-            bottomRightRadius: botR
+            radius: 0
             color: (isPrompt || (net && net.connected))
                 ? Theme.primaryContainer
                 : Theme.surfaceContainer
             border.color: isPrompt ? Theme.primary : Theme.outline_variant
-            border.width: isPrompt ? 1 : (Theme.expressive ? 0 : 1)
+            border.width: 1
             clip: true
             Accessible.role: Accessible.ListItem
             Accessible.name: (row.net ? row.net.name : "Wi-Fi network") + (row.net && row.net.connected ? ", connected" : "")
 
-            Behavior on topLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-            Behavior on topRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-            Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-            Behavior on bottomRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
             Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
             Rectangle {
                 anchors.fill: parent
-                topLeftRadius: parent.topLeftRadius
-                topRightRadius: parent.topRightRadius
-                bottomLeftRadius: parent.bottomLeftRadius
-                bottomRightRadius: parent.bottomRightRadius
                 color: Theme.stateLayer((row.net && row.net.connected) ? Theme.on_primary_container : Theme.foreground, rowMouse.containsMouse, rowMouse.pressed, false)
             }
 

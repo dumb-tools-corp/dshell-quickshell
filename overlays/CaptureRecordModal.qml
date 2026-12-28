@@ -3,11 +3,11 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import "../popups"
+import "../m3"
 import ".."
 
-// Dedicated 760x520 Recording Studio modal (matching Launcher dimensions).
-// Displays a live ScreencopyView screen preview alongside comprehensive recording settings.
+// Dedicated Recording Studio modal.
+// Displays a live ScreencopyView screen preview alongside recording settings.
 Scope {
     id: root
 
@@ -16,9 +16,9 @@ Scope {
     property string selectedMonitorName: ""
     property var customRegion: null // null or { x, y, w, h, gx, gy, monName, monW, monH }
 
-    property string audioMode: "none"      // "none" | "system" | "mic" | "custom"
+    property string audioMode: "system"    // "system" | "mic" | "custom" | "none"
     property string customAudioSource: ""
-    property int recordFps: 60             // 60 | 30 | 0 (Auto)
+    property int recordFps: 30             // 30 | 60 | 0 (Auto)
     property string recordFormat: "mp4"    // "mp4" | "mkv" | "gif"
     property string recordQuality: "high"  // "standard" | "high" | "lossless"
     property int countdownSecs: 3          // 0 | 3 | 5
@@ -31,6 +31,13 @@ Scope {
 
     property var audioSources: []
     property bool _windowAlive: false
+    property bool monitorDialogOpen: false
+
+    readonly property bool isDefaultMonitor: {
+        const def = targetScreen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null);
+        if (!def || !previewScreen) return true;
+        return String(def.name || "") === String(previewScreen.name || "");
+    }
 
     // Keep PanelWindow alive briefly after hiding ScreencopyView so Qt's render loop
     // frees WlDmaBufferQSGTexture with a current GL context.
@@ -60,6 +67,7 @@ Scope {
         if (open) {
             _activateModal();
         } else {
+            monitorDialogOpen = false;
             teardownTimer.restart();
         }
     }
@@ -131,8 +139,8 @@ Scope {
             // Scrim backdrop
             Rectangle {
                 anchors.fill: parent
-                color: Qt.rgba(0, 0, 0, root.open ? 0.42 : 0.0)
-                Behavior on color { ColorAnimation { duration: 120 } }
+                color: Qt.rgba(0, 0, 0, root.open ? 0.44 : 0.0)
+                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                 MouseArea {
                     anchors.fill: parent
                     onClicked: root.closed()
@@ -150,7 +158,10 @@ Scope {
                         if (root.open) Qt.callLater(() => keyScope.forceActiveFocus());
                     }
                 }
-                Keys.onEscapePressed: root.closed()
+                Keys.onEscapePressed: {
+                    if (root.monitorDialogOpen) root.monitorDialogOpen = false;
+                    else root.closed();
+                }
                 Keys.onReturnPressed: root.startRequested()
                 Keys.onEnterPressed: root.startRequested()
                 Keys.onPressed: (ev) => {
@@ -165,12 +176,12 @@ Scope {
                     id: frame
                     visible: root.open
                     anchors.centerIn: parent
-                    readonly property int maxW: Math.max(420, (modalWin.screen ? modalWin.screen.width : modalWin.width) - 48)
-                    readonly property int maxH: Math.max(340, (modalWin.screen ? modalWin.screen.height : modalWin.height) - 48)
-                    width: Math.min(760, maxW)
+                    readonly property int maxW: Math.max(460, (modalWin.screen ? modalWin.screen.width : modalWin.width) - 48)
+                    readonly property int maxH: Math.max(360, (modalWin.screen ? modalWin.screen.height : modalWin.height) - 48)
+                    width: Math.min(800, maxW)
                     height: Math.min(520, maxH)
-                    radius: Config.cornerRadius
-                    color: Theme.alpha(Theme.surface, 0.97)
+                    radius: Theme.dialogRadius
+                    color: Theme.surfaceContainer
                     border.width: 1
                     border.color: Theme.popupBorderColor
                     clip: true
@@ -178,8 +189,14 @@ Scope {
                     property bool entered: false
                     opacity: entered ? 1.0 : 0.0
                     scale: entered ? 1.0 : 0.96
-                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                    Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: Theme.motionDefaultSpatialDuration
+                            easing.type: Theme.motionSpatialEasing
+                            easing.overshoot: Theme.motionDefaultOvershoot
+                        }
+                    }
                     Component.onCompleted: Qt.callLater(() => frame.entered = root.open)
                     Connections {
                         target: root
@@ -196,71 +213,32 @@ Scope {
                         // ---- Header Bar
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 48
+                            Layout.preferredHeight: 46
                             color: "transparent"
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 16
-                                anchors.rightMargin: 14
-                                spacing: 10
-
-                                Rectangle {
-                                    width: 10; height: 10; radius: 5
-                                    color: Theme.error
-                                }
+                                anchors.leftMargin: 18
+                                anchors.rightMargin: 18
+                                spacing: 0
 
                                 Text {
                                     text: "Screen Recorder"
                                     color: Theme.foreground
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeLarge
-                                    font.bold: true
-                                }
-
-                                Rectangle {
-                                    implicitWidth: targetBadgeLbl.implicitWidth + 14
-                                    height: 22
-                                    radius: Config.cornerRadius
-                                    color: Theme.alpha(Theme.primary, 0.16)
-                                    border.width: 1
-                                    border.color: Theme.alpha(Theme.primary, 0.45)
-                                    Text {
-                                        id: targetBadgeLbl
-                                        anchors.centerIn: parent
-                                        text: root.customRegion
-                                            ? ("Region · " + root.customRegion.w + "×" + root.customRegion.h)
-                                            : ("Display · " + (root.previewScreen ? (root.previewScreen.name + " (" + root.previewScreen.width + "×" + root.previewScreen.height + ")") : "Screen"))
-                                        color: Theme.primary
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.sf(10)
-                                        font.bold: true
-                                    }
+                                    font.weight: Font.DemiBold
                                 }
 
                                 Item { Layout.fillWidth: true }
-
-                                Rectangle {
-                                    width: 26; height: 26
-                                    radius: Config.cornerRadius
-                                    color: closeM.containsMouse ? Theme.alpha(Theme.error, 0.20) : "transparent"
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "✕"
-                                        color: closeM.containsMouse ? Theme.error : Theme.on_surface_variant
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.sf(12)
-                                        font.bold: true
-                                    }
-                                    MouseArea {
-                                        id: closeM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.closed()
-                                    }
-                                }
                             }
                         }
 
-                        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline_variant }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: Theme.alpha(Theme.outline_variant, 0.65)
+                        }
 
                         // ---- Main 2-Column Body
                         RowLayout {
@@ -268,27 +246,32 @@ Scope {
                             Layout.fillHeight: true
                             spacing: 0
 
-                            // LEFT: Live Screen View + Source Selection
+                            // LEFT: Live Screen View
                             CaptureRecordPreview {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                Layout.margins: 14
+                                Layout.margins: 16
                                 open: root.open
+                                targetScreen: root.targetScreen
                                 previewScreen: root.previewScreen
                                 customRegion: root.customRegion
-                                onMonitorSelected: (monName) => {
-                                    root.selectedMonitorName = monName;
-                                    root.clearCustomRegionRequested();
-                                }
-                                onPickRegionRequested: root.pickRegionRequested()
+                                surfaceMaskColor: Theme.surfaceContainer
                             }
 
-                            Rectangle { Layout.fillHeight: true; width: 1; color: Theme.outline_variant }
-
-                            // RIGHT: Comprehensive Recording Settings Panel
-                            CaptureRecordOptions {
-                                Layout.preferredWidth: Math.min(318, Math.max(220, Math.round(frame.width * 0.44)))
+                            Rectangle {
                                 Layout.fillHeight: true
+                                width: 1
+                                color: Theme.alpha(Theme.outline_variant, 0.65)
+                            }
+
+                            // RIGHT: Recording Settings Panel
+                            CaptureRecordOptions {
+                                Layout.preferredWidth: Math.min(352, Math.max(260, Math.round(frame.width * 0.45)))
+                                Layout.fillHeight: true
+                                previewScreen: root.previewScreen
+                                customRegion: root.customRegion
+                                isDefaultMonitor: root.isDefaultMonitor
+                                monitorDialogOpen: root.monitorDialogOpen
                                 audioMode: root.audioMode
                                 customAudioSource: root.customAudioSource
                                 audioSources: root.audioSources
@@ -297,30 +280,41 @@ Scope {
                                 recordQuality: root.recordQuality
                                 countdownSecs: root.countdownSecs
                                 constantFps: root.constantFps
+                                onSelectMonitorRequested: root.monitorDialogOpen = !root.monitorDialogOpen
+                                onPickRegionRequested: {
+                                    root.monitorDialogOpen = false;
+                                    root.pickRegionRequested();
+                                }
                                 onAudioModeSelected: (mode) => {
                                     root.audioMode = mode;
                                     if (mode === "custom" && !audioListProc.running) audioListProc.running = true;
                                 }
                                 onCustomAudioSourceSelected: (src) => { root.customAudioSource = src; }
                                 onFormatSelected: (fmt) => { root.recordFormat = fmt; }
-                                onFpsSelected: (fps) => { root.recordFps = fps; }
+                                onFramerateModeSelected: (fps, isConstant) => {
+                                    root.recordFps = fps;
+                                    root.constantFps = isConstant;
+                                }
                                 onQualitySelected: (q) => { root.recordQuality = q; }
                                 onCountdownSelected: (secs) => { root.countdownSecs = secs; }
-                                onConstantFpsToggled: root.constantFps = !root.constantFps
                             }
                         }
 
-                        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline_variant }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: Theme.alpha(Theme.outline_variant, 0.65)
+                        }
 
                         // ---- Footer Action Bar
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 50
-                            color: "transparent"
+                            Layout.preferredHeight: 56
+                            color: Theme.surfaceContainerLow
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 16
+                                anchors.leftMargin: 18
                                 anchors.rightMargin: 16
                                 spacing: 10
 
@@ -329,7 +323,11 @@ Scope {
                                     elide: Text.ElideRight
                                     text: {
                                         const parts = [root.recordFormat.toUpperCase()];
-                                        parts.push(root.recordFps > 0 ? (root.recordFps + "fps") : "Auto fps");
+                                        if (root.constantFps) {
+                                            parts.push("Constant " + (root.recordFps > 0 ? (root.recordFps + " fps") : "fps"));
+                                        } else {
+                                            parts.push(root.recordFps > 0 ? (root.recordFps + " fps") : "Auto fps");
+                                        }
                                         if (root.recordFormat !== "gif") {
                                             parts.push(root.audioMode === "none" ? "Muted" : (root.audioMode === "system" ? "System Audio" : (root.audioMode === "mic" ? "Microphone" : "Custom Audio")));
                                         }
@@ -341,50 +339,137 @@ Scope {
                                     font.pixelSize: Theme.fontSizeSmall
                                 }
 
-                                Rectangle {
-                                    width: 78; height: 32
-                                    radius: Config.cornerRadius
-                                    activeFocusOnTab: true
-                                    color: (cancelBtnM.containsMouse || activeFocus) ? Theme.surface_variant : "transparent"
-                                    border.width: activeFocus ? 2 : 1; border.color: activeFocus ? Theme.primary : Theme.outline_variant
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: "Cancel recording"
-                                    Keys.onReturnPressed: (ev) => { root.closed(); ev.accepted = true; }
-                                    Keys.onEnterPressed: (ev) => { root.closed(); ev.accepted = true; }
-                                    Keys.onSpacePressed: (ev) => { root.closed(); ev.accepted = true; }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "Cancel"
-                                        color: Theme.foreground
-                                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
-                                    }
-                                    MouseArea {
-                                        id: cancelBtnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.closed()
-                                    }
+                                M3Button {
+                                    variant: "outlined"
+                                    size: "sm"
+                                    label: "Cancel"
+                                    accessibleName: "Cancel recording"
+                                    onClicked: root.closed()
                                 }
 
-                                Rectangle {
-                                    width: startBtnRow.implicitWidth + 24; height: 32
-                                    radius: Config.cornerRadius
-                                    activeFocusOnTab: true
-                                    color: (startBtnM.containsMouse || activeFocus) ? Qt.lighter(Theme.error, 1.1) : Theme.error
-                                    border.width: activeFocus ? 2 : 0
-                                    border.color: Theme.foreground
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: "Start Recording"
-                                    Keys.onReturnPressed: (ev) => { root.startRequested(); ev.accepted = true; }
-                                    Keys.onSpacePressed: (ev) => { root.startRequested(); ev.accepted = true; }
-                                    Row {
-                                        id: startBtnRow
-                                        anchors.centerIn: parent
-                                        spacing: 6
-                                        Text { text: Theme.icon("󰑋"); color: Theme.on_error; font.family: Theme.iconFontFor("󰑋"); font.pixelSize: Theme.fontSize }
-                                        Text { text: "Start Recording"; color: Theme.on_error; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true }
-                                    }
-                                    MouseArea {
-                                        id: startBtnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.startRequested()
+                                M3Button {
+                                    variant: "danger"
+                                    size: "sm"
+                                    icon: "videocam"
+                                    iconFilled: true
+                                    label: "Start Recording"
+                                    accessibleName: "Start Recording"
+                                    onClicked: root.startRequested()
+                                }
+                            }
+                        }
+                    }
+
+                    // Select Monitor Dialog overlay (opens when "Recording default monitor" is pressed)
+                    Rectangle {
+                        visible: root.monitorDialogOpen
+                        anchors.fill: parent
+                        color: Qt.rgba(0, 0, 0, 0.56)
+                        z: 20
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.monitorDialogOpen = false
+                        }
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Math.min(parent.width - 48, 340)
+                            height: Math.min(parent.height - 48, monDlgCol.implicitHeight + 28)
+                            radius: Theme.dialogRadius
+                            color: Theme.surfaceContainer
+                            border.width: 1
+                            border.color: Theme.popupBorderColor
+
+                            MouseArea { anchors.fill: parent }
+
+                            ColumnLayout {
+                                id: monDlgCol
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 14
+                                spacing: 8
+
+                                Text {
+                                    text: "Select Monitor"
+                                    color: Theme.foreground
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeLarge
+                                    font.weight: Font.DemiBold
+                                }
+
+                                Repeater {
+                                    model: Quickshell.screens
+                                    delegate: Rectangle {
+                                        id: monOpt
+                                        required property var modelData
+                                        readonly property string monName: String(modelData && modelData.name || "")
+                                        readonly property bool isDefault: {
+                                            const def = root.targetScreen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null);
+                                            return !!def && String(def.name || "") === monName;
+                                        }
+                                        readonly property bool isSel: !root.customRegion && !!root.previewScreen && root.previewScreen.name === monName
+                                        Layout.fillWidth: true
+                                        implicitHeight: 40
+                                        radius: Theme.controlRadius
+                                        color: isSel
+                                            ? Theme.primaryContainer
+                                            : (monOptM.containsMouse ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
+                                        border.width: 1
+                                        border.color: isSel ? Theme.primary : Theme.popupBorderColor
+
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 10
+                                            anchors.rightMargin: 10
+                                            spacing: 8
+
+                                            M3Icon {
+                                                icon: "monitor"
+                                                size: Theme.sf(14)
+                                                color: monOpt.isSel ? Theme.primary : Theme.on_surface_variant
+                                            }
+
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 1
+                                                Text {
+                                                    text: monOpt.isDefault ? ("Default Monitor (" + monOpt.monName + ")") : monOpt.monName
+                                                    color: monOpt.isSel ? Theme.on_primary_container : Theme.foreground
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Theme.fontSizeSmall
+                                                    font.bold: monOpt.isSel
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
+                                                }
+                                                Text {
+                                                    text: (monOpt.modelData ? (monOpt.modelData.width + "×" + monOpt.modelData.height) : "")
+                                                    color: Theme.on_surface_variant
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Math.max(9, Theme.fontSizeSmall - 2)
+                                                }
+                                            }
+
+                                            M3Icon {
+                                                visible: monOpt.isSel
+                                                icon: "check"
+                                                size: Theme.sf(14)
+                                                color: Theme.primary
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: monOptM
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                root.selectedMonitorName = monOpt.monName;
+                                                root.clearCustomRegionRequested();
+                                                root.monitorDialogOpen = false;
+                                            }
+                                        }
                                     }
                                 }
                             }

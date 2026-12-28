@@ -45,7 +45,7 @@ ColumnLayout {
                 id: cardBg
                 anchors.fill: parent
                 anchors.margins: 4
-                radius: wCell.isSel ? Theme.cardRadius : Theme.shapeMedium
+                radius: 0
                 color: wCell.isSel ? Theme.primaryContainer : Theme.surfaceContainer
                 border.width: wCell.isSel ? 2 : 1
                 border.color: wCell.isSel ? Theme.primary : Theme.outline_variant
@@ -55,8 +55,7 @@ ColumnLayout {
 
                 Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
                 Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
-                Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-                Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+                Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -64,10 +63,10 @@ ColumnLayout {
                     spacing: 4
 
                     Rectangle {
+                        id: thumbBox
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        radius: Math.max(0, cardBg.radius - 3)
-                        Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+                        radius: 0
                         color: Theme.background
                         clip: true
 
@@ -97,10 +96,10 @@ ColumnLayout {
                             visible: !!wCell.modelData.isActive
                             anchors.top: parent.top
                             anchors.right: parent.right
-                            anchors.margins: 5
+                            anchors.margins: 6
                             width: activeTag.implicitWidth + 12
                             height: 18
-                            radius: Theme.radiusSm
+                            radius: Theme.radiusPill
                             color: Theme.primary
 
                             Text {

@@ -41,6 +41,13 @@ function buildAppActions(e, hiddenState, ctx) {
                 run: () => ctx.toggleDockApp(e.id)
             });
         }
+        if (ctx.isDesktopApp && ctx.toggleDesktopApp) {
+            acts.push({
+                label: ctx.isDesktopApp(e.id) ? "Unpin from Desktop" : "Pin to Desktop",
+                keepOpen: true,
+                run: () => ctx.toggleDesktopApp(e)
+            });
+        }
     }
     const da = e.actions || [];
     for (let k = 0; k < da.length; k++) {
@@ -236,7 +243,7 @@ function buildSettingEntry(st, s, hits, ctx) {
         hits: hits || [],
         score: s || 0,
         actions: [
-            { label: "Open in Settings", run: () => ctx.openSettings(st.view, st.page, st.item, st.cat) },
+            { label: "Open in Settings", run: () => ctx.openSettings(st.view, st.page, st.item, st.cat, st.subTab) },
             {
                 label: pinnedState ? "Unpin Favorite (Alt+P)" : "Pin Favorite (Alt+P)",
                 keepOpen: true,
@@ -377,7 +384,7 @@ function rootItems(q, terms, ctx) {
     const topApps = apps.slice(0, 6);
     const wins = windowItems(terms, 4, ctx);
     const cmds = commandItems(terms, 4, ctx);
-    const settings = settingsItems(terms, 6, ctx);
+    const settings = settingsItems(terms, 10, ctx);
     // Include dsearch fast lexical/BM25 matches in All mode.
     const files = q.length >= 2 ? ctx.fileItemsFromCache(terms, 24) : [];
 

@@ -18,9 +18,6 @@ Item {
     function pinFoldersAt(entries, baseX, baseY) {
         if (!Array.isArray(entries) || entries.length === 0) return;
         if (!Config.desktopWidgetsEnabled) Config.set("desktopWidgetsEnabled", true);
-        let added = 0;
-        let lastPath = "";
-        let lastIsFile = false;
         const desk = dropHandler.desktop;
         for (let i = 0; i < entries.length; i++) {
             const entry = entries[i];
@@ -30,8 +27,12 @@ Item {
             if (!p) continue;
             const col = i % 5;
             const row = Math.floor(i / 5);
-            const tx = Math.max(Theme.popupGapLeft, Math.min(desk.width - 108, baseX + col * 108));
-            const ty = Math.max(Config.barHeight + Config.barMargin + Theme.popupGapTop, Math.min(desk.height - 114, baseY + row * 112));
+            let tx = Math.max(ShellState.desktopSafeLeft, Math.min(desk.width - 96 - ShellState.desktopSafeRight, baseX + col * 108));
+            let ty = Math.max(ShellState.desktopSafeTop, Math.min(desk.height - 102 - ShellState.desktopSafeBottom, baseY + row * 112));
+            if (typeof desk.resolveItemPosition === "function") {
+                const res = desk.resolveItemPosition(null, tx, ty, 96, 102, true, true);
+                if (res) { tx = res.x; ty = res.y; }
+            }
             const addedId = Config.addDesktopFolder(p, "", "", "", tx, ty, isFile, desk.screenName);
             if (addedId && desk.screenName) {
                 const list = Array.isArray(Config.desktopFolders) ? Config.desktopFolders : [];
@@ -44,16 +45,6 @@ Item {
                 }
                 if (!hasScreen) Config.updateDesktopFolder(addedId, { screen: desk.screenName });
             }
-            lastPath = p;
-            lastIsFile = isFile;
-            added++;
-        }
-        if (added === 1) {
-            const parts = String(lastPath).split("/").filter(s => s.length > 0);
-            const name = parts.length > 0 ? parts[parts.length - 1] : lastPath;
-            Notify.status((lastIsFile ? "Pinned file: " : "Pinned folder: ") + name);
-        } else if (added > 1) {
-            Notify.status("Pinned " + added + " items to desktop");
         }
     }
 

@@ -65,6 +65,8 @@ PopupBase {
         id: surfaceCard
         animProgress: root.animProgress
         origin: Item.TopLeft
+        contentHeight: contentCol.implicitHeight
+        contentPadding: 14
         clip: true
 
         ColumnLayout {
@@ -75,17 +77,27 @@ PopupBase {
             anchors.margins: 14
             spacing: 12
 
-            // Single-player header (shown only when 0 or 1 player is active)
+            // Single-player header (framed Brutalist icon + live status pill)
             RowLayout {
                 visible: Media.players.length <= 1
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: 8
 
-                Text {
-                    text: Theme.icon("󰝚")
-                    font.family: Theme.iconFontFor("󰝚")
-                    font.pixelSize: Theme.iconPx("󰝚", Theme.fontSize)
-                    color: Theme.primary
+                Rectangle {
+                    Layout.preferredWidth: 24
+                    Layout.preferredHeight: 24
+                    radius: Theme.controlRadius
+                    color: Theme.alpha(Theme.primary, 0.14)
+                    border.width: 1
+                    border.color: Theme.alpha(Theme.primary, 0.38)
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: Theme.icon("󰝚")
+                        font.family: Theme.iconFontFor("󰝚")
+                        font.pixelSize: Theme.iconPx("󰝚", Theme.sf(13))
+                        color: Theme.primary
+                    }
                 }
 
                 Text {
@@ -95,18 +107,39 @@ PopupBase {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
                     font.bold: true
-                    color: Theme.on_surface_variant
+                    color: Theme.foreground
+                }
+
+                Rectangle {
+                    visible: !!root.player
+                    Layout.preferredWidth: playStateLbl.implicitWidth + 10
+                    Layout.preferredHeight: 18
+                    radius: Theme.controlRadius
+                    color: root.isPlaying ? Theme.alpha(Theme.primary, 0.16) : Theme.surfaceContainerHigh
+                    border.width: 1
+                    border.color: root.isPlaying ? Theme.alpha(Theme.primary, 0.5) : Theme.outline_variant
+
+                    Text {
+                        id: playStateLbl
+                        anchors.centerIn: parent
+                        text: root.isPlaying ? "PLAYING" : "PAUSED"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(8)
+                        font.bold: true
+                        font.letterSpacing: 0.6
+                        color: root.isPlaying ? Theme.primary : Theme.on_surface_variant
+                    }
                 }
             }
 
-            // Full-width M3 Expressive pill player switcher (shown when 2+ players are active)
+            // Full-width player switcher (shown when 2+ players are active)
             Rectangle {
                 visible: Media.players.length > 1
                 Layout.fillWidth: true
                 implicitHeight: 34
-                radius: Theme.radiusPill
+                radius: 0
                 color: Theme.surfaceContainerHigh
-                border.width: Theme.expressive ? 0 : 1
+                border.width: 1
                 border.color: Theme.outline_variant
 
                 RowLayout {
@@ -123,9 +156,8 @@ PopupBase {
                             readonly property bool tabPlaying: !!(modelData && (modelData.isPlaying || modelData.playbackState === MprisPlaybackState.Playing))
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            radius: pTabM.pressed ? Theme.pressMorphRadius : Theme.radiusPill
+                            radius: 0
                             color: sel ? Theme.primary : (pTabM.containsMouse ? Theme.surfaceContainerHighest : "transparent")
-                            Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
                             Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
                             Row {
@@ -137,7 +169,7 @@ PopupBase {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 6
                                     height: 6
-                                    radius: 3
+                                    radius: 0
                                     color: pTab.sel ? Theme.on_primary : Theme.primary
                                 }
 
@@ -170,9 +202,10 @@ PopupBase {
                 spacing: 12
 
                 Rectangle {
+                    id: coverWrap
                     Layout.preferredWidth: 76
                     Layout.preferredHeight: 76
-                    radius: Theme.cardRadius
+                    radius: 0
                     color: Theme.surfaceContainerHigh
                     border.width: 1
                     border.color: Theme.outline_variant
@@ -257,13 +290,13 @@ PopupBase {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
                         height: 4
-                        radius: 2
+                        radius: 0
                         color: Theme.surfaceContainerHigh
 
                         Rectangle {
                             width: Math.round(parent.width * seekTrack.ratio)
                             height: parent.height
-                            radius: 2
+                            radius: 0
                             color: Theme.primary
                         }
                     }
@@ -274,7 +307,7 @@ PopupBase {
                         x: Math.max(0, Math.min(parent.width - width, Math.round(parent.width * seekTrack.ratio) - width / 2))
                         width: 10
                         height: 10
-                        radius: 5
+                        radius: 0
                         color: Theme.primary
                     }
 

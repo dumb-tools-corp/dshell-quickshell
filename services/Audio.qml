@@ -5,8 +5,8 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import ".."
 
-// Single source of truth for PipeWire audio devices, per-app streams (playback & capture),
-// card profiles, volume helpers, and PipeWire-backed privacy indicators (mic, camera, screen-share).
+// Single source of truth for PipeWire audio devices, volume/effects helpers,
+// and PipeWire-backed privacy indicators (mic, camera, screen-share).
 Singleton {
     id: root
 
@@ -18,7 +18,6 @@ Singleton {
     readonly property var _categorizedNodes: {
         const outputs = [];
         const inputs = [];
-        const appStreams = [];
         const inputStreams = [];
         const videos = [];
         const list = allNodes;
@@ -27,8 +26,7 @@ Singleton {
             if (!n) continue;
             if (n.audio) {
                 if (n.isStream) {
-                    if (n.isSink) appStreams.push(n);
-                    else inputStreams.push(n);
+                    if (!n.isSink) inputStreams.push(n);
                 } else {
                     if (n.isSink) outputs.push(n);
                     else inputs.push(n);
@@ -40,7 +38,6 @@ Singleton {
         return {
             outputs: outputs,
             inputs: inputs,
-            appStreams: appStreams,
             inputStreams: inputStreams,
             videos: videos
         };
@@ -74,7 +71,6 @@ Singleton {
         }
         return out;
     }
-    readonly property var appStreams: _categorizedNodes.appStreams
     readonly property var inputStreams: _categorizedNodes.inputStreams
     readonly property var videoNodes: _categorizedNodes.videos
 
@@ -94,7 +90,6 @@ Singleton {
         const rawInputs = _categorizedNodes.inputs;
         for (let i = 0; i < rawOutputs.length; i++) addNode(rawOutputs[i]);
         for (let i = 0; i < rawInputs.length; i++) addNode(rawInputs[i]);
-        for (let i = 0; i < appStreams.length; i++) addNode(appStreams[i]);
         for (let i = 0; i < inputStreams.length; i++) addNode(inputStreams[i]);
         for (let i = 0; i < videoNodes.length; i++) addNode(videoNodes[i]);
         return out;
@@ -239,12 +234,48 @@ Singleton {
     readonly property real sourceVolume: (source && source.audio && Number.isFinite(source.audio.volume)) ? source.audio.volume : 0.0
     readonly property bool sourceMuted: !!(source && source.audio && source.audio.muted)
 
-    readonly property string volumeIcon: {
-        if (sinkMuted) return "";
-        if (sinkVolume <= 0.01) return "";
-        if (sinkVolume < 0.5) return "";
-        return "";
+    function isEarbudsNode(node) {
+        if (!node) return false;
+        const p = node.properties || ({});
+        const nodeName = String(p["node.name"] || node.name || "").toLowerCase();
+        const iconName = String(p["device.icon_name"] || p["device.icon-name"] || "").toLowerCase();
+        const formFactor = String(p["device.form_factor"] || p["device.form-factor"] || "").toLowerCase();
+        const bus = String(p["device.bus"] || "").toLowerCase();
+        const hay = (
+            nodeName + " " +
+            String(node.nickname || "") + " " +
+            String(node.description || "") + " " +
+            String(p["node.description"] || "") + " " +
+            String(p["device.description"] || "") + " " +
+            String(p["device.product.name"] || "") + " " +
+            String(p["device.profile.description"] || "")
+        ).toLowerCase();
+
+        if (/earbud|earphone|in-ear|\bbuds\b|airpod|\bpods\b|\btws\b|freebud|linkbud|pixel\s*bud|galaxy\s*bud|nothing\s*ear|\bwf-\d|beats\s*fit|powerbeats|jabra\s*elite|soundcore|earfun|tozo|moondrop|\bcmf\b|redmi|xiaomi|realme|oppo.*enco|oneplus.*bud|sony.*wf/.test(hay)) {
+            return true;
+        }
+        const isSpeaker = /speaker|soundbar|boombox|homepod|sonos|marshall|jbl\s*(flip|charge|go|clip|xtreme|partybox)/.test(hay);
+        const isBluetooth = nodeName.indexOf("bluez_output") === 0 || nodeName.indexOf("bluez.") === 0 || bus === "bluetooth";
+        if (isBluetooth && !isSpeaker) {
+            return true;
+        }
+        if (iconName.indexOf("earbud") >= 0 || iconName.indexOf("headset") >= 0 || iconName.indexOf("headphone") >= 0) {
+            return true;
+        }
+        if (formFactor === "headset" || formFactor === "headphone") {
+            return true;
+        }
+        return false;
     }
+
+    readonly property bool sinkIsEarbuds: isEarbudsNode(sink)
+    readonly property string outputDeviceIcon: sinkIsEarbuds ? "earbuds" : "speaker"
+    function outputIconFor(node) { return isEarbudsNode(node) ? "earbuds" : "speaker"; }
+
+    // Popups, Settings, Control Center & OSD use Lucide icon names.
+    readonly property string volumeIcon: sinkMuted ? "volume-x" : outputDeviceIcon
+    // Top bar ALWAYS uses JetBrainsMono Nerd Font glyphs.
+    readonly property string barVolumeIcon: sinkMuted ? "" : (sinkVolume <= 0.01 ? "" : (sinkVolume < 0.5 ? "" : ""))
 
     readonly property string micIcon: sourceMuted ? "󰍭" : "󰍬"
 
@@ -267,13 +298,32 @@ Singleton {
         }
     }
 
-    // ---- Audio Cards, Port Availability & Profile Switching (pactl) ----
+    // ---- Audio Cards, Port Availability & Effects (pactl) ----
 
     property var audioCards: []
     property var unavailableSinkNames: ({})
     property var unavailableSourceNames: ({})
     property bool _cardsRefreshPending: false
     property bool _portsRefreshPending: false
+
+    // ---- Mic Voice Isolation & Output EQ Preset ----
+    property bool voiceIsolationEnabled: false
+    property string voiceIsolationStatus: "Off"
+    property string _voiceIsoModuleId: ""
+    property string _voiceIsoPrevSource: ""
+    property string eqPreset: "flat"     // "flat" | "bass" | "vocal" | "treble" | "cinema"
+    property string eqStatus: "Flat (Default)"
+
+    function _hasConfigKey(key) {
+        const keys = Config.persistedKeys;
+        return Array.isArray(keys) && keys.indexOf(key) >= 0;
+    }
+
+    function _writeConfigKey(key, value) {
+        if (root._hasConfigKey(key) && typeof Config.set === "function") {
+            Config.set(key, value);
+        }
+    }
 
     function _parseUnavailableNodes(rawJson) {
         const map = {};
@@ -450,9 +500,166 @@ Singleton {
         onTriggered: root.refreshCards()
     }
 
-    Component.onCompleted: root.refreshCards()
+    // ---- Mic Voice Isolation (module-echo-cancel WebRTC AEC) ----
 
-    // ---- Stream Routing & Helpers ----
+    function toggleVoiceIsolation() {
+        setVoiceIsolation(!root.voiceIsolationEnabled);
+    }
+
+    function setVoiceIsolation(enable) {
+        const want = !!enable;
+        if (voiceIsoProc.running) return;
+        if (want) {
+            const curSrc = (root.source && root.source.name) ? String(root.source.name) : "";
+            if (curSrc && curSrc !== "dshell_voice_iso") {
+                root._voiceIsoPrevSource = curSrc;
+            }
+            root.voiceIsolationStatus = "Enabling…";
+            voiceIsoProc.command = [
+                "sh", "-c",
+                "EXISTING=$(pactl list short modules 2>/dev/null | awk '$2==\"module-echo-cancel\" && $0 ~ /dshell_voice_iso/ {print $1; exit}'); " +
+                "if [ -n \"$EXISTING\" ]; then MOD=\"$EXISTING\"; " +
+                "else MOD=$(pactl load-module module-echo-cancel source_name=dshell_voice_iso aec_method=webrtc 2>&1); RC=$?; " +
+                "  if [ \"$RC\" -ne 0 ]; then printf 'ERR:%s\\n' \"$MOD\"; exit 1; fi; fi; " +
+                "pactl set-default-source dshell_voice_iso >/dev/null 2>&1 || true; " +
+                "printf 'OK:%s\\n' \"$MOD\""
+            ];
+            voiceIsoProc._targetEnabled = true;
+            voiceIsoProc.running = true;
+        } else {
+            root.voiceIsolationStatus = "Disabling…";
+            const modId = String(root._voiceIsoModuleId || "").replace(/[^0-9]/g, "");
+            const prevSrc = String(root._voiceIsoPrevSource || "");
+            voiceIsoProc.command = [
+                "sh", "-c",
+                "MOD=\"$1\"; PREV=\"$2\"; " +
+                "if [ -z \"$MOD\" ]; then MOD=$(pactl list short modules 2>/dev/null | awk '$2==\"module-echo-cancel\" && $0 ~ /dshell_voice_iso/ {print $1; exit}'); fi; " +
+                "if [ -n \"$MOD\" ]; then pactl unload-module \"$MOD\" >/dev/null 2>&1 || true; fi; " +
+                "if [ -n \"$PREV\" ]; then pactl set-default-source \"$PREV\" >/dev/null 2>&1 || true; fi; " +
+                "printf 'OFF\\n'",
+                "sh", modId, prevSrc
+            ];
+            voiceIsoProc._targetEnabled = false;
+            voiceIsoProc.running = true;
+        }
+    }
+
+    Process {
+        id: voiceIsoProc
+        property bool _targetEnabled: false
+        property string _out: ""
+        stdout: StdioCollector {
+            onStreamFinished: voiceIsoProc._out = String(text || "").trim()
+        }
+        onExited: function (exitCode) {
+            const out = voiceIsoProc._out;
+            voiceIsoProc._out = "";
+            if (voiceIsoProc._targetEnabled) {
+                if (exitCode === 0 && out.indexOf("OK:") === 0) {
+                    root._voiceIsoModuleId = out.slice(3).trim();
+                    root.voiceIsolationEnabled = true;
+                    root.voiceIsolationStatus = "Active (WebRTC Echo Cancel)";
+                    root._writeConfigKey("audioVoiceIsolation", true);
+                } else {
+                    root.voiceIsolationEnabled = false;
+                    root.voiceIsolationStatus = "Unavailable (module-echo-cancel not supported)";
+                    root._writeConfigKey("audioVoiceIsolation", false);
+                }
+            } else {
+                root._voiceIsoModuleId = "";
+                root.voiceIsolationEnabled = false;
+                root.voiceIsolationStatus = "Off";
+                root._writeConfigKey("audioVoiceIsolation", false);
+            }
+            cardsRefreshDelay.restart();
+        }
+    }
+
+    // ---- Output Audio EQ Preset (EasyEffects or PipeWire fallback) ----
+
+    readonly property var eqPresetLabels: ({
+        flat: "Flat",
+        bass: "Bass",
+        vocal: "Vocal",
+        treble: "Treble",
+        cinema: "Cinema"
+    })
+
+    function setEqPreset(preset) {
+        const raw = String(preset || "flat").trim().toLowerCase();
+        const valid = (raw === "flat" || raw === "bass" || raw === "vocal" || raw === "treble" || raw === "cinema")
+            ? raw
+            : "flat";
+        root.eqPreset = valid;
+        root._writeConfigKey("audioEqPreset", valid);
+        if (eqProc.running) return;
+        eqProc._preset = valid;
+        if (valid === "flat") {
+            eqProc.command = [
+                "sh", "-c",
+                "if command -v easyeffects >/dev/null 2>&1; then " +
+                "  easyeffects -b 1 >/dev/null 2>&1 || true; " +
+                "  printf 'EE_FLAT\\n'; " +
+                "else printf 'PW_FLAT\\n'; fi"
+            ];
+        } else {
+            const eeName = root.eqPresetLabels[valid] || valid;
+            eqProc.command = [
+                "sh", "-c",
+                "PRESET=\"$1\"; " +
+                "if command -v easyeffects >/dev/null 2>&1; then " +
+                "  easyeffects -b 2 >/dev/null 2>&1 || true; " +
+                "  if easyeffects -l \"$PRESET\" >/dev/null 2>&1; then printf 'EE_OK\\n'; " +
+                "  else printf 'EE_NOPRESET\\n'; fi; " +
+                "else printf 'PW_FALLBACK\\n'; fi",
+                "sh", eeName
+            ];
+        }
+        eqProc.running = true;
+    }
+
+    Process {
+        id: eqProc
+        property string _preset: "flat"
+        property string _out: ""
+        stdout: StdioCollector {
+            onStreamFinished: eqProc._out = String(text || "").trim()
+        }
+        onExited: {
+            const out = eqProc._out;
+            eqProc._out = "";
+            const lbl = root.eqPresetLabels[eqProc._preset] || "Flat";
+            if (out === "EE_FLAT") {
+                root.eqStatus = "Flat (EasyEffects bypassed)";
+            } else if (out === "EE_OK") {
+                root.eqStatus = lbl + " (EasyEffects active)";
+            } else if (out === "EE_NOPRESET") {
+                root.eqStatus = lbl + " (create preset in EasyEffects)";
+            } else if (out === "PW_FLAT") {
+                root.eqStatus = "Flat (Default)";
+            } else {
+                root.eqStatus = lbl + " (PipeWire fallback — install easyeffects for live EQ)";
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        root.refreshCards();
+        const cfgPreset = Config["audioEqPreset"];
+        if (cfgPreset !== undefined && cfgPreset !== null && String(cfgPreset).length > 0) {
+            const p = String(cfgPreset).toLowerCase();
+            if (p === "flat" || p === "bass" || p === "vocal" || p === "treble" || p === "cinema") {
+                root.eqPreset = p;
+                root.eqStatus = (root.eqPresetLabels[p] || "Flat") + (p === "flat" ? " (Default)" : " (Saved)");
+            }
+        }
+        const cfgIso = Config["audioVoiceIsolation"];
+        if (cfgIso !== undefined && cfgIso !== null && !!cfgIso) {
+            root.setVoiceIsolation(true);
+        }
+    }
+
+    // ---- Node Label & Volume Helpers ----
 
     function _prettifyNodeName(raw) {
         const s = String(raw || "").trim();
@@ -476,123 +683,6 @@ Singleton {
         const p = node.properties || ({});
         const raw = String(p["application.name"] || node.nickname || node.description || node.name || fallback);
         return _prettifyNodeName(raw) || fallback;
-    }
-
-    function streamTargetSink(streamNode) {
-        if (!streamNode) return root.sink;
-        const lgs = root.allLinkGroups;
-        for (let i = 0; i < lgs.length; i++) {
-            const lg = lgs[i];
-            if (!lg || !lg.source || !lg.target) continue;
-            if (lg.source.id === streamNode.id && lg.target.isSink && !lg.target.isStream) {
-                return lg.target;
-            }
-        }
-        return root.sink;
-    }
-
-    // Plain JS cache object (mutating inner fields never emits QML property signals, avoiding binding loops).
-    readonly property var _iconCache: ({ map: {}, count: 0 })
-    readonly property var desktopEntriesList: (typeof DesktopEntries !== "undefined" && DesktopEntries && DesktopEntries.applications)
-        ? DesktopEntries.applications.values
-        : []
-    property int _desktopEntriesRev: 0
-    onDesktopEntriesListChanged: {
-        root._iconCache.map = {};
-        root._iconCache.count = 0;
-        root._desktopEntriesRev++;
-    }
-
-    // Resolve an application icon (file path / image URL) for a PipeWire stream node, or "".
-    function nodeIcon(node) {
-        const _rev = root._desktopEntriesRev;
-        if (!node) return "";
-        const p = node.properties || ({});
-        const raw = [
-            p["application.icon_name"], p["application.process.binary"], p["application.name"],
-            p["application.id"], p["node.name"], node.nickname, node.description
-        ];
-        const cache = root._iconCache;
-        const cacheKey = raw.map(v => String(v || "").trim()).join("\x1f");
-        if (cacheKey.length > 0 && Object.prototype.hasOwnProperty.call(cache.map, cacheKey)) {
-            return cache.map[cacheKey];
-        }
-        const seen = {};
-        const cands = [];
-        function addCandidate(v) {
-            const s = String(v || "").trim();
-            if (s.length === 0) return;
-            if (!seen[s]) { seen[s] = true; cands.push(s); }
-            const low = s.toLowerCase();
-            if (!seen[low]) { seen[low] = true; cands.push(low); }
-        }
-        for (let i = 0; i < raw.length; i++) {
-            const c = String(raw[i] || "").trim();
-            if (c.length === 0) continue;
-            addCandidate(c);
-            if (/\.desktop$/i.test(c)) addCandidate(c.replace(/\.desktop$/i, ""));
-            if (c.indexOf(".") >= 0) addCandidate(c.split(".").pop());
-            addCandidate(c.toLowerCase().split(/[\s_-]/)[0]);
-        }
-        let resolved = "";
-        // Prefer desktop-entry lookup first (resolves e.g. Helium Browser -> helium-browser).
-        for (let i = 0; i < cands.length; i++) {
-            try {
-                if (typeof DesktopEntries !== "undefined" && DesktopEntries && typeof DesktopEntries.heuristicLookup === "function") {
-                    const entry = DesktopEntries.heuristicLookup(cands[i]);
-                    if (entry && entry.icon) {
-                        const ep = Quickshell.iconPath(String(entry.icon), true);
-                        if (ep && ep.length > 0) { resolved = ep; break; }
-                    }
-                }
-            } catch (e) {}
-        }
-        if (!resolved) {
-            for (let i = 0; i < cands.length; i++) {
-                const ip = Quickshell.iconPath(cands[i], true);
-                if (ip && ip.length > 0) { resolved = ip; break; }
-            }
-        }
-        if (cacheKey.length > 0 && (resolved.length > 0 || root.desktopEntriesList.length > 0)) {
-            if (cache.count >= 128) {
-                cache.map = {};
-                cache.count = 0;
-            }
-            cache.map[cacheKey] = resolved;
-            cache.count += 1;
-        }
-        return resolved;
-    }
-
-    function moveStreamToSink(streamId, sinkName) {
-        let resolvedStream = "";
-        if (streamId && typeof streamId === "object") {
-            const props = streamId.properties || ({});
-            resolvedStream = String(props["object.serial"] || streamId.id || "");
-        } else {
-            const rawId = String(streamId || "").trim();
-            resolvedStream = rawId;
-            // If caller passed PipeWire PwNode.id, resolve to pipewire-pulse object.serial
-            for (let i = 0; i < appStreams.length; i++) {
-                const n = appStreams[i];
-                if (n && String(n.id) === rawId) {
-                    const serial = n.properties && n.properties["object.serial"];
-                    if (serial !== undefined && serial !== null && String(serial).length > 0) {
-                        resolvedStream = String(serial);
-                    }
-                    break;
-                }
-            }
-        }
-        let resolvedSink = "";
-        if (sinkName && typeof sinkName === "object") {
-            resolvedSink = String(sinkName.name || sinkName.id || "");
-        } else {
-            resolvedSink = String(sinkName || "").trim();
-        }
-        if (!resolvedStream || !resolvedSink) return false;
-        Quickshell.execDetached(["pactl", "--", "move-sink-input", resolvedStream, resolvedSink]);
-        return true;
     }
 
     function setNodeVolume(node, v) {

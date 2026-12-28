@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../.."
 import ".."
+import "../../settings"
 
 // Bar & Shell settings panel with hub + drill-in sub-pages (Bar & Behaviour,
 // Bar Elements, Dock, Desktop & Overlays, and Lock Screen).
@@ -11,8 +12,9 @@ ColumnLayout {
     property bool showBack: true
     property bool embeddedInSettings: false
     property bool active: false
+    property string activeTab: "bar"  // "bar" | "dock" (when embeddedInSettings)
     property string page: ""          // "" | "bar" | "elements" | "dock" | "desktop" | "lock"
-    // Embedded in the Settings app: flatten all Bar & Dock sub-pages onto one page.
+    // Embedded in the Settings app: tabbed via SettingsContentPane headerbar (Bar | Dock).
     readonly property bool singlePage: root.embeddedInSettings
     readonly property bool advancedVisible: root.showAdvanced || root.localAdvanced
     property bool showAdvanced: false
@@ -105,6 +107,32 @@ ColumnLayout {
 
     Divider { visible: !root.embeddedInSettings }
 
+    readonly property string barMode: Config.chromeMode === "bar_only" ? "bar_only" : "bar_dock"
+
+    function setBarMode(mode) {
+        const m = String(mode || "bar_dock");
+        if (m === "bar_only") {
+            HyprSettings.setConfig("showDock", false, "Bar mode: Status Bar only");
+        } else {
+            HyprSettings.setConfig("showDock", true, "Bar mode: Status Bar + Dock");
+        }
+    }
+
+    // =========================================================================
+    // SHARED SHELL BAR & DOCK MODE SELECTOR (compact 2-card visual switcher)
+    // =========================================================================
+    ShellChromeVisualCard {
+        visible: root.embeddedInSettings ? (root.activeTab !== "desktop") : (root.page === "")
+        mode: root.barMode
+        onModeSelected: (v) => root.setBarMode(v)
+    }
+
+    // Embedded Desktop & Alerts visual tab (combines Desktop Widgets, OSD, and Notifications)
+    DesktopAlertsVisualCard {
+        visible: root.embeddedInSettings && root.activeTab === "desktop"
+        showAdvanced: root.advancedVisible
+    }
+
     // =========================================================================
     // HUB VIEW
     // =========================================================================
@@ -144,10 +172,9 @@ ColumnLayout {
                 shortcut: "D"
                 shortcutActive: root.active && root.page === "" && !root.editingText
                 subtitle: Config.showDock
-                    ? (String(Config.dockPosition || "bottom").charAt(0).toUpperCase() + String(Config.dockPosition || "bottom").slice(1)
-                        + " · " + Config.dockIconSize + "px"
-                        + (Config.dockAutoHide ? " · Auto-hide" : (Config.dockDodgeWindows ? " · Dodge windows" : " · Always visible")))
-                    : "Hidden"
+                    ? ((String(Config.dockStyle || "panel").toLowerCase() === "floating" ? "Floating" : "Panel")
+                        + " · " + Config.dockIconSize + "px")
+                    : "Disabled (Bar Only)"
                 onClicked: root.navigate("dock")
             }
             Divider { subtle: true; visible: !root.embeddedInSettings }
@@ -189,7 +216,7 @@ ColumnLayout {
         }
     }
 
-    // Sub-pages (flattened into one scrollable page when embedded in Settings)
+    // Sub-pages (switched via header tabs when embedded in Settings)
     GeneralBarPage { panel: root }
     GeneralDesktopLockPage { panel: root }
     GeneralDockPage { panel: root }

@@ -13,7 +13,8 @@ function refreshKeyboardLeds(root, keyboard) {
 
 function syncFocus(root, bottomBar, authPanel, headerBar) {
     if (root.signInOpen) {
-        if (root.powerMenuOpen) bottomBar.focusPowerMenu();
+        if (root.sessionMenuOpen) bottomBar.focusSessionMenu();
+        else if (root.powerMenuOpen) bottomBar.focusPowerMenu();
         else authPanel.focusInput();
     } else {
         headerBar.focusCurtain();

@@ -101,18 +101,13 @@ Item {
                         Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                     }
                 }
-                Image {
+                AppIcon {
                     id: iconImg
                     anchors.fill: parent
+                    size: 30
                     visible: parent.swatchHex === "" && parent.showImage
                     source: parent.resolvedIcon
-                    sourceSize.width: 32
-                    sourceSize.height: 32
-                    fillMode: Image.PreserveAspectFit
-                    asynchronous: true
-                    cache: true
-                    smooth: true
-                    onStatusChanged: if (status === Image.Error && source.toString() !== "") Helpers.markBrokenIcon(source.toString())
+                    onStatusChanged: if (status === Image.Error && source !== "") Helpers.markBrokenIcon(source)
                 }
             }
 

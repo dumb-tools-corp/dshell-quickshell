@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "WidgetCatalog.js" as Catalog
 import "WidgetUtils.js" as WidgetUtils
+import "DesktopEntityModel.js" as EntityModel
 import ".."
 
 // OS-style Desktop Folder reference icon:
@@ -21,12 +22,42 @@ Item {
     property string folderIcon: "󰉋"
     property string folderColorKey: "#4A90E2"
     property bool isFile: false
+    property string thumbnailUrl: ""
+
+    readonly property var entity: EntityModel.classifyDesktopEntry(root.isFile, root.rootPath, root.desktopEntry)
+    readonly property bool isDesktopFile: root.entity.isDesktopApp
+    property var desktopEntry: null
+    readonly property string displayLabel: (root.isDesktopFile && root.desktopEntry && root.desktopEntry.name)
+        ? String(root.desktopEntry.name)
+        : root.folderLabel
+    readonly property string desktopIconUrl: {
+        if (!root.isDesktopFile || !root.desktopEntry || !root.desktopEntry.icon) return "";
+        const ic = String(root.desktopEntry.icon || "").trim();
+        if (!ic) return "";
+        if (ic.charAt(0) === "/") return "file://" + ic;
+        const resolved = Quickshell.iconPath(ic, true);
+        return resolved ? String(resolved) : "";
+    }
+
+    FileView {
+        id: desktopEntryView
+        path: root.isDesktopFile ? Config.expandHome(root.rootPath) : ""
+        watchChanges: root.isDesktopFile
+        printErrors: false
+        onLoaded: {
+            const parsed = WidgetUtils.parseDesktopEntry(text());
+            root.desktopEntry = parsed && parsed.valid ? parsed : null;
+        }
+        onFileChanged: reload()
+    }
 
     property real boundsWidth: parent ? parent.width : 1920
     property real boundsHeight: parent ? parent.height : 1080
     property int edgeMargin: Math.max(8, Theme.popupGapLeft)
-    property int topSafeMargin: Config.barHeight + Config.barMargin + Theme.popupGapTop
-    property int bottomSafeMargin: edgeMargin
+    property int leftSafeMargin: ShellState.desktopSafeLeft
+    property int rightSafeMargin: ShellState.desktopSafeRight
+    property int topSafeMargin: ShellState.desktopSafeTop
+    property int bottomSafeMargin: ShellState.desktopSafeBottom
 
     property int minWidth: 96
     property int minHeight: 102
@@ -38,6 +69,7 @@ Item {
     property bool selected: false
     property bool widgetPaused: false
     property bool customizerOpen: false
+    property bool fileMenuOpen: false
     property bool peekOpen: false
     property bool peekLoading: false
     property var peekEntries: []
@@ -46,8 +78,9 @@ Item {
     property bool adaptiveBusyBg: false
     property bool adaptiveSplitBg: false
     property var snapCallback: null
+    property var collisionCallback: null
 
-    readonly property bool wantsKeyboardFocus: root.customizerOpen || root.peekOpen
+    readonly property bool wantsKeyboardFocus: root.customizerOpen || root.fileMenuOpen || root.peekOpen
 
     signal activated()
     signal closeRequested()
@@ -70,6 +103,7 @@ Item {
 
     function releaseFocus() {
         root.customizerOpen = false;
+        root.fileMenuOpen = false;
         root.peekOpen = false;
     }
 
@@ -189,13 +223,80 @@ Item {
         }
         const bw = root.boundsWidth;
         const bh = root.boundsHeight;
-        const cx = Math.max(root.edgeMargin, Math.min(nx, bw - nw - root.edgeMargin));
+        const cx = Math.max(root.leftSafeMargin, Math.min(nx, bw - nw - root.rightSafeMargin));
         const cy = Math.max(root.topSafeMargin, Math.min(ny, bh - nh - root.bottomSafeMargin));
         return { x: Math.round(cx), y: Math.round(cy) };
     }
 
+    function launchDesktopExec(execStr) {
+        const p = Config.expandHome(root.rootPath);
+        const de = root.desktopEntry || {};
+        const argv = WidgetUtils.parseDesktopExecArgs(execStr, p, de.name || root.folderLabel, de.icon || "");
+        if (argv.length === 0) return false;
+        const finalArgv = de.terminal
+            ? WidgetUtils.terminalExecArgs(Config.terminalCmd, argv)
+            : argv;
+        const cmd = ["systemd-run", "--user", "--scope", "--slice=app.slice", "--collect"];
+        if (de.workDir && String(de.workDir).length > 0) {
+            cmd.push("--working-directory=" + Config.expandHome(String(de.workDir)));
+        }
+        cmd.push(
+            "--",
+            "env",
+            "-u", "QT_QUICK_BACKEND",
+            "-u", "QSG_RENDER_LOOP",
+            "-u", "QT_LOGGING_RULES",
+            "-u", "MALLOC_CONF",
+            "-u", "MALLOC_TRIM_THRESHOLD_",
+            "-u", "MEMORY_PRESSURE_WATCH",
+            "-u", "MEMORY_PRESSURE_WRITE",
+            "--"
+        );
+        Quickshell.execDetached(cmd.concat(finalArgv));
+        return true;
+    }
+
     function openInFileManager() {
         const p = Config.expandHome(root.rootPath);
+        if (root.isDesktopFile && root.desktopEntry && root.desktopEntry.valid) {
+            const de = root.desktopEntry;
+            if ((de.type === "Link" || de.type === "Directory") && de.url) {
+                Quickshell.execDetached([
+                    "systemd-run", "--user", "--scope", "--slice=app.slice", "--collect", "--",
+                    "env",
+                    "-u", "QT_QUICK_BACKEND",
+                    "-u", "QSG_RENDER_LOOP",
+                    "-u", "QT_LOGGING_RULES",
+                    "--",
+                    "sh", "-c",
+                    'if command -v gio >/dev/null 2>&1; then exec gio open -- "$1"; else exec xdg-open "$1"; fi',
+                    "_", String(de.url)
+                ]);
+                return;
+            }
+            if (de.exec && root.launchDesktopExec(de.exec)) return;
+        }
+        if (root.isFile) {
+            const isDesktopEntry = /\.desktop$/i.test(p);
+            Quickshell.execDetached([
+                "systemd-run", "--user", "--scope", "--slice=app.slice", "--collect", "--",
+                "env",
+                "-u", "QT_QUICK_BACKEND",
+                "-u", "QSG_RENDER_LOOP",
+                "-u", "QT_LOGGING_RULES",
+                "-u", "MALLOC_CONF",
+                "-u", "MALLOC_TRIM_THRESHOLD_",
+                "-u", "MEMORY_PRESSURE_WATCH",
+                "-u", "MEMORY_PRESSURE_WRITE",
+                "--",
+                "sh", "-c",
+                isDesktopEntry
+                    ? 'if command -v gio >/dev/null 2>&1; then exec gio launch "$1"; else exec xdg-open "$1"; fi'
+                    : 'if command -v gio >/dev/null 2>&1; then exec gio open -- "$1"; else exec xdg-open "$1"; fi',
+                "_", p
+            ]);
+            return;
+        }
         Quickshell.execDetached(WidgetUtils.fileManagerLaunchCmd(p));
     }
 
@@ -205,8 +306,11 @@ Item {
         anchors.fill: parent
         radius: Config.cornerRadius
         color: root.selected ? Theme.alpha(Theme.primary, 0.16) : "transparent"
-        border.width: root.selected ? 2 : ((iconHover.hovered || root.dragging || root.customizerOpen || root.peekOpen) ? 1 : 0)
-        border.color: root.selected ? Theme.primary : (root.dragging || root.customizerOpen || root.peekOpen ? root.accentColor : Theme.alpha(Theme.outline, 0.75))
+        border.width: root.selected ? 2 : ((iconHover.hovered || root.dragging || root.customizerOpen || root.fileMenuOpen || root.peekOpen) ? 1 : 0)
+        border.color: root.selected ? Theme.primary
+            : (root.dragging || root.customizerOpen || root.fileMenuOpen || root.peekOpen
+                ? (root.isFile ? Theme.primary : root.accentColor)
+                : Theme.alpha(Theme.outline, 0.75))
 
         Behavior on border.color { ColorAnimation { duration: 110 } }
 
@@ -215,13 +319,15 @@ Item {
             spacing: 5
             width: parent.width - 10
 
-            // OS-style layered folder silhouette (directories) or document page silhouette (files)
+            // OS-style layered folder silhouette (directories), parsed .desktop app icon, or real file thumbnail
             FolderIconSilhouette {
                 anchors.horizontalCenter: parent.horizontalCenter
                 isFile: root.isFile
                 accentColor: root.accentColor
                 glyphOnFolder: root.glyphOnFolder
                 folderIcon: root.folderIcon
+                thumbnailUrl: root.thumbnailUrl
+                appIconUrl: root.desktopIconUrl
             }
 
             // Adaptive desktop label directly on the wallpaper (contrasts with pixels behind this folder)
@@ -249,7 +355,7 @@ Item {
                     id: labelText
                     anchors.centerIn: parent
                     width: parent.width - (parent.showScrim ? 8 : 0)
-                    text: root.folderLabel
+                    text: root.displayLabel
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
                     readonly property bool useDarkInk: parent.showScrim ? !Theme.isDark : root.adaptiveLightBg
@@ -269,10 +375,10 @@ Item {
         cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
     }
 
-    // F2 rename shortcut when this desktop folder is selected
+    // F2 rename shortcut when this desktop folder is selected (folders only)
     Shortcut {
         sequence: "F2"
-        enabled: root.selected && !root.customizerOpen && !root.peekOpen
+        enabled: !root.isFile && root.selected && !root.customizerOpen && !root.peekOpen
         onActivated: root.customizerOpen = true
     }
 
@@ -308,10 +414,11 @@ Item {
         z: 40
     }
 
-    // Left-click = open in file manager; drag = reposition; middle-click = Quick Peek; right-click = customize
+    // Left-click = open; drag = reposition; middle-click = Quick Peek (or parent folder); right-click = folder customizer OR native file menu
     MouseArea {
         id: folderMouse
         anchors.fill: parent
+        preventStealing: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         property real pressX: 0
         property real pressY: 0
@@ -329,7 +436,13 @@ Item {
             }
             if (mouse.button === Qt.RightButton) {
                 root.peekOpen = false;
-                root.customizerOpen = !root.customizerOpen;
+                if (root.isFile) {
+                    root.customizerOpen = false;
+                    root.fileMenuOpen = !root.fileMenuOpen;
+                } else {
+                    root.fileMenuOpen = false;
+                    root.customizerOpen = !root.customizerOpen;
+                }
                 return;
             }
             if ((mouse.modifiers & Qt.ShiftModifier) || (mouse.modifiers & Qt.ControlModifier)) {
@@ -338,6 +451,7 @@ Item {
                 return;
             }
             root.customizerOpen = false;
+            root.fileMenuOpen = false;
             root.peekOpen = false;
             const pt = mapToItem(root.parent, mouse.x, mouse.y);
             pressX = pt.x;
@@ -379,32 +493,77 @@ Item {
             if (moved) {
                 root.dragging = false;
                 root.dragEnded();
-                if (root.selected) root.groupDragEnded();
-                else root.geometryCommitted(root.x, root.y, root.width, root.height, false);
+                if (root.selected) {
+                    root.groupDragEnded();
+                } else {
+                    let fx = root.x;
+                    let fy = root.y;
+                    if (typeof root.collisionCallback === "function") {
+                        const resolved = root.collisionCallback(root, fx, fy, root.width, root.height);
+                        if (resolved) {
+                            fx = resolved.x;
+                            fy = resolved.y;
+                            root.x = fx;
+                            root.y = fy;
+                        }
+                    }
+                    root.geometryCommitted(fx, fy, root.width, root.height, false);
+                }
             } else {
                 root.openInFileManager();
             }
         }
         onCanceled: {
+            const wasMoved = moved;
+            moved = false;
+            toggledOnly = false;
             if (root.dragging) {
                 root.dragging = false;
                 root.dragEnded();
-                if (root.selected) root.groupDragEnded();
+                if (root.selected) {
+                    root.groupDragEnded();
+                } else if (wasMoved) {
+                    let fx = root.x;
+                    let fy = root.y;
+                    if (typeof root.collisionCallback === "function") {
+                        const resolved = root.collisionCallback(root, fx, fy, root.width, root.height);
+                        if (resolved) {
+                            fx = resolved.x;
+                            fy = resolved.y;
+                            root.x = fx;
+                            root.y = fy;
+                        }
+                    }
+                    root.geometryCommitted(fx, fy, root.width, root.height, false);
+                }
             }
-            moved = false;
-            toggledOnly = false;
         }
     }
 
-    // Inline right-click Folder Customizer popover
-    FolderEditDialog {
-        id: customizer
-        folder: root
+    // Inline right-click Folder Customizer popover (folders only — never loaded for files)
+    Loader {
+        id: customizerLoader
+        active: root.entity.canEditFolderStyle
+        sourceComponent: FolderEditDialog {
+            folder: root
+        }
     }
 
-    // Inline Quick-Peek Popover (Middle-click or Customizer Peek button)
-    FolderPeekPopover {
-        id: peekPop
-        folder: root
+    // Dedicated right-click Native File Context Menu (files & .desktop apps only)
+    Loader {
+        id: fileMenuLoader
+        active: root.entity.hasNativeFileMenu
+        sourceComponent: FileContextMenu {
+            folder: root
+        }
+    }
+
+    // Inline Quick-Peek Popover (folders only)
+    Loader {
+        id: peekLoader
+        active: root.entity.canPeekFolder
+        sourceComponent: FolderPeekPopover {
+            folder: root
+        }
     }
 }

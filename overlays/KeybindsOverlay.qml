@@ -312,7 +312,8 @@ Scope {
                             }
                             Text {
                                 visible: Keybinds.conflictCount > 0
-                                text: "󰀦 " + Keybinds.conflictCount + " conflicting"
+                                textFormat: Text.StyledText
+                                text: Theme.iconLabel("triangle-alert", Keybinds.conflictCount + " conflicting")
                                 color: Theme.warning
                                 font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true
                             }

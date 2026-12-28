@@ -450,7 +450,10 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertEqual(out["validHit"], "mouse")
         self.assertEqual(out["validKb"], "keyboard")
         self.assertEqual(out["validFallback"], "appearance")
-        self.assertEqual(out["layoutGroupTitles"], ["Workspace Layout", "Floating Window Snapping"])
+        self.assertEqual(
+            out["layoutGroupTitles"],
+            ["Workspace Layout", "Dwindle Layout", "Master Layout", "Scrolling Layout", "Floating Window Snapping"],
+        )
         self.assertIn("natural_scroll", out["searchMatches"])
         self.assertIn("tp_scroll", out["searchMatches"])
         self.assertEqual(out["fmtPct"], "55%")
@@ -856,10 +859,11 @@ class TestQmlJsHelpers(unittest.TestCase):
             """,
         )
         self.assertGreaterEqual(out["totalCount"], 80)
-        self.assertEqual(out["barAndDock"]["cat"], "bardock")
-        self.assertEqual(out["openedSquare"]["cat"], "bardock")
-        self.assertEqual(out["openedSquare"]["subTab"], "dock")
-        self.assertEqual(out["dockVis"]["subTab"], "dock")
+        self.assertEqual(out["barAndDock"]["cat"], "bar")
+        self.assertEqual(out["openedSquare"]["cat"], "dock")
+        self.assertEqual(out["openedSquare"]["subTab"], "")
+        self.assertEqual(out["dockVis"]["cat"], "dock")
+        self.assertEqual(out["dockVis"]["subTab"], "")
         self.assertEqual(out["hotspot"]["cat"], "wifi")
         self.assertEqual(out["overAmp"]["cat"], "audio")
         self.assertEqual(out["chargeLimit"]["cat"], "power")
@@ -868,12 +872,12 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertEqual(out["windowRules"]["subTab"], "rules")
         self.assertEqual(out["gestures"]["cat"], "mouse")
         self.assertEqual(out["gestures"]["subTab"], "gestures")
-        self.assertEqual(out["shortcuts"]["cat"], "keyboard")
-        self.assertEqual(out["shortcuts"]["subTab"], "shortcuts")
-        self.assertEqual(out["dictation"]["cat"], "keyboard")
-        self.assertEqual(out["dictation"]["subTab"], "dictation")
-        self.assertEqual(out["notifSounds"]["cat"], "bardock")
-        self.assertEqual(out["notifSounds"]["subTab"], "desktop")
+        self.assertEqual(out["shortcuts"]["cat"], "shortcuts")
+        self.assertEqual(out["shortcuts"]["subTab"], "")
+        self.assertEqual(out["dictation"]["cat"], "dictation")
+        self.assertEqual(out["dictation"]["subTab"], "")
+        self.assertEqual(out["notifSounds"]["cat"], "desktop")
+        self.assertEqual(out["notifSounds"]["subTab"], "")
         self.assertEqual(out["backup"]["cat"], "backup")
 
     def test_dictation_helper_commands_injection_and_history(self):
@@ -923,6 +927,75 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertEqual(out["badgePt"], "PT")
         self.assertEqual(out["histLen"], 2)
         self.assertEqual(out["histTexts"], ["Third entry.", "Second entry."])
+
+    def test_bang_store_merge_edit_delete_and_rename(self):
+        out = _run_qml_js(
+            "launcher/BangStoreHelper.js",
+            r"""
+            const bundled = [
+                { bang: "yt", label: "YouTube", type: "url", template: "https://youtube.com/?q={query}" },
+                { bang: "sh", label: "Shell", type: "sh" }
+            ];
+            let user = [];
+
+            // Add custom bang
+            const addRes = upsertBangInUserList(bundled, user, "", {
+                bang: "!GH", label: "GitHub", type: "url", template: "https://github.com/search?q={query}", aliases: "git, github"
+            });
+            user = addRes.userList;
+
+            // Edit bundled bang
+            const editRes = upsertBangInUserList(bundled, user, "yt", {
+                bang: "yt", label: "YT Music", type: "url", template: "https://music.youtube.com/search?q={query}"
+            });
+            user = editRes.userList;
+            const afterEdit = annotateBangs(bundled, user);
+
+            // Delete custom bang (no tombstone expected)
+            user = deleteBangInUserList(bundled, user, "gh");
+            const ghTombstone = user.some(x => x.bang === "gh" && x.deleted);
+
+            // Delete bundled bang (tombstone expected, removed from merge)
+            user = deleteBangInUserList(bundled, user, "yt");
+            const afterDelYt = mergeBangs(bundled, user).map(x => x.bang);
+            const ytTombstone = user.some(x => x.bang === "yt" && x.deleted);
+
+            // Rename remaining bundled bang (old key tombstoned, new key active)
+            const renRes = upsertBangInUserList(bundled, user, "sh", { bang: "run", label: "Run Shell", type: "sh" });
+            user = renRes.userList;
+            const afterRename = mergeBangs(bundled, user).map(x => x.bang);
+            const shTombstone = user.some(x => x.bang === "sh" && x.deleted);
+
+            // Restore defaults
+            const afterRestore = mergeBangs(bundled, []).map(x => x.bang);
+
+            // Validation failure
+            const badRes = upsertBangInUserList(bundled, [], "", { bang: "bad key!", type: "url", template: "https://a.test/{query}" });
+
+            return {
+                addOk: addRes.ok,
+                editOrigins: Object.fromEntries(afterEdit.map(x => [x.bang, x._origin])),
+                editLabel: afterEdit.find(x => x.bang === "yt").label,
+                ghTombstone,
+                afterDelYt,
+                ytTombstone,
+                afterRename,
+                shTombstone,
+                afterRestore,
+                badOk: badRes.ok,
+            };
+            """,
+        )
+        self.assertTrue(out["addOk"])
+        self.assertEqual(out["editOrigins"], {"yt": "edited", "sh": "bundled", "gh": "custom"})
+        self.assertEqual(out["editLabel"], "YT Music")
+        self.assertFalse(out["ghTombstone"])
+        self.assertEqual(out["afterDelYt"], ["sh"])
+        self.assertTrue(out["ytTombstone"])
+        self.assertEqual(out["afterRename"], ["run"])
+        self.assertTrue(out["shTombstone"])
+        self.assertEqual(out["afterRestore"], ["yt", "sh"])
+        self.assertFalse(out["badOk"])
 
 
 if __name__ == "__main__":

@@ -21,13 +21,17 @@ Scope {
         return list.length > 0 ? list[0] : null;
     }
 
+    function activeBarList() {
+        return ipc.bars ? ipc.bars.instances : [];
+    }
+
     function focusedBar() {
         const focusedScreen = ShellState.focusedScreen;
         const focused = focusedScreen ? focusedScreen.name : "";
-        const list = ipc.bars ? ipc.bars.instances : [];
+        const list = ipc.activeBarList();
         for (let i = 0; i < list.length; i++) {
             const b = list[i];
-            if (b.screen && b.screen.name === focused) return b;
+            if (b && b.screen && b.screen.name === focused) return b;
         }
         return list.length > 0 ? list[0] : null;
     }
@@ -86,7 +90,7 @@ Scope {
         function toggle(name: string): void {
             if (ShellState.screenLocked) return;
             const target = ipc.focusedBar();
-            const list = ipc.bars ? ipc.bars.instances : [];
+            const list = ipc.activeBarList();
             for (let i = 0; i < list.length; i++) {
                 const b = list[i];
                 if (b === target) b.activePopup = (b.activePopup === name ? "" : name);
@@ -94,7 +98,7 @@ Scope {
             }
         }
         function close(): void {
-            const list = ipc.bars ? ipc.bars.instances : [];
+            const list = ipc.activeBarList();
             for (let i = 0; i < list.length; i++) list[i].activePopup = "";
         }
         function openSettings(view: string, page: string): void {
@@ -107,9 +111,10 @@ Scope {
                 let cat = v;
                 if (v === "general") {
                     if (p === "desktop") cat = "desktop";
+                    else if (p === "dock") cat = "dock";
                     else if (p === "lock") cat = "power";
                     else if (p === "input") cat = "mouse";
-                    else cat = "bardock";
+                    else cat = "bar";
                 } else if (v === "battery") {
                     cat = "power";
                 }
@@ -119,7 +124,7 @@ Scope {
             ShellHealth.pendingSettingsView = String(view || "");
             ShellHealth.pendingSettingsPage = String(page || "");
             const target = ipc.focusedBar();
-            const list = ipc.bars ? ipc.bars.instances : [];
+            const list = ipc.activeBarList();
             for (let i = 0; i < list.length; i++) {
                 const b = list[i];
                 if (b === target) {
@@ -142,7 +147,7 @@ Scope {
         function toggle(): void {
             if (ShellState.screenLocked) return;
             const target = _focusedBar();
-            const list = ipc.bars ? ipc.bars.instances : [];
+            const list = ipc.activeBarList();
             for (let i = 0; i < list.length; i++) {
                 const b = list[i];
                 if (b === target) b.activePopup = (b.activePopup === "power" ? "" : "power");
@@ -152,14 +157,14 @@ Scope {
         function open(): void {
             if (ShellState.screenLocked) return;
             const target = _focusedBar();
-            const list = ipc.bars ? ipc.bars.instances : [];
+            const list = ipc.activeBarList();
             for (let i = 0; i < list.length; i++) {
                 const b = list[i];
                 b.activePopup = (b === target) ? "power" : "";
             }
         }
         function close(): void {
-            const list = ipc.bars ? ipc.bars.instances : [];
+            const list = ipc.activeBarList();
             for (let i = 0; i < list.length; i++) {
                 if (list[i].activePopup === "power") list[i].activePopup = "";
             }
@@ -247,5 +252,63 @@ Scope {
         function pin(path: string): void { ipc.shellRoot.callCapture("pin", [path]); }
         function edit(path: string): void { ipc.shellRoot.callCapture("edit", [path]); }
         function clipboardEdit(): void { ipc.shellRoot.callCapture("clipboardEdit", []); }
+    }
+
+    IpcHandler {
+        target: "gestures"
+        function live(fingers: int, direction: string, phase: string, pct: int): void {
+            ShellState.reportLiveGesture(fingers, direction, phase, pct);
+        }
+    }
+
+    IpcHandler {
+        target: "dictation"
+        function toggle(): void { Dictation.toggle(); }
+        function start(): void { Dictation.start(); }
+        function stop(): void { Dictation.stop(); }
+        function cancel(): void { Dictation.cancel(); }
+        function holdStart(): void { Dictation.holdStart(); }
+        function holdStop(): void { Dictation.holdStop(); }
+        function status(): string { return Dictation.statusSummaryJson(); }
+        function copyLast(): void { Dictation.copyText(Dictation.lastFinalText); }
+        function openSettings(): void { ipc.shellRoot.callSettings("open", "dictation", ""); }
+    }
+
+    IpcHandler {
+        target: "osk"
+        function toggle(): void { ipc.shellRoot.callOsk("toggle"); }
+        function open(): void { ipc.shellRoot.callOsk("open"); }
+        function close(): void { ipc.shellRoot.callOsk("close"); }
+    }
+
+    IpcHandler {
+        target: "accent"
+        function open(baseChar: string): void { ipc.shellRoot.callAccent("open", baseChar || ""); }
+        function toggle(): void { ipc.shellRoot.callAccent("toggle", ""); }
+        function close(): void { ipc.shellRoot.callAccent("close", ""); }
+    }
+
+    IpcHandler {
+        target: "accessibility"
+        function zoomIn(): void { Accessibility.zoomIn(); }
+        function zoomOut(): void { Accessibility.zoomOut(); }
+        function zoomReset(): void { Accessibility.zoomReset(); }
+        function setFilter(name: string): void { Accessibility.setColorFilter(name || "none"); }
+        function toggleMono(): void { Accessibility.toggleMonoAudio(); }
+    }
+
+    IpcHandler {
+        target: "calendar"
+        function sync(): void { CalendarService.syncNow(); }
+        function joinNext(): void {
+            const ev = CalendarService.activeOrSoonMeeting;
+            if (ev && ev.meetingUrl) CalendarService.joinMeeting(ev.meetingUrl);
+        }
+    }
+
+    IpcHandler {
+        target: "privacy"
+        function status(): string { return PrivacyMonitor.statusJson(); }
+        function refresh(): void { PrivacyMonitor.refresh(); }
     }
 }

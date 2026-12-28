@@ -293,27 +293,45 @@ function add(root, env, n) {
         inlineReplyPlaceholder: String(n.inlineReplyPlaceholder || "Reply…")
     };
 
+    const appRule = (data.appName && typeof root.appRuleFor === "function")
+        ? root.appRuleFor(data.appName)
+        : { banners: true, sound: true, lockscreen: true, priority: false, summary: false };
+    const summaryEnabled = (typeof root.isSummaryEnabled === "function")
+        ? root.isSummaryEnabled()
+        : !!(env.Config && env.Config["notificationSummaryEnabled"] !== undefined ? env.Config["notificationSummaryEnabled"] : false);
+    const shouldDeferSummary = urgency !== env.Urgency.Critical && !isOsd && !isTransient
+        && !!appRule.summary && summaryEnabled;
+
+    if (shouldDeferSummary) {
+        data.deferred = true;
+    }
+
     if (!isTransient) {
         root.recordHistory(data, isTransientOsd);
     }
 
+    if (shouldDeferSummary) {
+        if (typeof root.enqueueSummary === "function") {
+            root.enqueueSummary(data);
+        }
+        return;
+    }
+
     // Suppress popup toast during manual DND, Smart Auto-DND (fullscreen / recording),
-    // permanent per-app mute, or temporary per-app snooze.
+    // permanent per-app mute/channel banner off, lockscreen channel off, or temporary per-app snooze.
     // Critical notifications and Priority Apps break through DND (unless explicitly muted).
     if (urgency !== env.Urgency.Critical && !isOsd) {
-        const isMutedApp = data.appName && env.Config && typeof env.Config.isNotificationAppMuted === "function"
-            && env.Config.isNotificationAppMuted(data.appName);
-        if (isMutedApp) return;
+        if (!appRule.banners) return;
         if (data.appName && root.isAppSnoozed(data.appName)) return;
+        if (env.ShellState && env.ShellState.screenLocked && !appRule.lockscreen) return;
 
-        const isPriorityApp = data.appName && env.Config && typeof env.Config.isNotificationAppPriority === "function"
-            && env.Config.isNotificationAppPriority(data.appName);
+        const isPriorityApp = !!appRule.priority;
         const autoDndFs = !!(env.Config && env.Config.notificationAutoDndFullscreen && env.ShellState && env.ShellState.activeWindowFullscreen);
         const autoDndRec = !!(env.Config && env.Config.notificationAutoDndRecording && env.ShellState && (env.ShellState.recording || env.ShellState.screenShareActive));
         if ((root.dnd || autoDndFs || autoDndRec) && !isPriorityApp) return;
     }
 
-    if (!isOsd && !env.ShellState.screenLocked) {
+    if (!isOsd && !env.ShellState.screenLocked && appRule.sound) {
         root.playNotificationSound();
     }
 

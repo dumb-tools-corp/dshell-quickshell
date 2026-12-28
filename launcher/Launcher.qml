@@ -315,7 +315,7 @@ PanelWindow {
     }
     Connections {
         target: Qt.application
-        function onActiveChanged() { if (root.open && !Qt.application.active) outsideDismissTimer.restart(); }
+        function onStateChanged() { if (root.open && Qt.application.state !== Qt.ApplicationActive) outsideDismissTimer.restart(); }
     }
 
     // ------------------------------------------------------------------ result computation

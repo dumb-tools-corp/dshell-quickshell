@@ -28,6 +28,9 @@ ShellRoot {
     property bool _stage2Ready: false
     property bool _stage3Ready: false
     readonly property bool _windowRoundingSync: root._stage2Ready ? HyprSettings.loaded : false
+    readonly property bool _servicesBootSync: root._stage3Ready
+        ? (PrivacyMonitor.anyActive || Accessibility.zoomFactor > 0 || MonitorTopology.currentFingerprint.length >= 0)
+        : false
 
     Timer {
         interval: 16
@@ -73,6 +76,8 @@ ShellRoot {
         if (keybindsLoader.item) keybindsLoader.item.close();
         if (overviewLoader.item) overviewLoader.item.doClose();
         if (snapOverlayLoader.item) snapOverlayLoader.item.hideAll();
+        if (oskLoader.item) oskLoader.item.hide();
+        if (accentLoader.item) accentLoader.item.close();
         if (Dictation.active) Dictation.cancel();
     }
 
@@ -129,6 +134,7 @@ ShellRoot {
         interval: 45000
         repeat: false
         onTriggered: {
+            if (Config.keepSurfacesWarm) return;
             const item = launcherLoader.item;
             if (!item || item.open) return;
             if (item.busy) {
@@ -197,6 +203,7 @@ ShellRoot {
         interval: 45000
         repeat: false
         onTriggered: {
+            if (Config.keepSurfacesWarm) return;
             const item = settingsLoader.item;
             if (!item || item.open || root.pendingSettingsAction.length > 0) return;
             settingsLoader.active = false;
@@ -402,6 +409,7 @@ ShellRoot {
         interval: 45000
         repeat: false
         onTriggered: {
+            if (Config.keepSurfacesWarm) return;
             const it = switcherLoader.item;
             if (!it || it.open || it.pendingOpen || it.windowLoaded || root._switcherPending.length > 0) return;
             root._switcherWanted = false;
@@ -485,14 +493,83 @@ ShellRoot {
     LazyLoader { active: Dictation.overlayVisible; DictationOverlay {} }
     LazyLoader { id: snapOverlayLoader; activeAsync: root._stage2Ready; SnapOverlay {} }
 
-    // Lazy-load Mission Control overview; unload after 45s idle.
+    // Lazy-load On-Screen Keyboard & Accent Picker overlays.
+    property bool _oskWanted: false
+    property string _oskPending: ""
+    function callOsk(action) {
+        if (ShellState.screenLocked && action !== "close" && action !== "hide") return;
+        const a = String(action || "toggle");
+        if (oskLoader.item) {
+            if (a === "toggle") oskLoader.item.toggle();
+            else if (a === "open" || a === "show") oskLoader.item.show();
+            else oskLoader.item.hide();
+            return;
+        }
+        if (a === "close" || a === "hide") return;
+        root._oskPending = a;
+        root._oskWanted = true;
+    }
+    LazyLoader {
+        id: oskLoader
+        active: root._oskWanted
+        onItemChanged: {
+            if (!item || !root._oskPending) return;
+            const a = root._oskPending; root._oskPending = "";
+            if (a === "toggle") item.toggle();
+            else if (a === "open" || a === "show") item.show();
+            else item.hide();
+        }
+        OnScreenKeyboard {}
+    }
+
+    property bool _accentWanted: false
+    property string _accentPendingAction: ""
+    property string _accentPendingChar: ""
+    function callAccent(action, baseChar) {
+        if (ShellState.screenLocked && action !== "close") return;
+        const a = String(action || "toggle");
+        const ch = String(baseChar || "");
+        if (accentLoader.item) {
+            if (a === "open") {
+                if (ch.length > 0) accentLoader.item.openForChar(ch);
+                else accentLoader.item.openPicker();
+            } else if (a === "toggle") accentLoader.item.toggle();
+            else accentLoader.item.close();
+            return;
+        }
+        if (a === "close") return;
+        root._accentPendingAction = a;
+        root._accentPendingChar = ch;
+        root._accentWanted = true;
+    }
+    LazyLoader {
+        id: accentLoader
+        active: root._accentWanted
+        onItemChanged: {
+            if (!item || !root._accentPendingAction) return;
+            const a = root._accentPendingAction;
+            const ch = root._accentPendingChar;
+            root._accentPendingAction = "";
+            root._accentPendingChar = "";
+            if (a === "open") {
+                if (ch.length > 0) item.openForChar(ch);
+                else item.openPicker();
+            } else if (a === "toggle") item.toggle();
+            else item.close();
+        }
+        AccentPickerOverlay {}
+    }
+
+    // Lazy-load Mission Control overview; unload after 45s idle (unless keepSurfacesWarm is enabled).
     property bool _overviewWanted: false
     property string _overviewPending: ""
+    property string _overviewPendingApp: ""
     Timer {
         id: overviewUnloadTimer
         interval: 45000
         repeat: false
         onTriggered: {
+            if (Config.keepSurfacesWarm) return;
             const it = overviewLoader.item;
             if (!it || it.open || it.windowLoaded || root._overviewPending.length > 0) return;
             root._overviewWanted = false;
@@ -514,9 +591,13 @@ ShellRoot {
         onActiveChanged: if (!active) Qt.callLater(gc)
         onItemChanged: {
             if (!item || !root._overviewPending) return;
-            const a = root._overviewPending; root._overviewPending = "";
+            const a = root._overviewPending;
+            const appCls = root._overviewPendingApp;
+            root._overviewPending = "";
+            root._overviewPendingApp = "";
             if (a === "toggle") item.doToggle();
             else if (a === "open") item.doOpen();
+            else if (a === "app") item.openForApp(appCls);
         }
         WindowOverview {}
     }
@@ -524,6 +605,7 @@ ShellRoot {
         target: "overview"
         function toggle(): void { if (ShellState.screenLocked) return; overviewUnloadTimer.stop(); if (overviewLoader.item) { overviewLoader.item.doToggle(); return; } root._overviewPending = "toggle"; root._overviewWanted = true; }
         function open(): void { if (ShellState.screenLocked) return; overviewUnloadTimer.stop(); if (overviewLoader.item) { overviewLoader.item.doOpen(); return; } root._overviewPending = "open"; root._overviewWanted = true; }
+        function app(className: string): void { if (ShellState.screenLocked) return; overviewUnloadTimer.stop(); if (overviewLoader.item) { overviewLoader.item.openForApp(className); return; } root._overviewPending = "app"; root._overviewPendingApp = String(className || ""); root._overviewWanted = true; }
         function close(): void { if (overviewLoader.item) overviewLoader.item.doClose(); }
     }
     Variants {

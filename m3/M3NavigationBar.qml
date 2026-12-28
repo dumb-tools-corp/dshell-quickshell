@@ -16,8 +16,8 @@ Rectangle {
 
     readonly property bool isRail: orientation === "vertical"
 
-    implicitWidth: isRail ? 68 : Math.max(200, barRow.implicitWidth + 16)
-    implicitHeight: isRail ? Math.max(200, railCol.implicitHeight + 16) : 60
+    implicitWidth: isRail ? 76 : Math.max(200, barRow.implicitWidth + 16)
+    implicitHeight: isRail ? Math.max(200, railCol.implicitHeight + 16) : 64
     color: Theme.surfaceContainer
 
     RowLayout {
@@ -41,15 +41,15 @@ Rectangle {
         id: railCol
         visible: root.isRail
         anchors.fill: parent
-        anchors.topMargin: 8
-        anchors.bottomMargin: 8
-        spacing: 6
+        anchors.topMargin: 10
+        anchors.bottomMargin: 10
+        spacing: 4
 
         Repeater {
             model: root.isRail ? root.items : []
             delegate: NavDest {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 54
+                Layout.preferredHeight: 46
             }
         }
 
@@ -67,13 +67,13 @@ Rectangle {
             anchors.centerIn: parent
             spacing: 4
 
-            // Pill active indicator around icon
+            // Square active indicator around icon
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: dest.isActive ? 54 : 36
-                height: 28
-                radius: dest.pressed ? Theme.pressMorphRadius : Theme.radiusPill
-                color: dest.isActive ? Theme.primaryContainer : "transparent"
+                width: dest.isActive ? 56 : (dest.hovered ? 48 : 36)
+                height: 32
+                radius: 0
+                color: dest.isActive ? Theme.secondaryContainer : "transparent"
                 Behavior on width {
                     NumberAnimation {
                         duration: Theme.motionFastSpatialDuration
@@ -86,15 +86,37 @@ Rectangle {
                 Rectangle {
                     anchors.fill: parent
                     radius: parent.radius
-                    color: Theme.stateLayer(dest.isActive ? Theme.on_primary_container : Theme.foreground, dest.hovered, dest.pressed, false)
+                    color: Theme.stateLayer(dest.isActive ? Theme.on_secondary_container : Theme.foreground, dest.hovered, dest.pressed, false)
                 }
 
                 M3Icon {
                     anchors.centerIn: parent
                     icon: String(dest.modelData.icon || "")
-                    size: Theme.sf(17)
+                    size: Theme.sf(18)
                     filled: dest.isActive
-                    color: dest.isActive ? Theme.primary : Theme.on_surface_variant
+                    color: dest.isActive ? Theme.on_secondary_container : Theme.on_surface_variant
+                }
+
+                Rectangle {
+                    visible: String(dest.modelData.badge || "").length > 0
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.topMargin: 2
+                    anchors.rightMargin: 4
+                    implicitWidth: Math.max(14, railBadgeLbl.implicitWidth + 6)
+                    implicitHeight: 14
+                    radius: Theme.radiusPill
+                    color: dest.isActive ? Theme.primary : Theme.surfaceContainerHighest
+
+                    Text {
+                        id: railBadgeLbl
+                        anchors.centerIn: parent
+                        text: String(dest.modelData.badge || "")
+                        color: dest.isActive ? Theme.on_primary : Theme.on_surface_variant
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(7)
+                        font.bold: true
+                    }
                 }
             }
 

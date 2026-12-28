@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import ".."
 import "ShellHealthHelper.js" as HealthHelper
 
 // Deferred startup dependency probe (3s after boot for zero startup cost)

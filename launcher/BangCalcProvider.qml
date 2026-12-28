@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "LauncherHelpers.js" as Helpers
+import "BangStoreHelper.js" as BangStore
 import ".."
 
 // Configurable !bangs loader (`data/bangs.json` + optional `~/.config/quickshell/bangs.json` overrides),
@@ -20,31 +21,11 @@ Item {
     signal updated()
 
     function _isValidBang(b) {
-        return !!b
-            && /^[a-z0-9_-]+$/i.test(String(b.bang || ""))
-            && ["cmd", "command", "sh", "shell", "url", "dsearch-filter"].indexOf(b.type) >= 0;
+        return BangStore.isValidBang(b);
     }
 
     function _rebuildBangs() {
-        const merged = [];
-        const indexByKey = {};
-        const addAll = (list) => {
-            if (!Array.isArray(list)) return;
-            for (let i = 0; i < list.length; i++) {
-                const b = list[i];
-                if (!_isValidBang(b)) continue;
-                const key = String(b.bang).toLowerCase();
-                if (indexByKey[key] !== undefined) {
-                    merged[indexByKey[key]] = b;
-                } else {
-                    indexByKey[key] = merged.length;
-                    merged.push(b);
-                }
-            }
-        };
-        addAll(_bundledBangs);
-        addAll(_userBangs);
-        provider.bangConfig = merged;
+        provider.bangConfig = BangStore.mergeBangs(provider._bundledBangs, provider._userBangs);
         provider.updated();
     }
 
@@ -79,7 +60,7 @@ Item {
         onLoaded: {
             try {
                 const parsed = JSON.parse(String(text() || "[]"));
-                provider._userBangs = Array.isArray(parsed) ? parsed.filter(provider._isValidBang) : [];
+                provider._userBangs = BangStore.sanitizeUserEntries(parsed);
             } catch (e) {
                 console.warn("bang provider: invalid user bangs.json; using defaults:", e);
                 provider._userBangs = [];
@@ -325,7 +306,10 @@ Item {
                 glyph: "󰋔",
                 badge: "Help",
                 hits: [],
-                actions: [{ label: "Open launcher documentation", run: () => ctx.openUrl("file://" + Quickshell.shellPath("docs/LAUNCHER.md")) }]
+                actions: [
+                    { label: "Open Bang Editor", run: () => Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open", "launcher"]) },
+                    { label: "Open launcher documentation", run: () => ctx.openUrl("file://" + Quickshell.shellPath("docs/LAUNCHER.md")) }
+                ]
             }];
         }
 

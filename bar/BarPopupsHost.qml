@@ -124,6 +124,24 @@ Item {
     }
 
     PopupSlot {
+        name: "privacy"
+        PrivacyPopup {
+            parentBar: host.parentBarWindow
+            anchorItem: host.parentBarWindow.moduleItem("privacy") || host.cornerHotspot
+            open: host.parentBarWindow.activePopup === "privacy"
+        }
+    }
+
+    PopupSlot {
+        name: "appmenu"
+        AppMenuPopup {
+            parentBar: host.parentBarWindow
+            anchorItem: host.parentBarWindow.moduleItem("appmenu") || host.cornerHotspot
+            open: host.parentBarWindow.activePopup === "appmenu"
+        }
+    }
+
+    PopupSlot {
         name: "power"
         PowerPopup {
             parentBar: host.parentBarWindow

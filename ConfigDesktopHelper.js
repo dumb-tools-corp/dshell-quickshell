@@ -17,6 +17,19 @@ function desktopState(root) {
     };
 }
 
+// Narrow state slice for per-widget config lookups so QML bindings reading widget
+// geometry do not subscribe to unrelated desktopWidgetStacks / desktopFolders updates.
+function widgetConfigState(root) {
+    return {
+        desktopWidgets: root.desktopWidgets,
+        desktopWidgetsByMonitor: root.desktopWidgetsByMonitor,
+        desktopClockX: root.desktopClockX,
+        desktopClockY: root.desktopClockY,
+        desktopSystemX: root.desktopSystemX,
+        desktopSystemY: root.desktopSystemY
+    };
+}
+
 function expandHome(root, p) {
     return DesktopLayout.expandHome(p, root.homeDir);
 }
@@ -65,12 +78,12 @@ function defaultDesktopFolders(root) {
 }
 
 function getWidgetConfig(root, id) {
-    return DesktopLayout.getWidgetConfig(id, desktopState(root));
+    return DesktopLayout.getWidgetConfig(id, widgetConfigState(root));
 }
 
 // Per-monitor widget lookup: uses screen-specific map when present, falling back to shared desktopWidgets.
 function getWidgetConfigForScreen(root, screenName, id) {
-    return DesktopLayout.getWidgetConfigForScreen(screenName, id, desktopState(root));
+    return DesktopLayout.getWidgetConfigForScreen(screenName, id, widgetConfigState(root));
 }
 
 function updateWidgetForScreen(root, screenName, id, patch) {
@@ -293,9 +306,122 @@ function updateDesktopFolder(root, id, patch) {
 }
 
 function removeDesktopFolder(root, id) {
-    root.desktopFolders = (Array.isArray(root.desktopFolders) ? root.desktopFolders : []).filter(f => f.id !== id);
+    const list = Array.isArray(root.desktopFolders) ? root.desktopFolders.slice() : [];
+    let changed = false;
+    const next = [];
+    for (let i = 0; i < list.length; i++) {
+        const f = list[i];
+        if (f && f.id === id) {
+            changed = true;
+            if (f.desktopDirSync) {
+                next.push(Object.assign({}, f, { enabled: false }));
+            }
+            continue;
+        }
+        next.push(f);
+    }
+    if (!changed) return;
+    root.desktopFolders = next;
     root.desktopLayoutRevision++;
     root.save();
+}
+
+// Mirror every file & subfolder inside ~/Desktop onto Config.desktopFolders on the primary screen:
+// - Adds any ~/Desktop entry not already represented on the desktop at a collision-free position
+// - Preserves user-dragged coordinates for existing entries
+// - Prunes previously synced entries whose files were removed from ~/Desktop
+function syncDesktopDirEntries(root, screenList, entries, screenName) {
+    if (!Array.isArray(entries)) return false;
+    const sName = String(screenName || "");
+    const list = Array.isArray(root.desktopFolders) ? root.desktopFolders.slice() : [];
+
+    const normPath = (raw) => {
+        const exp = DesktopLayout.expandHome(raw, root.homeDir);
+        if (!exp) return "";
+        return exp.length > 1 ? exp.replace(/\/+$/, "") : exp;
+    };
+
+    const liveByPath = {};
+    const liveList = [];
+    for (let i = 0; i < entries.length; i++) {
+        const e = entries[i];
+        if (!e || !e.path) continue;
+        const p = normPath(e.path);
+        if (!p || liveByPath[p]) continue;
+        const item = {
+            path: p,
+            name: String(e.name || p.split("/").filter(s => s.length > 0).pop() || "File"),
+            isFile: !e.isDir
+        };
+        liveByPath[p] = item;
+        liveList.push(item);
+    }
+
+    let changed = false;
+    const existingPaths = {};
+    const kept = [];
+    for (let i = 0; i < list.length; i++) {
+        const f = list[i];
+        if (!f) continue;
+        const np = normPath(f.path);
+        if (f.desktopDirSync && !liveByPath[np]) {
+            changed = true;
+            continue;
+        }
+        if (f.desktopDirSync && liveByPath[np]) {
+            const wantIsFile = !!liveByPath[np].isFile;
+            if (!!f.isFile !== wantIsFile) {
+                kept.push(Object.assign({}, f, { isFile: wantIsFile }));
+                changed = true;
+                existingPaths[np] = true;
+                continue;
+            }
+        }
+        kept.push(f);
+        if (np) existingPaths[np] = true;
+    }
+
+    // Place newly discovered ~/Desktop items in a tidy top-left desktop icon grid avoiding collisions.
+    let colIdx = 0;
+    for (let i = 0; i < liveList.length; i++) {
+        const item = liveList[i];
+        if (existingPaths[item.path]) continue;
+        const col = Math.floor(colIdx / 7);
+        const row = colIdx % 7;
+        colIdx++;
+        const prefX = 24 + col * 108;
+        const prefY = 64 + row * 112;
+        const id = (item.isFile ? "deskfile-" : "deskdir-") + item.name.replace(/[^a-zA-Z0-9._-]/g, "_") + "-" + Date.now() + "-" + i;
+        const appearance = DesktopLayout.inferFolderAppearance(item.name, item.isFile);
+        const tmpRoot = Object.assign({}, root, { desktopFolders: kept });
+        const spot = findFreeDesktopSpot(tmpRoot, screenList, 96, 102, id, sName, prefX, prefY);
+        const folderObj = {
+            id: id,
+            label: item.name,
+            path: item.path,
+            icon: appearance.icon,
+            colorKey: appearance.colorKey,
+            isFile: !!item.isFile,
+            desktopDirSync: true,
+            enabled: true,
+            x: spot.x,
+            y: spot.y,
+            width: 96,
+            height: 102,
+            expanded: false
+        };
+        if (sName.length > 0) folderObj.screen = sName;
+        kept.push(folderObj);
+        existingPaths[item.path] = true;
+        changed = true;
+    }
+
+    if (changed) {
+        root.desktopFolders = kept;
+        root.desktopLayoutRevision++;
+        root.save();
+    }
+    return changed;
 }
 
 // Atomic batch commit for multi-selected widgets & folders (single revision bump & save).
@@ -405,8 +531,18 @@ function batchRemoveDesktopItems(root, screenName, widgetIds, folderIds) {
             if (fid) removeSet[fid] = true;
         }
         const prev = Array.isArray(root.desktopFolders) ? root.desktopFolders : [];
-        const kept = prev.filter(f => !removeSet[String(f.id)]);
-        if (kept.length !== prev.length) {
+        const kept = [];
+        let foldersChanged = false;
+        for (let i = 0; i < prev.length; i++) {
+            const f = prev[i];
+            if (f && removeSet[String(f.id)]) {
+                foldersChanged = true;
+                if (f.desktopDirSync) kept.push(Object.assign({}, f, { enabled: false }));
+                continue;
+            }
+            kept.push(f);
+        }
+        if (foldersChanged) {
             root.desktopFolders = kept;
             changed = true;
         }

@@ -34,9 +34,9 @@ Flickable {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: metaInfoCol.implicitHeight + 16
-            radius: Theme.shapeLarge
+            radius: 0
             color: Theme.surfaceContainer
-            border.width: Theme.expressive ? 0 : 1
+            border.width: 1
             border.color: Theme.outline_variant
 
             ColumnLayout {

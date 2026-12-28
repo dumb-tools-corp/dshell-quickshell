@@ -427,26 +427,97 @@ Scope {
                     onClicked: { root.open = false; root.cycleMode = false; }
                 }
 
-                // Live thumbnail floating switcher capsule
-                WindowSwitcherCapsule {
-                    id: capsule
+                // Live thumbnail floating switcher capsule with spring-damped glide & scale
+                Item {
+                    id: capsuleHost
                     anchors.centerIn: parent
-                    open: root.open
-                    entered: false
-                    filterQuery: root.filterQuery
-                    windows: root.windows
-                    filteredWindows: root.filteredWindows
-                    selectedIndex: root.selectedIndex
-                    hoverArmed: root._hoverArmed
-                    containerWidth: parent.width
-                    Component.onCompleted: Qt.callLater(() => capsule.entered = true)
-                    onClearFilterRequested: root.filterQuery = ""
-                    onCardHovered: (idx, armHover) => {
-                        if (armHover) root._hoverArmed = true;
-                        root.selectedIndex = idx;
+                    width: capsule.width
+                    height: capsule.height
+                    property int _lastSelectedIndex: -1
+                    property real glideImpulseX: 0
+
+                    scale: (root.open && capsule.entered) ? 1.0 : 0.94
+                    Behavior on scale {
+                        enabled: !Config.reducedMotion
+                        SpringAnimation {
+                            spring: 4.8
+                            damping: 0.38
+                            epsilon: 0.002
+                        }
                     }
-                    onCardActivated: (idx) => root.activateIndex(idx)
-                    onCardCloseRequested: (addr) => root.closeByAddress(addr)
+
+                    transform: Translate {
+                        x: Config.reducedMotion ? 0 : capsuleHost.glideImpulseX
+                        y: (root.open && capsule.entered) ? 0 : (Config.reducedMotion ? 0 : 12)
+
+                        Behavior on x {
+                            enabled: !Config.reducedMotion
+                            SpringAnimation {
+                                spring: 5.0
+                                damping: 0.36
+                                epsilon: 0.1
+                            }
+                        }
+                        Behavior on y {
+                            enabled: !Config.reducedMotion
+                            SpringAnimation {
+                                spring: 4.8
+                                damping: 0.40
+                                epsilon: 0.2
+                            }
+                        }
+                    }
+
+                    Timer {
+                        id: glideResetTimer
+                        interval: 40
+                        repeat: false
+                        onTriggered: capsuleHost.glideImpulseX = 0
+                    }
+
+                    Connections {
+                        target: root
+                        function onSelectedIndexChanged() {
+                            if (Config.reducedMotion || !root.open) {
+                                capsuleHost._lastSelectedIndex = root.selectedIndex;
+                                return;
+                            }
+                            if (capsuleHost._lastSelectedIndex >= 0 && capsuleHost._lastSelectedIndex !== root.selectedIndex) {
+                                const delta = root.selectedIndex - capsuleHost._lastSelectedIndex;
+                                capsuleHost.glideImpulseX = delta > 0 ? 7 : -7;
+                                glideResetTimer.restart();
+                            }
+                            capsuleHost._lastSelectedIndex = root.selectedIndex;
+                        }
+                        function onOpenChanged() {
+                            if (!root.open) {
+                                glideResetTimer.stop();
+                                capsuleHost.glideImpulseX = 0;
+                                capsuleHost._lastSelectedIndex = -1;
+                            }
+                        }
+                    }
+
+                    WindowSwitcherCapsule {
+                        id: capsule
+                        anchors.centerIn: parent
+                        open: root.open
+                        entered: false
+                        filterQuery: root.filterQuery
+                        windows: root.windows
+                        filteredWindows: root.filteredWindows
+                        selectedIndex: root.selectedIndex
+                        hoverArmed: root._hoverArmed
+                        containerWidth: keyArea.width
+                        Component.onCompleted: Qt.callLater(() => capsule.entered = true)
+                        onClearFilterRequested: root.filterQuery = ""
+                        onCardHovered: (idx, armHover) => {
+                            if (armHover) root._hoverArmed = true;
+                            root.selectedIndex = idx;
+                        }
+                        onCardActivated: (idx) => root.activateIndex(idx)
+                        onCardCloseRequested: (addr) => root.closeByAddress(addr)
+                    }
                 }
             }
         }

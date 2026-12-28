@@ -57,22 +57,17 @@ Rectangle {
     implicitHeight: btnHeight
     opacity: enabled ? 1.0 : 0.42
     color: bgColor
-    border.width: activeFocus ? 2 : (variant === "outlined" || (!Theme.expressive && variant !== "text") ? 1 : 0)
+    border.width: activeFocus
+        ? 2
+        : (variant === "outlined" || variant !== "text" ? (variant === "filled" || variant === "danger" ? 0 : 1) : 0)
     border.color: activeFocus
         ? Theme.primary
-        : (variant === "danger" ? Theme.error : (checkable && checked ? Theme.primary : Theme.outline_variant))
-    radius: pressed
-        ? Theme.pressMorphRadius
-        : (checkable && checked ? Theme.shapeMedium : Theme.radiusPill)
+        : (variant === "danger"
+            ? Theme.error
+            : (checkable && checked ? Theme.primary : Theme.outline_variant))
+    radius: 0
     clip: true
 
-    Behavior on radius {
-        NumberAnimation {
-            duration: Theme.motionFastSpatialDuration
-            easing.type: Theme.motionSpatialEasing
-            easing.overshoot: Theme.motionFastOvershoot
-        }
-    }
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     Keys.onReturnPressed: if (enabled) root.clicked()

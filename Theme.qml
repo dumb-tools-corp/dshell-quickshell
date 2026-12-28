@@ -8,30 +8,36 @@ import "IconMap.js" as IconMap
 Singleton {
     id: root
 
-    FontLoader {
-        id: m3IconFontLoader
-        source: "file://" + Quickshell.env("HOME") + "/.local/share/fonts/MaterialSymbolsRounded.ttf"
+    readonly property string monoFontFamily: Config.fontFamily
+    // Proportional Nerd Font variant for standalone icons so glyphs center accurately inside icon boxes.
+    readonly property string nerdIconFontFamily: {
+        const f = String(Config.fontFamily || "JetBrainsMono Nerd Font Propo").trim();
+        if (/Nerd Font(\s+Mono)?$/i.test(f)) return f.replace(/Nerd Font(\s+Mono)?$/i, "Nerd Font Propo");
+        return f;
     }
-
     readonly property string fontFamily: Config.fontFamily
-    // Material Symbols Rounded (Material 3 icon set). Icon names are resolved to codepoints by IconMap.js;
-    // legacy Nerd Font glyph literals are remapped to their Material equivalents.
-    readonly property string iconFontFamily: (m3IconFontLoader.status === FontLoader.Ready && m3IconFontLoader.name.length > 0)
-        ? m3IconFontLoader.name
-        : "Material Symbols Rounded"
+    // Lucide v1.96.0 icon font (~/.local/share/fonts/lucide.ttf) replaces both JetBrains Nerd & Material icons.
+    FontLoader {
+        id: lucideFontLoader
+        source: "file://" + Quickshell.env("HOME") + "/.local/share/fonts/lucide.ttf"
+    }
+    readonly property string lucideIconFontFamily: lucideFontLoader.status === FontLoader.Ready ? lucideFontLoader.name : "lucide"
+    readonly property string iconFontFamily: lucideIconFontFamily
 
-    function icon(str) { return IconMap.resolve(str); }
-    function isM3Icon(str) { return IconMap.isMappedIcon(str); }
-    function iconFontFor(str) { return IconMap.isMappedIcon(str) ? iconFontFamily : fontFamily; }
-    // Material Symbols glyphs render optically smaller than text glyphs; scale them like M3Icon does.
+    // Unified Lucide iconography for popups, Settings, Launcher, Notifications, Overlays & SDDM.
+    function icon(str) { return IconMap.resolveLucide(str); }
+    function isM3Icon(str) { return false; }
+    function iconFontFor(str) { return IconMap.hasLucide(str) ? lucideIconFontFamily : nerdIconFontFamily; }
+    // Top Bar iconography: ALWAYS JetBrainsMono Nerd Font Propo (never Lucide).
+    readonly property string barIconFont: nerdIconFontFamily
+    function barIcon(str) { return IconMap.resolveBarNerd(str); }
     function escapeHtml(s) { return String(s === undefined || s === null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
     // Inline icon + label for a single Text (set textFormat: Text.StyledText).
     function iconLabel(str, label) {
         const label_ = escapeHtml(label);
-        if (!IconMap.isMappedIcon(str)) return escapeHtml(icon(str)) + " " + label_;
-        return "<font face=\"" + iconFontFamily + "\">" + escapeHtml(icon(str)) + "</font> " + label_;
+        return "<font face=\"" + iconFontFor(str) + "\">" + escapeHtml(icon(str)) + "</font> " + label_;
     }
-    function iconPx(str, px) { return IconMap.isMappedIcon(str) ? Math.max(12, Math.round(px * 1.15)) : px; }
+    function iconPx(str, px) { return px; }
 
     readonly property int fontSize: Math.max(10, Math.round(13 * Config.fontScale))
     readonly property int fontSizeSmall: Math.max(9, Math.round(11 * Config.fontScale))
@@ -46,10 +52,10 @@ Singleton {
     readonly property int moduleWidth: 31
 
     // ---- Brutalist Visual System ----
-    // Fixed square geometry and smooth cubic motion; the shell has no rounded or
-    // material-style shape/motion modes. `expressive` stays false for callers that
-    // still branch on it for border/outline styling.
+    // Pure 0px square geometry, Nerd Font iconography, 1px structural borders, and crisp cubic motion.
+    readonly property bool isBrutalist: true
     readonly property bool expressive: false
+
     readonly property int shapeNone: 0
     readonly property int shapeExtraSmall: 0
     readonly property int shapeSmall: 0
@@ -70,18 +76,29 @@ Singleton {
     readonly property int controlRadius: 0
     readonly property int radiusSm: 0
     readonly property int navRadius: 0
-    readonly property bool navAccentBar: true
     readonly property int trackRadius: 0
     readonly property int toggleRadius: 0
     readonly property int radiusPill: 0
     readonly property int moduleRadius: 0
     readonly property int pressMorphRadius: 0
-    // Segmented list radii & gap: flat brutalist rows with no gap.
     readonly property int listOuterRadius: 0
     readonly property int listInnerRadius: 0
     readonly property int listGap: 0
 
-    // Motion tokens: smooth cubic curves with no spring overshoot.
+    // Aliases kept for settings components (uniform 0px brutalist geometry).
+    readonly property int appCardRadius: 0
+    readonly property int appPopupRadius: 0
+    readonly property int appDialogRadius: 0
+    readonly property int appControlRadius: 0
+    readonly property int appSmallRadius: 0
+    readonly property int appNavRadius: 0
+    readonly property int appPillRadius: 0
+    readonly property int appTrackRadius: 0
+    readonly property int appListOuterRadius: 0
+    readonly property int appListInnerRadius: 0
+    readonly property int appListGap: 0
+
+    // Motion tokens: crisp cubic curves with zero spring overshoot.
     readonly property int motionFastSpatialDuration: Config.reducedMotion ? 0 : 140
     readonly property int motionDefaultSpatialDuration: Config.reducedMotion ? 0 : 185
     readonly property int motionSlowSpatialDuration: Config.reducedMotion ? 0 : 240
@@ -92,7 +109,7 @@ Singleton {
     readonly property real motionFastOvershoot: 0.0
     readonly property real motionDefaultOvershoot: 0.0
 
-    // M3 State Layer Opacities
+    // State Layer Opacities
     readonly property real stateHoverOpacity: 0.08
     readonly property real stateFocusOpacity: 0.10
     readonly property real statePressedOpacity: 0.12
@@ -103,7 +120,7 @@ Singleton {
         return "transparent";
     }
 
-    // M3 Tonal Surface Containers
+    // Palette-faithful Surface Containers
     function mix(c1, c2, t) {
         const k = Math.max(0.0, Math.min(1.0, Number(t) || 0.0));
         return Qt.rgba(
@@ -119,9 +136,9 @@ Singleton {
     readonly property color surfaceContainerHigh: surface_variant
     readonly property color surfaceContainerHighest: mix(surface_variant, foreground, isDark ? 0.08 : 0.06)
     readonly property color primaryContainer: mix(surface_variant, primary, isDark ? 0.24 : 0.16)
-    readonly property color on_primary_container: isDark ? mix(foreground, primary, 0.20) : mix(foreground, primary, 0.35)
+    readonly property color on_primary_container: isDark ? mix(foreground, primary, 0.15) : mix(foreground, primary, 0.35)
     readonly property color secondaryContainer: mix(surface_variant, secondary, isDark ? 0.22 : 0.16)
-    readonly property color on_secondary_container: isDark ? mix(foreground, secondary, 0.18) : mix(foreground, secondary, 0.32)
+    readonly property color on_secondary_container: isDark ? mix(foreground, secondary, 0.15) : mix(foreground, secondary, 0.32)
     readonly property color inverseSurface: isDark ? mix(foreground, surface, 0.08) : mix(foreground, background, 0.08)
     readonly property color on_inverse_surface: isDark ? background : surface
     readonly property color inverse_primary: isDark ? mix(primary, background, 0.22) : mix(primary, surface, 0.22)

@@ -73,7 +73,7 @@ PopupBase {
 
     function openView(name) {
         if (name === "general" || name === "appearance" || name === "launcher") {
-            root.openSettingsApp(name === "general" ? "bardock" : name);
+            root.openSettingsApp(name === "general" ? "bar" : name);
             return;
         }
         if (root.activeView === name) return;
@@ -245,7 +245,9 @@ PopupBase {
         slideOffset: 0
         minScale: 0.975
         origin: Item.TopRight
-        surfaceHeight: Math.min(root.maxPopupHeight, Math.max(180, root.activeColHeight + (root.activeView === "battery" ? 32 : 28)))
+        contentHeight: root.activeColHeight
+        contentPadding: root.activeView === "battery" ? 16 : 14
+        maxSurfaceHeight: root.maxPopupHeight
         animateHeight: root.open && root._animShown && !(root.activeView === "wifi" && subViews.wifiLoader.item && subViews.wifiLoader.item.qrAnimating)
         clip: true
 

@@ -44,9 +44,11 @@ Item {
             "[General]",
             "background=/var/lib/sddm-quickshell/wallpaper",
             "avatar=/var/lib/sddm-quickshell/face.png",
+            "iconFont=/var/lib/sddm-quickshell/lucide.ttf",
             "fontFamily=" + _cleanIniVal(Config.fontFamily, "JetBrainsMono Nerd Font"),
             "fontScale=" + String(Number(Config.fontScale || 1.0).toFixed(2)),
             "cornerRadius=" + String(Math.round(Number(Config.cornerRadius || 0))),
+            "highContrast=" + (Config.highContrast ? "true" : "false"),
             "lockScreenAllowPowerActions=" + ((Config.lockScreenAllowPowerActions !== false) ? "true" : "false"),
             "mode=" + _cleanIniVal(t.mode, "dark"),
             "inspiration=" + _cleanIniVal(t.inspiration, "vercel-black"),
@@ -124,6 +126,11 @@ Item {
             "    write_atomic \"$DIR/face\" cp -f -- \"$HOME/.face\" || true; " +
             "  fi; " +
             "fi; " +
+            "if [ -f \"$HOME/.local/share/fonts/lucide.ttf\" ]; then " +
+            "  if [ ! -f \"$DIR/lucide.ttf\" ] || ! cmp -s -- \"$HOME/.local/share/fonts/lucide.ttf\" \"$DIR/lucide.ttf\"; then " +
+            "    write_atomic \"$DIR/lucide.ttf\" cp -f -- \"$HOME/.local/share/fonts/lucide.ttf\" || true; " +
+            "  fi; " +
+            "fi; " +
             "TDIR=/usr/share/sddm/themes/quickshell-lock; " +
             "SDIR=\"$HOME/.config/quickshell/sddm/quickshell-lock\"; " +
             "if [ -d \"$TDIR\" ] && [ -w \"$TDIR\" ] && [ -d \"$SDIR\" ]; then " +
@@ -134,6 +141,11 @@ Item {
             "      TMP_ACTIVE=$(mktemp \"$TDIR/.sync.XXXXXX\") && cp -f -- \"$f\" \"$TMP_ACTIVE\" && chmod 664 -- \"$TMP_ACTIVE\" && mv -f -- \"$TMP_ACTIVE\" \"$TDIR/$bn\" && TMP_ACTIVE=''; " +
             "    fi; " +
             "  done; " +
+            "  if [ -f \"$HOME/.local/share/fonts/lucide.ttf\" ]; then " +
+            "    if [ ! -f \"$TDIR/lucide.ttf\" ] || ! cmp -s -- \"$HOME/.local/share/fonts/lucide.ttf\" \"$TDIR/lucide.ttf\"; then " +
+            "      TMP_ACTIVE=$(mktemp \"$TDIR/.sync.XXXXXX\") && cp -f -- \"$HOME/.local/share/fonts/lucide.ttf\" \"$TMP_ACTIVE\" && chmod 664 -- \"$TMP_ACTIVE\" && mv -f -- \"$TMP_ACTIVE\" \"$TDIR/lucide.ttf\" && TMP_ACTIVE=''; " +
+            "    fi; " +
+            "  fi; " +
             "fi";
         sddmSyncProc.command = ["sh", "-c", script, "_", confPayload, wpPath];
         sddmSyncProc.running = true;
@@ -154,6 +166,7 @@ Item {
         function onFontFamilyChanged() { sync.schedule(); }
         function onFontScaleChanged() { sync.schedule(); }
         function onCornerRadiusChanged() { sync.schedule(); }
+        function onHighContrastChanged() { sync.schedule(); }
         function onLockScreenAllowPowerActionsChanged() { sync.schedule(); }
     }
 }

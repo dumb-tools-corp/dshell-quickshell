@@ -181,7 +181,7 @@ Item {
             anchors.top: actionList.top
             anchors.bottom: actionList.bottom
             width: 3
-            radius: 1.5
+            radius: 0
             color: Theme.alpha(Theme.on_surface_variant, 0.12)
 
             Rectangle {

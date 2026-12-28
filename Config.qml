@@ -28,7 +28,8 @@ Singleton {
     property var _legacyWidgetDataFromConfig: null
     property var _legacySnoozeFromConfig: null
 
-    // Appearance (brutalist-only shape system: all corners are square)
+    // Appearance (brutalist-only shape system: all corners are 0px square)
+    property bool soloWindowNoBorders: true
     property string fontFamily: "JetBrainsMono Nerd Font Propo"
     property real fontScale: 1.0
     // Kept for legacy components/widgets that read Config.cornerRadius directly.
@@ -39,6 +40,11 @@ Singleton {
     property var customWorkspaceRules: []
     property var customKeybinds: []
     property var keybindOverrides: ({})
+    property var customGestures: [
+        { id: "g_overview",  fingers: 3, direction: "up",    action: "overview",     enabled: true,  customCmd: "" },
+        { id: "g_move_next", fingers: 4, direction: "right", action: "move_ws_next", enabled: true,  customCmd: "" },
+        { id: "g_move_prev", fingers: 4, direction: "left",  action: "move_ws_prev", enabled: true,  customCmd: "" }
+    ]
 
     // Bar
     property int barHeight: 22
@@ -52,18 +58,26 @@ Singleton {
     readonly property bool showLayout: barZoneOf("layout") !== ""
     readonly property bool showActivityPill: barZoneOf("activity") !== ""
     property bool showDock: true
+    property bool dockPinned: false
     property bool dockAutoHide: false
     property bool dockDodgeWindows: true
     property bool dockOffset: true
+    property string dockStyle: "panel"       // "panel" (full-edge) | "floating"
     property string dockPosition: "bottom"   // "bottom" | "left" | "right"
     property string dockAlignment: "center"  // "left" | "center" | "right"
     property int dockIconSize: 40
     property bool dockTransparent: false
-    property real dockOpacity: 1.0
-    property bool dockDynamicOpacity: true
     property bool dockShowTooltips: true
+    property bool dockShowPreviews: true
+    property bool dockShowActiveBox: true
     property var dockPinnedApps: ["helium-browser", "com.mitchellh.ghostty", "org.gnome.Nautilus"]
     property var dockPinnedFiles: []
+    // Canonical 2-way chrome layout mode ("bar_and_dock" | "bar_only"), backed by showDock.
+    readonly property string chromeMode: showDock ? "bar_and_dock" : "bar_only"
+    function setChromeMode(mode) {
+        const m = String(mode || "bar_and_dock").toLowerCase();
+        root.set("showDock", m !== "bar_only");
+    }
     property bool barTransparent: false
     property real barOpacity: 1.0
     property bool barDynamicOpacity: true
@@ -83,7 +97,6 @@ Singleton {
 
     // Floating layout Windows 11-style Snap
     property bool floatSnapEnabled: true
-    property bool floatingTitlebars: true
     property bool floatSnapTopBar: true
     property bool floatSnapDirectional: true
     property bool floatSnapAssist: true
@@ -164,19 +177,53 @@ Singleton {
     property bool lockScreenAllowPowerActions: true
     property bool audioOverAmplification: false
 
+    // Adaptive app icon shapes, performance & new desktop features
+    property string iconShape: "squircle"              // "original" | "square" | "rounded" | "squircle" | "circle"
+    property bool iconShapePadding: true
+    property bool keepSurfacesWarm: false
+    property int calendarFirstDayOfWeek: 1             // 0 = Sunday, 1 = Monday
+    property string measurementUnits: "metric"         // "metric" | "imperial"
+    property var notificationAppRules: ({})
+    property bool notificationSummaryEnabled: false
+    property var notificationSummaryTimes: ["09:00", "18:00"]
+    property real a11yZoomFactor: 1.0
+    property string a11yColorFilter: "none"
+    property bool a11yShakeCursor: false
+    property bool a11yMonoAudio: false
+    property bool a11yScreenReader: false
+    property bool monitorTopologyAutoRestore: true
+    property string audioEqPreset: "flat"
+    property bool audioVoiceIsolation: false
+
+    // Voice Dictation (WhisperFlow powered by Telegram TinyASR)
+    property string dictationModel: "en-es-it-pt"
+    property string dictationLang: "en"                // "en" | "auto" | any code in active pack
+    property string dictationInjectMode: "auto"        // "auto" | "paste" | "type" | "copy"
+    property bool dictationPreserveClipboard: true
+    property bool dictationCleanFillers: true
+    property bool dictationVoiceCommands: true
+    property bool dictationSelfCorrections: true
+    property bool dictationAutoPara: true
+    property bool dictationKeepWarm: true
+    property bool dictationPauseMedia: false
+    property int dictationAutoStopMs: 0                // 0 = manual stop; >0 = auto-stop after silence ms
+    property var dictationVocabulary: ["Quickshell", "Hyprland", "TinyASR"]
+    property var dictationSnippets: []                 // [{ trigger: "my email", value: "..." }]
+
     // Keys persisted to settings.json (legacy bar keys, transient snoozes & widget content are excluded).
     readonly property var persistedKeys: [
         "fontFamily", "fontScale", "themeMatchWallpaper", "borderMatchTheme", "borderColor",
         "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar", "workspaceCount",
-        "showDock", "dockAutoHide", "dockDodgeWindows", "dockOffset", "dockPosition", "dockAlignment",
-        "dockIconSize", "dockTransparent", "dockOpacity", "dockDynamicOpacity", "dockShowTooltips", "dockPinnedApps", "dockPinnedFiles",
+        "showDock", "dockPinned", "dockAutoHide", "dockDodgeWindows", "dockOffset", "dockStyle", "dockPosition", "dockAlignment",
+        "dockIconSize", "dockTransparent", "dockShowTooltips", "dockShowPreviews", "dockShowActiveBox", "dockPinnedApps", "dockPinnedFiles",
         "barTransparent", "barOpacity", "barDynamicOpacity", "folderSmartContrast",
         "trayCollapsible", "trayHiddenApps",
         "notificationSounds", "notificationAutoDndFullscreen", "notificationAutoDndRecording",
         "notificationMutedApps", "notificationPriorityApps",
         "reducedMotion", "highContrast", "clockFormat",
-        "floatSnapEnabled", "floatingTitlebars", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
+        "floatSnapEnabled", "floatSnapTopBar", "floatSnapDirectional", "floatSnapAssist", "floatSnapUnsnapOnDrag", "floatSnapSideMode", "floatSnapTopAction", "floatSnapEdgeThreshold", "floatSnapGap", "floatSnapAutoCommitMs",
         "focusTiled", "focusFloatingTiled", "focusFloatingFree",
+        "soloWindowNoBorders", "customGestures",
         "autoPowerProfile", "acPowerProfile", "batteryPowerProfile", "lowBatteryPowerSaverThreshold",
         "launcherCollapsible", "launcherExcludedExtensions", "launcherAllowedExtensions", "launcherSearchUrl", "launcherEditorInTerminal", "launcherEditorCmd", "launcherPdfViewerCmd", "customWindowRules", "customWorkspaceRules", "customKeybinds", "keybindOverrides",
         "desktopWidgetsEnabled", "showDesktopWidgetsButton", "desktopGridSnap", "nativeOsdEnabled", "osdSuppressFullscreen", "autoPresetOnFocusMode", "stackAutoRotateSeconds", "desktopClockX", "desktopClockY", "desktopSystemX", "desktopSystemY",
@@ -187,7 +234,16 @@ Singleton {
         "autoThemeSchedule", "dayThemeHour", "nightThemeHour", "dayWallpaper", "nightWallpaper",
         "wallpaperSlideshowMinutes", "wallpaperSlideshowPauseBattery",
         "lockScreenPrivacy", "lockScreenGraceSeconds", "lockScreenAllowPowerActions",
-        "audioOverAmplification"
+        "audioOverAmplification",
+        "dictationModel", "dictationLang", "dictationInjectMode", "dictationPreserveClipboard",
+        "dictationCleanFillers", "dictationVoiceCommands", "dictationSelfCorrections",
+        "dictationAutoPara", "dictationKeepWarm", "dictationPauseMedia", "dictationAutoStopMs",
+        "dictationVocabulary", "dictationSnippets",
+        "iconShape", "iconShapePadding", "keepSurfacesWarm",
+        "calendarFirstDayOfWeek", "measurementUnits",
+        "notificationAppRules", "notificationSummaryEnabled", "notificationSummaryTimes",
+        "a11yZoomFactor", "a11yColorFilter", "a11yShakeCursor", "a11yMonoAudio", "a11yScreenReader",
+        "monitorTopologyAutoRestore", "audioEqPreset", "audioVoiceIsolation"
     ]
 
     // Legacy keys still read on load for seamless one-way migration from older settings.json files.
@@ -268,6 +324,9 @@ Singleton {
     }
     function removeDesktopFolder(id) {
         DesktopHelper.removeDesktopFolder(root, id);
+    }
+    function syncDesktopDirEntries(entries, screenName) {
+        return DesktopHelper.syncDesktopDirEntries(root, Quickshell.screens, entries, screenName);
     }
     // Atomic batch commit for multi-selected widgets & folders (single revision bump & save).
     function batchUpdateDesktopItems(screenName, widgetPatches, folderPatches) {

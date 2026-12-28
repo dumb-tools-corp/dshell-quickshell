@@ -162,7 +162,7 @@ ColumnLayout {
                 readonly property real pct: Number(telemetry.root.corePercents[index]) || 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 2
+                radius: 0
                 color: Theme.surface_variant
 
                 Rectangle {
@@ -170,7 +170,7 @@ ColumnLayout {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     height: Math.max(2, parent.height * Math.min(1, coreBar.pct / 100))
-                    radius: 2
+                    radius: 0
                     color: telemetry.root.usageColor(coreBar.pct)
                     Behavior on height { NumberAnimation { duration: 250 } }
                 }

@@ -21,6 +21,13 @@ function buildFileActions(p, dir, isDir, name, jump, ctx) {
             run: () => ctx.toggleDockFile(p)
         });
     }
+    if (ctx.isDesktopFile && ctx.toggleDesktopFile) {
+        acts.push({
+            label: ctx.isDesktopFile(p) ? "Unpin from Desktop" : "Pin to Desktop",
+            keepOpen: true,
+            run: () => ctx.toggleDesktopFile(p, isDir)
+        });
+    }
     if (!isDir && ctx.helpers.isImageName(name)) {
         acts.push(
             { label: "Extract Printed Text (Rust OCR)", run: () => ctx.ocrImageFile(p, false) },

@@ -23,78 +23,100 @@ ColumnLayout {
 
     spacing: 12
 
-    // Quick Sliders: Output Volume (+ Audio detail), Brightness (+ Display detail)
-    ColumnLayout {
+    // Quick Sliders Deck: Output Volume (+ Audio detail) & Brightness (+ Display detail)
+    Rectangle {
         Layout.fillWidth: true
-        spacing: 8
+        implicitHeight: slidersCol.implicitHeight + 16
+        radius: Theme.cardRadius
+        color: Theme.surfaceContainerHigh
+        border.width: 1
+        border.color: Theme.outline_variant
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 4
+        ColumnLayout {
+            id: slidersCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: 10
+            anchors.rightMargin: 6
+            spacing: 6
 
-            QsSlider {
-                id: outputSlider
-                showFocusRing: slidersRoot.keyboardNavActive
-                accessibleName: "Output volume"
-                glyph: Audio.volumeIcon
-                value: Audio.sinkVolume
-                maxValue: Audio.maxVolume
-                muted: Audio.sinkMuted
-                onGlyphClicked: Audio.toggleNodeMute(Audio.sink)
-                onMoved: (v) => Audio.setNodeVolume(Audio.sink, v)
-                KeyNavigation.up: slidersRoot.upSliderTarget
-                KeyNavigation.down: brightnessSlider.visible ? brightnessSlider : slidersRoot.downTarget
-            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
 
-            M3IconButton {
-                id: audioDetailBtn
-                icon: "chevron_right"
-                variant: "standard"
-                buttonSize: 28
-                iconSize: Theme.sf(15)
-                showFocusRing: slidersRoot.keyboardNavActive
-                accessibleName: "Audio settings"
-                KeyNavigation.left: outputSlider
-                KeyNavigation.up: slidersRoot.upAudioDetailTarget
-                KeyNavigation.down: brightnessSlider.visible ? dispDetailBtn : slidersRoot.downTarget
-                onClicked: {
-                    slidersRoot.clearKeyboardNavRequested();
-                    slidersRoot.openViewRequested("audio");
+                QsSlider {
+                    id: outputSlider
+                    showFocusRing: slidersRoot.keyboardNavActive
+                    accessibleName: "Output volume"
+                    glyph: Audio.volumeIcon
+                    value: Audio.sinkVolume
+                    maxValue: Audio.maxVolume
+                    muted: Audio.sinkMuted
+                    onGlyphClicked: Audio.toggleNodeMute(Audio.sink)
+                    onMoved: (v) => Audio.setNodeVolume(Audio.sink, v)
+                    KeyNavigation.up: slidersRoot.upSliderTarget
+                    KeyNavigation.down: brightnessSlider.visible ? brightnessSlider : slidersRoot.downTarget
+                }
+
+                M3IconButton {
+                    id: audioDetailBtn
+                    icon: "chevron_right"
+                    variant: "standard"
+                    buttonSize: 28
+                    iconSize: Theme.sf(15)
+                    showFocusRing: slidersRoot.keyboardNavActive
+                    accessibleName: "Audio settings"
+                    KeyNavigation.left: outputSlider
+                    KeyNavigation.up: slidersRoot.upAudioDetailTarget
+                    KeyNavigation.down: brightnessSlider.visible ? dispDetailBtn : slidersRoot.downTarget
+                    onClicked: {
+                        slidersRoot.clearKeyboardNavRequested();
+                        slidersRoot.openViewRequested("audio");
+                    }
                 }
             }
-        }
 
-        RowLayout {
-            visible: Brightness.available
-            Layout.fillWidth: true
-            spacing: 4
-
-            QsSlider {
-                id: brightnessSlider
-                showFocusRing: slidersRoot.keyboardNavActive
-                accessibleName: "Display brightness"
-                glyph: Brightness.percent <= 30 ? "󰃞" : (Brightness.percent <= 70 ? "󰃟" : "󰃠")
-                value: Brightness.percent / 100.0
-                onGlyphClicked: Brightness.set(Brightness.percent <= 25 ? 80 : 25)
-                onMoved: (v) => Brightness.set(Math.max(1, Math.round(v * 100)))
-                KeyNavigation.up: outputSlider
-                KeyNavigation.down: slidersRoot.downTarget
+            Rectangle {
+                visible: Brightness.available
+                Layout.fillWidth: true
+                Layout.rightMargin: 4
+                Layout.preferredHeight: 1
+                color: Theme.alpha(Theme.outline_variant, 0.7)
             }
 
-            M3IconButton {
-                id: dispDetailBtn
-                icon: "chevron_right"
-                variant: "standard"
-                buttonSize: 28
-                iconSize: Theme.sf(15)
-                showFocusRing: slidersRoot.keyboardNavActive
-                accessibleName: "Display settings"
-                KeyNavigation.left: brightnessSlider
-                KeyNavigation.up: audioDetailBtn
-                KeyNavigation.down: slidersRoot.downTarget
-                onClicked: {
-                    slidersRoot.clearKeyboardNavRequested();
-                    slidersRoot.openViewRequested("display");
+            RowLayout {
+                visible: Brightness.available
+                Layout.fillWidth: true
+                spacing: 4
+
+                QsSlider {
+                    id: brightnessSlider
+                    showFocusRing: slidersRoot.keyboardNavActive
+                    accessibleName: "Display brightness"
+                    glyph: Brightness.percent <= 30 ? "󰃞" : (Brightness.percent <= 70 ? "󰃟" : "󰃠")
+                    value: Brightness.percent / 100.0
+                    onGlyphClicked: Brightness.set(Brightness.percent <= 25 ? 80 : 25)
+                    onMoved: (v) => Brightness.set(Math.max(1, Math.round(v * 100)))
+                    KeyNavigation.up: outputSlider
+                    KeyNavigation.down: slidersRoot.downTarget
+                }
+
+                M3IconButton {
+                    id: dispDetailBtn
+                    icon: "chevron_right"
+                    variant: "standard"
+                    buttonSize: 28
+                    iconSize: Theme.sf(15)
+                    showFocusRing: slidersRoot.keyboardNavActive
+                    accessibleName: "Display settings"
+                    KeyNavigation.left: brightnessSlider
+                    KeyNavigation.up: audioDetailBtn
+                    KeyNavigation.down: slidersRoot.downTarget
+                    onClicked: {
+                        slidersRoot.clearKeyboardNavRequested();
+                        slidersRoot.openViewRequested("display");
+                    }
                 }
             }
         }

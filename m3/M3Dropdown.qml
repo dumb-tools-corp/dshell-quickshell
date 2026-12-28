@@ -61,24 +61,38 @@ Item {
         root._highlightIndex = root._currentIndex >= 0 ? root._currentIndex : 0;
         root._placeMenu();
         popup.open();
-        Qt.callLater(() => menuCol.forceActiveFocus());
+        Qt.callLater(() => {
+            menuList.positionViewAtIndex(Math.max(0, root._highlightIndex), ListView.Contain);
+            menuList.forceActiveFocus();
+        });
     }
     function closeMenu() {
         if (popup.visible) popup.close();
     }
     function _placeMenu() {
         const win = root.Window.window;
-        const winH = (win && win.height > 0) ? win.height : 1080;
+        const winW = (win && win.width > 0) ? win.width : 1280;
+        const winH = (win && win.height > 0) ? win.height : 800;
         const p = root.mapToItem(null, 0, 0);
-        const menuH = Math.max(40, root.options.length * 38 + 12);
-        const below = winH - (p.y + root.height);
-        popup.y = (below >= menuH + 8) ? (root.height + 4) : -(menuH + 4);
+        const contentH = Math.max(36, root.options.length * 36 + Math.max(0, root.options.length - 1) * 2 + 12);
+        const spaceBelow = Math.max(0, winH - (p.y + root.height) - 12);
+        const spaceAbove = Math.max(0, p.y - 12);
+        const capH = Math.min(320, Math.max(120, winH - 32));
+        const openBelow = (spaceBelow >= Math.min(contentH, capH)) || (spaceBelow >= spaceAbove);
+        const availH = openBelow ? spaceBelow : spaceAbove;
+        const finalH = Math.max(72, Math.min(contentH, capH, Math.max(72, availH)));
+        popup.height = finalH;
+        popup.y = openBelow ? (root.height + 4) : -(finalH + 4);
+        const menuW = Math.max(root.width, 184);
+        const overflowRight = (p.x + menuW) - (winW - 10);
+        popup.x = overflowRight > 0 ? Math.max(-p.x + 10, -overflowRight) : 0;
     }
     function _moveHighlight(delta) {
         if (root.options.length === 0) return;
         const n = root.options.length;
         const cur = root._highlightIndex < 0 ? (root._currentIndex >= 0 ? root._currentIndex : 0) : root._highlightIndex;
         root._highlightIndex = ((cur + delta) % n + n) % n;
+        menuList.positionViewAtIndex(root._highlightIndex, ListView.Contain);
     }
     function _activateHighlighted() {
         if (root._highlightIndex < 0 || root._highlightIndex >= root.options.length) return;
@@ -113,7 +127,9 @@ Item {
         radius: Theme.controlRadius
         color: root._hovered ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow
         border.width: (popup.visible || root.activeFocus) ? 2 : 1
-        border.color: (popup.visible || root.activeFocus) ? Theme.primary : Theme.outline_variant
+        border.color: (popup.visible || root.activeFocus)
+            ? Theme.primary
+            : Theme.outline_variant
         clip: true
 
         Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
@@ -177,7 +193,7 @@ Item {
         id: popup
 
         width: Math.max(root.width, 184)
-        height: Math.max(36, root.options.length * 38 + 12)
+        height: Math.min(320, Math.max(44, root.options.length * 36 + Math.max(0, root.options.length - 1) * 2 + 12))
         padding: 6
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         onClosed: root.forceActiveFocus()
@@ -189,10 +205,14 @@ Item {
             border.color: Theme.popupBorderColor
         }
 
-        contentItem: ColumnLayout {
-            id: menuCol
+        contentItem: ListView {
+            id: menuList
+            clip: true
             spacing: 2
             focus: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: root.options
+            ScrollBar.vertical: M3ScrollBar {}
 
             Keys.onDownPressed: (ev) => { root._moveHighlight(1); ev.accepted = true; }
             Keys.onUpPressed: (ev) => { root._moveHighlight(-1); ev.accepted = true; }
@@ -201,22 +221,18 @@ Item {
             Keys.onSpacePressed: (ev) => { root._activateHighlighted(); ev.accepted = true; }
             Keys.onEscapePressed: (ev) => { popup.close(); ev.accepted = true; }
 
-            Repeater {
-                model: root.options
+            delegate: M3MenuItem {
+                required property var modelData
+                required property int index
 
-                delegate: M3MenuItem {
-                    required property var modelData
-                    required property int index
-
-                    Layout.fillWidth: true
-                    label: root._labelOf(modelData)
-                    selected: {
-                        if (popup.visible) return index === root._highlightIndex;
-                        return String(root._valOf(modelData)) === String(root.currentValue);
-                    }
-                    trailingIcon: String(root._valOf(modelData)) === String(root.currentValue) ? "check" : ""
-                    onClicked: root._activateIndex(index)
+                width: menuList.width
+                label: root._labelOf(modelData)
+                selected: {
+                    if (popup.visible) return index === root._highlightIndex;
+                    return String(root._valOf(modelData)) === String(root.currentValue);
                 }
+                trailingIcon: String(root._valOf(modelData)) === String(root.currentValue) ? "check" : ""
+                onClicked: root._activateIndex(index)
             }
         }
     }

@@ -47,13 +47,13 @@ Rectangle {
         Rectangle {
             Layout.preferredWidth: Theme.sf(32)
             Layout.preferredHeight: Theme.sf(32)
-            radius: Theme.radiusPill
-            color: Theme.expressive ? Theme.primaryContainer : Theme.surface
-            border.width: Theme.expressive ? 0 : 1
+            radius: 0
+            color: Theme.surface
+            border.width: 1
             border.color: Theme.outline_variant
 
             M3Icon {
-                anchors.centerIn: parent
+                anchors.fill: parent
                 icon: nav.glyph
                 size: Theme.sf(15)
                 color: Theme.primary

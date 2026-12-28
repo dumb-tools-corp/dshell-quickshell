@@ -15,7 +15,7 @@ M3Card {
     padding: 14
     spacing: 8
     color: Theme.surfaceContainerLow
-    border.width: Theme.expressive ? 0 : 1
+    border.width: 1
     border.color: Theme.outline_variant
 
     RowLayout {

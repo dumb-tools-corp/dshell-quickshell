@@ -21,7 +21,7 @@ Rectangle {
     readonly property var clockFormats: ["time", "weekday", "short", "long"]
 
     height: Theme.barHeight
-    width: clockText.implicitWidth + 22
+    width: clockRow.implicitWidth + 22
     color: (isHovered || isActive) ? root.hoverColor : "transparent"
     radius: Theme.moduleRadius
     Accessible.role: Accessible.Button
@@ -76,18 +76,6 @@ Rectangle {
         Behavior on color { ColorAnimation { duration: 180 } }
     }
 
-    Text {
-        id: clockText
-        anchors.centerIn: parent
-        text: root.timeText
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSize
-        font.bold: true
-        color: root.fgColor
-        style: Text.Normal
-        Behavior on color { ColorAnimation { duration: 200 } }
-    }
-
     MouseArea {
         id: mouseArea
         anchors.fill: parent
@@ -103,6 +91,72 @@ Rectangle {
                 Config.set("clockFormat", nextFmt);
             } else {
                 parentBar.activePopup = (parentBar.activePopup === root.popupName ? "" : root.popupName);
+            }
+        }
+    }
+
+    Row {
+        id: clockRow
+        anchors.centerIn: parent
+        spacing: 7
+
+        Text {
+            id: clockText
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.timeText
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+            font.bold: true
+            color: root.isActive ? Theme.primary : root.fgColor
+            style: Text.Normal
+            Behavior on color { ColorAnimation { duration: 180 } }
+        }
+
+        // 1-click meeting join when a meeting is live or starts within 10 minutes.
+        // Sibling MouseArea sits above the popup toggle MouseArea, so a click
+        // here joins without opening the calendar popup. Depends on
+        // sysClock.date so the label refreshes every minute.
+        Rectangle {
+            visible: CalendarService.activeOrSoonMeeting !== null && !!CalendarService.activeOrSoonMeeting
+            anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: joinLbl.implicitWidth + 16
+            implicitHeight: 18
+            radius: height / 2
+            color: joinMouse.containsMouse ? Theme.alpha(Theme.primary, 0.85) : Theme.primary
+            Behavior on color { ColorAnimation { duration: 180 } }
+            Accessible.role: Accessible.Button
+            Accessible.name: CalendarService.activeOrSoonMeeting
+                             ? ("Join meeting: " + String(CalendarService.activeOrSoonMeeting.title || "Meeting"))
+                             : "Join meeting"
+
+            Text {
+                id: joinLbl
+                anchors.centerIn: parent
+                text: {
+                    const ev = CalendarService.activeOrSoonMeeting;
+                    if (!ev) return "Join";
+                    const now = sysClock.date.getTime();
+                    const startMs = Number(ev.startMs || 0);
+                    if (!startMs || startMs <= now) return "Join now";
+                    const mins = Math.max(1, Math.round((startMs - now) / 60000));
+                    return "Join · " + mins + "m";
+                }
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
+                color: Theme.on_primary
+            }
+
+            MouseArea {
+                id: joinMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: (mouse) => {
+                    const ev = CalendarService.activeOrSoonMeeting;
+                    if (ev && ev.meetingUrl) CalendarService.joinMeeting(String(ev.meetingUrl));
+                    mouse.accepted = true;
+                }
             }
         }
     }

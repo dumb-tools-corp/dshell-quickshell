@@ -124,8 +124,9 @@ Scope {
                 readonly property real maxMenuWidth: Math.max(160, menuWin.width - 24)
                 width: Math.min(maxMenuWidth, Math.max(180, fittedWidth))
                 height: menuColumn.implicitHeight + 16
-                x: Math.max(12, Math.min(menu.anchorX, menuWin.width - width - 12))
-                y: Math.max(Config.barHeight + Config.barMargin + 8, Math.min(menu.anchorY, menuWin.height - height - 12))
+                readonly property var _clamped: ShellGeometry.clampContextMenu(menu.anchorX, menu.anchorY, width, height, menuWin.width, menuWin.height)
+                x: _clamped.x
+                y: _clamped.y
 
                 opacity: menuWin.animProgress
                 scale: 0.96 + 0.04 * menuWin.animProgress

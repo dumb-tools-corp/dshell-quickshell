@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "DesktopEntityModel.js" as EntityModel
 import ".."
 
 // Inline Quick-Peek Popover showing recent entries inside a desktop FolderWidget.
@@ -12,8 +13,13 @@ Rectangle {
     z: 55
     width: 276
     height: peekCol.implicitHeight + 20
-    x: (folder.x + folder.width + width + 16 > folder.boundsWidth) ? (-width - 8) : (folder.width + 8)
-    y: Math.max(-folder.y + folder.topSafeMargin, Math.min(0, folder.boundsHeight - folder.y - height - 12))
+    readonly property var _clampedPos: EntityModel.clampMenuRelativeToAnchor(
+        folder.x, folder.y, folder.width, width, height,
+        folder.boundsWidth, folder.boundsHeight,
+        { top: ShellGeometry.desktopSafeTop, bottom: ShellGeometry.desktopSafeBottom, left: ShellGeometry.desktopSafeLeft, right: ShellGeometry.desktopSafeRight },
+        8)
+    x: _clampedPos.x
+    y: _clampedPos.y
     radius: Theme.popupRadius
     color: Theme.surface
     border.width: Theme.popupBorderWidth
@@ -189,7 +195,8 @@ Rectangle {
                 color: peekOpenM.containsMouse ? Theme.alpha(peekPop.folder.accentColor, 0.22) : Theme.surface_variant
                 Text {
                     anchors.centerIn: parent
-                    text: "󰏌 Open in Files"
+                    textFormat: Text.StyledText
+                    text: Theme.iconLabel("folder-open", "Open in Files")
                     color: Theme.foreground
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sf(10)
@@ -213,7 +220,8 @@ Rectangle {
                 border.color: Theme.outline_variant
                 Text {
                     anchors.centerIn: parent
-                    text: "󰆏 Path"
+                    textFormat: Text.StyledText
+                    text: Theme.iconLabel("copy", "Path")
                     color: Theme.on_surface_variant
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sf(10)

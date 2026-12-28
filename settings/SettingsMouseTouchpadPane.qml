@@ -39,7 +39,7 @@ ColumnLayout {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: genCol.implicitHeight
-                radius: Theme.cardRadius
+                radius: Theme.appCardRadius
                 color: Theme.surface
                 border.width: 1
                 border.color: Theme.outline_variant
@@ -189,7 +189,7 @@ ColumnLayout {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: mouseCol.implicitHeight
-                radius: Theme.cardRadius
+                radius: Theme.appCardRadius
                 color: Theme.surface
                 border.width: 1
                 border.color: Theme.outline_variant
@@ -306,7 +306,7 @@ ColumnLayout {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: tpCol.implicitHeight
-                radius: Theme.cardRadius
+                radius: Theme.appCardRadius
                 color: Theme.surface
                 border.width: 1
                 border.color: Theme.outline_variant
@@ -486,7 +486,7 @@ ColumnLayout {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: gestCol.implicitHeight
-                radius: Theme.cardRadius
+                radius: Theme.appCardRadius
                 color: Theme.surface
                 border.width: 1
                 border.color: Theme.outline_variant
@@ -650,7 +650,7 @@ ColumnLayout {
 
         Layout.fillWidth: true
         implicitHeight: sdsCol.implicitHeight + 32
-        radius: Theme.cardRadius
+        radius: Theme.appCardRadius
         color: Theme.surface
         border.width: 1
         border.color: Theme.outline_variant
@@ -714,7 +714,7 @@ ColumnLayout {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 148
-            radius: Theme.cardRadius
+            radius: Theme.appCardRadius
             color: card.selected ? Theme.alpha(Theme.primaryContainer, 0.45) : (cardM.containsMouse ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
             border.width: card.selected ? 2 : 1
             border.color: card.selected ? Theme.primary : Theme.outline_variant
@@ -837,7 +837,7 @@ ColumnLayout {
                         M3Icon {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: card.isNatural ? 0 : 28
-                            icon: card.isNatural ? "north" : "south"
+                            icon: card.isNatural ? "arrow_upward" : "arrow_downward"
                             size: 16
                             color: card.selected ? Theme.primary : Theme.on_surface_variant
                         }
@@ -849,7 +849,7 @@ ColumnLayout {
                         anchors.centerIn: parent
                         width: 54
                         height: 68
-                        radius: Theme.controlRadius
+                        radius: Theme.appControlRadius
                         color: Theme.background
                         border.width: 2
                         border.color: card.selected ? Theme.primary : Theme.outline
@@ -868,12 +868,12 @@ ColumnLayout {
                             anchors.verticalCenterOffset: -4
                             spacing: 4
                             M3Icon {
-                                icon: card.isNatural ? "north" : "south"
+                                icon: card.isNatural ? "arrow_upward" : "arrow_downward"
                                 size: 16
                                 color: card.selected ? Theme.primary : Theme.on_surface_variant
                             }
                             M3Icon {
-                                icon: card.isNatural ? "north" : "south"
+                                icon: card.isNatural ? "arrow_upward" : "arrow_downward"
                                 size: 16
                                 color: card.selected ? Theme.primary : Theme.on_surface_variant
                             }

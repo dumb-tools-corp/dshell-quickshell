@@ -35,7 +35,7 @@ RowLayout {
 
         Keys.onReturnPressed: hdrRoot.openViewRequested("status")
         Keys.onSpacePressed: hdrRoot.openViewRequested("status")
-        KeyNavigation.right: powerMenuBtn
+        KeyNavigation.right: settingsAppBtn
         KeyNavigation.down: hdrRoot.downLeftTarget
 
         RowLayout {
@@ -45,9 +45,10 @@ RowLayout {
             spacing: 7
 
             Rectangle {
-                Layout.preferredWidth: 20
-                Layout.preferredHeight: 20
-                radius: 10
+                id: avatarWrap
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                radius: 0
                 color: Theme.surface_variant
                 border.width: 1
                 border.color: ShellHealth.hasAlert ? Theme.warning : Theme.outline_variant
@@ -57,11 +58,12 @@ RowLayout {
                     id: hdrAvatar
                     anchors.fill: parent
                     source: hdrRoot.avatarPath
-                    sourceSize: Qt.size(40, 40)
+                    sourceSize: Qt.size(44, 44)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     visible: status === Image.Ready
                 }
+
                 Text {
                     anchors.centerIn: parent
                     visible: hdrAvatar.status !== Image.Ready
@@ -86,7 +88,7 @@ RowLayout {
                 visible: ShellHealth.hasAlert
                 width: 6
                 height: 6
-                radius: 3
+                radius: 0
                 color: ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning
             }
 
@@ -110,6 +112,46 @@ RowLayout {
         }
     }
 
+    // Direct Full Settings App button (Windows 11 / macOS Control Center parity)
+    Rectangle {
+        id: settingsAppBtn
+        readonly property bool focusRing: activeFocus && hdrRoot.keyboardNavActive
+
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: "Open Settings app"
+        Layout.preferredWidth: 30
+        Layout.preferredHeight: 30
+        radius: Theme.controlRadius
+        color: (settingsBtnMouse.containsMouse || focusRing) ? Theme.surfaceContainerHigh : "transparent"
+        border.width: focusRing ? 2 : 1
+        border.color: focusRing ? Theme.primary : (settingsBtnMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.28) : Theme.outline_variant)
+
+        Keys.onReturnPressed: hdrRoot.openViewRequested("general")
+        Keys.onSpacePressed: hdrRoot.openViewRequested("general")
+        KeyNavigation.left: userPill
+        KeyNavigation.right: powerMenuBtn
+        KeyNavigation.down: hdrRoot.downRightTarget
+
+        M3Icon {
+            anchors.centerIn: parent
+            icon: "settings"
+            size: Theme.sf(15)
+            color: settingsBtnMouse.containsMouse ? Theme.primary : Theme.foreground
+        }
+
+        MouseArea {
+            id: settingsBtnMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                hdrRoot.clearKeyboardNavRequested();
+                hdrRoot.openViewRequested("general");
+            }
+        }
+    }
+
     // Single Power button -> slides into PowerPanel subview
     Rectangle {
         id: powerMenuBtn
@@ -118,16 +160,16 @@ RowLayout {
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: "Power options"
-        width: 30
-        height: 30
+        Layout.preferredWidth: 30
+        Layout.preferredHeight: 30
         radius: Theme.controlRadius
         color: (powerBtnMouse.containsMouse || focusRing) ? Theme.alpha(Theme.error, 0.22) : "transparent"
         border.width: focusRing ? 2 : 1
-        border.color: focusRing ? Theme.primary : Theme.outline_variant
+        border.color: focusRing ? Theme.primary : (powerBtnMouse.containsMouse ? Theme.error : Theme.outline_variant)
 
         Keys.onReturnPressed: hdrRoot.openViewRequested("power")
         Keys.onSpacePressed: hdrRoot.openViewRequested("power")
-        KeyNavigation.left: userPill
+        KeyNavigation.left: settingsAppBtn
         KeyNavigation.down: hdrRoot.downRightTarget
 
         Text {

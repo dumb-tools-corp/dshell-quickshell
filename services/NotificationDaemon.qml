@@ -39,6 +39,20 @@ Scope {
     property bool _notifDirty: false
     property double _lastSoundMs: 0
     readonly property int maxHistory: 50
+    readonly property int maxRetentionMs: 90 * 60 * 1000
+
+    // Per-app notification channels, collapsible app groups & scheduled summaries.
+    property var summaryQueue: []
+    readonly property int summaryCount: summaryQueue.length
+    property int summaryRev: 0
+    property var appRules: ({})
+    property int appRulesRev: 0
+    property var expandedGroups: ({})
+    property int groupsRev: 0
+    property bool _localSummaryEnabled: false
+    property var _localSummaryTimes: []
+    property string _lastSummaryMinute: ""
+    readonly property var groupedHistory: Helpers.groupedHistory(root, _helperEnv)
 
     // Live Notification objects by entry id. Kept out of the ListModel on purpose: the model
     // holds plain copies for rendering, this map is only used to act on the real objects.
@@ -95,11 +109,24 @@ Scope {
     // ---------------------------------------------------------------- center & history
 
     function openCenter() {
+        root.pruneExpiredHistory();
+        root.appRulesRev += 1;
+        root.summaryRev += 1;
         root.centerOpen = true;
         if (root.unreadCount > 0) {
             root.unreadCount = 0;
             root.persistNotifState(false);
         }
+    }
+
+    function pruneExpiredHistory() { return Helpers.pruneExpiredHistory(root, _helperEnv); }
+
+    Timer {
+        id: retentionPruneTimer
+        interval: 60000
+        repeat: true
+        running: true
+        onTriggered: root.pruneExpiredHistory()
     }
     function closeCenter() { root.centerOpen = false; }
     function toggleCenter() {
@@ -129,6 +156,40 @@ Scope {
     }
 
     function clearHistory() { return Helpers.clearHistory(root, _helperEnv); }
+
+    // ---------------------------------------------------------------- per-app channels & summaries
+
+    function appRuleFor(appName) { return Helpers.appRuleFor(root, _helperEnv, appName); }
+
+    function setAppRule(appName, patch) { return Helpers.setAppRule(root, _helperEnv, appName, patch); }
+
+    function knownNotificationApps() { return Helpers.knownApps(root, _helperEnv); }
+
+    function toggleGroup(appName) { return Helpers.toggleGroup(root, _helperEnv, appName); }
+
+    function clearAppGroup(appName) { return Helpers.clearAppGroup(root, _helperEnv, appName); }
+
+    function isSummaryEnabled() { return Helpers.summaryEnabledValue(root, _helperEnv); }
+
+    function setSummaryEnabled(enabled) { return Helpers.setSummaryEnabled(root, _helperEnv, enabled); }
+
+    function summaryTimes() { return Helpers.summaryTimesValue(root, _helperEnv); }
+
+    function toggleSummaryTime(timeStr) { return Helpers.toggleSummaryTime(root, _helperEnv, timeStr); }
+
+    function enqueueSummary(data) { return Helpers.enqueueSummary(root, _helperEnv, data); }
+
+    function deliverSummaryNow() { return Helpers.deliverSummaryNow(root, _helperEnv); }
+
+    function checkScheduledSummary() { return Helpers.checkScheduledSummary(root, _helperEnv); }
+
+    Timer {
+        id: summaryScheduleTimer
+        interval: 30000
+        repeat: true
+        running: true
+        onTriggered: root.checkScheduledSummary()
+    }
 
     function formatAge(ts) { return Helpers.formatAge(root, _helperEnv, ts); }
 
@@ -260,6 +321,7 @@ Scope {
         function openCenter(): void { if (!ShellState.screenLocked) root.openCenter(); }
         function closeCenter(): void { root.closeCenter(); }
         function unread(): int { return root.unreadCount; }
+        function deliverSummary(): int { return root.deliverSummaryNow(); }
     }
 
     // ---------------------------------------------------------------- UI views

@@ -4,7 +4,7 @@ import ".."
 
 BarIconModule {
     popupName: "volume"
-    glyph: Audio.volumeIcon
+    glyph: Audio.barVolumeIcon
     glyphColor: Audio.sinkMuted ? mutedColor : fgColor
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 

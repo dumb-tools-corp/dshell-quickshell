@@ -30,6 +30,9 @@ Singleton {
     property var overrides: ({})       // "section.key" -> value (written to dshell-overrides.lua)
     property var systemKeybinds: []    // exported live by ~/.config/hypr/conf/keymaps.lua
     property var history: []           // [{ id, label, domain, path, oldVal, newVal }]
+    property var allDescriptions: []   // All 400+ live Hyprland options from `hyprctl descriptions -j`
+    property var allDescriptionSections: []
+    property bool descriptionsLoaded: false
     property int _nextHistoryId: 1
     property bool _reloadAfterOverridesWrite: false
     property bool _reloadAfterRulesWrite: false
@@ -44,13 +47,41 @@ Singleton {
     property int gapsOut: 11
     property int borderSize: 1
     property string layout: "scrolling"
-    property bool resizeOnBorder: false
+    property bool resizeOnBorder: true
     property bool allowTearing: false
+
+    // ---- Dwindle Layout ----
     property bool dwindlePseudotile: false
+    property int dwindleForceSplit: 2
     property bool dwindlePreserveSplit: true
     property bool dwindleSmartSplit: false
+    property bool dwindleSmartResizing: true
+    property real dwindleDefaultSplitRatio: 1.0
+    property bool dwindleUseActiveForSplits: true
+    property real dwindleSplitWidthMultiplier: 1.0
+    property bool dwindlePreciseMouseMove: false
+
+    // ---- Master Layout ----
+    property string masterOrientation: "left"
     property real masterMfact: 0.55
     property string masterNewStatus: "slave"
+    property bool masterNewOnTop: false
+    property bool masterFocusMasterOnClose: false
+    property bool masterSmartResizing: true
+    property bool masterAlwaysKeepPosition: false
+    property bool masterAllowSmallSplit: false
+    property int masterSlaveCountForCenter: 2
+
+    // ---- Scrolling Layout ----
+    property real scrollingColumnWidth: 0.5
+    property string scrollingDirection: "right"
+    property bool scrollingFullscreenOnOneColumn: false
+    property int scrollingFocusFitMethod: 1
+    property int scrollingFollowFocus: 1
+    property real scrollingFollowMinVisible: 0.4
+    property bool scrollingWrapFocus: true
+    property bool scrollingWrapSwapcol: true
+    property string scrollingExplicitColumnWidths: "0.333, 0.5, 0.667, 1.0"
 
     // ---- Decoration, Blur & Shadows ----
     property int rounding: 0
@@ -253,6 +284,83 @@ Singleton {
             }
         }
         Notify.status("Reverted all session changes");
+    }
+
+    function refreshDescriptions() {
+        if (!descProc.running) descProc.running = true;
+    }
+
+    function setDynamicHypr(colonName, val, label) {
+        const cn = String(colonName || "").trim();
+        if (!cn || cn.indexOf(":") < 0) return;
+        const luaPath = cn.replace(/:/g, ".");
+        if (!isValidLuaPath(luaPath)) {
+            console.warn("HyprSettings: rejected invalid Hyprland option:", cn);
+            return;
+        }
+        let coerced = val;
+        const list = (Array.isArray(root.allDescriptions) ? root.allDescriptions : []).slice();
+        let oldVal = null;
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].colonName === cn) {
+                oldVal = list[i].currentVal;
+                if (list[i].kind === "bool") coerced = !!val;
+                else if (list[i].kind === "int" || list[i].kind === "enum") coerced = Math.round(Number(val) || 0);
+                else if (list[i].kind === "float") coerced = Math.round((Number(val) || 0) * 1000) / 1000;
+                else coerced = String(val === undefined || val === null ? "" : val);
+                list[i] = Object.assign({}, list[i], { currentVal: coerced });
+                break;
+            }
+        }
+        root.allDescriptions = list;
+        applyLocalProp(luaPath, coerced);
+
+        const next = Object.assign({}, root.overrides || ({}));
+        next[luaPath] = coerced;
+        root.overrides = next;
+        writeOverridesFile();
+
+        const kwVal = typeof coerced === "boolean" ? (coerced ? "true" : "false") : String(coerced);
+        Quickshell.execDetached(["hyprctl", "keyword", cn, kwVal]);
+
+        if (luaPath === "general.gaps_out" || luaPath === "general.border_size") {
+            gapSyncTimer.restart();
+        }
+        if (oldVal !== null) {
+            recordChange(label || cn, "hypr", luaPath, oldVal, coerced);
+        }
+    }
+
+    function resetDynamicHypr(colonName) {
+        const cn = String(colonName || "").trim();
+        if (!cn) return;
+        const luaPath = cn.replace(/:/g, ".");
+        const list = (Array.isArray(root.allDescriptions) ? root.allDescriptions : []).slice();
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].colonName === cn) {
+                const defVal = list[i].defaultVal;
+                list[i] = Object.assign({}, list[i], { currentVal: defVal });
+                const kwVal = typeof defVal === "boolean" ? (defVal ? "true" : "false") : String(defVal);
+                Quickshell.execDetached(["hyprctl", "keyword", cn, kwVal]);
+                applyLocalProp(luaPath, defVal);
+                break;
+            }
+        }
+        root.allDescriptions = list;
+        resetOneOverride(luaPath);
+    }
+
+    Process {
+        id: descProc
+        command: ["hyprctl", "descriptions", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const res = HyprHelper.parseHyprDescriptions(text);
+                root.allDescriptions = res.items;
+                root.allDescriptionSections = res.sections;
+                root.descriptionsLoaded = true;
+            }
+        }
     }
 
     function resetOneOverride(path) {
@@ -623,13 +731,30 @@ Singleton {
         }
     }
 
-    // ---- Brutalist-only window corners: always force 0px rounding ----
+    // ---- Brutalist window corners: always enforce 0px square corners ----
     function syncWindowRounding() {
         if (!Config.isLoaded || !root._overridesLoaded) return;
+        const target = 0;
         const saved = (root.overrides && root.overrides["decoration.rounding"] !== undefined)
             ? Number(root.overrides["decoration.rounding"]) : NaN;
-        if (root.rounding === 0 && saved === 0) return;
-        root.setHypr("decoration.rounding", 0, "Window rounding", true);
+        if (root.rounding === target && saved === target) return;
+        root.setHypr("decoration.rounding", target, "Window rounding", true);
+    }
+
+    function syncSoloWindowBorders() {
+        if (!Config.isLoaded) return;
+        const on = Config.soloWindowNoBorders ? "true" : "false";
+        Quickshell.execDetached([
+            "hyprctl", "eval",
+            "if _G.__dshell_set_solo_noborders then _G.__dshell_set_solo_noborders(" + on + ") end"
+        ]);
+    }
+
+    Timer {
+        id: soloBordersSyncTimer
+        interval: 120
+        repeat: false
+        onTriggered: root.syncSoloWindowBorders()
     }
 
     Timer {
@@ -685,77 +810,23 @@ Singleton {
         onTriggered: root.syncWindowBorders()
     }
 
-    function _hexToRgbParts(hex, fbR, fbG, fbB) {
-        const clean = root.normalizeHexColor(hex, "").replace("#", "");
-        if (clean.length !== 6) return [fbR, fbG, fbB];
-        return [
-            parseInt(clean.slice(0, 2), 16),
-            parseInt(clean.slice(2, 4), 16),
-            parseInt(clean.slice(4, 6), 16)
-        ];
-    }
-
-    function _rgbCss(r, g, b) {
-        const h = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
-        return "rgb(" + h(r) + h(g) + h(b) + ")";
-    }
-
-    function syncTitlebars() {
-        if (!Config.isLoaded) return;
-        const bg = root._hexToRgbParts(String(Theme.background), 5, 5, 5);
-        const srf = root._hexToRgbParts(String(Theme.surface), bg[0], bg[1], bg[2]);
-        const fg = root._hexToRgbParts(String(Theme.foreground), 237, 237, 237);
-        const activeCol = root._rgbCss(bg[0], bg[1], bg[2]);
-        const inactiveCol = root._rgbCss(srf[0], srf[1], srf[2]);
-        const inkCol = root._rgbCss(fg[0], fg[1], fg[2]);
-        const fontFam = String(Config.fontFamily || "JetBrainsMono Nerd Font");
-        const textSz = Math.max(9, Math.round(11 * (Number(Config.fontScale) || 0.85)));
-        const enabledVal = Config.floatingTitlebars ? "true" : "false";
-        const expr = "if hl.plugin and hl.plugin.hyprbars then "
-            + "hl.config({ plugin = { hyprbars = { "
-            + "enabled = " + enabledVal
-            + ", bar_color = " + root.luaLiteral(activeCol)
-            + ", bar_color_inactive = " + root.luaLiteral(inactiveCol)
-            + ", col = { text = " + root.luaLiteral(inkCol) + " }"
-            + ", inactive_button_color = 'rgba(00000000)'"
-            + ", bar_text_font = " + root.luaLiteral(fontFam)
-            + ", bar_text_size = " + textSz
-            + " } } }); "
-            + "if hl.plugin.hyprbars.set_button_fg then hl.plugin.hyprbars.set_button_fg(" + root.luaLiteral(inkCol) + ") end "
-            + "end";
-        Quickshell.execDetached(["hyprctl", "eval", expr]);
-    }
-
-    Timer {
-        id: titlebarsSyncTimer
-        interval: 150
-        repeat: false
-        onTriggered: root.syncTitlebars()
-    }
-
-    on_OverridesLoadedChanged: if (_overridesLoaded) { roundingSyncTimer.restart(); borderSyncTimer.restart(); titlebarsSyncTimer.restart(); }
-    onLoadedChanged: if (loaded) { borderSyncTimer.restart(); titlebarsSyncTimer.restart(); }
+    on_OverridesLoadedChanged: if (_overridesLoaded) { roundingSyncTimer.restart(); borderSyncTimer.restart(); soloBordersSyncTimer.restart(); }
+    onLoadedChanged: if (loaded) { borderSyncTimer.restart(); soloBordersSyncTimer.restart(); }
 
     Connections {
         target: Config
         function onIsLoadedChanged() {
-            if (Config.isLoaded) { roundingSyncTimer.restart(); borderSyncTimer.restart(); titlebarsSyncTimer.restart(); }
+            if (Config.isLoaded) { roundingSyncTimer.restart(); borderSyncTimer.restart(); soloBordersSyncTimer.restart(); }
         }
+        function onSoloWindowNoBordersChanged() { if (Config.isLoaded) soloBordersSyncTimer.restart(); }
         function onBorderMatchThemeChanged() { if (Config.isLoaded) borderSyncTimer.restart(); }
         function onBorderColorChanged() { if (Config.isLoaded) borderSyncTimer.restart(); }
-        function onFloatingTitlebarsChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
-        function onFontFamilyChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
-        function onFontScaleChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
     }
 
     Connections {
         target: Theme
         function onColor4Changed() { if (Config.isLoaded) borderSyncTimer.restart(); }
         function onColor0Changed() { if (Config.isLoaded) borderSyncTimer.restart(); }
-        function onBackgroundChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
-        function onSurfaceChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
-        function onForegroundChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
-        function onModeChanged() { if (Config.isLoaded) titlebarsSyncTimer.restart(); }
     }
 
     Connections {
@@ -764,10 +835,11 @@ Singleton {
             if (event && String(event.name || "") === "configreloaded") {
                 roundingSyncTimer.restart();
                 borderSyncTimer.restart();
-                titlebarsSyncTimer.restart();
+                soloBordersSyncTimer.restart();
                 root._stale = true;
                 if (root._active) {
                     root.refreshAll();
+                    root.refreshDescriptions();
                 }
             }
         }

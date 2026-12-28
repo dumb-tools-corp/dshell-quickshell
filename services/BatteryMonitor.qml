@@ -24,9 +24,11 @@ Scope {
     readonly property int criticalThreshold: 5
     readonly property int countdownTotalMs: 30000
     readonly property int tickIntervalMs: 100
+    readonly property int lowNotifyCooldownMs: 30 * 60 * 1000
 
     property bool ready: false
     property bool lowNotified: false
+    property double lastLowNotifyMs: 0
     property bool criticalTriggered: false
     property bool criticalCancelled: false
     property bool countdownActive: false
@@ -44,6 +46,7 @@ Scope {
             root._lastAutoLow = false;
             return;
         }
+        if (!Battery.powerProfileLoaded) return;
         const isPlugged = Battery.plugged ? 1 : 0;
         const lowThresh = Math.max(5, Math.min(60, Number(Config.lowBatteryPowerSaverThreshold) || 20));
         const isLow = !Battery.plugged && Battery.percentage > 0 && Battery.percentage <= lowThresh;
@@ -57,10 +60,12 @@ Scope {
             ? (Config.acPowerProfile || "balanced")
             : (isLow ? "power-saver" : (Config.batteryPowerProfile || "power-saver"));
 
-        if (target && (!Battery.powerProfileLoaded || target !== Battery.powerProfile)) {
+        if (target && target !== Battery.powerProfile) {
             root._lastAutoProfile = target;
             Battery.setPowerProfile(target);
-            Notify.status("Auto power profile → " + target + (Battery.plugged ? " (AC)" : (isLow ? " (low battery)" : " (battery)")));
+            if (!Config.nativeOsdEnabled) {
+                Notify.status("Auto power profile → " + target + (Battery.plugged ? " (AC)" : (isLow ? " (low battery)" : " (battery)")));
+            }
         }
     }
 
@@ -72,6 +77,7 @@ Scope {
     // Guard against uninitialized 0% readings during UPower startup.
     readonly property bool validReading: Battery.hasBattery
                                          && !!Battery.dev
+                                         && Battery.dev.ready
                                          && (Battery.dev.energyCapacity > 0 || Battery.percentage > 0 || Battery.state === 3)
 
     function formatTime(seconds) {
@@ -99,11 +105,11 @@ Scope {
             appName: "Battery",
             summary: "Low Battery (" + pct + "%)",
             body: body,
-            glyph: "󰁺",
+            glyph: "battery-low",
             urgency: NotificationUrgency.Normal,
             value: -1,
             timeout: 10000,
-            bypassDnd: true
+            bypassDnd: !!isTest
         });
     }
 
@@ -132,7 +138,7 @@ Scope {
             appName: "Battery",
             summary: root.countdownSummary(root.countdownDryRun),
             body: root.countdownBody(root.lastDisplayedSec),
-            glyph: "󰂃",
+            glyph: "battery-warning",
             urgency: NotificationUrgency.Critical,
             value: 100.0,
             timeout: 0,
@@ -150,11 +156,18 @@ Scope {
         countdownTimer.restart();
     }
 
-    function syncCancelledFromRuntime() {
+    function syncStateFromRuntime() {
         if (!RuntimeState.isLoaded) return;
         if (RuntimeState.get("battery_critical_cancelled", false)) {
             root.criticalCancelled = true;
             root.criticalTriggered = true;
+        }
+        if (RuntimeState.get("battery_low_notified", false)) {
+            root.lowNotified = true;
+        }
+        const savedLowMs = Number(RuntimeState.get("battery_last_low_notify_ms", 0)) || 0;
+        if (savedLowMs > 0) {
+            root.lastLowNotifyMs = savedLowMs;
         }
     }
 
@@ -182,7 +195,7 @@ Scope {
                     appName: "Battery",
                     summary: reason || "Sleep cancelled",
                     body: wasDryRun ? "Test countdown stopped." : "Auto-sleep aborted.",
-                    glyph: isCharger ? "󰂄" : "󰁺",
+                    glyph: isCharger ? "battery-charging" : "battery-low",
                     urgency: NotificationUrgency.Low,
                     value: -1,
                     timeout: 3000,
@@ -210,7 +223,7 @@ Scope {
                 appName: "Battery",
                 summary: dryRun ? "Test Complete" : "Sleeping Now",
                 body: dryRun ? "Dry run finished." : "Suspending now...",
-                glyph: "󰂃",
+                glyph: "battery-warning",
                 urgency: NotificationUrgency.Critical,
                 value: 0,
                 timeout: 0,
@@ -230,7 +243,7 @@ Scope {
     }
 
     function evaluate() {
-        if (!root.ready || !root.validReading) return;
+        if (!root.ready || !RuntimeState.isLoaded || !root.validReading) return;
 
         root.evaluateAutoPowerProfile(false);
 
@@ -241,30 +254,34 @@ Scope {
 
         if (Battery.plugged) {
             if (root.countdownActive && !root.countdownDryRun) {
-                root.cancelCountdown("Charger connected", true);
+                root.cancelCountdown("Charger connected", false);
             }
             if (root.notifications) root.notifications.closeLocal("battery-low");
-            root.lowNotified = false;
-            root.criticalTriggered = false;
-            if (root.criticalCancelled || RuntimeState.get("battery_critical_cancelled", false)) {
-                root.criticalCancelled = false;
-                RuntimeState.set("battery_critical_cancelled", null, true);
-            }
+            if (!pluggedResetTimer.running) pluggedResetTimer.start();
             return;
         }
 
+        pluggedResetTimer.stop();
         if (!root.discharging) return;
 
         const pct = Battery.percentage;
 
         // Hysteresis against tiny battery readout jitter while discharging.
         // Once the user explicitly cancels a low-battery sleep, do NOT re-arm until charger is connected.
-        if (pct >= root.lowThreshold + 2) root.lowNotified = false;
+        if (pct >= root.lowThreshold + 5) {
+            if (root.lowNotified || RuntimeState.get("battery_low_notified", false)) {
+                root.lowNotified = false;
+                RuntimeState.set("battery_low_notified", null, true);
+            }
+        }
         if (pct > root.criticalThreshold + 1 && !root.countdownActive && !root.criticalCancelled) root.criticalTriggered = false;
 
         // Critical threshold: <= 5% -> 30-second countdown, then sleep (apps kept open).
         if (pct <= root.criticalThreshold) {
-            root.lowNotified = true;
+            if (!root.lowNotified) {
+                root.lowNotified = true;
+                RuntimeState.set("battery_low_notified", true, true);
+            }
             if (!root.criticalTriggered && !root.criticalCancelled && !root.countdownActive && !root.sleepInProgress) {
                 root.criticalTriggered = true;
                 root.startCountdown(false);
@@ -272,9 +289,12 @@ Scope {
             return;
         }
 
-        // Low threshold: < 15% -> one-shot low battery notification.
-        if (pct < root.lowThreshold && !root.lowNotified) {
+        // Low threshold: < 15% -> one-shot low battery notification (persisted + 30m cooldown).
+        if (pct < root.lowThreshold && !root.lowNotified && (Date.now() - root.lastLowNotifyMs) >= root.lowNotifyCooldownMs) {
             root.lowNotified = true;
+            root.lastLowNotifyMs = Date.now();
+            RuntimeState.set("battery_low_notified", true, true);
+            RuntimeState.set("battery_last_low_notify_ms", root.lastLowNotifyMs, true);
             root.showLowNotification(false);
         }
     }
@@ -285,9 +305,29 @@ Scope {
         repeat: false
         running: true
         onTriggered: {
-            root.syncCancelledFromRuntime();
+            root.syncStateFromRuntime();
             root.ready = true;
             root.evaluate();
+        }
+    }
+
+    // Debounce clearing persisted low/critical flags on AC connect so startup or
+    // brief AC flicker cannot reset alerts and re-fire a notification barrage.
+    Timer {
+        id: pluggedResetTimer
+        interval: 10000
+        repeat: false
+        onTriggered: {
+            if (!Battery.plugged) return;
+            root.lowNotified = false;
+            root.lastLowNotifyMs = 0;
+            root.criticalTriggered = false;
+            root.criticalCancelled = false;
+            if (RuntimeState.isLoaded) {
+                RuntimeState.set("battery_low_notified", null, true);
+                RuntimeState.set("battery_last_low_notify_ms", null, true);
+                RuntimeState.set("battery_critical_cancelled", null, true);
+            }
         }
     }
 
@@ -346,7 +386,7 @@ Scope {
     // laptop does not drain to 0% if woken without connecting power.
     Timer {
         id: resumeRecheckTimer
-        interval: 10000
+        interval: 30000
         repeat: false
         onTriggered: {
             if (root.discharging && Battery.percentage <= root.criticalThreshold && !root.criticalCancelled && !root.countdownActive && !root.sleepInProgress) {
@@ -372,12 +412,13 @@ Scope {
         function onPluggedChanged() { root.evaluate(); }
         function onStateChanged() { root.evaluate(); }
         function onHasBatteryChanged() { root.evaluate(); }
+        function onPowerProfileLoadedChanged() { if (root.ready && Battery.powerProfileLoaded) root.evaluateAutoPowerProfile(false); }
     }
 
     Connections {
         target: RuntimeState
         function onIsLoadedChanged() {
-            root.syncCancelledFromRuntime();
+            root.syncStateFromRuntime();
             if (root.ready) root.evaluate();
         }
     }
@@ -401,6 +442,7 @@ Scope {
                 lowThreshold: root.lowThreshold,
                 criticalThreshold: root.criticalThreshold,
                 lowNotified: root.lowNotified,
+                lastLowNotifyMs: root.lastLowNotifyMs,
                 criticalTriggered: root.criticalTriggered,
                 criticalCancelled: root.criticalCancelled,
                 countdownActive: root.countdownActive,

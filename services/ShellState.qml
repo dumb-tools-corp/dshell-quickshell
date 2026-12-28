@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import ".."
 import "ShellStateHelper.js" as StateHelper
 
 // Lightweight shared reactive bus for live desktop activities
@@ -44,7 +45,6 @@ Singleton {
 
     // ---- Visible dock bottom inset per screen (lets OSD & toasts stack above the dock) ----
     property var dockInsets: ({})
-    property real dockDynamicOpacity: 0.0
 
     function setDockInset(screenName, inset) {
         const key = String(screenName || "");
@@ -104,6 +104,39 @@ Singleton {
 
     // ---- Reference to NotificationDaemon (wired by shell.qml) ----
     property var notificationDaemon: null
+    // Geometry & safe-area metrics delegated to ShellGeometry (single source of truth).
+    readonly property string effectiveDockPos: ShellGeometry.effectiveDockPos
+    readonly property bool dockVisibleOnScreen: ShellGeometry.dockVisibleOnScreen
+    readonly property int dockBarThickness: ShellGeometry.dockBarThickness
+    readonly property int dockWindowOffset: ShellGeometry.dockWindowOffset
+    readonly property int dockReservedBand: ShellGeometry.dockReservedBand
+    readonly property bool notificationsAtBottom: ShellGeometry.notificationsAtBottom
+    // Updated by PopupBase when an active popup anchors to the bottom edge
+    property bool activePopupBottomAnchored: false
+    readonly property int notificationTopMargin: ShellGeometry.notificationTopMargin
+    readonly property int notificationBottomMargin: ShellGeometry.notificationBottomMargin
+    readonly property int notificationRightMargin: ShellGeometry.notificationRightMargin
+    readonly property int desktopSafeTop: ShellGeometry.desktopSafeTop
+    readonly property int desktopSafeBottom: ShellGeometry.desktopSafeBottom
+    readonly property int desktopSafeLeft: ShellGeometry.desktopSafeLeft
+    readonly property int desktopSafeRight: ShellGeometry.desktopSafeRight
+
+    // ---- Live touchpad gesture telemetry (from conf/dshell-gestures.lua during recording) ----
+    property int liveGestureFingers: 0
+    property string liveGestureDirection: ""
+    property string liveGesturePhase: ""
+    property real liveGestureProgress: 0.0
+    property int liveGestureSeq: 0
+    signal gestureLiveReceived(int fingers, string direction, string phase, real progress)
+
+    function reportLiveGesture(fingers, direction, phase, pct) {
+        root.liveGestureFingers = Math.max(2, Math.min(5, Number(fingers) || 3));
+        root.liveGestureDirection = String(direction || "").trim().toLowerCase();
+        root.liveGesturePhase = String(phase || "").trim().toLowerCase();
+        root.liveGestureProgress = Math.max(0.0, Math.min(1.0, (Number(pct) || 0) / 100.0));
+        root.liveGestureSeq++;
+        root.gestureLiveReceived(root.liveGestureFingers, root.liveGestureDirection, root.liveGesturePhase, root.liveGestureProgress);
+    }
 
     // ---- Signals for bar pill click actions ----
     signal stopRecordingRequested()

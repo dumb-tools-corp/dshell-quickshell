@@ -54,13 +54,11 @@ Rectangle {
 
     Text {
         anchors.centerIn: parent
-        text: root.glyph
-        font.family: Theme.fontFamily
+        text: Theme.barIcon(root.glyph)
+        font.family: Theme.barIconFont
         font.pixelSize: Theme.fontSize
         font.bold: true
-        color: root.glyphColor
-        style: Text.Normal
-        Behavior on color { ColorAnimation { duration: 200 } }
+        color: root.isActive ? Theme.primary : root.glyphColor
     }
 
     MouseArea {

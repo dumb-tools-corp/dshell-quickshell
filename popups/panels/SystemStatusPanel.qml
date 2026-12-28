@@ -261,13 +261,13 @@ ColumnLayout {
             onClicked: root.backClicked()
         }
 
-        // Clickable circular user avatar -> opens native image picker to change LockScreen & SDDM icon
+        // Clickable user avatar -> opens native image picker to change LockScreen & SDDM icon
         Rectangle {
             id: avatarBtn
-            Layout.preferredWidth: 22
-            Layout.preferredHeight: 22
+            Layout.preferredWidth: 24
+            Layout.preferredHeight: 24
             Layout.alignment: Qt.AlignVCenter
-            radius: 11
+            radius: 0
             color: avatarBtnM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
             border.width: 1
             border.color: avatarBtnM.containsMouse ? Theme.primary : Theme.alpha(Theme.primary, 0.38)
@@ -282,7 +282,7 @@ ColumnLayout {
                 id: statusAvatarImg
                 anchors.fill: parent
                 source: root.avatarPath
-                sourceSize: Qt.size(44, 44)
+                sourceSize: Qt.size(48, 48)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
@@ -337,7 +337,7 @@ ColumnLayout {
             Rectangle {
                 width: 6
                 height: 6
-                radius: 3
+                radius: 0
                 color: ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning
             }
 
@@ -388,7 +388,7 @@ ColumnLayout {
                     Rectangle {
                         width: 7
                         height: 7
-                        radius: 4
+                        radius: 0
                         color: issueRow.modelData.severity === "error"
                             ? Theme.error
                             : (issueRow.modelData.severity === "info" ? Theme.primary : Theme.warning)

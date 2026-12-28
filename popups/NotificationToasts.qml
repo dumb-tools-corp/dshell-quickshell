@@ -42,10 +42,16 @@ Scope {
         active: !!root.daemon && root.daemon.entries.count > 0 && !ShellState.screenLocked
 
         PanelWindow {
+            readonly property bool bottomMode: ShellState.notificationsAtBottom
             screen: root.daemon.targetScreen
-            anchors { top: true; right: true }
-            margins.top: Theme.barHeight + Theme.barMargin + Theme.popupGapTop
-            margins.right: Theme.popupGapRight
+            anchors {
+                top: !bottomMode
+                bottom: bottomMode
+                right: true
+            }
+            margins.top: ShellState.notificationTopMargin
+            margins.bottom: ShellState.notificationBottomMargin
+            margins.right: ShellState.notificationRightMargin
             implicitWidth: Math.max(280, stack.implicitWidth)
             implicitHeight: stack.implicitHeight
             color: "transparent"
@@ -59,7 +65,8 @@ Scope {
 
             Column {
                 id: stack
-                anchors.top: parent.top
+                anchors.top: parent.bottomMode ? undefined : parent.top
+                anchors.bottom: parent.bottomMode ? parent.bottom : undefined
                 anchors.right: parent.right
                 spacing: root.daemon.cardSpacing
 
@@ -138,6 +145,7 @@ Scope {
                             eid: toastWrap.eid
                             rev: toastWrap.rev
                             key: toastWrap.key
+                            appName: toastWrap.appName
                             summary: toastWrap.summary
                             body: toastWrap.body
                             icon: toastWrap.icon

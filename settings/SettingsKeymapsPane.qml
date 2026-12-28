@@ -647,7 +647,7 @@ ColumnLayout {
         ColumnLayout {
             visible: root.filteredSystemBinds.length > 0
             Layout.fillWidth: true
-            spacing: Theme.listGap
+            spacing: Theme.appListGap
 
             Repeater {
                 model: root.filteredSystemBinds
@@ -685,11 +685,11 @@ ColumnLayout {
                         Rectangle {
                             implicitWidth: Math.max(82, comboPillLbl.implicitWidth + 18)
                             Layout.preferredHeight: 28
-                            radius: Theme.controlRadius
+                            radius: Theme.appControlRadius
                             color: bindWrap.isRec
                                 ? Theme.primary
                                 : (comboM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh)
-                            border.width: (bindWrap.isRec || comboM.containsMouse || bindWrap.isModified) ? 1 : (Theme.expressive ? 0 : 1)
+                            border.width: 1
                             border.color: (bindWrap.isRec || comboM.containsMouse || bindWrap.isModified) ? Theme.primary : Theme.outline_variant
 
                             Text {
@@ -955,7 +955,7 @@ ColumnLayout {
             readonly property var kbList: root.filteredCustomBinds
             visible: kbList.length > 0
             Layout.fillWidth: true
-            spacing: Theme.listGap
+            spacing: Theme.appListGap
 
             Repeater {
                 model: root.filteredCustomBinds
@@ -976,7 +976,7 @@ ColumnLayout {
                     Rectangle {
                         implicitWidth: comboLbl.implicitWidth + 14
                         Layout.preferredHeight: 26
-                        radius: Theme.controlRadius
+                        radius: Theme.appControlRadius
                         color: Theme.surfaceContainerHigh
                         border.width: 1
                         border.color: Theme.outline_variant

@@ -93,9 +93,10 @@ Rectangle {
 
     Text {
         id: stateGlyph
+        readonly property string rawGlyph: root.primaryEntry ? String(root.primaryEntry.barGlyph || "") : ""
         anchors.centerIn: parent
-        text: root.primaryEntry ? root.primaryEntry.barGlyph : ""
-        font.family: Theme.fontFamily
+        text: Theme.barIcon(rawGlyph)
+        font.family: Theme.barIconFont
         font.pixelSize: Theme.fontSize
         font.bold: true
         color: root.stateColor
@@ -123,7 +124,7 @@ Rectangle {
         anchors.rightMargin: 4
         width: 5
         height: 5
-        radius: 3
+        radius: 0
         color: root.stateColor
         border.width: 1
         border.color: Theme.surface

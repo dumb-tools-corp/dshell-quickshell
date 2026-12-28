@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import ".."
 import "DisplayHelper.js" as DisplayHelper
 
 // Single source of truth for Hyprland monitor topology (2, 3+ monitors), presets,
@@ -17,6 +18,11 @@ Singleton {
     property bool busy: false
     property alias ddcAvailable: ddcCtrl.available
     property alias ddcMap: ddcCtrl.ddcMap
+    property bool colormgrAvailable: false
+    property var iccDevices: ({})       // Map: monitorName -> { deviceId, model, serial, activeProfileId, profiles: [...] }
+    property var iccProfiles: []        // Array of { id, title, filename, colorspace }
+    property var sdrBrightnessMap: ({}) // Map: monitorName -> real (0.5..2.0)
+    property var sdrSaturationMap: ({}) // Map: monitorName -> real (0.5..1.5)
     property string activePreset: ""   // "extend" | "mirror" | "external" | "internal" | ""
     property string activePlacement: "right" // "left" | "right" | "above" | "below"
 
@@ -73,6 +79,218 @@ Singleton {
 
     function refreshDdc() {
         ddcCtrl.refresh(externalMonitors.length > 0);
+    }
+
+    function refreshColorProfiles() {
+        if (!colormgrProc.running) colormgrProc.running = true;
+    }
+
+    function iccDeviceForMonitor(monName) {
+        const n = String(monName || "").trim();
+        if (!n || !root.iccDevices || typeof root.iccDevices !== "object") return null;
+        return root.iccDevices[n] || null;
+    }
+
+    function _parseColormgrOutput(raw) {
+        const text = String(raw || "").trim();
+        if (text === "__NO_COLORMGR__" || text.length === 0) {
+            root.colormgrAvailable = false;
+            root.iccDevices = ({});
+            root.iccProfiles = [];
+            return;
+        }
+        root.colormgrAvailable = true;
+        const parts = text.split("===PROFILES===");
+        const devRaw = parts[0] || "";
+        const profRaw = parts.length > 1 ? parts[1] : "";
+
+        // Parse profiles first so we can enrich devices
+        const profList = [];
+        const profById = ({});
+        const profBlocks = profRaw.split(/\n\s*\n/);
+        for (let i = 0; i < profBlocks.length; i++) {
+            const blk = profBlocks[i].trim();
+            if (!blk) continue;
+            const lines = blk.split("\n");
+            let id = "", title = "", filename = "", colorspace = "";
+            for (let j = 0; j < lines.length; j++) {
+                const ln = lines[j].trim();
+                if (ln.startsWith("Profile ID:")) id = ln.slice(11).trim();
+                else if (ln.startsWith("Title:")) title = ln.slice(6).trim();
+                else if (ln.startsWith("Filename:")) filename = ln.slice(9).trim();
+                else if (ln.startsWith("Colorspace:")) colorspace = ln.slice(11).trim();
+            }
+            if (!id) continue;
+            if (colorspace.length > 0 && colorspace.toLowerCase() !== "rgb") continue;
+            const pObj = {
+                id: id,
+                title: title || (filename ? filename.slice(filename.lastIndexOf("/") + 1) : id),
+                filename: filename,
+                colorspace: colorspace || "rgb"
+            };
+            profList.push(pObj);
+            profById[id] = pObj;
+        }
+        root.iccProfiles = profList;
+
+        // Parse display devices and map to Hyprland monitor names
+        const devList = [];
+        const devBlocks = devRaw.split(/\n\s*\n/);
+        for (let i = 0; i < devBlocks.length; i++) {
+            const blk = devBlocks[i].trim();
+            if (!blk) continue;
+            const lines = blk.split("\n");
+            let devId = "", model = "", serial = "", xrandrName = "";
+            const devProfiles = [];
+            for (let j = 0; j < lines.length; j++) {
+                const ln = lines[j].trim();
+                if (ln.startsWith("Device ID:")) devId = ln.slice(10).trim();
+                else if (ln.startsWith("Model:")) model = ln.slice(6).trim();
+                else if (ln.startsWith("Serial:")) serial = ln.slice(7).trim();
+                else if (ln.indexOf("XRANDR_name=") >= 0) {
+                    xrandrName = ln.slice(ln.indexOf("XRANDR_name=") + 12).trim();
+                } else if (/^Profile\s+\d+:/.test(ln)) {
+                    const pid = ln.replace(/^Profile\s+\d+:\s*/, "").trim();
+                    if (pid) devProfiles.push(pid);
+                }
+            }
+            if (!devId) continue;
+            devList.push({
+                deviceId: devId,
+                model: model,
+                serial: serial,
+                xrandrName: xrandrName,
+                activeProfileId: devProfiles.length > 0 ? devProfiles[0] : "",
+                profiles: devProfiles
+            });
+        }
+
+        const mapped = ({});
+        const mons = Array.isArray(root.monitors) ? root.monitors : [];
+        for (let i = 0; i < mons.length; i++) {
+            const m = mons[i];
+            if (!m || !m.name) continue;
+            const mName = String(m.name);
+            const mNameLow = mName.toLowerCase();
+            const mModelLow = String(m.model || "").trim().toLowerCase();
+            let matched = null;
+            for (let j = 0; j < devList.length; j++) {
+                const d = devList[j];
+                if (d.xrandrName && d.xrandrName.toLowerCase() === mNameLow) {
+                    matched = d; break;
+                }
+                if (d.deviceId.toLowerCase().indexOf(mNameLow) >= 0) {
+                    matched = d; break;
+                }
+                if (mModelLow.length > 0 && d.model && d.model.toLowerCase().indexOf(mModelLow) >= 0) {
+                    matched = d; break;
+                }
+            }
+            if (!matched && devList.length === 1 && mons.length === 1) {
+                matched = devList[0];
+            }
+            if (matched) {
+                const activeProf = profById[matched.activeProfileId] || null;
+                mapped[mName] = {
+                    deviceId: matched.deviceId,
+                    model: matched.model,
+                    serial: matched.serial,
+                    activeProfileId: matched.activeProfileId,
+                    activeProfileTitle: activeProf ? activeProf.title : matched.activeProfileId,
+                    profiles: matched.profiles
+                };
+            }
+        }
+        root.iccDevices = mapped;
+    }
+
+    function assignColorProfile(monitorName, profileId) {
+        const mName = String(monitorName || "").trim();
+        const pid = String(profileId || "").trim();
+        if (!mName || !pid) return;
+        const dev = root.iccDeviceForMonitor(mName);
+        if (!dev || !dev.deviceId) {
+            Notify.status("No colord device found for " + mName);
+            return;
+        }
+        if (colormgrAssignProc.running) return;
+        colormgrAssignProc.pendingMonitor = mName;
+        colormgrAssignProc.command = [
+            "sh", "-c",
+            'colormgr device-add-profile "$1" "$2" >/dev/null 2>&1 || true; exec colormgr device-make-profile-default "$1" "$2"',
+            "_", dev.deviceId, pid
+        ];
+        colormgrAssignProc.running = true;
+    }
+
+    function sdrBrightnessFor(monName) {
+        const n = String(monName || "").trim();
+        if (n && root.sdrBrightnessMap && root.sdrBrightnessMap[n] !== undefined) {
+            return Number(root.sdrBrightnessMap[n]);
+        }
+        return 1.0;
+    }
+
+    function sdrSaturationFor(monName) {
+        const n = String(monName || "").trim();
+        if (n && root.sdrSaturationMap && root.sdrSaturationMap[n] !== undefined) {
+            return Number(root.sdrSaturationMap[n]);
+        }
+        return 1.0;
+    }
+
+    function _applyHyprSdrKeyword(monName) {
+        const mon = findMonitor(monName);
+        if (!mon || !mon.name || mon.disabled) return;
+        const w = Math.max(320, Math.round(Number(mon.width) || 1920));
+        const h = Math.max(200, Math.round(Number(mon.height) || 1080));
+        const hz = Math.max(24, Math.round(Number(mon.refreshRate) || 60));
+        const x = Math.round(Number(mon.x) || 0);
+        const y = Math.round(Number(mon.y) || 0);
+        const sc = (Number(mon.scale) > 0 ? Number(mon.scale) : 1.0).toFixed(2).replace(/\.?0+$/, "");
+        const sb = root.sdrBrightnessFor(mon.name).toFixed(2);
+        const ss = root.sdrSaturationFor(mon.name).toFixed(2);
+        const parts = [
+            String(mon.name),
+            w + "x" + h + "@" + hz,
+            x + "x" + y,
+            sc
+        ];
+        const tr = Number(mon.transform) || 0;
+        if (tr !== 0) parts.push("transform", String(tr));
+        const vrr = typeof mon.vrr === "number" ? mon.vrr : (mon.vrr ? 1 : 0);
+        if (vrr > 0) parts.push("vrr", String(vrr));
+        const bits = Number(mon.bitdepth) === 10 ? 10 : 8;
+        if (bits === 10) parts.push("bitdepth", "10");
+        const cm = String(mon.colorManagementPreset || "auto").trim().toLowerCase();
+        if (cm.length > 0 && cm !== "auto" && cm !== "srgb") {
+            parts.push("cm", cm);
+        }
+        if (mon.mirrorOf && mon.mirrorOf !== "none") {
+            parts.push("mirror", String(mon.mirrorOf));
+        }
+        parts.push("sdrbrightness", sb, "sdrsaturation", ss);
+        Quickshell.execDetached(["hyprctl", "keyword", "monitor", parts.join(",")]);
+    }
+
+    function setSdrBrightness(monName, val) {
+        const n = String(monName || "").trim();
+        if (!n) return;
+        const clamped = Math.max(0.5, Math.min(2.0, Math.round(Number(val) * 20) / 20));
+        const next = Object.assign({}, root.sdrBrightnessMap || ({}));
+        next[n] = clamped;
+        root.sdrBrightnessMap = next;
+        root._applyHyprSdrKeyword(n);
+    }
+
+    function setSdrSaturation(monName, val) {
+        const n = String(monName || "").trim();
+        if (!n) return;
+        const clamped = Math.max(0.5, Math.min(1.5, Math.round(Number(val) * 20) / 20));
+        const next = Object.assign({}, root.sdrSaturationMap || ({}));
+        next[n] = clamped;
+        root.sdrSaturationMap = next;
+        root._applyHyprSdrKeyword(n);
     }
 
     function detectPreset(list) {
@@ -385,6 +603,33 @@ Singleton {
         interval: 280
         repeat: false
         onTriggered: root.refresh()
+    }
+
+    Process {
+        id: colormgrProc
+        command: [
+            "sh", "-c",
+            "if ! command -v colormgr >/dev/null 2>&1; then echo '__NO_COLORMGR__'; exit 0; fi; " +
+            "colormgr get-devices-by-kind display 2>/dev/null; echo '===PROFILES==='; colormgr get-profiles 2>/dev/null"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: root._parseColormgrOutput(text)
+        }
+    }
+
+    Process {
+        id: colormgrAssignProc
+        property string pendingMonitor: ""
+        onExited: (exitCode) => {
+            const mon = pendingMonitor;
+            pendingMonitor = "";
+            if (exitCode === 0) {
+                Notify.status("Color profile applied to " + mon);
+                root.refreshColorProfiles();
+            } else {
+                Notify.status("Failed to apply color profile to " + mon);
+            }
+        }
     }
 
     Process {

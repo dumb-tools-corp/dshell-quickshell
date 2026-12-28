@@ -50,6 +50,15 @@ ColumnLayout {
                 subtitle: hub.root.filterSummary()
                 onClicked: hub.root.navigate("filters")
             }
+            Divider { subtle: true }
+            NavRow {
+                glyph: "bolt"
+                title: "Bangs (!)"
+                shortcut: "B"
+                shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
+                subtitle: hub.root.bangCount + " active · add, edit & delete !bangs"
+                onClicked: hub.root.navigate("bangs")
+            }
         }
     }
 

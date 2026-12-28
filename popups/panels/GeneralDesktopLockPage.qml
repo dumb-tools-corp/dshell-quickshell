@@ -11,7 +11,9 @@ ColumnLayout {
     required property var panel
     readonly property var root: pgs.panel
 
-    visible: pgs.root.page === "elements" || pgs.root.singlePage
+    visible: pgs.root.embeddedInSettings
+        ? (pgs.root.activeTab === "bar")
+        : (pgs.root.page === "elements" || pgs.root.page === "desktop" || pgs.root.page === "lock")
     Layout.fillWidth: true
     spacing: 12
 
@@ -19,7 +21,9 @@ ColumnLayout {
     // SUB-PAGE: BAR ELEMENTS & HIDDEN TRAY APPS
     // =========================================================================
     ColumnLayout {
-        visible: pgs.root.page === "elements" || pgs.root.singlePage
+        visible: pgs.root.embeddedInSettings
+            ? (pgs.root.activeTab === "bar")
+            : (pgs.root.page === "elements")
         Layout.fillWidth: true
         spacing: 12
 

@@ -39,10 +39,6 @@ function parseValue(raw) {
     return isNaN(n) ? raw : n;
 }
 
-function clamp(value, min, max) {
-    return Math.max(min, Math.min(max, value));
-}
-
 // Rounds to the step's precision to avoid float drift (e.g. 0.1 + 0.2).
 function snap(value, step) {
     const decimals = (String(step).split(".")[1] || "").length;

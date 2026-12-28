@@ -29,8 +29,10 @@ Rectangle {
     property real boundsWidth: parent ? parent.width : 1920
     property real boundsHeight: parent ? parent.height : 1080
     property int edgeMargin: 12
-    property int topSafeMargin: Config.barHeight + Config.barMargin + Theme.popupGapTop
-    property int bottomSafeMargin: edgeMargin
+    property int leftSafeMargin: ShellState.desktopSafeLeft
+    property int rightSafeMargin: ShellState.desktopSafeRight
+    property int topSafeMargin: ShellState.desktopSafeTop
+    property int bottomSafeMargin: ShellState.desktopSafeBottom
 
     property bool dragging: false
     property bool resizing: false
@@ -171,6 +173,7 @@ Rectangle {
     Behavior on opacity { NumberAnimation { duration: 185; easing.type: Easing.OutCubic } }
     Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+
     Behavior on width {
         enabled: !frame.resizing
         NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.45 }
@@ -183,7 +186,7 @@ Rectangle {
     function clampPosition(nx, ny, nw, nh) {
         const bw = Math.max(400, frame.boundsWidth || 1920);
         const bh = Math.max(300, frame.boundsHeight || 1080);
-        const cx = Math.max(frame.edgeMargin, Math.min(nx, bw - nw - frame.edgeMargin));
+        const cx = Math.max(frame.leftSafeMargin, Math.min(nx, bw - nw - frame.rightSafeMargin));
         const cy = Math.max(frame.topSafeMargin, Math.min(ny, bh - nh - frame.bottomSafeMargin));
         return { x: Math.round(cx), y: Math.round(cy) };
     }
@@ -244,6 +247,7 @@ Rectangle {
         anchors.fill: parent
         z: 0
         acceptedButtons: Qt.LeftButton
+        preventStealing: true
         cursorShape: frame.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         property real pressX: 0
         property real pressY: 0
@@ -272,32 +276,48 @@ Rectangle {
             const dx = pt.x - pressX;
             const dy = pt.y - pressY;
             if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
-            const prevX = frame.x;
-            const prevY = frame.y;
             frame.applyDraggedPosition(startX + dx, startY + dy, (mouse.modifiers & Qt.AltModifier));
             if (frame.selected) frame.groupDragMoved(frame.x - startX, frame.y - startY);
             else if (moved) frame.singleDragMoved(frame.x, frame.y, frame.width, frame.height);
         }
         onReleased: {
             if (!frame.dragging) return;
+            const wasMoved = moved;
             frame.dragging = false;
-            frame.dragEnded();
-            if (!moved) return;
-            if (frame.selected) {
-                frame.groupDragEnded();
-            } else {
-                const c = frame.clampPosition(frame.x, frame.y, frame.width, frame.height);
-                frame.x = c.x;
-                frame.y = c.y;
-                frame.geometryCommitted(c.x, c.y, frame.width, frame.height, frame.expanded);
+            moved = false;
+            if (wasMoved) {
+                if (frame.selected) {
+                    frame.groupDragEnded();
+                } else {
+                    const c = frame.clampPosition(frame.x, frame.y, frame.width, frame.height);
+                    frame.x = c.x;
+                    frame.y = c.y;
+                    frame.geometryCommitted(c.x, c.y, frame.width, frame.height, frame.expanded);
+                }
             }
+            frame.dragEnded();
         }
         onCanceled: {
             if (!frame.dragging) return;
+            const wasMoved = moved;
             frame.dragging = false;
             moved = false;
+            // Clear snap guides and any pending stack drop target before committing so
+            // an interrupted drag never accidentally merges into another widget, yet
+            // still persists the moved position instead of drifting out of sync with Config.
             frame.dragEnded();
-            if (frame.selected) frame.groupDragEnded();
+            if (wasMoved) {
+                if (frame.selected) {
+                    frame.groupDragEnded();
+                } else {
+                    const c = frame.clampPosition(frame.x, frame.y, frame.width, frame.height);
+                    frame.x = c.x;
+                    frame.y = c.y;
+                    frame.geometryCommitted(c.x, c.y, frame.width, frame.height, frame.expanded);
+                }
+            } else if (frame.selected) {
+                frame.groupDragEnded();
+            }
         }
     }
 

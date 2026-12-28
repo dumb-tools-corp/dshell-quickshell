@@ -21,6 +21,10 @@ ColumnLayout {
     property real percent: 0
     property color barColor: th.primary
     property int barHeight: 5
+    readonly property int radiusPill: {
+        const c = card.th.controlRadius !== undefined ? Number(card.th.controlRadius) : Number(card.th.cornerRadius || 0);
+        return c > 0 ? 999 : 0;
+    }
 
     Layout.fillWidth: true
     spacing: 3
@@ -66,13 +70,13 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         height: card.barHeight
-        radius: 2
+        radius: card.radiusPill
         color: card.th.surface_variant
 
         Rectangle {
             width: Math.max(2, parent.width * Math.min(1, card.percent / 100))
             height: parent.height
-            radius: 2
+            radius: card.radiusPill
             color: card.barColor
             Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
         }

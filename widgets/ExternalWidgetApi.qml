@@ -98,6 +98,7 @@ Item {
 
     function icon(str) { return Theme.icon(str); }
     function iconFontFor(str) { return Theme.iconFontFor(str); }
+    function iconLabel(str, label) { return Theme.iconLabel(str, label); }
 
     function alpha(c, a) {
         return Theme.alpha(c, a);

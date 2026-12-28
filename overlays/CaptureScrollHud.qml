@@ -118,7 +118,7 @@ PanelWindow {
                     color: Theme.primary
                     Accessible.role: Accessible.Button
                     Accessible.name: "Finish scrolling capture"
-                    Text { anchors.centerIn: parent; text: "󰄬 Finish"; color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true }
+                    Text { anchors.centerIn: parent; textFormat: Text.StyledText; text: Theme.iconLabel("check", "Finish"); color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: scrollHud.finishRequested() }
                 }
 

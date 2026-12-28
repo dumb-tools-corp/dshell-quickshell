@@ -21,7 +21,7 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: innerCol.implicitHeight + padding * 2
-    radius: pressed ? Theme.shapeMedium : Theme.shapeLarge
+    radius: 0
     clip: true
 
     color: {
@@ -30,16 +30,9 @@ Rectangle {
         if (variant === "outlined") return Theme.surface;
         return Theme.surfaceContainerHigh;
     }
-    border.width: selected ? 2 : (variant === "outlined" || !Theme.expressive ? 1 : (Config.highContrast ? 2 : 0))
+    border.width: selected ? 2 : 1
     border.color: selected ? Theme.primary : Theme.outline_variant
 
-    Behavior on radius {
-        NumberAnimation {
-            duration: Theme.motionFastSpatialDuration
-            easing.type: Theme.motionSpatialEasing
-            easing.overshoot: Theme.motionFastOvershoot
-        }
-    }
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     Rectangle {

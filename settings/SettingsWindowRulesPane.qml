@@ -583,7 +583,7 @@ ColumnLayout {
         ColumnLayout {
             visible: root.filteredRules.length > 0
             Layout.fillWidth: true
-            spacing: Theme.listGap
+            spacing: Theme.appListGap
 
             Repeater {
                 model: root.filteredRules

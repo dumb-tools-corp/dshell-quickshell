@@ -6,6 +6,7 @@ singleton Theme 1.0 Theme.qml
 ShellIpcHandlers 1.0 ShellIpcHandlers.qml
 ShellClipboardGuard 1.0 ShellClipboardGuard.qml
 M3Icon 1.0 M3Icon.qml
+AppIcon 1.0 AppIcon.qml
 ContextMenuMetrics 1.0 ContextMenuMetrics.qml
 ThemeAwwwWatchers 1.0 ThemeAwwwWatchers.qml
 ThemeSddmSync 1.0 ThemeSddmSync.qml
@@ -32,15 +33,16 @@ M3CircularProgress 1.0 m3/M3CircularProgress.qml
 M3LoadingIndicator 1.0 m3/M3LoadingIndicator.qml
 M3Tabs 1.0 m3/M3Tabs.qml
 M3Carousel 1.0 m3/M3Carousel.qml
-M3Snackbar 1.0 m3/M3Snackbar.qml
 M3PageTransition 1.0 m3/M3PageTransition.qml
 M3ScrollField 1.0 m3/M3ScrollField.qml
 M3ScrollBar 1.0 m3/M3ScrollBar.qml
+M3Dialog 1.0 m3/M3Dialog.qml
 
 # Domain state singletons (services/)
 singleton Notify 1.0 services/Notify.qml
 singleton Battery 1.0 services/Battery.qml
 singleton Audio 1.0 services/Audio.qml
+singleton Dictation 1.0 services/Dictation.qml
 singleton WifiState 1.0 services/WifiState.qml
 singleton Caffeine 1.0 services/Caffeine.qml
 singleton Brightness 1.0 services/Brightness.qml
@@ -51,9 +53,15 @@ singleton HyprSettings 1.0 services/HyprSettings.qml
 singleton Keybinds 1.0 services/Keybinds.qml
 singleton CalendarService 1.0 services/CalendarService.qml
 singleton RuntimeState 1.0 services/RuntimeState.qml
+singleton ShellGeometry 1.0 services/ShellGeometry.qml
 singleton ShellState 1.0 services/ShellState.qml
+singleton UxTokens 1.0 services/UxTokens.qml
 singleton FocusModes 1.0 services/FocusModes.qml
 singleton Media 1.0 services/Media.qml
 singleton ShellHealth 1.0 services/ShellHealth.qml
 singleton WidgetRegistry 1.0 services/WidgetRegistry.qml
+singleton PrivacyMonitor 1.0 services/PrivacyMonitor.qml
+singleton Accessibility 1.0 services/Accessibility.qml
+singleton AppMenu 1.0 services/AppMenu.qml
+singleton MonitorTopology 1.0 services/MonitorTopology.qml
 AtomicFileWriter 1.0 services/AtomicFileWriter.qml

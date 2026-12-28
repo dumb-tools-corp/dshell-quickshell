@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
+import ".."
 import "WifiHelper.js" as WifiHelper
 
 // Single source of truth for network state: Wi-Fi, wired/Ethernet, VPN/WireGuard,

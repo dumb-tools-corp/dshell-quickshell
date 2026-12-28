@@ -86,6 +86,9 @@ PanelWindow {
     function finishGroupDrag() { selCtrl.finishGroupDrag(); }
     function clearSnapGuides() { selCtrl.clearSnapGuides(); }
     function computeSnap(activeItem, rx, ry, w, h) { return selCtrl.computeSnap(activeItem, rx, ry, w, h); }
+    function resolveItemPosition(activeItem, rx, ry, w, h, avoidWidgets, avoidFolders) {
+        return selCtrl.resolveItemPosition(activeItem, rx, ry, w, h, avoidWidgets, avoidFolders);
+    }
     function openFolderPortal(xPos, yPos) { dropHandler.openFolderPortal(xPos, yPos); }
     function pasteFolderFromClipboard(xPos, yPos) { dropHandler.pasteFolderFromClipboard(xPos, yPos); }
 
@@ -394,8 +397,9 @@ PanelWindow {
         anchorX: root.widgetMenuX
         anchorY: root.widgetMenuY
         targetFrame: root.widgetMenuTarget
-        x: Math.max(12, Math.min(root.widgetMenuX, root.width - width - 12))
-        y: Math.max(Config.barHeight + Config.barMargin + 8, Math.min(root.widgetMenuY, root.height - height - 12))
+        readonly property var _clampedPos: ShellGeometry.clampContextMenu(root.widgetMenuX, root.widgetMenuY, width, height, root.width, root.height)
+        x: _clampedPos.x
+        y: _clampedPos.y
         onDismissed: root.widgetMenuOpen = false
         onToggleExpandRequested: if (root.widgetMenuTarget) root.widgetMenuTarget.toggleExpanded()
         onPermissionsRequested: (wid) => { root.releaseDesktopFocus(); WidgetRegistry.requestReview(wid); }

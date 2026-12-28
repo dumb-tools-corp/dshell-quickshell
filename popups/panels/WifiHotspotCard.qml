@@ -16,10 +16,10 @@ Rectangle {
     Layout.fillWidth: true
     visible: WifiState.hotspotActive
     implicitHeight: hsActiveCol.implicitHeight + 28
-    radius: Theme.cardRadius
+    radius: 0
     color: Theme.surfaceContainerLow
     border.color: Theme.outline_variant
-    border.width: Theme.expressive ? 0 : 1
+    border.width: 1
 
     ColumnLayout {
         id: hsActiveCol

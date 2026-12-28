@@ -101,9 +101,11 @@ function _legacySettingsCat(view, page) {
     const v = String(view || "").trim().toLowerCase();
     const p = String(page || "").trim().toLowerCase();
     if (v === "general") {
+        if (p === "dock") return "dock";
+        if (p === "desktop") return "desktop";
         if (p === "lock") return "power";
         if (p === "input") return "mouse";
-        return "bardock";
+        return "bar";
     }
     if (v === "battery") return "power";
     if (v === "status") return "backup";

@@ -100,7 +100,9 @@ PopupBase {
     PopupSurface {
         id: surfaceCard
         animProgress: root.animProgress
-        surfaceHeight: Math.min(root.maxPopupHeight, Math.max(140, contentCol.implicitHeight + 28))
+        contentHeight: contentCol.implicitHeight
+        contentPadding: 14
+        maxSurfaceHeight: root.maxPopupHeight
         animateHeight: root.open && root._animShown
         clip: true
 
@@ -189,7 +191,7 @@ PopupBase {
                         Layout.fillWidth: true
                         value: Math.max(0, Math.min(1, drvCard.modelData.usePct / 100.0))
                         accentColor: drvCard.modelData.usePct > 88 ? Theme.warning : Theme.primary
-                        trackHeight: Theme.expressive ? 6 : 4
+                        trackHeight: 4
                     }
 
                     RowLayout {

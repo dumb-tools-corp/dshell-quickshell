@@ -17,6 +17,7 @@ install-sddm:
 	@[ -d /usr/share/sddm/themes/quickshell-lock ] || install -d -m2775 /usr/share/sddm/themes/quickshell-lock
 	install -m664 sddm/quickshell-lock/*.qml /usr/share/sddm/themes/quickshell-lock/
 	install -m664 sddm/quickshell-lock/*.js /usr/share/sddm/themes/quickshell-lock/
+	@if [ -f "$$HOME/.local/share/fonts/lucide.ttf" ]; then install -m664 "$$HOME/.local/share/fonts/lucide.ttf" /usr/share/sddm/themes/quickshell-lock/lucide.ttf; fi
 
 all: helper
 	@if [ -d "$(DTHEME_DIR)" ] && [ -f "$(DTHEME_DIR)/Makefile" ]; then $(MAKE) -C "$(DTHEME_DIR)" all; else echo "Note: dtheme not found at '$(DTHEME_DIR)'; built dctl only." >&2; fi
@@ -54,6 +55,10 @@ check: helper test-ctl
 		print(f"Linted {len(dsts)} IpcHandler QML files cleanly.")'
 	@echo "==> Checking software-backend QML compatibility (no unguarded ShaderEffect/ClippingRectangle/MultiEffect)..."
 	@python3 -B tests/check_software_backend.py
+	@echo "==> Auditing dual-theme IconMap coverage (Material & Brutalist)..."
+	@python3 -B tests/check_icons.py
+	@echo "==> Checking QML & Hyprland structural invariants..."
+	@python3 -B tests/check_invariants.py
 	@echo "==> Validating JSON manifests & data files..."
 	@python3 -c 'import glob, json; files = sorted(glob.glob("widgets/builtin/*/manifest.json") + glob.glob("data/*.json")); [json.load(open(f)) for f in files]; print(f"Validated {len(files)} JSON files.")'
 	@echo "==> Checking widget worker & shell helper scripts..."
@@ -74,6 +79,16 @@ check: helper test-ctl
 				fi; \
 			fi; \
 		done; \
+		if [ -f "$$HOME/.local/share/fonts/lucide.ttf" ]; then \
+			t="/usr/share/sddm/themes/quickshell-lock/lucide.ttf"; \
+			if ! cmp -s "$$HOME/.local/share/fonts/lucide.ttf" "$$t"; then \
+				if [ -w /usr/share/sddm/themes/quickshell-lock ] && install -m664 "$$HOME/.local/share/fonts/lucide.ttf" "$$t"; then \
+					synced=1; \
+				else \
+					ok=0; \
+				fi; \
+			fi; \
+		fi; \
 		if [ "$$ok" = 1 ] && [ "$$synced" = 1 ]; then echo "SDDM theme auto-synced and OK."; \
 		elif [ "$$ok" = 1 ]; then echo "SDDM theme OK (in sync)."; \
 		else echo "NOTE: SDDM theme differs from repo; run '\''make install-sddm'\'' to sync."; fi; \

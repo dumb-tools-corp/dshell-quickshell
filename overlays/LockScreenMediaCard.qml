@@ -10,6 +10,12 @@ Rectangle {
     property bool hasMedia: false
     property var player: null
 
+    readonly property real trackLength: Media.length > 0 ? Media.length : 0
+    readonly property real trackPosition: {
+        if (trackLength <= 0) return 0;
+        return Math.max(0, Math.min(trackLength, Media.position));
+    }
+
     visible: !Config.lockScreenPrivacy && card.hasMedia
     anchors.left: parent.left
     anchors.bottom: parent.bottom
@@ -17,21 +23,24 @@ Rectangle {
     anchors.bottomMargin: 24
     width: 320
     height: 64
-    radius: Config.cornerRadius
-    color: Theme.alpha(Theme.surface, card.signInOpen ? 0.80 : 0.72)
-    border.width: 1
+    radius: Theme.cardRadius
+    color: Theme.alpha(Theme.surface, card.signInOpen ? 0.84 : 0.74)
+    border.width: Theme.popupBorderWidth
     border.color: Theme.popupBorderColor
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 10
         anchors.rightMargin: 10
+        anchors.topMargin: 2
+        anchors.bottomMargin: 2
         spacing: 10
 
         Rectangle {
+            id: lockArtWrap
             Layout.preferredWidth: 44
             Layout.preferredHeight: 44
-            radius: Config.cornerRadius
+            radius: Theme.shapeMedium
             color: Theme.surface_variant
             clip: true
 
@@ -41,17 +50,20 @@ Rectangle {
                 readonly property string rawArt: (card.visible && card.player && card.player.trackArtUrl) ? String(card.player.trackArtUrl) : ""
                 readonly property bool isRemote: /^https?:\/\//i.test(rawArt)
                 source: (!isRemote || WifiState.hasInternet) ? rawArt : ""
-                sourceSize: Qt.size(44, 44)
+                sourceSize: Qt.size(88, 88)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: isRemote
                 visible: status === Image.Ready
             }
+
             Text {
                 anchors.centerIn: parent
                 visible: artImg.status !== Image.Ready
-                text: "󰝚"
-                font.family: Theme.fontFamily; font.pixelSize: Math.round(18 * Config.fontScale); color: Theme.primary
+                text: Theme.icon("music_note")
+                font.family: Theme.iconFontFor("music_note")
+                font.pixelSize: Theme.iconPx("music_note", Math.round(18 * Config.fontScale))
+                color: Theme.primary
             }
         }
 
@@ -82,37 +94,78 @@ Rectangle {
             readonly property bool canNext: !!(card.player && card.player.canGoNext)
 
             Rectangle {
-                width: 26; height: 26; radius: Config.cornerRadius
+                width: 26; height: 26; radius: Theme.shapeFull
                 color: (mediaControlsRow.canPrev && cpM.containsMouse) ? Theme.surface_variant : "transparent"
                 opacity: mediaControlsRow.canPrev ? 1.0 : 0.4
                 Accessible.role: Accessible.Button
                 Accessible.name: "Previous track"
-                Text { anchors.centerIn: parent; text: "󰒮"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; color: mediaControlsRow.canPrev ? Theme.foreground : Theme.outline }
+                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                Text {
+                    anchors.centerIn: parent
+                    text: Theme.icon("skip_previous")
+                    font.family: Theme.iconFontFor("skip_previous")
+                    font.pixelSize: Theme.iconPx("skip_previous", Theme.fontSize)
+                    color: mediaControlsRow.canPrev ? Theme.foreground : Theme.outline
+                }
                 MouseArea { id: cpM; anchors.fill: parent; enabled: mediaControlsRow.canPrev; hoverEnabled: true; cursorShape: mediaControlsRow.canPrev ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (card.player && card.player.canGoPrevious) card.player.previous() }
             }
             Rectangle {
-                width: 28; height: 28; radius: Config.cornerRadius
+                width: 28; height: 28; radius: Theme.shapeFull
                 color: (mediaControlsRow.canToggle && ctM.containsMouse) ? Theme.primary : Theme.alpha(Theme.primary, mediaControlsRow.canToggle ? 0.25 : 0.12)
                 opacity: mediaControlsRow.canToggle ? 1.0 : 0.45
                 Accessible.role: Accessible.Button
                 Accessible.name: (card.player && card.player.isPlaying) ? "Pause media" : "Play media"
+                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                 Text {
                     anchors.centerIn: parent
-                    text: (card.player && card.player.isPlaying) ? "󰏤" : "󰐊"
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize
+                    readonly property string glyph: (card.player && card.player.isPlaying) ? "pause" : "play_arrow"
+                    text: Theme.icon(glyph)
+                    font.family: Theme.iconFontFor(glyph)
+                    font.pixelSize: Theme.iconPx(glyph, Theme.fontSize)
                     color: (mediaControlsRow.canToggle && ctM.containsMouse) ? Theme.on_primary : (mediaControlsRow.canToggle ? Theme.foreground : Theme.outline)
                 }
                 MouseArea { id: ctM; anchors.fill: parent; enabled: mediaControlsRow.canToggle; hoverEnabled: true; cursorShape: mediaControlsRow.canToggle ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (card.player && card.player.canTogglePlaying) card.player.togglePlaying() }
             }
             Rectangle {
-                width: 26; height: 26; radius: Config.cornerRadius
+                width: 26; height: 26; radius: Theme.shapeFull
                 color: (mediaControlsRow.canNext && cnM.containsMouse) ? Theme.surface_variant : "transparent"
                 opacity: mediaControlsRow.canNext ? 1.0 : 0.4
                 Accessible.role: Accessible.Button
                 Accessible.name: "Next track"
-                Text { anchors.centerIn: parent; text: "󰒭"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; color: mediaControlsRow.canNext ? Theme.foreground : Theme.outline }
+                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                Text {
+                    anchors.centerIn: parent
+                    text: Theme.icon("skip_next")
+                    font.family: Theme.iconFontFor("skip_next")
+                    font.pixelSize: Theme.iconPx("skip_next", Theme.fontSize)
+                    color: mediaControlsRow.canNext ? Theme.foreground : Theme.outline
+                }
                 MouseArea { id: cnM; anchors.fill: parent; enabled: mediaControlsRow.canNext; hoverEnabled: true; cursorShape: mediaControlsRow.canNext ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (card.player && card.player.canGoNext) card.player.next() }
             }
+        }
+    }
+
+    // Playback progress hairline
+    Rectangle {
+        visible: card.hasMedia && card.trackLength > 0
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        anchors.bottomMargin: 3
+        height: 2
+        radius: Theme.shapeFull
+        color: Theme.alpha(Theme.foreground, 0.12)
+
+        Rectangle {
+            width: card.trackLength > 0
+                ? Math.max(0, Math.min(parent.width, parent.width * (card.trackPosition / card.trackLength)))
+                : 0
+            height: parent.height
+            radius: Theme.shapeFull
+            color: Theme.primary
+            Behavior on width { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
         }
     }
 }

@@ -24,17 +24,20 @@ Rectangle {
     Layout.fillWidth: true
     Layout.preferredWidth: 1            // equal column widths
     implicitHeight: 52
-    radius: bodyMouse.pressed
-        ? Theme.pressMorphRadius
-        : (active ? Theme.radiusPill : Theme.shapeLarge)
-    color: active ? (bodyMouse.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary)
+    radius: 0
+    color: active ? (bodyMouse.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary)
                   : ((bodyMouse.containsMouse || focusHighlighted) ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
-    border.color: focusHighlighted ? (active ? Theme.foreground : Theme.primary)
-                : (active ? "transparent" : Theme.outline_variant)
+    border.color: focusHighlighted
+        ? (active ? Theme.foreground : Theme.primary)
+        : (active
+            ? Theme.alpha(Theme.primary, 0.9)
+            : (bodyMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.28) : Theme.outline_variant))
     border.width: focusHighlighted ? 2 : 1
+    scale: bodyMouse.pressed ? 0.985 : 1.0
 
-    Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+    Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+    Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     Keys.onReturnPressed: (ev) => { ev.accepted = true; root.clicked(); }
     Keys.onEnterPressed: (ev) => { ev.accepted = true; root.clicked(); }
@@ -93,14 +96,23 @@ Rectangle {
 
         Item {
             visible: root.hasDetail
-            Layout.preferredWidth: 26
+            Layout.preferredWidth: 28
             Layout.fillHeight: true
+
+            // Split-button vertical divider
+            Rectangle {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: parent.height - 16
+                color: root.active ? Theme.alpha(Theme.on_primary, 0.28) : Theme.outline_variant
+            }
 
             Rectangle {
                 anchors.centerIn: parent
                 width: 24
                 height: 30
-                radius: Theme.radiusPill
+                radius: 0
                 color: detailMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.15) : "transparent"
             }
             M3Icon {

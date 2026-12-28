@@ -93,9 +93,9 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             visible: qrSlot.panel.qrLoading || qrSlot.panel.qrSvgUri.length === 0
-                            text: "󰐲"
+                            text: Theme.icon("qr-code")
                             color: Theme.outline
-                            font.family: Theme.fontFamily
+                            font.family: Theme.iconFontFor("qr-code")
                             font.pixelSize: Theme.sf(28)
                         }
 

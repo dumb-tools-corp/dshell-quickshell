@@ -158,7 +158,8 @@ ColumnLayout {
     Text {
         visible: ShellState.capsLockOn
         Layout.fillWidth: true
-        text: "󰪛  Caps Lock is on"
+        textFormat: Text.StyledText
+        text: Theme.iconLabel("arrow-big-up-dash", "Caps Lock is on")
         font.family: Theme.fontFamily
         font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
         font.bold: true

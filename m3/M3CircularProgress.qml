@@ -54,7 +54,7 @@ Canvas {
         const cy = height * 0.5;
         const r = Math.max(4, Math.min(cx, cy) - strokeWidth * 0.5 - 1);
         ctx.lineWidth = strokeWidth;
-        ctx.lineCap = Theme.expressive ? "round" : "butt";
+        ctx.lineCap = "butt";
 
         const startBase = -Math.PI * 0.5;
         if (root.indeterminate) {
@@ -72,14 +72,13 @@ Canvas {
             ctx.stroke();
         } else {
             const norm = Math.max(0.0, Math.min(1.0, Number(root._displayValue) || 0.0));
-            const gapRad = (Theme.expressive && norm > 0.02 && norm < 0.98) ? (strokeWidth * 1.4 / r) : 0;
             const activeEnd = startBase + Math.PI * 2 * norm;
 
             // Inactive track arc
             if (norm < 0.99) {
                 ctx.beginPath();
                 ctx.strokeStyle = root.trackColor;
-                ctx.arc(cx, cy, r, activeEnd + gapRad, startBase + Math.PI * 2 - gapRad, false);
+                ctx.arc(cx, cy, r, activeEnd, startBase + Math.PI * 2, false);
                 ctx.stroke();
             }
             // Active arc

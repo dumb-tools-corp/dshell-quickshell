@@ -131,7 +131,7 @@ ColumnLayout {
 
                 M3Icon {
                     anchors.centerIn: parent
-                    icon: String(Battery.popupIcon || "battery_full")
+                    icon: String(Battery.popupIcon || "battery-full")
                     size: Theme.sf(18)
                     filled: true
                     color: (Battery.percent <= 20 && !Battery.plugged) ? Theme.error : Theme.on_primary_container
@@ -176,7 +176,7 @@ ColumnLayout {
             Layout.fillWidth: true
             value: Math.max(0, Math.min(1, Battery.percent / 100.0))
             accentColor: Battery.barColor
-            trackHeight: Theme.expressive ? 8 : 6
+            trackHeight: 6
             markerRatio: Battery.healthModeSupported ? (Battery.chargeLimitPercent / 100.0) : -1.0
         }
 
@@ -337,7 +337,7 @@ ColumnLayout {
             M3ListItem {
                 position: "last"
                 interactive: !Battery.limitBusy && !root.topUpAlreadyFull
-                leadingIcon: "battery_charging_full"
+                leadingIcon: "battery-charging"
                 leadingIconBadge: true
                 selected: Battery.topUpOnce
                 headline: root.topUpAlreadyFull ? "Top up to 100% once (already full)" : "Top up to 100% once"
@@ -433,7 +433,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     value: Math.max(0, Math.min(1, periphCard.pct / 100.0))
                     accentColor: periphCard.isLow ? Theme.error : Theme.primary
-                    trackHeight: Theme.expressive ? 6 : 4
+                    trackHeight: 4
                 }
             }
         }

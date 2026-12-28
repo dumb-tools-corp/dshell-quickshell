@@ -52,6 +52,7 @@ ColumnLayout {
     readonly property var pageMeta: ({
         "":         { title: "Launcher",             glyph: "󰍉", subtitle: "" },
         launcher:   { title: "General",              glyph: "󰍉", subtitle: "LAUNCHER" },
+        bangs:      { title: "Bangs (!)",            glyph: "bolt", subtitle: "LAUNCHER" },
         open:       { title: "Opening Files",        glyph: "󰏌", subtitle: "LAUNCHER" },
         filters:    { title: "Result Filters",       glyph: "󰈲", subtitle: "LAUNCHER" },
         folders:    { title: "Folders & Exclusions", glyph: "󰉋", subtitle: "DSEARCH" },
@@ -66,6 +67,7 @@ ColumnLayout {
     property string dsearchError: ""
     property var pendingWrites: []
 
+    readonly property int bangCount: bangEditorPage.activeCount
     readonly property bool isDsearchPage: ["folders", "search", "pdfnotes", "media", "models"].indexOf(page) >= 0
 
     spacing: 12
@@ -226,6 +228,12 @@ ColumnLayout {
 
     // Launcher settings pages (extracted to LauncherSettingsLauncherPages.qml)
     LauncherSettingsLauncherPages {
+        panel: root
+    }
+
+    // Bangs (!) editor sub-page
+    LauncherBangEditorPage {
+        id: bangEditorPage
         panel: root
     }
 

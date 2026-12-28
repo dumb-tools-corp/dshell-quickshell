@@ -4,8 +4,7 @@ import "SettingsCatalog.js" as Cat
 import ".."
 
 // Material 3 Expressive Navigation Drawer sidebar for Settings:
-// - Headerbar with M3IconButtons for Search and App Menu
-// - Expandable M3SearchBar pill
+// - Compact inline M3SearchBar + App Menu button (no CSD headerbar or drag region)
 // - Grouped category navigation using M3NavItem (pill active indicator + filled active icons)
 Rectangle {
     id: sidebar
@@ -21,7 +20,6 @@ Rectangle {
     signal searchToggled()
     signal searchQueryEdited(string text)
     signal menuToggled()
-    signal dragWindowRequested()
 
     function focusSearch() {
         searchBar.forceInputFocus();
@@ -38,40 +36,23 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        // ---- SIDEBAR HEADERBAR (46px) ----
+        // ---- INLINE SEARCH + MENU CONTROLS ----
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 46
-
-            // Drag region for moving the window when floating
-            MouseArea {
-                anchors.fill: parent
-                onPressed: sidebar.dragWindowRequested()
-            }
+            Layout.preferredHeight: 50
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 8
+                anchors.leftMargin: 10
                 anchors.rightMargin: 8
                 spacing: 6
 
-                M3IconButton {
-                    icon: "search"
-                    variant: "standard"
-                    checkable: true
-                    checked: sidebar.searchOpen
-                    accessibleName: "Toggle settings search"
-                    onClicked: sidebar.searchToggled()
-                }
-
-                Text {
+                M3SearchBar {
+                    id: searchBar
                     Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: "Settings"
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
-                    font.bold: true
+                    barHeight: 34
+                    placeholder: "Search settings…"
+                    onEdited: (txt) => sidebar.searchQueryEdited(txt)
                 }
 
                 M3IconButton {
@@ -82,26 +63,6 @@ Rectangle {
                     accessibleName: "Open settings menu"
                     onClicked: sidebar.menuToggled()
                 }
-            }
-        }
-
-        // ---- EXPANDABLE M3 SEARCH BAR ----
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: sidebar.searchOpen ? 48 : 0
-            visible: sidebar.searchOpen
-            clip: true
-
-            M3SearchBar {
-                id: searchBar
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
-                barHeight: 36
-                placeholder: "Search settings…"
-                onEdited: (txt) => sidebar.searchQueryEdited(txt)
             }
         }
 

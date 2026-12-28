@@ -9,11 +9,32 @@ var GETOPTION_BATCH_QUERY =
     "j/getoption general:layout;" +
     "j/getoption general:resize_on_border;" +
     "j/getoption general:allow_tearing;" +
-    "j/getoption dwindle:pseudotile;" +
+    "j/getoption dwindle:force_split;" +
     "j/getoption dwindle:preserve_split;" +
     "j/getoption dwindle:smart_split;" +
+    "j/getoption dwindle:smart_resizing;" +
+    "j/getoption dwindle:default_split_ratio;" +
+    "j/getoption dwindle:use_active_for_splits;" +
+    "j/getoption dwindle:split_width_multiplier;" +
+    "j/getoption dwindle:precise_mouse_move;" +
+    "j/getoption master:orientation;" +
     "j/getoption master:mfact;" +
     "j/getoption master:new_status;" +
+    "j/getoption master:new_on_top;" +
+    "j/getoption master:focus_master_on_close;" +
+    "j/getoption master:smart_resizing;" +
+    "j/getoption master:always_keep_position;" +
+    "j/getoption master:allow_small_split;" +
+    "j/getoption master:slave_count_for_center_master;" +
+    "j/getoption scrolling:column_width;" +
+    "j/getoption scrolling:direction;" +
+    "j/getoption scrolling:fullscreen_on_one_column;" +
+    "j/getoption scrolling:focus_fit_method;" +
+    "j/getoption scrolling:follow_focus;" +
+    "j/getoption scrolling:follow_min_visible;" +
+    "j/getoption scrolling:wrap_focus;" +
+    "j/getoption scrolling:wrap_swapcol;" +
+    "j/getoption scrolling:explicit_column_widths;" +
     "j/getoption decoration:rounding;" +
     "j/getoption decoration:active_opacity;" +
     "j/getoption decoration:inactive_opacity;" +
@@ -65,10 +86,32 @@ var LUA_PATH_MAP = {
     "general.resize_on_border":            { prop: "resizeOnBorder",     type: "bool" },
     "general.allow_tearing":               { prop: "allowTearing",       type: "bool" },
     "dwindle.pseudotile":                  { prop: "dwindlePseudotile",  type: "bool" },
+    "dwindle.force_split":                 { prop: "dwindleForceSplit",  type: "number" },
     "dwindle.preserve_split":              { prop: "dwindlePreserveSplit", type: "bool" },
     "dwindle.smart_split":                 { prop: "dwindleSmartSplit",  type: "bool" },
+    "dwindle.smart_resizing":              { prop: "dwindleSmartResizing", type: "bool" },
+    "dwindle.default_split_ratio":         { prop: "dwindleDefaultSplitRatio", type: "number" },
+    "dwindle.use_active_for_splits":       { prop: "dwindleUseActiveForSplits", type: "bool" },
+    "dwindle.split_width_multiplier":      { prop: "dwindleSplitWidthMultiplier", type: "number" },
+    "dwindle.precise_mouse_move":          { prop: "dwindlePreciseMouseMove", type: "bool" },
+    "master.orientation":                  { prop: "masterOrientation",  type: "string" },
     "master.mfact":                        { prop: "masterMfact",        type: "number" },
     "master.new_status":                   { prop: "masterNewStatus",    type: "string" },
+    "master.new_on_top":                   { prop: "masterNewOnTop",     type: "bool" },
+    "master.focus_master_on_close":        { prop: "masterFocusMasterOnClose", type: "bool" },
+    "master.smart_resizing":               { prop: "masterSmartResizing", type: "bool" },
+    "master.always_keep_position":         { prop: "masterAlwaysKeepPosition", type: "bool" },
+    "master.allow_small_split":            { prop: "masterAllowSmallSplit", type: "bool" },
+    "master.slave_count_for_center_master":{ prop: "masterSlaveCountForCenter", type: "number" },
+    "scrolling.column_width":              { prop: "scrollingColumnWidth", type: "number" },
+    "scrolling.direction":                 { prop: "scrollingDirection", type: "string" },
+    "scrolling.fullscreen_on_one_column":  { prop: "scrollingFullscreenOnOneColumn", type: "bool" },
+    "scrolling.focus_fit_method":          { prop: "scrollingFocusFitMethod", type: "number" },
+    "scrolling.follow_focus":              { prop: "scrollingFollowFocus", type: "number" },
+    "scrolling.follow_min_visible":        { prop: "scrollingFollowMinVisible", type: "number" },
+    "scrolling.wrap_focus":                { prop: "scrollingWrapFocus", type: "bool" },
+    "scrolling.wrap_swapcol":              { prop: "scrollingWrapSwapcol", type: "bool" },
+    "scrolling.explicit_column_widths":    { prop: "scrollingExplicitColumnWidths", type: "string" },
     "decoration.rounding":                 { prop: "rounding",           type: "number" },
     "decoration.active_opacity":           { prop: "activeOpacity",      type: "number" },
     "decoration.inactive_opacity":         { prop: "inactiveOpacity",    type: "number" },
@@ -120,11 +163,32 @@ var HYPR_OPTION_SPECS = [
     { opt: "general:layout",                       prop: "layout",                 type: "string" },
     { opt: "general:resize_on_border",             prop: "resizeOnBorder",         type: "bool" },
     { opt: "general:allow_tearing",                prop: "allowTearing",           type: "bool" },
-    { opt: "dwindle:pseudotile",                   prop: "dwindlePseudotile",      type: "bool" },
+    { opt: "dwindle:force_split",                  prop: "dwindleForceSplit",      type: "number" },
     { opt: "dwindle:preserve_split",               prop: "dwindlePreserveSplit",   type: "bool" },
     { opt: "dwindle:smart_split",                  prop: "dwindleSmartSplit",      type: "bool" },
+    { opt: "dwindle:smart_resizing",               prop: "dwindleSmartResizing",   type: "bool" },
+    { opt: "dwindle:default_split_ratio",          prop: "dwindleDefaultSplitRatio", type: "number" },
+    { opt: "dwindle:use_active_for_splits",        prop: "dwindleUseActiveForSplits", type: "bool" },
+    { opt: "dwindle:split_width_multiplier",       prop: "dwindleSplitWidthMultiplier", type: "number" },
+    { opt: "dwindle:precise_mouse_move",           prop: "dwindlePreciseMouseMove", type: "bool" },
+    { opt: "master:orientation",                   prop: "masterOrientation",      type: "string" },
     { opt: "master:mfact",                         prop: "masterMfact",            type: "number" },
     { opt: "master:new_status",                    prop: "masterNewStatus",        type: "string" },
+    { opt: "master:new_on_top",                    prop: "masterNewOnTop",         type: "bool" },
+    { opt: "master:focus_master_on_close",         prop: "masterFocusMasterOnClose", type: "bool" },
+    { opt: "master:smart_resizing",                prop: "masterSmartResizing",    type: "bool" },
+    { opt: "master:always_keep_position",          prop: "masterAlwaysKeepPosition", type: "bool" },
+    { opt: "master:allow_small_split",             prop: "masterAllowSmallSplit",  type: "bool" },
+    { opt: "master:slave_count_for_center_master", prop: "masterSlaveCountForCenter", type: "number" },
+    { opt: "scrolling:column_width",               prop: "scrollingColumnWidth",   type: "number" },
+    { opt: "scrolling:direction",                  prop: "scrollingDirection",     type: "string" },
+    { opt: "scrolling:fullscreen_on_one_column",   prop: "scrollingFullscreenOnOneColumn", type: "bool" },
+    { opt: "scrolling:focus_fit_method",           prop: "scrollingFocusFitMethod", type: "number" },
+    { opt: "scrolling:follow_focus",               prop: "scrollingFollowFocus",   type: "number" },
+    { opt: "scrolling:follow_min_visible",         prop: "scrollingFollowMinVisible", type: "number" },
+    { opt: "scrolling:wrap_focus",                 prop: "scrollingWrapFocus",     type: "bool" },
+    { opt: "scrolling:wrap_swapcol",               prop: "scrollingWrapSwapcol",   type: "bool" },
+    { opt: "scrolling:explicit_column_widths",     prop: "scrollingExplicitColumnWidths", type: "string" },
     { opt: "decoration:rounding",                  prop: "rounding",               type: "number" },
     { opt: "decoration:active_opacity",            prop: "activeOpacity",          type: "number" },
     { opt: "decoration:inactive_opacity",          prop: "inactiveOpacity",        type: "number" },
@@ -211,11 +275,6 @@ function rgbToHex(r, g, b) {
     return "#" + h2(r) + h2(g) + h2(b);
 }
 
-function hexToRgb(raw) {
-    var p = parseHexColor(raw);
-    return p ? [p.r, p.g, p.b] : [125, 142, 130];
-}
-
 function hyprColorFromHex(raw, alpha) {
     var p = parseHexColor(raw);
     if (!p) return "0xff7d8e82";
@@ -294,6 +353,10 @@ function parseLuaValue(raw) {
     return s;
 }
 
+function _luaKeyIdent(seg) {
+    return /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(seg) ? seg : ("[" + luaLiteral(seg) + "]");
+}
+
 function parseOverridesLua(raw) {
     var parsed = {};
     var lines = String(raw || "").split(/\r?\n/);
@@ -302,19 +365,19 @@ function parseOverridesLua(raw) {
         var line = lines[i].trim();
         if (!line || line.indexOf("--") === 0) continue;
         if (line.indexOf("hl.config(") === 0 || line === "})" || line === ")") continue;
-        var openMatch = line.match(/^([a-zA-Z0-9_]+)\s*=\s*\{\s*$/);
+        var openMatch = line.match(/^(?:\[['"]([^'"]+)['"]\]|([a-zA-Z0-9_]+))\s*=\s*\{\s*$/);
         if (openMatch) {
-            stack.push(openMatch[1]);
+            stack.push(openMatch[1] || openMatch[2]);
             continue;
         }
         if (/^\}\s*,?\s*$/.test(line)) {
             if (stack.length > 0) stack.pop();
             continue;
         }
-        var kvMatch = line.match(/^([a-zA-Z0-9_]+)\s*=\s*(.+?)\s*,?\s*$/);
+        var kvMatch = line.match(/^(?:\[['"]([^'"]+)['"]\]|([a-zA-Z0-9_]+))\s*=\s*(.+?)\s*,?\s*$/);
         if (kvMatch && stack.length >= 1) {
-            var fullKey = stack.concat([kvMatch[1]]).join(".");
-            parsed[fullKey] = parseLuaValue(kvMatch[2]);
+            var fullKey = stack.concat([kvMatch[1] || kvMatch[2]]).join(".");
+            parsed[fullKey] = parseLuaValue(kvMatch[3]);
         }
     }
     return parsed;
@@ -322,10 +385,10 @@ function parseOverridesLua(raw) {
 
 function isValidLuaPath(path) {
     var parts = String(path || "").split(".");
-    if (parts.length !== 2 && parts.length !== 3) return false;
+    if (parts.length < 2 || parts.length > 4) return false;
     for (var i = 0; i < parts.length; i++) {
         var seg = parts[i];
-        if (!/^[a-zA-Z0-9_]+$/.test(seg)) return false;
+        if (!/^[a-zA-Z0-9_-]+$/.test(seg)) return false;
         if (seg === "__proto__" || seg === "constructor" || seg === "prototype") return false;
     }
     return true;
@@ -334,13 +397,26 @@ function isValidLuaPath(path) {
 function buildLuaConfigExpr(path, val) {
     if (!isValidLuaPath(path)) return "";
     var parts = String(path).split(".");
-    if (parts.length === 2) {
-        return "hl.config({ " + parts[0] + " = { " + parts[1] + " = " + luaLiteral(val) + " } })";
+    var inner = luaLiteral(val);
+    for (var i = parts.length - 1; i >= 0; i--) {
+        inner = "{ " + _luaKeyIdent(parts[i]) + " = " + inner + " }";
     }
-    if (parts.length === 3) {
-        return "hl.config({ " + parts[0] + " = { " + parts[1] + " = { " + parts[2] + " = " + luaLiteral(val) + " } } })";
+    return "hl.config(" + inner + ")";
+}
+
+function _emitLuaTree(node, indent, lines) {
+    var keys = Object.keys(node).sort();
+    for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var v = node[k];
+        if (v !== null && typeof v === "object" && !Array.isArray(v)) {
+            lines.push(indent + _luaKeyIdent(k) + " = {");
+            _emitLuaTree(v, indent + "\t", lines);
+            lines.push(indent + "},");
+        } else {
+            lines.push(indent + _luaKeyIdent(k) + " = " + luaLiteral(v) + ",");
+        }
     }
-    return "";
 }
 
 function formatOverridesLua(overrides) {
@@ -351,16 +427,13 @@ function formatOverridesLua(overrides) {
         if (!isValidLuaPath(p)) continue;
         var val = overrides[p];
         var parts = p.split(".");
-        if (parts.length === 2) {
-            if (!tree[parts[0]]) tree[parts[0]] = Object.create(null);
-            tree[parts[0]][parts[1]] = val;
-        } else if (parts.length === 3) {
-            if (!tree[parts[0]]) tree[parts[0]] = Object.create(null);
-            if (!tree[parts[0]][parts[1]] || typeof tree[parts[0]][parts[1]] !== "object") {
-                tree[parts[0]][parts[1]] = Object.create(null);
-            }
-            tree[parts[0]][parts[1]][parts[2]] = val;
+        var cur = tree;
+        for (var j = 0; j < parts.length - 1; j++) {
+            var seg = parts[j];
+            if (!cur[seg] || typeof cur[seg] !== "object") cur[seg] = Object.create(null);
+            cur = cur[seg];
         }
+        cur[parts[parts.length - 1]] = val;
     }
 
     var lines = [
@@ -368,30 +441,162 @@ function formatOverridesLua(overrides) {
         "-- Safe overrides layer: your hand-edited conf/*.lua files are untouched.",
         "hl.config({"
     ];
-    var secs = Object.keys(tree).sort();
-    for (var si = 0; si < secs.length; si++) {
-        var s = secs[si];
-        lines.push("\t" + s + " = {");
-        var sub = tree[s];
-        var skeys = Object.keys(sub).sort();
-        for (var j = 0; j < skeys.length; j++) {
-            var k = skeys[j];
-            var v = sub[k];
-            if (v !== null && typeof v === "object") {
-                lines.push("\t\t" + k + " = {");
-                var nkeys = Object.keys(v).sort();
-                for (var m = 0; m < nkeys.length; m++) {
-                    lines.push("\t\t\t" + nkeys[m] + " = " + luaLiteral(v[nkeys[m]]) + ",");
-                }
-                lines.push("\t\t},");
-            } else {
-                lines.push("\t\t" + k + " = " + luaLiteral(v) + ",");
-            }
-        }
-        lines.push("\t},");
-    }
+    _emitLuaTree(tree, "\t", lines);
     lines.push("})");
     return lines.join("\n") + "\n";
+}
+
+function _titleCase(s) {
+    return String(s || "")
+        .replace(/^col\./, "")
+        .replace(/[_-]+/g, " ")
+        .replace(/\b\w/g, function (c) { return c.toUpperCase(); })
+        .trim();
+}
+
+function categoryForHyprOption(colonName) {
+    var cn = String(colonName || "");
+    var parts = cn.split(":");
+    var sec = parts[0] || "";
+    var sub = parts[1] || "";
+
+    if (sec === "decoration" || sec === "animations") return "appearance";
+    if (sec === "render" || sec === "xwayland" || sec === "opengl" || sec === "layers") return "display";
+    if (sec === "general" || sec === "dwindle" || sec === "master" || sec === "scrolling" || sec === "group" || sec === "layout") return "layout";
+    if (sec === "gestures") return "gestures";
+    if (sec === "binds") return "shortcuts";
+    if (sec === "cursor") return "mouse";
+    if (sec === "input") {
+        if (sub.indexOf("kb_") === 0 || sub === "numlock_by_default" || sub === "repeat_rate"
+                || sub === "repeat_delay" || sub === "resolve_binds_by_sym" || sub === "virtualkeyboard") {
+            return "keyboard";
+        }
+        return "mouse";
+    }
+    if (sec === "misc") {
+        var displayMisc = {
+            vrr: 1, mouse_move_enables_dpms: 1, key_press_enables_dpms: 1,
+            disable_scale_notification: 1, render_unfocused_fps: 1, screencopy_force_8b: 1,
+            background_color: 1, force_default_wallpaper: 1, disable_hyprland_logo: 1,
+            disable_splash_rendering: 1, "col.splash": 1, font_family: 1, splash_font_family: 1
+        };
+        if (displayMisc[sub]) return "display";
+        var powerMisc = {
+            allow_session_lock_restore: 1, session_lock_xray: 1, session_lock_blur: 1,
+            lockdead_screen_delay: 1
+        };
+        if (powerMisc[sub]) return "power";
+        var layoutMisc = {
+            animate_manual_resizes: 1, animate_mouse_windowdragging: 1, enable_swallow: 1,
+            swallow_regex: 1, swallow_exception_regex: 1, focus_on_activate: 1,
+            mouse_move_focuses_monitor: 1, always_follow_on_dnd: 1, close_special_on_empty: 1,
+            on_focus_under_fullscreen: 1, exit_window_retains_fullscreen: 1,
+            initial_workspace_tracking: 1, initial_workspace_token_timeout: 1,
+            size_limits_tiled: 1, new_float_force_onscreen: 1, float_force_onscreen: 1,
+            layers_hog_keyboard_focus: 1, middle_click_paste: 1
+        };
+        if (layoutMisc[sub]) return "layout";
+        if (sub === "bell_sound") return "audio";
+        return "backup";
+    }
+    // ecosystem, quirks, input-capture, experimental, debug -> System & Diagnostics
+    return "backup";
+}
+
+function parseHyprDescriptions(raw) {
+    var parsed = [];
+    try { parsed = JSON.parse(String(raw || "[]")); } catch (e) { return { items: [], sections: [] }; }
+    if (!Array.isArray(parsed)) return { items: [], sections: [] };
+
+    var items = [];
+    var secCounts = Object.create(null);
+
+    for (var i = 0; i < parsed.length; i++) {
+        var row = parsed[i];
+        if (!row || !row.name) continue;
+        var colonName = String(row.name);
+        var colonParts = colonName.split(":");
+        var section = colonParts[0] || "general";
+        var subGroup = colonParts.length >= 3 ? colonParts.slice(1, -1).join(":") : "";
+        var leaf = colonParts[colonParts.length - 1] || colonName;
+        var luaPath = colonName.replace(/:/g, ".");
+        var defVal = row["default"];
+        var curVal = row["current"];
+        var minVal = row["min"];
+        var maxVal = row["max"];
+        var mapObj = row["map"];
+
+        var kind = "string";
+        var mapList = null;
+        if (typeof defVal === "boolean") {
+            kind = "bool";
+        } else if (leaf.indexOf("col.") === 0 || colonName.indexOf(":col.") >= 0) {
+            kind = "color";
+        } else if (Array.isArray(defVal)) {
+            kind = "vec2";
+        } else if (mapObj && typeof mapObj === "object") {
+            kind = "enum";
+            mapList = [];
+            if (Array.isArray(mapObj)) {
+                for (var mi = 0; mi < mapObj.length; mi++) {
+                    mapList.push({ value: mi, label: String(mapObj[mi]) });
+                }
+            } else {
+                var mkeys = Object.keys(mapObj);
+                for (var mk = 0; mk < mkeys.length; mk++) {
+                    var k = mkeys[mk];
+                    mapList.push({ value: isNaN(Number(k)) ? k : Number(k), label: String(mapObj[k]) });
+                }
+            }
+        } else if (typeof defVal === "number") {
+            var isFloat = (Math.floor(defVal) !== defVal)
+                || (typeof curVal === "number" && Math.floor(curVal) !== curVal)
+                || (typeof minVal === "number" && Math.floor(minVal) !== minVal)
+                || (typeof maxVal === "number" && Math.floor(maxVal) !== maxVal);
+            kind = isFloat ? "float" : "int";
+        }
+
+        var label = (subGroup ? (_titleCase(subGroup.replace(/:/g, " ")) + " · ") : "") + _titleCase(leaf);
+        var curDisplay = Array.isArray(curVal) ? curVal.join(" ") : (curVal === null || curVal === undefined ? "" : curVal);
+        var defDisplay = Array.isArray(defVal) ? defVal.join(" ") : (defVal === null || defVal === undefined ? "" : defVal);
+
+        secCounts[section] = (secCounts[section] || 0) + 1;
+        items.push({
+            colonName: colonName,
+            luaPath: luaPath,
+            category: categoryForHyprOption(colonName),
+            section: section,
+            subGroup: subGroup,
+            leaf: leaf,
+            label: label,
+            description: String(row.description || ""),
+            kind: kind,
+            defaultVal: defDisplay,
+            currentVal: curDisplay,
+            min: (typeof minVal === "number" && isFinite(minVal)) ? minVal : null,
+            max: (typeof maxVal === "number" && isFinite(maxVal)) ? maxVal : null,
+            map: mapList
+        });
+    }
+
+    var preferredOrder = [
+        "general", "decoration", "animations", "input", "gestures",
+        "misc", "binds", "cursor", "dwindle", "master", "scrolling",
+        "group", "render", "xwayland", "layers", "layout", "ecosystem",
+        "opengl", "input-capture", "quirks", "experimental", "debug"
+    ];
+    var sections = [];
+    for (var pi = 0; pi < preferredOrder.length; pi++) {
+        var ps = preferredOrder[pi];
+        if (secCounts[ps]) sections.push({ id: ps, label: _titleCase(ps), count: secCounts[ps] });
+    }
+    var rem = Object.keys(secCounts).sort();
+    for (var ri = 0; ri < rem.length; ri++) {
+        if (preferredOrder.indexOf(rem[ri]) < 0) {
+            sections.push({ id: rem[ri], label: _titleCase(rem[ri]), count: secCounts[rem[ri]] });
+        }
+    }
+    return { items: items, sections: sections };
 }
 
 function escapeLuaRegex(s) {

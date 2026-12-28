@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 import ".."
 
-// Per-workspace layout overrides for Settings > Layout & Snap.
+// Per-workspace layout overrides for Settings > Windows > Layout.
 // Mirrors the snapshot exported by ~/.config/hypr/conf/floating_layout.lua and
 // applies choices immediately through `hyprctl eval`. Explicit choices made here
 // are pinned and survive Default Layout changes; "Same as Default" clears the
@@ -20,17 +20,27 @@ ColumnLayout {
         { id: "lua:floating", label: "Floating" }
     ]
 
-    property string defaultLayout: "dwindle"
+    property string defaultLayout: root.normalizeLayout(HyprSettings.layout) || "dwindle"
     property var overrides: ({}) // workspace name -> { layout, pinned }
     property var liveLayouts: ({}) // workspace name -> live layout id
     property var optimistic: ({}) // workspace name -> choice id until the snapshot catches up
     property string _lastRaw: ""
-    readonly property var choiceOptions: [{ id: "default", label: "Same as Default" }].concat(layoutOptions)
+    readonly property string liveDefaultLayout: root.normalizeLayout(HyprSettings.layout) || root.defaultLayout
+    readonly property var choiceOptions: [{ id: "default", label: "Same as Default (" + root.layoutLabel(root.liveDefaultLayout) + ")" }].concat(layoutOptions)
     readonly property int workspaceCount: Math.max(1, Math.min(10, Math.round(Number(Config.workspaceCount) || 5)))
     readonly property var workspaceList: root._collectWorkspaceNames(root.overrides, root.liveLayouts, root.workspaceCount)
 
     Layout.fillWidth: true
-    spacing: Theme.listGap
+    spacing: 8
+
+    Connections {
+        target: HyprSettings
+        function onLayoutChanged() {
+            const norm = root.normalizeLayout(HyprSettings.layout);
+            if (norm.length > 0) root.defaultLayout = norm;
+            if (root.visible) reloadTimer.restart();
+        }
+    }
 
     function normalizeLayout(layout) {
         const s = String(layout || "").trim().toLowerCase();
@@ -107,7 +117,7 @@ ColumnLayout {
             const def = root.normalizeLayout(parsed.default);
             const overrides = root._normalizeOverrides(parsed.workspaces);
             const live = root._normalizeLive(parsed.live);
-            root.defaultLayout = def.length > 0 ? def : "dwindle";
+            root.defaultLayout = def.length > 0 ? def : (root.normalizeLayout(HyprSettings.layout) || "dwindle");
             root.overrides = overrides;
             root.liveLayouts = live;
         } catch (e) {
@@ -220,186 +230,153 @@ ColumnLayout {
         onFileChanged: reload()
     }
 
-    // Card header
-    Rectangle {
+    // Section header
+    RowLayout {
         Layout.fillWidth: true
-        implicitHeight: headerCol.implicitHeight + 28
-        radius: Theme.cardRadius
-        color: Theme.surfaceContainer
-        border.width: 1
-        border.color: Theme.outline_variant
+        spacing: 8
 
-        ColumnLayout {
-            id: headerCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.leftMargin: 16
-            anchors.rightMargin: 16
-            anchors.topMargin: 14
-            spacing: 4
+        Text {
+            Layout.fillWidth: true
+            Layout.leftMargin: 4
+            text: "Per-Workspace Layouts"
+            color: Theme.primary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.bold: true
+            elide: Text.ElideRight
+        }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Text {
-                    Layout.fillWidth: true
-                    text: "Per-Workspace Layouts"
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
-                    elide: Text.ElideRight
-                }
-
-                M3Button {
-                    variant: "text"
-                    size: "xs"
-                    icon: "refresh"
-                    label: "Refresh"
-                    accessibleName: "Refresh workspace layouts"
-                    onClicked: root.refreshFromHypr()
-                }
-            }
+        Rectangle {
+            Layout.preferredWidth: defBadgeTxt.implicitWidth + 14
+            Layout.preferredHeight: 22
+            radius: Theme.appPillRadius
+            color: Theme.alpha(Theme.primary, 0.14)
+            border.width: 1
+            border.color: Theme.alpha(Theme.primary, 0.35)
 
             Text {
-                Layout.fillWidth: true
-                text: "Pick a layout for individual workspaces. Overrides chosen here are pinned and stay when Default Layout changes; Same as Default follows it. Live shows what each open workspace is using."
-                color: Theme.on_surface_variant
+                id: defBadgeTxt
+                anchors.centerIn: parent
+                text: "Default: " + root.layoutLabel(root.liveDefaultLayout)
+                color: Theme.primary
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(10)
-                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
             }
+        }
+
+        M3Button {
+            variant: "text"
+            size: "xs"
+            icon: "refresh"
+            label: "Refresh"
+            accessibleName: "Refresh workspace layouts"
+            onClicked: root.refreshFromHypr()
         }
     }
 
-    // Workspace rows
-    Rectangle {
+    // Compact segmented workspace list
+    ColumnLayout {
         Layout.fillWidth: true
-        implicitHeight: wsList.implicitHeight + 8
-        radius: Theme.cardRadius
-        color: Theme.surfaceContainer
-        border.width: 1
-        border.color: Theme.outline_variant
-        clip: true
+        spacing: Theme.appListGap
 
-        ColumnLayout {
-            id: wsList
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.topMargin: 4
-            spacing: 0
+        Repeater {
+            model: root.workspaceList
 
-            Repeater {
-                model: root.workspaceList
+            delegate: Rectangle {
+                id: wsRow
 
-                delegate: ColumnLayout {
-                    id: wsRow
+                required property string modelData
+                required property int index
 
-                    required property string modelData
-                    required property int index
+                readonly property string wsName: String(wsRow.modelData || "")
+                readonly property var overrideEntry: root.overrides ? (root.overrides[wsRow.wsName] || null) : null
+                readonly property string pendingChoice: Object.prototype.hasOwnProperty.call(root.optimistic, wsRow.wsName)
+                    ? String(root.optimistic[wsRow.wsName] || "default") : ""
+                readonly property string selectedChoice: wsRow.pendingChoice.length > 0
+                    ? wsRow.pendingChoice
+                    : (wsRow.overrideEntry && wsRow.overrideEntry.layout
+                        ? (root.normalizeLayout(wsRow.overrideEntry.layout) || "default")
+                        : "default")
+                readonly property string effectiveLayout: wsRow.selectedChoice === "default"
+                    ? root.liveDefaultLayout : wsRow.selectedChoice
+                readonly property string liveLayout: root.liveLayouts ? String(root.liveLayouts[wsRow.wsName] || "") : ""
+                readonly property bool liveMismatch: wsRow.liveLayout.length > 0
+                    && wsRow.liveLayout !== wsRow.effectiveLayout
+                Layout.fillWidth: true
+                implicitHeight: rowBody.implicitHeight + 20
+                radius: 0
+                color: Theme.surfaceContainer
+                border.width: 1
+                border.color: Theme.outline_variant
+                clip: true
 
-                    readonly property string wsName: String(wsRow.modelData || "")
-                    readonly property var overrideEntry: root.overrides ? (root.overrides[wsRow.wsName] || null) : null
-                    readonly property string pendingChoice: Object.prototype.hasOwnProperty.call(root.optimistic, wsRow.wsName)
-                        ? String(root.optimistic[wsRow.wsName] || "default") : ""
-                    readonly property string selectedChoice: wsRow.pendingChoice.length > 0
-                        ? wsRow.pendingChoice
-                        : (wsRow.overrideEntry && wsRow.overrideEntry.layout
-                            ? (root.normalizeLayout(wsRow.overrideEntry.layout) || "default")
-                            : "default")
-                    readonly property string effectiveLayout: wsRow.selectedChoice === "default"
-                        ? root.defaultLayout : wsRow.selectedChoice
-                    readonly property string liveLayout: root.liveLayouts ? String(root.liveLayouts[wsRow.wsName] || "") : ""
-                    readonly property bool liveMismatch: wsRow.liveLayout.length > 0
-                        && wsRow.liveLayout !== wsRow.effectiveLayout
+                RowLayout {
+                    id: rowBody
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 14
+                    spacing: 10
 
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Rectangle {
-                        visible: wsRow.index > 0
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.leftMargin: 16
-                        Layout.rightMargin: 16
-                        implicitHeight: 1
-                        color: Theme.alpha(Theme.outline_variant, 0.7)
-                    }
+                        spacing: 2
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 16
-                        Layout.rightMargin: 16
-                        Layout.topMargin: 10
-                        spacing: 12
-
-                        ColumnLayout {
+                        Text {
                             Layout.fillWidth: true
-                            spacing: 2
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: "Workspace " + wsRow.wsName
-                                color: Theme.foreground
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.weight: Font.Medium
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: {
-                                    if (wsRow.overrideEntry && wsRow.overrideEntry.layout) {
-                                        const base = root.layoutLabel(wsRow.overrideEntry.layout) + " override";
-                                        return wsRow.overrideEntry.pinned ? base + " · Pinned" : base + " · Not pinned";
-                                    }
-                                    return "Same as Default · " + root.layoutLabel(root.defaultLayout);
-                                }
-                                color: Theme.on_surface_variant
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(10)
-                                elide: Text.ElideRight
-                            }
+                            text: "Workspace " + wsRow.wsName
+                            color: Theme.foreground
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.weight: Font.Medium
+                            elide: Text.ElideRight
                         }
 
                         Text {
-                            text: wsRow.liveLayout.length > 0
-                                ? "Live: " + root.layoutLabel(wsRow.liveLayout)
-                                : "Not open"
-                            color: wsRow.liveMismatch ? Theme.primary : Theme.on_surface_variant
+                            Layout.fillWidth: true
+                            text: {
+                                if (wsRow.overrideEntry && wsRow.overrideEntry.layout) {
+                                    const base = root.layoutLabel(wsRow.overrideEntry.layout) + " override";
+                                    return wsRow.overrideEntry.pinned ? base + " · Pinned" : base;
+                                }
+                                return "Follows Default · " + root.layoutLabel(root.liveDefaultLayout);
+                            }
+                            color: Theme.on_surface_variant
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.sf(10)
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Rectangle {
+                        visible: wsRow.liveLayout.length > 0
+                        Layout.preferredWidth: livePillTxt.implicitWidth + 12
+                        Layout.preferredHeight: 22
+                        radius: Theme.appPillRadius
+                        color: wsRow.liveMismatch ? Theme.alpha(Theme.primary, 0.16) : Theme.surfaceContainerHigh
+                        border.width: wsRow.liveMismatch ? 1 : 0
+                        border.color: Theme.alpha(Theme.primary, 0.45)
+
+                        Text {
+                            id: livePillTxt
+                            anchors.centerIn: parent
+                            text: "Live: " + root.layoutLabel(wsRow.liveLayout)
+                            color: wsRow.liveMismatch ? Theme.primary : Theme.on_surface_variant
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sf(9)
                             font.weight: wsRow.liveMismatch ? Font.DemiBold : Font.Normal
                         }
                     }
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 16
-                        Layout.rightMargin: 16
-                        Layout.bottomMargin: 12
-                        spacing: 8
-
-                        Text {
-                            text: "Layout"
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        M3Dropdown {
-                            Layout.preferredWidth: Math.round(158 * Config.fontScale)
-                            controlHeight: 28
-                            options: root.choiceOptions
-                            currentValue: wsRow.selectedChoice
-                            accessibleName: "Layout for workspace " + wsRow.wsName
-                            onSelected: (v) => root.chooseLayout(wsRow.wsName, String(v))
-                        }
+                    M3Dropdown {
+                        Layout.preferredWidth: Math.round(176 * Config.fontScale)
+                        controlHeight: 28
+                        options: root.choiceOptions
+                        currentValue: wsRow.selectedChoice
+                        accessibleName: "Layout for workspace " + wsRow.wsName
+                        onSelected: (v) => root.chooseLayout(wsRow.wsName, String(v))
                     }
                 }
             }

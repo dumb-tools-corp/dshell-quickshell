@@ -3,7 +3,7 @@ import ".."
 import "NotificationCardMarkup.js" as Markup
 
 // One notification card:
-// - Ordinary notifications use the SwayNC-inspired stacked layout (260px wide, 4px accent bar).
+// - Ordinary notifications use the SwayNC-inspired stacked layout.
 // - Volume / brightness / mic OSD notifications render as a sleek single-row bar
 //   with icon, progress bar, and percentage readout.
 // - Supports Notifications 2.0 safe markup (<b>, <i>, <u>, <a>, <br>) and inline reply.
@@ -21,6 +21,7 @@ Rectangle {
     required property string body
     required property string icon
     required property string glyph
+    property string appName: ""
     property string appIcon: ""
     property string image: ""
     required property int urgency               // 0 low, 1 normal, 2 critical
@@ -64,25 +65,25 @@ Rectangle {
         (hasValue && value <= 0 && summaryLower.includes("volume"))
     )
 
-    readonly property int cardWidth: isPetiteOsd ? 256 : (hasInlineReply ? 286 : 260)
+    readonly property int cardWidth: isPetiteOsd ? 264 : (hasInlineReply ? 336 : 324)
     readonly property int petiteHeight: 50
     readonly property int borderPx: 1
     readonly property int accentPx: 0
-    readonly property int pad: 16
-    readonly property int iconBox: 64
-    readonly property int rowMin: 70
-    readonly property int barGap: 14
-    readonly property int barHeight: 8
+    readonly property int pad: 14
+    readonly property int iconBox: 38
+    readonly property int rowMin: 44
+    readonly property int barGap: 10
+    readonly property int barHeight: 6
     readonly property int replyHeight: 30
 
-    // low = muted, normal = accent, critical = error (swaync: .low / .normal / .critical)
+    // low = muted, normal = accent, critical = error
     readonly property color accent: isMutedOsd ? Theme.outline
                                   : urgency === 2 ? Theme.error
                                   : urgency === 0 ? Theme.color8
                                   : Theme.primary
 
     readonly property int contentTop: borderPx + pad
-    readonly property int textX: hasIcon ? 98 : accentPx + pad
+    readonly property int textX: hasIcon ? (pad + iconBox + 12) : pad
     readonly property int rowHeight: Math.max(hasIcon ? rowMin : 0, textCol.implicitHeight)
     readonly property int thumbHeight: 112
     readonly property int afterThumbY: contentTop + rowHeight + (hasMediaThumb ? 10 + thumbHeight : 0)
@@ -108,10 +109,13 @@ Rectangle {
                        + pad + borderPx)
     height: implicitHeight
 
-    color: Theme.surface
+    color: Theme.alpha(Theme.surface, 0.97)
     radius: Theme.notifRadius
     border.width: Theme.popupBorderWidth
-    border.color: card.urgency === 2 ? Theme.alpha(Theme.error, 0.72) : Theme.popupBorderColor
+    border.color: card.urgency === 2
+        ? Theme.alpha(Theme.error, 0.85)
+        : (hover.hovered ? Theme.alpha(Theme.primary, 0.55) : Theme.popupBorderColor)
+    Behavior on border.color { ColorAnimation { duration: 120 } }
 
     // Smooth M3 Expressive entrance animation without shifting Column layout geometry.
     property bool entered: false
@@ -121,11 +125,21 @@ Rectangle {
         y: card.entered ? 0 : 10
         Behavior on y { NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.5 } }
     }
-    Component.onCompleted: Qt.callLater(() => card.entered = true)
+    Component.onCompleted: {
+        Qt.callLater(() => card.entered = true);
+        if (!card.isPetiteOsd && card.timeout > 0) {
+            expiryBarAnim.restart();
+        }
+    }
 
     // A repeated notification with the same sync key updates this card in place;
     // start the countdown again.
-    onRevChanged: if (!hover.hovered && !replyInput.activeFocus) expiry.restart()
+    onRevChanged: {
+        if (!hover.hovered && !replyInput.activeFocus) expiry.restart();
+        if (!card.isPetiteOsd && card.timeout > 0) {
+            expiryBarAnim.restart();
+        }
+    }
 
     Timer {
         id: expiry
@@ -165,54 +179,95 @@ Rectangle {
     }
 
     // ------------------------------------------------------------------ Standard Notification Layout
-    Image {
-        id: cardIconImg
-        visible: !card.isPetiteOsd && card.primaryIconSource.length > 0 && status === Image.Ready
-        x: 25
+    Item {
+        visible: !card.isPetiteOsd && card.hasIcon
+        x: card.borderPx + card.pad
         y: card.contentTop + Math.round((card.rowMin - card.iconBox) / 2)
         width: card.iconBox
         height: card.iconBox
-        source: card.primaryIconSource
-        // Rasterise at 2x so SVGs stay sharp at fractional monitor scales.
-        sourceSize: Qt.size(card.iconBox * 2, card.iconBox * 2)
-        fillMode: Image.PreserveAspectFit
-        asynchronous: true
-        cache: false
-        smooth: true
-    }
 
-    Text {
-        visible: !card.isPetiteOsd && card.glyph.length > 0 && !cardIconImg.visible
-        x: 25
-        y: card.contentTop + Math.round((card.rowMin - card.iconBox) / 2)
-        width: card.iconBox
-        height: card.iconBox
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        text: Theme.icon(card.glyph)
-        font.family: Theme.iconFontFor(card.glyph)
-        font.pixelSize: Theme.iconPx(card.glyph, Theme.sf(42))
-        color: card.urgency === 2 ? Theme.error : Theme.foreground
+        AppIcon {
+            id: cardIconImg
+            visible: card.primaryIconSource.length > 0 && ready
+            anchors.fill: parent
+            size: card.iconBox
+            source: card.primaryIconSource
+            plateColor: card.urgency === 2 ? Theme.alpha(Theme.error, 0.14) : Theme.surfaceContainerHigh
+            plateBorderColor: card.urgency === 2 ? Theme.alpha(Theme.error, 0.55) : Theme.outline_variant
+        }
+
+        Rectangle {
+            visible: card.glyph.length > 0 && !cardIconImg.visible
+            anchors.fill: parent
+            radius: Theme.controlRadius
+            color: card.urgency === 2 ? Theme.alpha(Theme.error, 0.14) : Theme.surfaceContainerHigh
+            border.width: 1
+            border.color: card.urgency === 2 ? Theme.alpha(Theme.error, 0.55) : Theme.outline_variant
+
+            Text {
+                anchors.centerIn: parent
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: Theme.icon(card.glyph)
+                font.family: Theme.iconFontFor(card.glyph)
+                font.pixelSize: Theme.iconPx(card.glyph, Theme.sf(20))
+                color: card.urgency === 2 ? Theme.error : Theme.foreground
+            }
+        }
     }
 
     Column {
         id: textCol
         visible: !card.isPetiteOsd
-        x: card.textX
+        x: card.borderPx + card.textX
         y: card.contentTop + Math.round((card.rowHeight - height) / 2)
-        width: card.width - card.borderPx - card.pad - card.textX
-        spacing: 4
+        width: card.width - card.borderPx * 2 - card.pad - card.textX
+        spacing: 3
+
+        // Meta row: uppercase source label + status indicator
+        Item {
+            width: parent.width
+            height: 13
+
+            Text {
+                anchors.left: parent.left
+                anchors.right: statusTag.left
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                text: card.appName.trim().length > 0 ? card.appName.trim().toUpperCase() : "NOTIFICATION"
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font.family: card.fontFamily
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
+                font.letterSpacing: 0.6
+                color: card.urgency === 2 ? Theme.error : Theme.on_surface_variant
+            }
+
+            Text {
+                id: statusTag
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: card.urgency === 2 ? "URGENT" : "now"
+                font.family: card.fontFamily
+                font.pixelSize: Theme.sf(8)
+                font.bold: card.urgency === 2
+                font.letterSpacing: card.urgency === 2 ? 0.5 : 0
+                color: card.urgency === 2 ? Theme.error : Theme.outline
+            }
+        }
 
         Text {
             width: parent.width
             text: card.summary
             visible: text.length > 0
             textFormat: Text.PlainText
+            wrapMode: Text.Wrap
             elide: Text.ElideRight
-            maximumLineCount: 1
+            maximumLineCount: 2
             font.family: card.fontFamily
             font.pixelSize: card.fontPx
-            font.weight: Font.DemiBold
+            font.bold: true
             color: Theme.foreground
         }
 
@@ -225,10 +280,11 @@ Rectangle {
             linkColor: Theme.primary
             wrapMode: Text.Wrap
             elide: Text.ElideRight
-            maximumLineCount: 6
+            maximumLineCount: 5
+            lineHeight: 1.22
             font.family: card.fontFamily
-            font.pixelSize: card.fontPx
-            color: Theme.alpha(Theme.foreground, 0.85)
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.alpha(Theme.foreground, 0.80)
             onLinkActivated: (url) => {
                 if (/^https?:\/\//i.test(url)) Qt.openUrlExternally(url);
             }
@@ -238,9 +294,9 @@ Rectangle {
     // Media / image thumbnail when notification supplies both an appIcon and an image.
     Rectangle {
         visible: card.hasMediaThumb
-        x: card.accentPx + card.pad
+        x: card.borderPx + card.pad
         y: card.contentTop + card.rowHeight + 10
-        width: card.width - card.borderPx - card.pad - x
+        width: card.width - card.borderPx * 2 - card.pad * 2
         height: card.thumbHeight
         radius: Theme.notifRadius
         color: Theme.surface_variant
@@ -263,22 +319,22 @@ Rectangle {
     // M3 Expressive Progress bar for non-petite cards with a progress value (e.g. battery countdowns).
     M3ProgressBar {
         visible: !card.isPetiteOsd && card.hasValue
-        x: card.accentPx + card.pad
+        x: card.borderPx + card.pad
         y: card.afterThumbY + card.barGap
-        width: card.width - card.borderPx - card.pad - x
+        width: card.width - card.borderPx * 2 - card.pad * 2
         height: card.barHeight
         value: Math.max(0, Math.min(1, card.value / 100.0))
         accentColor: card.urgency === 2 ? Theme.error : Theme.primary
         trackHeight: card.barHeight
     }
 
-    // M3 Expressive Action buttons. Flow wraps 3+ or long buttons cleanly.
+    // M3 Expressive Action buttons. Single action spans full width; two share width evenly.
     Flow {
         id: actionsFlow
         visible: !card.isPetiteOsd && card.hasActions
-        x: card.accentPx + card.pad
+        x: card.borderPx + card.pad
         y: card.afterBarY + 10
-        width: card.width - card.borderPx - card.pad - x
+        width: card.width - card.borderPx * 2 - card.pad * 2
         spacing: 6
 
         Repeater {
@@ -286,7 +342,12 @@ Rectangle {
             delegate: M3Button {
                 required property var modelData
                 variant: "tonal"
-                size: "xs"
+                size: card.actionList.length === 1 ? "sm" : "xs"
+                width: card.actionList.length === 1
+                       ? actionsFlow.width
+                       : (card.actionList.length === 2
+                          ? Math.max(implicitWidth, Math.floor((actionsFlow.width - actionsFlow.spacing) / 2))
+                          : implicitWidth)
                 label: modelData.text
                 onClicked: card.actionInvoked(modelData.id)
             }
@@ -297,9 +358,9 @@ Rectangle {
     Row {
         id: replyRow
         visible: !card.isPetiteOsd && card.hasInlineReply
-        x: card.accentPx + card.pad
+        x: card.borderPx + card.pad
         y: card.afterActionsY + 10
-        width: card.width - card.borderPx - card.pad - x
+        width: card.width - card.borderPx * 2 - card.pad * 2
         height: card.replyHeight
         spacing: 6
 
@@ -375,24 +436,25 @@ Rectangle {
         }
     }
 
-    // Close button, only while hovered (swaync shows one too).
-    Text {
-        visible: !card.isPetiteOsd && hover.hovered
-        z: 3
-        x: card.width - card.borderPx - 8 - width
-        y: card.borderPx + 6
-        text: "×"
-        font.family: card.fontFamily
-        font.pixelSize: card.fontPx + 5
-        color: Theme.alpha(Theme.foreground, closeArea.containsMouse ? 1.0 : 0.5)
+    // Subtle 2px bottom expiry countdown bar (pauses while hovered or replying).
+    // No close button: right-click anywhere on the card to dismiss.
+    Rectangle {
+        id: expiryBar
+        visible: !card.isPetiteOsd && card.timeout > 0
+        x: card.borderPx
+        y: card.height - card.borderPx - height
+        height: 2
+        width: Math.max(0, card.width - card.borderPx * 2)
+        color: Theme.alpha(card.accent, 0.55)
 
-        MouseArea {
-            id: closeArea
-            anchors.fill: parent
-            anchors.margins: -6
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: card.dismissed()
+        NumberAnimation {
+            id: expiryBarAnim
+            target: expiryBar
+            property: "width"
+            from: Math.max(0, card.width - card.borderPx * 2)
+            to: 0
+            duration: Math.max(100, card.timeout)
+            paused: hover.hovered || replyInput.activeFocus
         }
     }
 }

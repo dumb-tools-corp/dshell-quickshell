@@ -35,6 +35,7 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        preventStealing: true
         cursorShape: Qt.SizeFDiagCursor
         property real startGlobalX: 0
         property real startGlobalY: 0
@@ -83,8 +84,13 @@ Item {
         onCanceled: {
             const f = resizeHandle.frame;
             if (!f.resizing) return;
+            const wasResized = resized;
             f.resizing = false;
             resized = false;
+            if (!wasResized) return;
+            const isNowExpanded = (f.width >= f.expandedWidth - 28 || f.height >= f.expandedHeight - 36);
+            f.expanded = isNowExpanded;
+            f.geometryCommitted(f.x, f.y, f.width, f.height, f.expanded);
         }
     }
 }

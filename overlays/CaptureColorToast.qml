@@ -72,7 +72,8 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: 6
                 Text {
-                    text: "󰈊 Color Picked"
+                    textFormat: Text.StyledText
+                    text: Theme.iconLabel("pipette", "Color Picked")
                     color: Theme.foreground
                     font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
                     Layout.fillWidth: true

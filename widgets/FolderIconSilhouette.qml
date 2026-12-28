@@ -11,6 +11,11 @@ Item {
     property color accentColor: "#4A90E2"
     property color glyphOnFolder: "#FFFFFF"
     property string folderIcon: "󰉋"
+    property string thumbnailUrl: ""
+    property string appIconUrl: ""
+
+    readonly property bool hasAppIcon: isFile && appIconImg.status === Image.Ready && appIconUrl.length > 0
+    readonly property bool hasThumbnail: isFile && !hasAppIcon && fileThumbImg.status === Image.Ready && thumbnailUrl.length > 0
 
     width: 60
     height: 50
@@ -103,10 +108,103 @@ Item {
         }
     }
 
-    // File / document silhouette (when isFile is true)
+    // Parsed .desktop application icon (rendered cleanly without a document card frame)
     Item {
         anchors.fill: parent
-        visible: silhouette.isFile
+        visible: silhouette.isFile && silhouette.appIconUrl.length > 0
+        opacity: silhouette.hasAppIcon ? 1.0 : 0.0
+
+        Image {
+            id: appIconImg
+            anchors.centerIn: parent
+            width: 46
+            height: 46
+            source: silhouette.isFile ? silhouette.appIconUrl : ""
+            sourceSize: Qt.size(96, 96)
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            cache: true
+            smooth: true
+            mipmap: true
+        }
+
+        Rectangle {
+            anchors.right: appIconImg.right
+            anchors.bottom: appIconImg.bottom
+            width: 12
+            height: 12
+            radius: 0
+            color: Qt.rgba(0, 0, 0, 0.55)
+
+            Text {
+                anchors.centerIn: parent
+                text: "↗"
+                color: "#FFFFFF"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(8)
+                font.bold: true
+            }
+        }
+    }
+
+    // Real file thumbnail preview (images, PDFs, etc.) when available
+    Item {
+        anchors.fill: parent
+        visible: silhouette.isFile && !silhouette.hasAppIcon
+
+        Rectangle {
+            id: thumbFrame
+            anchors.centerIn: parent
+            visible: silhouette.isFile && silhouette.thumbnailUrl.length > 0 && !silhouette.hasAppIcon
+            opacity: silhouette.hasThumbnail ? 1.0 : 0.0
+            width: Math.max(26, Math.min(parent.width, Math.round(fileThumbImg.paintedWidth) + 2))
+            height: Math.max(26, Math.min(parent.height, Math.round(fileThumbImg.paintedHeight) + 2))
+            radius: Theme.iconMicroRadius
+            color: Theme.surfaceContainer
+            border.width: 1
+            border.color: Theme.alpha(Theme.outline, 0.75)
+            clip: true
+
+            Image {
+                id: fileThumbImg
+                anchors.centerIn: parent
+                width: silhouette.width - 2
+                height: silhouette.height - 2
+                source: silhouette.isFile ? silhouette.thumbnailUrl : ""
+                sourceSize: Qt.size(128, 128)
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                cache: true
+                smooth: true
+                mipmap: true
+            }
+
+            // Subtle shortcut-link indicator in bottom-right corner
+            Rectangle {
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 2
+                width: 12
+                height: 12
+                radius: 0
+                color: Qt.rgba(0, 0, 0, 0.55)
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "↗"
+                    color: "#FFFFFF"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(8)
+                    font.bold: true
+                }
+            }
+        }
+    }
+
+    // File / document silhouette fallback (when isFile is true and no app icon or thumbnail is available)
+    Item {
+        anchors.fill: parent
+        visible: silhouette.isFile && !silhouette.hasAppIcon && !silhouette.hasThumbnail
 
         Rectangle {
             x: 9

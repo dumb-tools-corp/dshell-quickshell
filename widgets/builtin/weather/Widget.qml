@@ -291,7 +291,8 @@ Item {
                 Text {
                     visible: root.locationName.length > 0 && !root.errorDenied
                     Layout.fillWidth: true
-                    text: "󰍎 " + root.locationName
+                    textFormat: Text.StyledText
+                    text: root.widgetApi ? root.widgetApi.iconLabel("map-pin", root.locationName) : root.locationName
                     elide: Text.ElideRight
                     color: root.th.outline
                     font.family: root.th.fontFamily
@@ -407,9 +408,9 @@ Item {
                             }
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
-                                text: String(parent.parent.modelData.glyph || "󰖐")
+                                text: root.widgetApi ? root.widgetApi.icon(String(parent.parent.modelData.glyph || "cloud")) : ""
                                 color: root.th.primary
-                                font.family: root.th.fontFamily
+                                font.family: root.widgetApi ? root.widgetApi.iconFontFor(String(parent.parent.modelData.glyph || "cloud")) : root.th.fontFamily
                                 font.pixelSize: (root.widgetApi ? root.widgetApi.sf(20) : 20)
                             }
                             Text {
@@ -421,7 +422,8 @@ Item {
                             }
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
-                                text: "󰖗 " + String(parent.parent.modelData.rain || "0%")
+                                textFormat: Text.StyledText
+                                text: root.widgetApi ? root.widgetApi.iconLabel("droplets", String(parent.parent.modelData.rain || "0%")) : String(parent.parent.modelData.rain || "0%")
                                 color: root.th.outline
                                 font.family: root.th.fontFamily
                                 font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)

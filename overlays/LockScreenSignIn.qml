@@ -38,15 +38,15 @@ Item {
         spacing: 16
         width: 320
 
-        // Circular Windows 11 User Avatar
+        // Brutalist sharp framed avatar
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 128
-            height: 128
-            radius: width / 2
-            color: Theme.alpha(Theme.surface, 0.72)
+            width: 116
+            height: 116
+            radius: 0
+            color: Theme.alpha(Theme.surface, 0.78)
             border.width: 2
-            border.color: Theme.popupBorderColor
+            border.color: Theme.primary
             clip: true
 
             Image {
@@ -65,9 +65,9 @@ Item {
                 visible: avatarImg.status !== Image.Ready
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "󰀄"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.round(58 * Config.fontScale)
+                    text: Theme.icon("account_circle")
+                    font.family: Theme.iconFontFor("account_circle")
+                    font.pixelSize: Theme.iconPx("account_circle", Math.round(58 * Config.fontScale))
                     color: Theme.alpha(Theme.foreground, 0.85)
                 }
             }
@@ -99,11 +99,15 @@ Item {
                 width: parent.width
                 height: parent.height
                 x: 0
-                radius: Config.cornerRadius
-                color: Theme.alpha(Theme.surface, 0.88)
+                radius: Theme.controlRadius
+                color: Theme.alpha(Theme.surface, passInput.activeFocus ? 0.92 : 0.84)
                 border.width: 1
-                border.color: Theme.popupBorderColor
+                border.color: lockRoot.statusIsError
+                    ? Theme.alpha(Theme.error, 0.75)
+                    : (passInput.activeFocus ? Theme.alpha(Theme.primary, 0.85) : Theme.popupBorderColor)
                 clip: true
+                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
                 SequentialAnimation {
                     id: shakeAnim
@@ -240,15 +244,16 @@ Item {
                         visible: lockRoot.passwordText.length > 0 && !lockRoot.authenticating
                         Layout.preferredWidth: 30
                         Layout.preferredHeight: 30
-                        radius: Config.cornerRadius
-                        color: eyeM.containsMouse ? Theme.alpha(Theme.foreground, 0.10) : "transparent"
+                        radius: Theme.controlRadius
+                        color: eyeM.containsMouse ? Theme.stateLayer(Theme.foreground, true, eyeM.pressed, false) : "transparent"
                         Accessible.role: Accessible.Button
                         Accessible.name: "Reveal password"
+                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                         Text {
                             anchors.centerIn: parent
-                            text: lockRoot.showPassword ? "󰈉" : "󰈈"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize + 1
+                            text: Theme.icon(lockRoot.showPassword ? "󰈉" : "󰈈")
+                            font.family: Theme.iconFontFor(lockRoot.showPassword ? "󰈉" : "󰈈")
+                            font.pixelSize: Theme.iconPx(lockRoot.showPassword ? "󰈉" : "󰈈", Theme.fontSize + 1)
                             color: Theme.on_surface_variant
                         }
                         MouseArea {
@@ -264,25 +269,27 @@ Item {
 
                     // Submit arrow button
                     Rectangle {
+                        readonly property bool canSubmit: lockRoot.passwordText.length > 0 && !lockRoot.authenticating
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 32
-                        radius: Config.cornerRadius
-                        color: (lockRoot.passwordText.length > 0 && !lockRoot.authenticating)
+                        radius: Theme.controlRadius
+                        color: canSubmit
                                ? (subM.containsMouse ? Qt.lighter(Theme.primary, 1.12) : Theme.primary)
-                               : (subM.containsMouse ? Theme.alpha(Theme.foreground, 0.10) : "transparent")
-                        Behavior on color { ColorAnimation { duration: 120 } }
+                               : (subM.containsMouse ? Theme.stateLayer(Theme.foreground, true, false, false) : "transparent")
+                        opacity: lockRoot.authenticating ? 0.62 : 1.0
+                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                        Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration } }
                         Accessible.role: Accessible.Button
                         Accessible.name: "Unlock"
 
                         Text {
                             anchors.centerIn: parent
-                            text: lockRoot.authenticating ? "󰔟" : "󰁔"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLarge
+                            readonly property string glyph: lockRoot.authenticating ? "hourglass_empty" : "arrow_forward"
+                            text: Theme.icon(glyph)
+                            font.family: Theme.iconFontFor(glyph)
+                            font.pixelSize: Theme.iconPx(glyph, Theme.fontSizeLarge)
                             font.bold: true
-                            color: (lockRoot.passwordText.length > 0 && !lockRoot.authenticating)
-                                   ? Theme.on_primary
-                                   : Theme.on_surface_variant
+                            color: parent.canSubmit ? Theme.on_primary : Theme.on_surface_variant
                         }
                         MouseArea {
                             id: subM
@@ -309,16 +316,17 @@ Item {
 
                 Rectangle {
                     visible: lockRoot.capsLockOn
-                    height: 22
-                    width: capsLabel.implicitWidth + 14
-                    radius: Config.cornerRadius
-                    color: Theme.alpha(Theme.surface, 0.82)
+                    height: 24
+                    width: capsLabel.implicitWidth + 16
+                    radius: Theme.radiusSm
+                    color: Theme.alpha(Theme.surface, 0.86)
                     border.width: 1
                     border.color: Theme.alpha(Theme.warning, 0.55)
                     Text {
                         id: capsLabel
                         anchors.centerIn: parent
-                        text: "󰪛  Caps Lock"
+                        text: Theme.iconLabel("󰪛", "Caps Lock")
+                        textFormat: Text.StyledText
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         font.bold: true
@@ -328,16 +336,17 @@ Item {
 
                 Rectangle {
                     visible: lockRoot.numLockOn
-                    height: 22
-                    width: numLabel.implicitWidth + 14
-                    radius: Config.cornerRadius
-                    color: Theme.alpha(Theme.surface, 0.82)
+                    height: 24
+                    width: numLabel.implicitWidth + 16
+                    radius: Theme.radiusSm
+                    color: Theme.alpha(Theme.surface, 0.86)
                     border.width: 1
                     border.color: Theme.popupBorderColor
                     Text {
                         id: numLabel
                         anchors.centerIn: parent
-                        text: "󰎠  Num Lock"
+                        text: Theme.iconLabel("󰎠", "Num Lock")
+                        textFormat: Text.StyledText
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         font.bold: true
@@ -351,8 +360,8 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(parent.width, statusTxt.implicitWidth + 20)
                 height: statusTxt.implicitHeight + 10
-                radius: Config.cornerRadius
-                color: Theme.alpha(Theme.surface, 0.84)
+                radius: Theme.radiusSm
+                color: Theme.alpha(Theme.surface, 0.86)
                 border.width: 1
                 border.color: lockRoot.statusIsError ? Theme.alpha(Theme.error, 0.6) : Theme.popupBorderColor
 

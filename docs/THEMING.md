@@ -55,34 +55,17 @@ Every role blends in OKLab between the **wallpaper-derived value (`0.00`)** and 
 
 ## 2. Quickshell Design Tokens (`Theme.qml`, `Config.qml`, `M3Icon.qml`)
 
-### 2.1 Material 3 Shape Levels (`Brutalist` → `M3` → `Expressive` → `Full`)
+### 2.1 Brutalist Visual System
 
-Configured in **Settings → Appearance & Color → Shape & Rounding** (`Config.designLevel`, persisted in `settings.json`). Legacy numeric `Config.cornerRadius` values are migrated to the matching level on load. **Material You 3** is a one-click toggle for `full` (also enabling smooth spring motion, Hyprland animations/blur/shadows, and softer accent blending); turning it off selects `brutalist`.
+Quickshell uses a single **Brutalist** visual system with zero rounded corners (`0px` across all shell surfaces, popups, dialogs, dock, widgets, SDDM, and Hyprland windows via `decoration.rounding = 0`):
 
-| Token | `brutalist` | `material3` | `expressive` | `full` |
-| --- | --- | --- | --- | --- |
-| `Config.cornerRadius` (legacy derived) | `0` | `12` | `16` | `24` |
-| `shapeExtraSmall` | `0` | `4` | `6` | `8` |
-| `shapeSmall` (`barRadius`, `controlRadius`) | `0` | `8` | `10` | `16` |
-| `shapeMedium` (`cardRadius`) | `0` | `12` | `16` | `24` |
-| `shapeLarge` (`popupRadius`, `notifRadius`) | `0` | `16` | `22` | `32` |
-| `shapeExtraLarge` (`dialogRadius`) | `0` | `28` | `32` | `38` |
-| `shapeFull` (`radiusPill`, `osdRadius`, nav/toggle) | `0` | `999` | `999` | `999` |
-
-- **Window rounding sync**: `HyprSettings` keeps `decoration.rounding` aligned with `Theme.shapeMedium` (0px at Brutalist, 12px M3, 16px Expressive, 24px Full).
-- **Motion**: `material3` uses smooth `Easing.OutCubic` transitions; `expressive` and `full` enable `springMotion` overshoot (`Easing.OutBack` + overshoot); `Config.reducedMotion` zeroes all motion durations.
-- **Opaque overlays**: OSD pills use solid `surfaceContainerHigh` and notification cards/toast edges use solid `surfaceContainer` / `surfaceContainerHigh` rather than alpha colors.
-- **Icon fallback**: `IconMap.js` maps Material Symbol names and PUA glyphs so unmapped icons resolve consistently through `M3Icon`.
-
-### 2.2 Motion & Tonal Surface Containers
-
-- **Motion Tokens** (`Theme.qml`): spatial durations (`motionFastSpatialDuration`, `motionDefaultSpatialDuration`, `motionSlowSpatialDuration`), effect durations (`motionFastEffectsDuration`, `motionDefaultEffectsDuration`), and easing (`motionSpatialEasing`: `Easing.OutBack` with overshoot for `expressive`/`full`, `Easing.OutCubic` otherwise). All durations collapse to `0` when `Config.reducedMotion` is enabled.
-- **Tonal Containers** (`Theme.qml`): `surfaceContainerLowest`, `surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`, `surfaceContainerHighest`, `primaryContainer`, and `on_primary_container` *(snake_case avoids Qt 6 QML's `on<Property>` signal-handler name clash with `primaryContainer`)*.
-
-### 2.3 Iconography Split (`M3Icon.qml` & `IconMap.js`)
-
-- **UI Surfaces** (popups, Control Center, launcher, overlays, desktop widgets): Render crisp **Material Symbols Rounded** (`~/.local/share/fonts/MaterialSymbolsRounded.ttf`) via `M3Icon` and `Theme.icon(...)`.
-- **Top Bar Only** (`modules/*`): Retains the original **Nerd Font** glyphs (`Theme.fontFamily`) for crisp monospace bar alignment.
+- **Typography (`Theme.fontFamily`)**: `Config.fontFamily` (`JetBrainsMono Nerd Font Propo` by default).
+- **Iconography**:
+  - **Top Bar (`modules/*.qml`)**: ALWAYS uses **JetBrainsMono Nerd Font Propo** (`Theme.barIcon(...)` + `Theme.barIconFont` / `Theme.nerdIconFontFamily`, backed by `IconMap.resolveBarNerd(...)` / `BAR_NERD_BY_NAME`). Do **not** switch top-bar icons to Lucide.
+  - **Popups, Settings, Launcher, Notifications, Overlays, LockScreen & SDDM**: Uses **Lucide v1.96.0** (`~/.local/share/fonts/lucide.ttf` via `Theme.icon(...)` / `M3Icon`, backed by `IconMap.resolveLucide(...)`).
+- **Geometry**: All corner radius tokens (`cardRadius`, `popupRadius`, `dialogRadius`, `controlRadius`, `radiusPill`, `barRadius`, `notifRadius`, `osdRadius`, `Config.cornerRadius`, `listGap`) are locked to `0`, paired with crisp `1px` structural borders (`2px` in high-contrast mode).
+- **Motion**: Crisp `Easing.OutCubic` curves with `0` spring overshoot (`Config.reducedMotion` zeroes all motion durations).
+- **Surface Containers**: Palette-faithful steps (`background`, `surface`, `surface_variant`) from `dtheme`.
 
 ---
 

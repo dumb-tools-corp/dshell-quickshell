@@ -11,7 +11,8 @@ var BAR_MODULE_CATALOG = [
     { id: "tray",             label: "System Tray",      shortLabel: "Tray",  icon: "󰇄", legacyKey: "showTray", repeatable: false },
     { id: "tray_collapsible", label: "Collapsible Tray", shortLabel: "CTray", icon: "󰇄", legacyKey: "",         repeatable: false },
     { id: "bt",       label: "Bluetooth",     shortLabel: "BT",     icon: "󰂯", legacyKey: "showBluetooth",         repeatable: false },
-    { id: "caffeine", label: "Caffeine",      shortLabel: "Caf",    icon: "󰅶", legacyKey: "showCaffeine",          repeatable: false },
+    { id: "caffeine",  label: "Caffeine",        shortLabel: "Caf",    icon: "󰅶", legacyKey: "showCaffeine",          repeatable: false },
+    { id: "dictation", label: "Voice Dictation", shortLabel: "Mic",    icon: "󰍬", legacyKey: "",                      repeatable: false },
     { id: "net",      label: "Wi-Fi",         shortLabel: "Wi-Fi",  icon: "󰤨", legacyKey: "showNetwork",           repeatable: false },
     { id: "vol",      label: "Volume",        shortLabel: "Vol",    icon: "󰕾", legacyKey: "",                      repeatable: false },
     { id: "bell",       label: "Notifications", shortLabel: "Bell",   icon: "󰂚", legacyKey: "showNotificationsBell", repeatable: false },
@@ -19,20 +20,23 @@ var BAR_MODULE_CATALOG = [
     { id: "drives",     label: "USB Drives",      shortLabel: "USB",  icon: "󰕓", legacyKey: "",                      repeatable: false },
     { id: "updates",    label: "System Updates",  shortLabel: "Upd",  icon: "󰚰", legacyKey: "",                      repeatable: false },
     { id: "bat",        label: "Battery",       shortLabel: "Bat",    icon: "󰁹", legacyKey: "showBattery",           repeatable: false },
-    { id: "appearance", label: "Appearance",     shortLabel: "Theme",  icon: "󰏘", legacyKey: "",                      repeatable: false },
-    { id: "settings",   label: "Control Center", shortLabel: "Ctrl",   icon: "󰒓", legacyKey: "",                      repeatable: false },
-    { id: "sep",        label: "Separator",      shortLabel: "|",      icon: "|",  legacyKey: "",                      repeatable: true }
+    { id: "appearance", label: "Appearance",     shortLabel: "Theme",  icon: "palette",  legacyKey: "",                      repeatable: false },
+    { id: "settings",   label: "Control Center", shortLabel: "Ctrl",   icon: "settings", legacyKey: "",                      repeatable: false },
+    { id: "privacy",    label: "Privacy Indicators", shortLabel: "Priv", icon: "shield", legacyKey: "",                      repeatable: false },
+    { id: "appmenu",    label: "App Menu",       shortLabel: "Menu",   icon: "menu",     legacyKey: "",                      repeatable: false },
+    { id: "osk",        label: "On-Screen Keyboard", shortLabel: "OSK", icon: "keyboard", legacyKey: "",                     repeatable: false },
+    { id: "sep",        label: "Separator",      shortLabel: "|",      icon: "|",        legacyKey: "",                      repeatable: true }
 ];
 
 var DEFAULT_BAR = {
     left:   ["ws", "layout", "activity", "mpris"],
     center: ["clock"],
-    right:  ["tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"]
+    right:  ["privacy", "tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"]
 };
 
 var DEFAULT_BAR_LEFT_ORDER = ["ws", "layout", "activity", "mpris"];
-var DEFAULT_BAR_RIGHT_ORDER = ["tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"];
-var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "tray_collapsible", "bt", "caffeine", "net", "vol", "bell", "kbd", "drives", "updates", "bat", "appearance", "settings", "sep"];
+var DEFAULT_BAR_RIGHT_ORDER = ["privacy", "tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"];
+var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "tray_collapsible", "bt", "caffeine", "dictation", "net", "vol", "bell", "kbd", "drives", "updates", "bat", "appearance", "settings", "privacy", "appmenu", "osk", "sep"];
 
 function defaultBarCopy() {
     return {

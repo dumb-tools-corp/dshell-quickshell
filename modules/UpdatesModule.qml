@@ -60,10 +60,11 @@ Item {
         anchors.centerIn: parent
         spacing: 4
 
-        M3Icon {
+        Text {
             anchors.verticalCenter: parent.verticalCenter
-            icon: "update"
-            size: Theme.sf(13)
+            text: Theme.barIcon("update")
+            font.family: Theme.barIconFont
+            font.pixelSize: Theme.sf(13)
             color: root.active ? Theme.primary : root.fgColor
         }
 

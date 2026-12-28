@@ -293,7 +293,7 @@ Scope {
         property string savedPath: ""
         property int elapsed: 0
         property string fmt: "mp4"
-        property int fps: 60
+        property int fps: 30
         property string subtitle: ""
         stdout: StdioCollector {
             onStreamFinished: {
@@ -319,7 +319,7 @@ Scope {
         property string savedPath: ""
         property int elapsed: 0
         property string fmt: "mp4"
-        property int fps: 60
+        property int fps: 30
         stdout: StdioCollector {
             onStreamFinished: {
                 if (String(text || "").indexOf("JOINED") === -1) {

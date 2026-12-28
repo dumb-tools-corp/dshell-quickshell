@@ -1,3 +1,4 @@
+// NEVER FUCKING EDIT THIS FILE HERE, I LOVE MY OSD  THE WAY IT LOOKS RIGHT NOW !
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -193,7 +194,7 @@ Scope {
 
     Timer {
         id: hideTimer
-        interval: 1550
+        interval: UxTokens.osdHideMs
         repeat: false
         onTriggered: root.shown = false
     }
@@ -345,7 +346,7 @@ Scope {
             id: osdWin
             screen: root.targetScreen
             anchors { bottom: true }
-            margins.bottom: 15 + root.dockInset
+            margins.bottom: ShellGeometry.osdBottomMarginFor(root.targetScreenName)
             implicitWidth: Math.max(210, Math.min(440, pillRow.implicitWidth + 32))
             implicitHeight: root.osdPercent >= 0 ? 52 : 40
             color: "transparent"
@@ -362,27 +363,16 @@ Scope {
                 function onShownChanged() { osdWin.entered = root.shown; }
             }
 
-            // M3 Expressive Snackbar for status messages (osdPercent < 0); Expressive Pill + M3ProgressBar for volume/brightness
-            M3Snackbar {
-                visible: root.osdPercent < 0 && Theme.expressive
-                anchors.fill: parent
-                shown: osdWin.entered
-                icon: root.osdIcon
-                message: root.osdLabel
-            }
-
             Rectangle {
-                visible: root.osdPercent >= 0 || !Theme.expressive
                 anchors.fill: parent
-                radius: root.osdPercent >= 0 ? Theme.shapeLarge : Theme.osdRadius
+                radius: 0
                 color: Theme.surfaceContainerHigh
                 border.width: Theme.popupBorderWidth
                 border.color: Theme.popupBorderColor
                 opacity: osdWin.entered ? 1.0 : 0.0
                 scale: osdWin.entered ? 1.0 : 0.94
-                Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
                 Behavior on opacity { NumberAnimation { duration: Theme.motionDefaultEffectsDuration; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
+                Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -420,7 +410,7 @@ Scope {
                         Layout.fillWidth: true
                         value: Math.max(0, Math.min(1, root.osdPercent / 100.0))
                         accentColor: root.osdAccent
-                        trackHeight: Theme.expressive ? 8 : 5
+                        trackHeight: 5
                     }
                 }
             }

@@ -41,6 +41,16 @@ Item {
     readonly property bool showSparkline: expanded || isTall || isWide
     readonly property bool showDetails: expanded || hostHeight >= 250
 
+    readonly property int radiusCard: th.cardRadius !== undefined
+        ? Number(th.cardRadius)
+        : Number(th.cornerRadius || 0)
+    readonly property int radiusControl: th.controlRadius !== undefined
+        ? Number(th.controlRadius)
+        : root.radiusCard
+    readonly property int radiusSm: th.radiusSm !== undefined
+        ? Number(th.radiusSm)
+        : root.radiusControl
+
     // Optional header badge read by ExternalWidgetHost.qml
     readonly property string headerBadgeText: (hasPerm && tempC > 0) ? (Math.round(tempC) + "°C") : ""
     readonly property color headerBadgeColor: tempC >= 80 ? th.error : (tempC >= 65 ? th.warning : th.on_surface_variant)
@@ -175,7 +185,8 @@ Item {
         spacing: 8
 
         Text {
-            text: "󰌾 CPU & System permission disabled"
+            textFormat: Text.StyledText
+            text: root.widgetApi ? root.widgetApi.iconLabel("lock", "CPU & System permission disabled") : "CPU & System permission disabled"
             color: root.th.warning
             font.family: root.th.fontFamily
             font.pixelSize: root.th.fontSizeSmall
@@ -193,7 +204,7 @@ Item {
         Rectangle {
             implicitWidth: permBtnLbl.implicitWidth + 16
             implicitHeight: 24
-            radius: root.th.cornerRadius
+            radius: root.radiusControl
             color: root.th.warning
             Text {
                 id: permBtnLbl
@@ -244,7 +255,7 @@ Item {
             visible: root.showSparkline
             Layout.fillWidth: true
             Layout.preferredHeight: root.showDetails ? 46 : 30
-            radius: (root.th.controlRadius !== undefined ? root.th.controlRadius : (root.th.cornerRadius || 0))
+            radius: root.radiusControl
             color: root.alpha(root.th.surface_variant, 0.7)
             border.width: 1
             border.color: root.alpha(root.th.outline_variant, 0.7)
@@ -343,7 +354,7 @@ Item {
                         readonly property real pct: Number(root.corePercents[index]) || 0
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        radius: 2
+                        radius: root.radiusSm
                         color: root.th.surface_variant
 
                         Rectangle {
@@ -351,7 +362,7 @@ Item {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             height: Math.max(2, parent.height * Math.min(1, coreSlot.pct / 100))
-                            radius: 2
+                            radius: root.radiusSm
                             color: root.usageColor(coreSlot.pct)
                             Behavior on height { NumberAnimation { duration: 250 } }
                         }

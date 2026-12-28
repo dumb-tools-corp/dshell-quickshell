@@ -30,20 +30,11 @@ Rectangle {
     implicitHeight: chipHeight
     opacity: enabled ? 1.0 : 0.42
     color: selected ? Theme.primaryContainer : Theme.surfaceContainerLow
-    border.width: activeFocus ? 2 : (selected && Theme.expressive ? 0 : 1)
+    border.width: activeFocus ? 2 : 1
     border.color: activeFocus ? Theme.primary : (selected ? Theme.primary : Theme.outline_variant)
-    radius: pressed
-        ? Theme.pressMorphRadius
-        : (selected ? Theme.radiusPill : Theme.shapeSmall)
+    radius: 0
     clip: true
 
-    Behavior on radius {
-        NumberAnimation {
-            duration: Theme.motionFastSpatialDuration
-            easing.type: Theme.motionSpatialEasing
-            easing.overshoot: Theme.motionFastOvershoot
-        }
-    }
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     Keys.onReturnPressed: if (enabled) root.clicked()

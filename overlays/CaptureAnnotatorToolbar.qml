@@ -217,7 +217,8 @@ Rectangle {
                 Accessible.name: "Save and copy annotated image"
                 Text {
                     anchors.centerIn: parent
-                    text: edToolbar.saving ? "Saving…" : "󰄬 Save & Copy"
+                    textFormat: edToolbar.saving ? Text.PlainText : Text.StyledText
+                    text: edToolbar.saving ? "Saving…" : Theme.iconLabel("check", "Save & Copy")
                     font.family: Theme.fontFamily
                     font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
                     font.bold: true
@@ -243,7 +244,8 @@ Rectangle {
                 Accessible.name: "Save and pin annotated image"
                 Text {
                     anchors.centerIn: parent
-                    text: "󰐃 Pin"
+                    textFormat: Text.StyledText
+                    text: Theme.iconLabel("pin", "Pin")
                     font.family: Theme.fontFamily
                     font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
                     color: Theme.foreground

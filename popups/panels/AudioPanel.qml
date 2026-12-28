@@ -4,99 +4,40 @@ import Quickshell
 import "../.."
 import ".."
 
-// Reusable Audio & Mixer panel:
+// Reusable Audio panel:
 // - When `embeddedInSettings` is true (standalone Settings app), merges Output + Output Devices,
-//   Input + Input Devices, App Mixer, and Hardware Profiles inline on one clean M3 Expressive page.
-// - When `embeddedInSettings` is false (compact bar VolumePopup), uses a compact hub + drill-in sub-pages.
+//   Input + Input Devices, Audio Effects, and Hardware Profiles inline on one clean page.
+// - When `embeddedInSettings` is false (compact bar VolumePopup), renders the compact hub view.
 ColumnLayout {
     id: root
 
     property bool showBack: false
     property bool embeddedInSettings: false
     property bool active: true
-    property string page: "" // "" | "output" | "apps" | "input" | "profiles" (bar popup only)
-    readonly property string subPageTitle: (!embeddedInSettings && page !== "" && pageMeta[page]) ? pageMeta[page].title : ""
+    property string page: "" // kept for host compatibility
+    readonly property string subPageTitle: ""
     signal backClicked()
     signal requestDismiss()
 
-    readonly property var captureStreams: Array.isArray(Audio.inputStreams) ? Audio.inputStreams : []
     readonly property var cardsList: Array.isArray(Audio.audioCards) ? Audio.audioCards : []
-    // Per-app mixer only appears when more than one app is playing; recording apps
-    // still surface even when playback gating hides the single-app mixer.
-    readonly property int mixerPlaybackCount: Audio.appStreams.length > 1 ? Audio.appStreams.length : 0
-    readonly property int totalStreams: mixerPlaybackCount + captureStreams.length
-    readonly property bool showAppMixer: mixerPlaybackCount > 0 || captureStreams.length > 0
     readonly property int fontSizeMicro: Math.max(9, Math.round(10 * Config.fontScale))
-
-    property int pageDir: 1
-    property real pageAnim: 1.0
-    NumberAnimation {
-        id: pageTransition
-        target: root
-        property: "pageAnim"
-        from: 0.0
-        to: 1.0
-        duration: Theme.motionDefaultSpatialDuration
-        easing.type: Theme.motionSpatialEasing
-        easing.overshoot: Theme.motionDefaultOvershoot * 0.45
-    }
-
-    readonly property var pageMeta: ({
-        "":       { title: "Audio & Mixer",     glyph: "volume_up", subtitle: "" },
-        apps:     { title: "App Mixer",         glyph: "tune",      subtitle: "AUDIO" }
-    })
-
-    readonly property string streamsSummary: {
-        const play = mixerPlaybackCount;
-        const rec = captureStreams.length;
-        if (play > 0 && rec > 0) return play + " playing · " + rec + " recording";
-        if (play > 0) return play + " apps playing";
-        if (rec > 0) return rec === 1 ? "1 app recording" : (rec + " apps recording");
-        return "No active streams";
-    }
-
-    readonly property string primaryProfileSummary: {
-        if (cardsList.length === 0) return "No audio cards";
-        const c = cardsList[0];
-        const act = String(c && c.activeProfile || "");
-        const profs = Array.isArray(c && c.profiles) ? c.profiles : [];
-        for (let i = 0; i < profs.length; i++) {
-            if (profs[i] && profs[i].name === act) {
-                return String(profs[i].description || act);
-            }
-        }
-        return act || String(c && (c.description || c.name) || "Audio card");
-    }
+    readonly property var eqOptions: [
+        { id: "flat",   label: "Flat" },
+        { id: "bass",   label: "Bass" },
+        { id: "vocal",  label: "Vocal" },
+        { id: "treble", label: "Treble" },
+        { id: "cinema", label: "Cinema" }
+    ]
 
     spacing: embeddedInSettings ? 18 : 10
-    transform: Translate { x: Math.round((1.0 - root.pageAnim) * 16 * root.pageDir) }
-    opacity: 0.25 + 0.75 * root.pageAnim
-
-    function navigate(id) {
-        if (root.embeddedInSettings || id === root.page) return;
-        if (id !== "" && id !== "apps") return;
-        if (id === "apps" && !root.showAppMixer) return;
-        root.pageDir = (id === "") ? -1 : 1;
-        root.page = id;
-        pageTransition.restart();
-    }
 
     function goBack() {
-        if (!root.embeddedInSettings && root.page !== "") root.navigate("");
-        else root.backClicked();
-    }
-
-    function launchPulsemixer() {
-        Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open", "audio"]);
-        root.requestDismiss();
+        root.backClicked();
     }
 
     onActiveChanged: {
         if (active && typeof Audio.refreshCards === "function") {
             Audio.refreshCards();
-        }
-        if (!active) {
-            page = "";
         }
     }
     Component.onCompleted: {
@@ -107,20 +48,11 @@ ColumnLayout {
 
     PanelHeader {
         visible: !root.embeddedInSettings
-        showBack: root.showBack || root.page !== ""
-        glyph: (root.pageMeta[root.page] && root.pageMeta[root.page].glyph) || "volume_up"
-        title: (root.pageMeta[root.page] && root.pageMeta[root.page].title) || "Audio & Mixer"
-        subtitle: root.page === ""
-            ? (Audio.sinkMuted ? "MUTED" : (Math.round(Audio.sinkVolume * 100) + "% · " + Audio.nodeLabel(Audio.sink, "Default Output"))).toUpperCase()
-            : ((root.pageMeta[root.page] && root.pageMeta[root.page].subtitle) || "")
+        showBack: root.showBack
+        glyph: Audio.outputDeviceIcon
+        title: "Audio"
+        subtitle: (Audio.sinkMuted ? "MUTED" : (Math.round(Audio.sinkVolume * 100) + "% · " + Audio.nodeLabel(Audio.sink, "Default Output"))).toUpperCase()
         onBackClicked: root.goBack()
-
-        IconButton {
-            visible: root.page === "" && !root.embeddedInSettings
-            glyph: "tune"
-            accessibleName: "Open Audio Settings"
-            onClicked: root.launchPulsemixer()
-        }
     }
 
     Divider { visible: !root.embeddedInSettings }
@@ -155,7 +87,7 @@ ColumnLayout {
                 M3Chip {
                     variant: "filter"
                     chipHeight: 26
-                    icon: "bolt"
+                    icon: "megaphone"
                     label: "150% Boost"
                     selected: !!Audio.overAmplification
                     onClicked: Config.set("audioOverAmplification", !Audio.overAmplification)
@@ -172,7 +104,7 @@ ColumnLayout {
                     spacing: 8
 
                     M3Icon {
-                        icon: "speaker"
+                        icon: Audio.outputDeviceIcon
                         size: Theme.sf(15)
                         filled: !Audio.sinkMuted
                         color: Audio.sinkMuted ? Theme.outline : Theme.primary
@@ -218,7 +150,7 @@ ColumnLayout {
                         selected: isSel
                         padX: 14
                         padY: 10
-                        leadingIcon: "speaker"
+                        leadingIcon: Audio.outputIconFor(modelData)
                         headline: Audio.nodeLabel(modelData, "Output")
                         onClicked: Audio.setDefaultOutput(modelData)
 
@@ -339,60 +271,107 @@ ColumnLayout {
             }
         }
 
-        // ---- 3. APP MIXER (INLINE PER-APP PLAYBACK & RECORDING STREAMS) ----
+        // ---- 3. AUDIO EFFECTS (VOICE ISOLATION + EQUALIZER PRESET) ----
         ColumnLayout {
-            visible: root.showAppMixer
             Layout.fillWidth: true
             spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Text {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 4
-                    text: "App Mixer"
-                    color: Theme.primary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
-                }
-
-                Text {
-                    text: root.streamsSummary
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                }
+            Text {
+                Layout.leftMargin: 4
+                text: "Audio Effects"
+                color: Theme.primary
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.bold: true
             }
 
             M3Card {
-                visible: root.totalStreams > 0
-                variant: "filled"
+                variant: "elevated"
                 padding: 14
-                spacing: 10
-
-                AudioStreamsSection {
-                    captureStreams: root.captureStreams
-                }
-            }
-
-            M3Card {
-                visible: root.totalStreams === 0
-                variant: "outlined"
-                padding: 18
-                spacing: 4
+                spacing: 12
 
                 RowLayout {
-                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    M3Icon {
+                        icon: "mic"
+                        size: Theme.sf(16)
+                        filled: Audio.voiceIsolationEnabled
+                        color: Audio.voiceIsolationEnabled ? Theme.primary : Theme.on_surface_variant
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        Text {
+                            text: "Voice Isolation (Mic)"
+                            color: Theme.foreground
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.weight: Font.Medium
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: Audio.voiceIsolationStatus
+                            elide: Text.ElideRight
+                            color: Theme.on_surface_variant
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sf(10)
+                        }
+                    }
+
+                    ToggleSwitch {
+                        checked: Audio.voiceIsolationEnabled
+                        Accessible.name: "Toggle microphone voice isolation"
+                        onToggled: Audio.toggleVoiceIsolation()
+                    }
+                }
+
+                Divider {}
+
+                ColumnLayout {
+                    Layout.fillWidth: true
                     spacing: 8
-                    M3Icon { icon: "volume_off"; size: Theme.sf(16); color: Theme.outline }
-                    Text {
-                        text: "No active audio streams"
-                        color: Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        M3Icon {
+                            icon: "tune"
+                            size: Theme.sf(15)
+                            color: Theme.primary
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Equalizer Preset"
+                            color: Theme.foreground
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.weight: Font.Medium
+                        }
+
+                        Text {
+                            text: Audio.eqStatus
+                            elide: Text.ElideRight
+                            color: Theme.on_surface_variant
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sf(9)
+                        }
+                    }
+
+                    M3ConnectedButtonGroup {
+                        Layout.fillWidth: true
+                        fillWidth: true
+                        buttonHeight: 28
+                        horizontalPadding: 8
+                        showCheckIcon: false
+                        currentValue: Audio.eqPreset
+                        options: root.eqOptions
+                        onSelected: (v) => Audio.setEqPreset(String(v))
                     }
                 }
             }
@@ -491,28 +470,14 @@ ColumnLayout {
             padding: 10
             spacing: 7
 
-            RowLayout {
+            Text {
                 Layout.fillWidth: true
-                spacing: 6
-
-                Text {
-                    text: "OUTPUT"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: root.fontSizeMicro
-                    font.bold: true
-                    font.letterSpacing: 0.7
-                    color: Theme.primary
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: Audio.nodeLabel(Audio.sink, "Default Output")
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: root.fontSizeMicro
-                    font.bold: true
-                    color: Theme.foreground
-                }
+                text: Audio.nodeLabel(Audio.sink, "Default Output")
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: root.fontSizeMicro
+                font.bold: true
+                color: Theme.foreground
             }
 
             QsSlider {
@@ -532,28 +497,14 @@ ColumnLayout {
             padding: 10
             spacing: 7
 
-            RowLayout {
+            Text {
                 Layout.fillWidth: true
-                spacing: 6
-
-                Text {
-                    text: "INPUT"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: root.fontSizeMicro
-                    font.bold: true
-                    font.letterSpacing: 0.7
-                    color: Theme.primary
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: Audio.nodeLabel(Audio.source, "Default Input")
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: root.fontSizeMicro
-                    font.bold: true
-                    color: Theme.foreground
-                }
+                text: Audio.nodeLabel(Audio.source, "Default Input")
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: root.fontSizeMicro
+                font.bold: true
+                color: Theme.foreground
             }
 
             QsSlider {
@@ -567,8 +518,21 @@ ColumnLayout {
         }
 
         M3ListItem {
-            position: "single"
-            leadingIcon: "bolt"
+            position: "first"
+            showDivider: true
+            leadingIcon: "mic"
+            headline: "Voice Isolation (Mic)"
+            supportingText: Audio.voiceIsolationStatus
+            ToggleSwitch {
+                checked: Audio.voiceIsolationEnabled
+                Accessible.name: "Toggle microphone voice isolation"
+                onToggled: Audio.toggleVoiceIsolation()
+            }
+        }
+
+        M3ListItem {
+            position: "last"
+            leadingIcon: "megaphone"
             headline: "Overamplification (150%)"
             supportingText: "Allow output volume above 100%"
             ToggleSwitch {
@@ -577,49 +541,45 @@ ColumnLayout {
             }
         }
 
-        ColumnLayout {
-            visible: root.showAppMixer
-            Layout.fillWidth: true
-            spacing: 4
-
-            SectionLabel { title: "AUDIO SETTINGS" }
-
-            NavRow {
-                glyph: "tune"
-                title: "App Mixer"
-                subtitle: root.streamsSummary
-                badge: root.totalStreams > 0 ? String(root.totalStreams) : ""
-                shortcut: "1"
-                shortcutActive: root.active && !root.embeddedInSettings && root.page === "" && root.showAppMixer
-                onClicked: root.navigate("apps")
-            }
-        }
-    }
-
-    // =========================================================================
-    // BAR POPUP SUB-PAGES (when !embeddedInSettings)
-    // =========================================================================
-    ColumnLayout {
-        visible: !root.embeddedInSettings && root.page === "apps" && root.showAppMixer
-        Layout.fillWidth: true
-        spacing: 10
-
-        AudioStreamsSection {
-            captureStreams: root.captureStreams
-        }
-
         M3Card {
-            visible: root.totalStreams === 0
-            variant: "outlined"
-            padding: 18
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: "No active audio streams"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.on_surface_variant
+            variant: "filled"
+            padding: 10
+            spacing: 7
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Text {
+                    text: "EQUALIZER"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: root.fontSizeMicro
+                    font.bold: true
+                    font.letterSpacing: 0.7
+                    color: Theme.primary
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                    text: Audio.eqStatus
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(9)
+                    color: Theme.on_surface_variant
+                }
+            }
+
+            M3ConnectedButtonGroup {
+                Layout.fillWidth: true
+                fillWidth: true
+                buttonHeight: 26
+                horizontalPadding: 6
+                showCheckIcon: false
+                currentValue: Audio.eqPreset
+                options: root.eqOptions
+                onSelected: (v) => Audio.setEqPreset(String(v))
             }
         }
     }
-
 }

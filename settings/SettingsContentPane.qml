@@ -5,10 +5,10 @@ import "SettingsCatalog.js" as Cat
 import "../popups/panels"
 import ".."
 
-// GNOME Settings-inspired right content pane:
-// - Top headerbar with narrow sidebar toggle, `<` Back button for sub-pages, centered title
-//   (or Mouse/Touchpad segmented switcher), and Undo pill — zero maximize/close window buttons
-// - Clean centered AdwPreferencesPage hosting native preferences panes without nested popup headers
+// Right content pane for Settings:
+// - Frameless, non-CSD layout (no window headerbar or drag region)
+// - Contextual in-content navigation bar (only shown when sub-tabs, sub-page, history, undo, search, or narrow sidebar toggle are active)
+// - Clean centered preferences page hosting native preferences panes without nested popup headers
 Rectangle {
     id: contentPane
 
@@ -18,30 +18,75 @@ Rectangle {
     property bool sidebarVisible: true
     property bool showAdvanced: false
     property int historyCount: 0
+    property bool canGoBackHistory: false
+    property bool canGoForwardHistory: false
+    property int navDirection: 1
+    property bool navSlideActive: false
     property var groupedSections: []
     property var valueForFn: null
     property var isOverriddenFn: null
-    property string pointerSubTab: "mouse" // "mouse" | "touchpad"
+    property string pointerSubTab: "mouse"    // "mouse" | "touchpad" | "gestures"
+    property string layoutSubTab: "layout"    // "layout" | "rules"
+    property string privacySubTab: "privacy"  // "privacy" | "security" | "users"
+    property string appsSubTab: "installed"   // "installed" | "startup" | "services"
     property string highlightedItemId: ""
     property string _targetItemId: ""
     property int _focusAttempts: 0
 
+    // Browser-style horizontal two-finger trackpad swipe navigation state
+    property real swipeDeltaX: 0
+    property bool swipeActive: false
+    property bool swipeCooldown: false
+    readonly property real swipeThreshold: 72
+    readonly property bool canGoBackAny: canGoBackSubPage || canGoBackHistory
+    readonly property real swipeProgress: Math.min(1.0, Math.abs(swipeDeltaX) / swipeThreshold)
+    readonly property bool swipeArmed: Math.abs(swipeDeltaX) >= swipeThreshold
+
     signal sidebarToggleRequested()
+    signal navigateBackRequested()
+    signal navigateForwardRequested()
+    signal pointerSubTabSelected(string tab)
+    signal layoutSubTabSelected(string tab)
+    signal privacySubTabSelected(string tab)
+    signal appsSubTabSelected(string tab)
     signal undoRequested()
     signal showAdvancedToggled()
-    signal dragWindowRequested()
     signal itemValueChanged(var item, var newValue)
     signal itemStepped(var item, int delta)
     signal itemResetRequested(string path)
 
     readonly property bool isSearching: searchQuery.trim().length > 0
-    readonly property bool isRulesView: !isSearching && activeCat === "rules"
-    readonly property bool isShortcutsView: !isSearching && activeCat === "shortcuts"
+    readonly property bool isLayoutView: !isSearching && activeCat === "layout"
+    readonly property bool isRulesView: isLayoutView && layoutSubTab === "rules"
     readonly property bool isMouseView: !isSearching && activeCat === "mouse"
+    readonly property bool isGesturesView: isMouseView && pointerSubTab === "gestures"
+    readonly property bool isShellSplitView: !isSearching && (activeCat === "bar" || activeCat === "dock" || activeCat === "desktop")
     readonly property bool isKeyboardView: !isSearching && activeCat === "keyboard"
+    readonly property bool isDictationView: !isSearching && activeCat === "dictation"
+    readonly property bool isShortcutsView: !isSearching && activeCat === "shortcuts"
     readonly property bool isAppearanceView: !isSearching && activeCat === "appearance"
     readonly property bool isBackupView: !isSearching && activeCat === "backup"
-    readonly property bool hasAdv: !isSearching && Cat.hasAdvancedItems(activeCat)
+    readonly property bool isPrivacyView: !isSearching && activeCat === "privacy"
+    readonly property bool isAccessibilityView: !isSearching && activeCat === "accessibility"
+    readonly property bool isAppsView: !isSearching && activeCat === "apps"
+    readonly property bool isStorageView: !isSearching && activeCat === "storage"
+    readonly property bool isPrintersView: !isSearching && activeCat === "printers"
+    readonly property bool isDateTimeView: !isSearching && activeCat === "datetime"
+    readonly property bool hasHeaderTabs: isMouseView
+        || isLayoutView
+        || isPrivacyView
+        || isAppsView
+    readonly property bool showContentToolbar: narrowMode
+        || hasHeaderTabs
+        || activeSubPageTitle.length > 0
+        || canGoBackAny
+        || canGoForwardHistory
+        || historyCount > 0
+        || isSearching
+    readonly property bool hasAdv: {
+        if (isSearching || isRulesView || isGesturesView || isShortcutsView || isDictationView) return false;
+        return Cat.hasAdvancedItems(activeCat);
+    }
     readonly property var activeMeta: Cat.CAT_META[activeCat] || { label: "Settings", desc: "" }
 
     // Active sub-page title & back navigation across drill-in sections (Audio, Bar & Dock, Launcher, Wi-Fi forms)
@@ -49,7 +94,7 @@ Rectangle {
         if (isSearching) return "";
         if (activeCat === "audio" && audioLoader.item && audioLoader.item.page !== "")
             return String(audioLoader.item.subPageTitle || "");
-        if (activeCat === "bardock" && bardockLoader.item && bardockLoader.item.page !== "")
+        if (contentPane.isShellSplitView && bardockLoader.item && bardockLoader.item.page !== "")
             return String(bardockLoader.item.subPageTitle || "");
         if (activeCat === "launcher" && launcherLoader.item && launcherLoader.item.page !== "")
             return String(launcherLoader.item.subPageTitle || "");
@@ -64,9 +109,14 @@ Rectangle {
         return false;
     }
 
-    readonly property bool isRecordingKeybind: isShortcutsView && shortcutsLoader.item && !!shortcutsLoader.item.recording
+    readonly property bool isRecordingKeybind: (isShortcutsView && shortcutsLoader.item && !!shortcutsLoader.item.recording)
+        || (isGesturesView && gesturesLoader.item && !!gesturesLoader.item.recording)
 
     function cancelKeybindRecording() {
+        if (gesturesLoader.item && gesturesLoader.item.recording) {
+            gesturesLoader.item.stopRecording();
+            return true;
+        }
         if (shortcutsLoader.item && shortcutsLoader.item.recording) {
             if (typeof shortcutsLoader.item.cancelRecording === "function") shortcutsLoader.item.cancelRecording();
             else shortcutsLoader.item.recording = false;
@@ -87,7 +137,7 @@ Rectangle {
             scrollToTop();
             return true;
         }
-        if (activeCat === "bardock" && bardockLoader.item && bardockLoader.item.page !== "") {
+        if (contentPane.isShellSplitView && bardockLoader.item && bardockLoader.item.page !== "") {
             bardockLoader.item.goBack();
             scrollToTop();
             return true;
@@ -101,7 +151,9 @@ Rectangle {
     }
 
     readonly property var displaySections: {
+        if (isSearching) return groupedSections;
         if (isMouseView) {
+            if (isGesturesView) return [];
             // Cursor advanced section only when showAdvanced is enabled on Mouse & Touchpad
             const out = [];
             for (let i = 0; i < groupedSections.length; i++) {
@@ -109,6 +161,11 @@ Rectangle {
             }
             return out;
         }
+        // Bar, Dock & Desktop items are rendered by bespoke visual cards in GeneralSettingsPanel
+        if (isShellSplitView) return [];
+        // Windows -> Layout visual & per-layout items (including advanced tuning) are rendered
+        // directly inside WindowSnapVisualCard + SettingsWorkspaceLayouts.
+        if (isLayoutView) return [];
         return groupedSections;
     }
 
@@ -169,7 +226,7 @@ Rectangle {
         onTriggered: {
             contentPane._focusAttempts += 1;
             if (contentPane._revealTargetItem() || contentPane._focusAttempts > 40) {
-                contentPane.itemFocusTimer.stop();
+                itemFocusTimer.stop();
                 contentPane._focusAttempts = 0;
             }
         }
@@ -185,21 +242,56 @@ Rectangle {
         }
     }
 
+    function _commitOrCancelSwipe() {
+        swipeSettleTimer.stop();
+        const dx = contentPane.swipeDeltaX;
+        contentPane.swipeActive = false;
+        contentPane.swipeDeltaX = 0;
+        if (contentPane.swipeCooldown) return;
+        if (dx >= contentPane.swipeThreshold && contentPane.canGoBackAny) {
+            contentPane.swipeCooldown = true;
+            swipeCooldownTimer.restart();
+            contentPane.navigateBackRequested();
+        } else if (dx <= -contentPane.swipeThreshold && contentPane.canGoForwardHistory) {
+            contentPane.swipeCooldown = true;
+            swipeCooldownTimer.restart();
+            contentPane.navigateForwardRequested();
+        }
+    }
+
+    Timer {
+        id: swipeSettleTimer
+        interval: 140
+        repeat: false
+        onTriggered: contentPane._commitOrCancelSwipe()
+    }
+
+    Timer {
+        id: swipeCooldownTimer
+        interval: 320
+        repeat: false
+        onTriggered: contentPane.swipeCooldown = false
+    }
+
+    Behavior on swipeDeltaX {
+        enabled: !contentPane.swipeActive && !Config.reducedMotion
+        NumberAnimation {
+            duration: 180
+            easing.type: Easing.OutCubic
+        }
+    }
+
     color: Theme.background
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
-        // ---- CONTENT HEADERBAR (46px, GNOME AdwHeaderBar style, no maximize/close buttons) ----
+        // ---- CONTEXTUAL IN-CONTENT NAVIGATION BAR (no CSD headerbar / no drag region) ----
         Item {
+            visible: contentPane.showContentToolbar
             Layout.fillWidth: true
-            Layout.preferredHeight: 46
-
-            MouseArea {
-                anchors.fill: parent
-                onPressed: contentPane.dragWindowRequested()
-            }
+            Layout.preferredHeight: contentPane.showContentToolbar ? 44 : 0
 
             RowLayout {
                 anchors.fill: parent
@@ -217,15 +309,32 @@ Rectangle {
                     onClicked: contentPane.sidebarToggleRequested()
                 }
 
-                // Back button in headerbar when viewing a sub-page
-                M3IconButton {
-                    visible: contentPane.canGoBackSubPage
-                    icon: "arrow_back"
-                    variant: "tonal"
-                    buttonSize: 32
-                    iconSize: Theme.sf(15)
-                    accessibleName: "Back"
-                    onClicked: contentPane.goBackSubPage()
+                // Browser-style Back & Forward navigation buttons
+                Row {
+                    visible: contentPane.canGoBackAny || contentPane.canGoForwardHistory
+                    spacing: 4
+
+                    M3IconButton {
+                        icon: "arrow_back"
+                        variant: contentPane.canGoBackSubPage ? "tonal" : "standard"
+                        buttonSize: 30
+                        iconSize: Theme.sf(15)
+                        enabled: contentPane.canGoBackAny
+                        opacity: enabled ? 1.0 : 0.34
+                        accessibleName: "Navigate back"
+                        onClicked: contentPane.navigateBackRequested()
+                    }
+
+                    M3IconButton {
+                        icon: "arrow_forward"
+                        variant: "standard"
+                        buttonSize: 30
+                        iconSize: Theme.sf(15)
+                        enabled: contentPane.canGoForwardHistory
+                        opacity: enabled ? 1.0 : 0.34
+                        accessibleName: "Navigate forward"
+                        onClicked: contentPane.navigateForwardRequested()
+                    }
                 }
 
                 M3Button {
@@ -240,30 +349,78 @@ Rectangle {
                 Item { Layout.fillWidth: true }
             }
 
-            // Centered M3 Expressive Connected Button Group for Mouse / Touchpad
+            // Centered M3 Expressive Connected Button Group for Pointer (Mouse | Touchpad | Gestures)
             M3ConnectedButtonGroup {
                 visible: contentPane.isMouseView
                 anchors.centerIn: parent
                 buttonHeight: 32
-                horizontalPadding: 14
+                horizontalPadding: 12
                 showCheckIcon: false
                 currentValue: contentPane.pointerSubTab
                 options: [
-                    { id: "mouse",    icon: "mouse",     label: "Mouse" },
-                    { id: "touchpad", icon: "touch_app", label: "Touchpad" }
+                    { id: "mouse",    icon: "mouse",          label: "Mouse" },
+                    { id: "touchpad", icon: "touchpad_mouse", label: "Touchpad" },
+                    { id: "gestures", icon: "touch_app",      label: "Gestures" }
                 ]
-                onSelected: (v) => contentPane.pointerSubTab = String(v)
+                onSelected: (v) => contentPane.pointerSubTabSelected(String(v))
+            }
+
+            // Centered M3 Expressive Connected Button Group for Windows (Layout | Rules)
+            M3ConnectedButtonGroup {
+                visible: contentPane.isLayoutView
+                anchors.centerIn: parent
+                buttonHeight: 32
+                horizontalPadding: 14
+                showCheckIcon: false
+                currentValue: contentPane.layoutSubTab
+                options: [
+                    { id: "layout", icon: "view_quilt", label: "Layout" },
+                    { id: "rules",  icon: "window",     label: "Rules" }
+                ]
+                onSelected: (v) => contentPane.layoutSubTabSelected(String(v))
+            }
+
+            // Centered M3 Expressive Connected Button Group for Privacy & Security (Privacy | Security | Users)
+            M3ConnectedButtonGroup {
+                visible: contentPane.isPrivacyView
+                anchors.centerIn: parent
+                buttonHeight: 32
+                horizontalPadding: 12
+                showCheckIcon: false
+                currentValue: contentPane.privacySubTab
+                options: [
+                    { id: "privacy",  icon: "visibility", label: "Privacy" },
+                    { id: "security", icon: "shield",     label: "Security" },
+                    { id: "users",    icon: "person",     label: "Users" }
+                ]
+                onSelected: (v) => contentPane.privacySubTabSelected(String(v))
+            }
+
+            // Centered M3 Expressive Connected Button Group for Apps & Startup (Installed | Startup | Services)
+            M3ConnectedButtonGroup {
+                visible: contentPane.isAppsView
+                anchors.centerIn: parent
+                buttonHeight: 32
+                horizontalPadding: 12
+                showCheckIcon: false
+                currentValue: contentPane.appsSubTab
+                options: [
+                    { id: "installed", icon: "apps",   label: "Installed" },
+                    { id: "startup",   icon: "bolt",   label: "Startup" },
+                    { id: "services",  icon: "memory", label: "Services" }
+                ]
+                onSelected: (v) => contentPane.appsSubTabSelected(String(v))
             }
 
             Text {
-                visible: !contentPane.isMouseView
+                visible: !contentPane.hasHeaderTabs && (contentPane.isSearching || contentPane.activeSubPageTitle.length > 0)
                 anchors.centerIn: parent
                 width: Math.max(120, parent.width - 220)
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: contentPane.isSearching
                     ? ("Search: \"" + contentPane.searchQuery.trim() + "\"")
-                    : (contentPane.activeSubPageTitle.length > 0 ? contentPane.activeSubPageTitle : contentPane.activeMeta.label)
+                    : contentPane.activeSubPageTitle
                 color: Theme.foreground
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
@@ -271,34 +428,99 @@ Rectangle {
             }
         }
 
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outline_variant }
+        Rectangle {
+            visible: contentPane.showContentToolbar
+            Layout.fillWidth: true
+            Layout.preferredHeight: contentPane.showContentToolbar ? 1 : 0
+            color: Theme.outline_variant
+        }
 
-        // ---- SCROLLABLE CENTERED PREFERENCES PAGE ----
-        Flickable {
-            id: pageFlick
+        // ---- SCROLLABLE CENTERED PREFERENCES PAGE + BROWSER SWIPE GESTURE HOST ----
+        Item {
+            id: viewportHost
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            contentWidth: width
-            contentHeight: clampWrap.implicitHeight + 48
-            ScrollBar.vertical: M3ScrollBar {}
 
-            M3PageTransition {
-                id: clampWrap
-                width: Math.min(680, Math.max(280, pageFlick.width - 48))
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 22
-                implicitHeight: pageCol.implicitHeight
-                transitionKey: contentPane.isSearching
-                    ? "search"
-                    : (contentPane.activeCat + "|" + contentPane.activeSubPageTitle + "|" + (contentPane.isMouseView ? contentPane.pointerSubTab : ""))
-                pattern: contentPane.activeSubPageTitle.length > 0
-                    ? "sharedAxisX"
-                    : (contentPane.isMouseView ? "sharedAxisX" : "fadeThrough")
-                direction: contentPane.isMouseView
-                    ? (contentPane.pointerSubTab === "touchpad" ? 1 : -1)
-                    : 1
+            // Browser-style two-finger horizontal trackpad / horizontal wheel swipe handler
+            WheelHandler {
+                id: navSwipeHandler
+                acceptedDevices: PointerDevice.TouchPad | PointerDevice.Mouse
+                onWheel: (event) => {
+                    const rawDx = event.pixelDelta.x !== 0 ? event.pixelDelta.x : (event.angleDelta.x * 0.5);
+                    const rawDy = event.pixelDelta.y !== 0 ? event.pixelDelta.y : (event.angleDelta.y * 0.5);
+
+                    // Let vertical scrolling pass straight through to pageFlick untouched
+                    if (rawDx === 0 || Math.abs(rawDx) <= Math.abs(rawDy) * 1.15) {
+                        event.accepted = false;
+                        return;
+                    }
+
+                    // Ignore momentum coasting so one swipe never triggers multiple hops
+                    if (event.phase === Qt.ScrollMomentum) {
+                        event.accepted = true;
+                        return;
+                    }
+
+                    if (event.phase === Qt.ScrollEnd) {
+                        contentPane._commitOrCancelSwipe();
+                        event.accepted = true;
+                        return;
+                    }
+
+                    if (contentPane.swipeCooldown || contentPane.isRecordingKeybind) {
+                        event.accepted = true;
+                        return;
+                    }
+
+                    // Positive horizontal swipe (swiping right) => Back; negative (swiping left) => Forward
+                    const nextDx = contentPane.swipeDeltaX + rawDx;
+                    if (nextDx > 0 && !contentPane.canGoBackAny) {
+                        // Gentle edge resistance when no back history exists
+                        contentPane.swipeActive = true;
+                        contentPane.swipeDeltaX = Math.min(24, nextDx * 0.25);
+                        swipeSettleTimer.restart();
+                        event.accepted = true;
+                        return;
+                    }
+                    if (nextDx < 0 && !contentPane.canGoForwardHistory) {
+                        contentPane.swipeActive = true;
+                        contentPane.swipeDeltaX = Math.max(-24, nextDx * 0.25);
+                        swipeSettleTimer.restart();
+                        event.accepted = true;
+                        return;
+                    }
+
+                    contentPane.swipeActive = true;
+                    contentPane.swipeDeltaX = Math.max(-132, Math.min(132, nextDx));
+                    swipeSettleTimer.restart();
+                    event.accepted = true;
+                }
+            }
+
+            Flickable {
+                id: pageFlick
+                anchors.fill: parent
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                contentWidth: width
+                contentHeight: clampWrap.implicitHeight + 48
+                ScrollBar.vertical: M3ScrollBar {}
+
+                M3PageTransition {
+                    id: clampWrap
+                    width: Math.min(680, Math.max(280, pageFlick.width - 48))
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.horizontalCenterOffset: Math.round(contentPane.swipeDeltaX * 0.14)
+                    y: 22
+                    implicitHeight: pageCol.implicitHeight
+                    transitionKey: contentPane.isSearching
+                        ? "search"
+                        : (contentPane.activeCat + "|" + contentPane.activeSubPageTitle + "|" + (contentPane.isMouseView ? contentPane.pointerSubTab : (contentPane.isLayoutView ? contentPane.layoutSubTab : "")))
+                    pattern: (contentPane.activeSubPageTitle.length > 0 || contentPane.hasHeaderTabs || contentPane.navSlideActive)
+                        ? "sharedAxisX"
+                        : "fadeThrough"
+                    direction: contentPane.navDirection
 
                 ColumnLayout {
                     id: pageCol
@@ -390,13 +612,14 @@ Rectangle {
                     Loader {
                         id: bardockLoader
                         Layout.fillWidth: true
-                        active: !contentPane.isSearching && contentPane.activeCat === "bardock"
+                        active: contentPane.isShellSplitView
                         visible: active
                         sourceComponent: GeneralSettingsPanel {
                             width: parent ? parent.width : 640
                             embeddedInSettings: true
                             showBack: false
                             active: true
+                            activeTab: contentPane.activeCat
                             showAdvanced: contentPane.showAdvanced
                         }
                     }
@@ -416,7 +639,7 @@ Rectangle {
 
                     Loader {
                         Layout.fillWidth: true
-                        active: contentPane.isMouseView
+                        active: contentPane.isMouseView && !contentPane.isGesturesView
                         visible: active
                         sourceComponent: SettingsMouseTouchpadPane {
                             width: parent ? parent.width : 640
@@ -427,12 +650,50 @@ Rectangle {
                     }
 
                     Loader {
+                        id: gesturesLoader
+                        Layout.fillWidth: true
+                        active: contentPane.isGesturesView
+                        visible: active
+                        sourceComponent: SettingsGesturesPane {
+                            width: parent ? parent.width : 640
+                        }
+                    }
+
+                    Loader {
                         Layout.fillWidth: true
                         active: contentPane.isKeyboardView
                         visible: active
                         sourceComponent: SettingsKeyboardPane {
                             width: parent ? parent.width : 640
                             highlightedItemId: contentPane.highlightedItemId
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        active: contentPane.isDictationView
+                        visible: active
+                        sourceComponent: SettingsDictationPane {
+                            width: parent ? parent.width : 640
+                            highlightedItemId: contentPane.highlightedItemId
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        active: contentPane.isLayoutView && !contentPane.isRulesView
+                        visible: active
+                        sourceComponent: ColumnLayout {
+                            width: parent ? parent.width : 640
+                            spacing: 16
+                            WindowSnapVisualCard {
+                                Layout.fillWidth: true
+                                showAdvanced: contentPane.showAdvanced
+                                highlightedItemId: contentPane.highlightedItemId
+                            }
+                            SettingsWorkspaceLayouts {
+                                Layout.fillWidth: true
+                            }
                         }
                     }
 
@@ -464,9 +725,69 @@ Rectangle {
                         }
                     }
 
+                    Loader {
+                        Layout.fillWidth: true
+                        active: contentPane.isPrivacyView
+                        visible: active
+                        sourceComponent: SettingsPrivacySecurityPane {
+                            width: parent ? parent.width : 640
+                            subTab: contentPane.privacySubTab
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        active: contentPane.isAccessibilityView
+                        visible: active
+                        sourceComponent: SettingsAccessibilityPane {
+                            width: parent ? parent.width : 640
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        active: contentPane.isAppsView
+                        visible: active
+                        sourceComponent: SettingsAppsPane {
+                            width: parent ? parent.width : 640
+                            subTab: contentPane.appsSubTab
+                            highlightedItemId: contentPane.highlightedItemId
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        active: contentPane.isStorageView
+                        visible: active
+                        sourceComponent: SettingsStoragePane {
+                            width: parent ? parent.width : 640
+                            highlightedItemId: contentPane.highlightedItemId
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        active: contentPane.isPrintersView
+                        visible: active
+                        sourceComponent: SettingsPrintersPane {
+                            width: parent ? parent.width : 640
+                            highlightedItemId: contentPane.highlightedItemId
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        active: contentPane.isDateTimeView
+                        visible: active
+                        sourceComponent: SettingsDateTimePane {
+                            width: parent ? parent.width : 640
+                            highlightedItemId: contentPane.highlightedItemId
+                        }
+                    }
+
                     // ---- MATERIAL 3 EXPRESSIVE SEGMENTED PREFERENCE LISTS ----
                     Repeater {
-                        model: (contentPane.isRulesView || contentPane.isShortcutsView || contentPane.isBackupView || contentPane.isKeyboardView) ? [] : contentPane.displaySections
+                        model: (contentPane.isRulesView || contentPane.isShortcutsView || contentPane.isDictationView || contentPane.isBackupView || contentPane.isKeyboardView || contentPane.isGesturesView || contentPane.isPrivacyView || contentPane.isAccessibilityView || contentPane.isAppsView || contentPane.isStorageView || contentPane.isPrintersView || contentPane.isDateTimeView) ? [] : contentPane.displaySections
 
                         delegate: ColumnLayout {
                             id: grpCol
@@ -487,7 +808,7 @@ Rectangle {
                             ColumnLayout {
                                 id: rowsCol
                                 Layout.fillWidth: true
-                                spacing: Theme.listGap
+                                spacing: Theme.appListGap
 
                                 Repeater {
                                     model: grpCol.modelData.items
@@ -511,22 +832,6 @@ Rectangle {
                                         onResetRequested: contentPane.itemResetRequested(prefRow.modelData.path)
                                     }
                                 }
-
-                                WindowBorderPicker {
-                                    visible: !contentPane.isSearching
-                                        && contentPane.activeCat === "layout"
-                                        && String(grpCol.modelData.title || "") === "Workspace Layout"
-                                    Layout.fillWidth: true
-                                    Layout.topMargin: 6
-                                }
-
-                                SettingsWorkspaceLayouts {
-                                    visible: !contentPane.isSearching
-                                        && contentPane.activeCat === "layout"
-                                        && String(grpCol.modelData.title || "") === "Workspace Layout"
-                                    Layout.fillWidth: true
-                                    Layout.topMargin: 6
-                                }
                             }
                         }
                     }
@@ -542,9 +847,26 @@ Rectangle {
                         onClicked: contentPane.showAdvancedToggled()
                     }
 
+                    // ---- DISTRIBUTED HYPRLAND COMPOSITOR SETTINGS (shown on Search or when Advanced is toggled on) ----
+                    Loader {
+                        id: hyprDistributedLoader
+                        Layout.fillWidth: true
+                        readonly property bool catHasHypr: contentPane.isSearching
+                            || ["appearance", "display", "power", "audio", "layout", "mouse", "keyboard", "backup"].indexOf(contentPane.activeCat) >= 0
+                        active: catHasHypr && contentPane.activeSubPageTitle.length === 0 && (contentPane.isSearching || contentPane.showAdvanced)
+                        visible: active && !!item && item.visible
+                        sourceComponent: SettingsHyprAllPane {
+                            width: parent ? parent.width : 640
+                            categoryFilter: contentPane.isSearching ? "" : contentPane.activeCat
+                            externalQuery: contentPane.isSearching ? contentPane.searchQuery : ""
+                        }
+                    }
+
                     // ---- EMPTY SEARCH STATE ----
                     ColumnLayout {
-                        visible: contentPane.isSearching && contentPane.displaySections.length === 0
+                        visible: contentPane.isSearching
+                            && contentPane.displaySections.length === 0
+                            && (!hyprDistributedLoader.item || hyprDistributedLoader.item.filteredOptions.length === 0)
                         Layout.fillWidth: true
                         Layout.topMargin: 48
                         spacing: 8
@@ -571,6 +893,69 @@ Rectangle {
                             font.pixelSize: Theme.fontSizeSmall
                         }
                     }
+                }
+            }
+            }
+
+            // Browser-style Left Edge Back Swipe Indicator Pill
+            Rectangle {
+                id: backSwipePill
+                readonly property bool showBack: contentPane.swipeDeltaX > 4 && contentPane.canGoBackAny
+                readonly property bool armed: contentPane.swipeDeltaX >= contentPane.swipeThreshold && contentPane.canGoBackAny
+                visible: showBack || opacity > 0.01
+                z: 20
+                width: 42
+                height: 42
+                radius: Theme.radiusPill
+                anchors.verticalCenter: parent.verticalCenter
+                x: showBack ? Math.round(-42 + Math.min(62, contentPane.swipeDeltaX * 0.72)) : -46
+                opacity: showBack ? Math.min(1.0, contentPane.swipeDeltaX / 36) : 0.0
+                scale: armed ? 1.08 : (0.86 + 0.14 * contentPane.swipeProgress)
+                color: armed ? Theme.primary : Theme.surfaceContainerHighest
+                border.width: 1
+                border.color: armed ? Theme.primary : Theme.outline_variant
+
+                Behavior on color { ColorAnimation { duration: 110 } }
+                Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 120 } }
+
+                M3Icon {
+                    anchors.centerIn: parent
+                    icon: "arrow_back"
+                    size: Theme.sf(20)
+                    color: backSwipePill.armed ? Theme.on_primary : Theme.foreground
+                }
+            }
+
+            // Browser-style Right Edge Forward Swipe Indicator Pill
+            Rectangle {
+                id: fwdSwipePill
+                readonly property bool showFwd: contentPane.swipeDeltaX < -4 && contentPane.canGoForwardHistory
+                readonly property bool armed: contentPane.swipeDeltaX <= -contentPane.swipeThreshold && contentPane.canGoForwardHistory
+                visible: showFwd || opacity > 0.01
+                z: 20
+                width: 42
+                height: 42
+                radius: Theme.radiusPill
+                anchors.verticalCenter: parent.verticalCenter
+                x: showFwd
+                    ? Math.round(viewportHost.width - Math.min(62, Math.abs(contentPane.swipeDeltaX) * 0.72))
+                    : (viewportHost.width + 4)
+                opacity: showFwd ? Math.min(1.0, Math.abs(contentPane.swipeDeltaX) / 36) : 0.0
+                scale: armed ? 1.08 : (0.86 + 0.14 * contentPane.swipeProgress)
+                color: armed ? Theme.primary : Theme.surfaceContainerHighest
+                border.width: 1
+                border.color: armed ? Theme.primary : Theme.outline_variant
+
+                Behavior on color { ColorAnimation { duration: 110 } }
+                Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 120 } }
+
+                M3Icon {
+                    anchors.centerIn: parent
+                    icon: "arrow_forward"
+                    size: Theme.sf(20)
+                    color: fwdSwipePill.armed ? Theme.on_primary : Theme.foreground
                 }
             }
         }

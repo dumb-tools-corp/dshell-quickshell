@@ -773,13 +773,6 @@ function fillCmd(tpl, vars) {
     return tpl.map(a => String(a).replace(/\{(file|page|line|find)\}/g, (_m, k) => String(vars[k])));
 }
 
-function matchNeedle(query, cr) {
-    const q = String(query || "").trim();
-    if (cr && cr.phrase) return q;
-    const words = q.split(/\s+/).filter(w => w.length > 0).sort((a, b) => b.length - a.length);
-    return words.length > 0 ? words[0] : q;
-}
-
 function buildJumpSpawnCmd(pathStr, jump, pdfViewerCmd, editorCmd, editorInTerminal, wrapTerminalFn) {
     const low = String(pathStr || "").toLowerCase();
     if (jump && jump.page && low.endsWith(".pdf")) {

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "WidgetCatalog.js" as Catalog
+import "DesktopEntityModel.js" as EntityModel
 import ".."
 
 // Brutalist right-click Folder Customizer popover:
@@ -14,7 +15,14 @@ Rectangle {
     property real animProgress: 0.0
 
     readonly property bool isOpen: !!(folder && folder.customizerOpen)
-    readonly property bool opensLeft: folder ? (folder.x + folder.width + width + 16 > folder.boundsWidth) : false
+    readonly property var _clampedPos: folder
+        ? EntityModel.clampMenuRelativeToAnchor(
+            folder.x, folder.y, folder.width, width, height,
+            folder.boundsWidth, folder.boundsHeight,
+            { top: ShellGeometry.desktopSafeTop, bottom: ShellGeometry.desktopSafeBottom, left: ShellGeometry.desktopSafeLeft, right: ShellGeometry.desktopSafeRight },
+            10)
+        : ({ opensLeft: false, x: 106, y: 0 })
+    readonly property bool opensLeft: _clampedPos.opensLeft
 
     onIsOpenChanged: {
         if (isOpen) {
@@ -51,8 +59,8 @@ Rectangle {
     z: 50
     width: 264
     height: rootCol.implicitHeight
-    x: customizer.opensLeft ? (-width - 10) : (folder.width + 10)
-    y: Math.max(-folder.y + folder.topSafeMargin, Math.min(0, folder.boundsHeight - folder.y - height - 12))
+    x: customizer._clampedPos.x
+    y: customizer._clampedPos.y
     opacity: Math.min(1.0, customizer.animProgress * 1.45)
     transform: [
         Scale {
@@ -78,14 +86,6 @@ Rectangle {
         id: rootCol
         width: parent.width
         spacing: 0
-
-        // Top 2px brutalist accent strip tied to the folder's live tint color
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 2
-            color: customizer.folder.accentColor
-            Behavior on color { ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
-        }
 
         // ---- Header: live icon swatch + inline-editable label + path + close ----
         Item {

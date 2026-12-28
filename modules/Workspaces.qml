@@ -81,25 +81,11 @@ Row {
             readonly property bool isHovered: root.parentBar ? (root.parentBar.hoveredItem === wsBtn) : wsMouse.containsMouse
 
             visible: isPersistent || isOccupied || isFocused || isMonitorActive || isUrgent
-            width: wsText.implicitWidth + 21
+            width: wsText.implicitWidth + 16
             height: Theme.barHeight
-            color: isUrgent
-                ? Theme.alpha(Theme.error, isHovered ? 0.34 : 0.22)
-                : (isHovered ? root.hoverColor : "transparent")
-            radius: Theme.moduleRadius
+            color: "transparent"
             Accessible.role: Accessible.Button
             Accessible.name: "Workspace " + wsBtn.wsId + (wsBtn.isFocused ? " (active)" : "")
-
-            Rectangle {
-                visible: wsBtn.isUrgent || (wsBtn.isMonitorActive && !wsBtn.isFocused)
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 1
-                width: Math.max(10, wsText.implicitWidth + 4)
-                height: 2
-                radius: Theme.radiusSm
-                color: wsBtn.isUrgent ? Theme.error : Theme.alpha(root.fgColor, 0.55)
-            }
 
             Text {
                 id: wsText
@@ -110,8 +96,12 @@ Row {
                 font.bold: true
                 color: wsBtn.isUrgent
                     ? Theme.error
-                    : ((wsBtn.isFocused || wsBtn.isMonitorActive) ? root.fgColor : root.mutedColor)
-                opacity: (wsBtn.isFocused || wsBtn.isUrgent) ? 1.0 : (wsBtn.isMonitorActive ? 0.90 : (wsBtn.isOccupied ? 0.85 : 0.42))
+                    : (wsBtn.isFocused
+                        ? Theme.primary
+                        : ((wsBtn.isHovered || wsBtn.isMonitorActive) ? root.fgColor : root.mutedColor))
+                opacity: (wsBtn.isFocused || wsBtn.isUrgent || wsBtn.isHovered)
+                    ? 1.0
+                    : (wsBtn.isMonitorActive ? 0.90 : (wsBtn.isOccupied ? 0.85 : 0.42))
                 Behavior on opacity { NumberAnimation { duration: 150 } }
                 Behavior on color { ColorAnimation { duration: 200 } }
             }

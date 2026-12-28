@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
 import "../popups"
 import ".."
 
@@ -35,58 +37,71 @@ ColumnLayout {
                 ["\\","Z","X","C","V","B","N","M",",",".","/"]
             ],
             accentKeys: ["£","#","\\"]
-        },
-        {
-            id: "de",
-            title: "German (QWERTZ)",
-            subtitle: "ISO · Z/Y swapped, Ü Ö Ä",
-            rows: [
-                ["1","2","3","4","5","6","7","8","9","0","ß","´"],
-                ["Q","W","E","R","T","Z","U","I","O","P","Ü","+"],
-                ["A","S","D","F","G","H","J","K","L","Ö","Ä"],
-                ["Y","X","C","V","B","N","M",",",".","-"]
-            ],
-            accentKeys: ["Z","Y","Ü","Ö","Ä","ß"]
-        },
-        {
-            id: "fr",
-            title: "French (AZERTY)",
-            subtitle: "ISO · A/Z/Q/W/M layout",
-            rows: [
-                ["&","é","\"","'","(","-","è","_","ç","à",")","="],
-                ["A","Z","E","R","T","Y","U","I","O","P","^","$"],
-                ["Q","S","D","F","G","H","J","K","L","M","ù"],
-                ["W","X","C","V","B","N",",",";",":","!"]
-            ],
-            accentKeys: ["A","Z","Q","W","M"]
-        },
-        {
-            id: "es",
-            title: "Spanish (QWERTY)",
-            subtitle: "ISO · Ñ and ¡ / ¿",
-            rows: [
-                ["1","2","3","4","5","6","7","8","9","0","'","¡"],
-                ["Q","W","E","R","T","Y","U","I","O","P","`","+"],
-                ["A","S","D","F","G","H","J","K","L","Ñ","´"],
-                ["Z","X","C","V","B","N","M",",",".","-"]
-            ],
-            accentKeys: ["Ñ","¡"]
-        },
-        {
-            id: "it",
-            title: "Italian (QWERTY)",
-            subtitle: "ISO · È Ò À Ù accents",
-            rows: [
-                ["1","2","3","4","5","6","7","8","9","0","'","ì"],
-                ["Q","W","E","R","T","Y","U","I","O","P","è","+"],
-                ["A","S","D","F","G","H","J","K","L","ò","à"],
-                ["Z","X","C","V","B","N","M",",",".","-"]
-            ],
-            accentKeys: ["è","ò","à","ì"]
         }
     ]
 
     readonly property string currentLayout: String(HyprSettings.kbLayout || "us").trim().toLowerCase()
+
+    // ---- IME probe state (Fcitx5 / IBus) ----
+    property bool imeProbed: false
+    property bool fcitx5Installed: false
+    property bool ibusInstalled: false
+    property string activeImeFramework: ""
+    property string activeImeEngine: ""
+
+    readonly property string imeStatusBadge: {
+        if (!root.imeProbed) return "Checking…";
+        if (root.activeImeFramework.length > 0) return "Active";
+        if (root.fcitx5Installed || root.ibusInstalled) return "Installed";
+        return "Not installed";
+    }
+
+    readonly property string imeSupportingText: {
+        if (!root.imeProbed) return "Checking Fcitx5 and IBus availability…";
+        if (root.activeImeFramework.length > 0) {
+            return root.activeImeFramework + " running"
+                + (root.activeImeEngine.length > 0 ? (" · Engine: " + root.activeImeEngine) : "");
+        }
+        const avail = [];
+        if (root.fcitx5Installed) avail.push("Fcitx5");
+        if (root.ibusInstalled) avail.push("IBus");
+        if (avail.length > 0) return avail.join(" & ") + " installed · No active IME daemon detected";
+        return "Neither Fcitx5 nor IBus found · Arch install: sudo pacman -S fcitx5";
+    }
+
+    function probeIme() {
+        if (imeProbeProc.running) return;
+        imeProbeProc.running = true;
+    }
+
+    Process {
+        id: imeProbeProc
+        command: [
+            "sh", "-c",
+            "fc=0; ib=0; fw=''; eng=''; "
+            + "command -v fcitx5 >/dev/null 2>&1 && fc=1; "
+            + "command -v ibus >/dev/null 2>&1 && ib=1; "
+            + "if [ \"$fc\" = 1 ] && pgrep -x fcitx5 >/dev/null 2>&1; then "
+            + "  fw='Fcitx5'; eng=$(fcitx5-remote -n 2>/dev/null || true); "
+            + "elif [ \"$ib\" = 1 ] && pgrep -x ibus-daemon >/dev/null 2>&1; then "
+            + "  fw='IBus'; eng=$(ibus engine 2>/dev/null || true); "
+            + "fi; "
+            + "printf '%s|%s|%s|%s\\n' \"$fc\" \"$ib\" \"$fw\" \"$eng\""
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const line = String(text || "").trim().split(/\r?\n/)[0] || "";
+                const parts = line.split("|");
+                root.fcitx5Installed = parts[0] === "1";
+                root.ibusInstalled = parts[1] === "1";
+                root.activeImeFramework = String(parts[2] || "").trim();
+                root.activeImeEngine = String(parts[3] || "").trim();
+                root.imeProbed = true;
+            }
+        }
+    }
+
+    Component.onCompleted: root.probeIme()
 
     spacing: 20
 
@@ -132,63 +147,6 @@ ColumnLayout {
                     }
                 }
             }
-
-            Rectangle {
-                Layout.fillWidth: true
-                height: 1
-                color: Theme.outline_variant
-            }
-
-            // Custom / Multi-layout input (e.g. "us,de")
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                ColumnLayout {
-                    Layout.fillWidth: false
-                    spacing: 1
-                    Text {
-                        text: "Custom / Multi-Layout"
-                        color: Theme.foreground
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.Medium
-                    }
-                    Text {
-                        text: "Comma-separated XKB codes (e.g. us,de)"
-                        color: Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                M3TextField {
-                    id: customLayoutIn
-                    Layout.fillWidth: false
-                    Layout.preferredWidth: 140
-                    fieldHeight: 32
-                    text: HyprSettings.kbLayout
-                    placeholder: "us"
-                    onAccepted: {
-                        const v = text.trim().toLowerCase();
-                        if (v.length > 0) HyprSettings.setHypr("input.kb_layout", v, "Keyboard Layout");
-                    }
-                }
-
-                M3Button {
-                    variant: "tonal"
-                    size: "xs"
-                    label: "Apply"
-                    enabled: customLayoutIn.text.trim().length > 0
-                        && customLayoutIn.text.trim().toLowerCase() !== root.currentLayout
-                    onClicked: {
-                        const v = customLayoutIn.text.trim().toLowerCase();
-                        if (v.length > 0) HyprSettings.setHypr("input.kb_layout", v, "Keyboard Layout");
-                    }
-                }
-            }
         }
     }
 
@@ -210,7 +168,7 @@ ColumnLayout {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Theme.listGap
+            spacing: Theme.appListGap
 
             M3ListItem {
                 objectName: "setting-item:repeat_rate"
@@ -238,9 +196,9 @@ ColumnLayout {
                     Rectangle {
                         Layout.preferredWidth: 46
                         Layout.preferredHeight: 26
-                        radius: Theme.radiusPill
+                        radius: 0
                         color: Theme.surfaceContainerHigh
-                        border.width: Theme.expressive ? 0 : 1
+                        border.width: 1
                         border.color: Theme.outline_variant
                         Text {
                             anchors.centerIn: parent
@@ -280,9 +238,9 @@ ColumnLayout {
                     Rectangle {
                         Layout.preferredWidth: 54
                         Layout.preferredHeight: 26
-                        radius: Theme.radiusPill
+                        radius: 0
                         color: Theme.surfaceContainerHigh
-                        border.width: Theme.expressive ? 0 : 1
+                        border.width: 1
                         border.color: Theme.outline_variant
                         Text {
                             anchors.centerIn: parent
@@ -329,6 +287,116 @@ ColumnLayout {
     }
 
     // =========================================================================
+    // SECTION 4: INPUT METHOD (IME) & TYPING TOOLS
+    // =========================================================================
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        Text {
+            Layout.leftMargin: 4
+            text: "Input Method (IME) & Typing Tools"
+            color: Theme.primary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.bold: true
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.appListGap
+
+            M3ListItem {
+                objectName: "setting-item:ime_status"
+                position: "first"
+                showDivider: true
+                leadingIcon: "translate"
+                leadingIconBadge: true
+                headline: "Input Method Framework (Fcitx5 / IBus)"
+                supportingText: root.imeSupportingText
+                selected: root.highlightedItemId === "ime_status"
+
+                RowLayout {
+                    spacing: 8
+
+                    Rectangle {
+                        implicitWidth: imeBadgeLbl.implicitWidth + 14
+                        implicitHeight: 24
+                        radius: Theme.radiusPill
+                        color: root.activeImeFramework.length > 0
+                            ? Theme.alpha(Theme.primary, 0.16)
+                            : Theme.surfaceContainerHigh
+                        border.width: 1
+                        border.color: root.activeImeFramework.length > 0
+                            ? Theme.alpha(Theme.primary, 0.45)
+                            : Theme.outline_variant
+
+                        Text {
+                            id: imeBadgeLbl
+                            anchors.centerIn: parent
+                            text: root.imeStatusBadge
+                            color: root.activeImeFramework.length > 0 ? Theme.primary : Theme.on_surface_variant
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sf(10)
+                            font.bold: true
+                        }
+                    }
+
+                    M3Button {
+                        variant: "outlined"
+                        size: "xs"
+                        icon: "refresh"
+                        label: "Refresh"
+                        enabled: !imeProbeProc.running
+                        accessibleName: "Refresh input method status"
+                        onClicked: root.probeIme()
+                    }
+                }
+            }
+
+            M3ListItem {
+                objectName: "setting-item:osk_tool"
+                position: "middle"
+                showDivider: true
+                leadingIcon: "keyboard"
+                leadingIconBadge: true
+                headline: "On-Screen Keyboard"
+                supportingText: "Virtual keyboard overlay for touch or pointer input · IPC: quickshell ipc call osk toggle"
+                selected: root.highlightedItemId === "osk_tool"
+
+                M3Button {
+                    variant: "tonal"
+                    size: "xs"
+                    icon: "keyboard"
+                    label: "Toggle OSK"
+                    accessibleName: "Toggle on-screen keyboard"
+                    onClicked: Quickshell.execDetached(["quickshell", "ipc", "call", "osk", "toggle"])
+                }
+            }
+
+            M3ListItem {
+                objectName: "setting-item:accent_picker"
+                position: "last"
+                showDivider: false
+                leadingIcon: "language"
+                leadingIconBadge: true
+                headline: "Accent & Special Character Picker"
+                supportingText: "Pick diacritics, currency, and typographic symbols · IPC: quickshell ipc call accent toggle"
+                selected: root.highlightedItemId === "accent_picker"
+
+                M3Button {
+                    variant: "tonal"
+                    size: "xs"
+                    icon: "language"
+                    label: "Open Picker"
+                    accessibleName: "Open accent and special character picker"
+                    onClicked: Quickshell.execDetached(["quickshell", "ipc", "call", "accent", "toggle"])
+                }
+            }
+        }
+    }
+
+    // =========================================================================
     // VISUAL KEYBOARD SCHEMATIC CARD (matches ScrollSchematicCard aesthetic)
     // =========================================================================
     component KeyboardSchematicCard: ColumnLayout {
@@ -350,7 +418,7 @@ ColumnLayout {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 132
-            radius: Theme.cardRadius
+            radius: Theme.appCardRadius
             color: kbCard.selected
                 ? Theme.alpha(Theme.primaryContainer, 0.45)
                 : (kbCardM.containsMouse ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
@@ -386,7 +454,7 @@ ColumnLayout {
                                 visible: keyRow.index > 0
                                 width: keyRow.index === 1 ? 14 : (keyRow.index === 2 ? 18 : 22)
                                 height: 15
-                                radius: Theme.controlRadius
+                                radius: Theme.appControlRadius
                                 color: Theme.surfaceContainerHigh
                                 border.width: 1
                                 border.color: Theme.alpha(Theme.outline_variant, 0.8)
@@ -400,7 +468,7 @@ ColumnLayout {
                                     readonly property bool accented: kbCard.isAccentKey(modelData)
                                     width: 15
                                     height: 15
-                                    radius: Theme.controlRadius
+                                    radius: Theme.appControlRadius
                                     color: keycap.accented
                                         ? (kbCard.selected ? Theme.primary : Theme.primaryContainer)
                                         : Theme.surfaceContainer
@@ -427,7 +495,7 @@ ColumnLayout {
                                 visible: keyRow.index >= 2
                                 width: keyRow.index === 2 ? 18 : 22
                                 height: 15
-                                radius: Theme.controlRadius
+                                radius: Theme.appControlRadius
                                 color: Theme.surfaceContainerHigh
                                 border.width: 1
                                 border.color: Theme.alpha(Theme.outline_variant, 0.8)
@@ -440,19 +508,19 @@ ColumnLayout {
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 3
 
-                        Rectangle { width: 20; height: 13; radius: Theme.controlRadius; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.alpha(Theme.outline_variant, 0.8) }
-                        Rectangle { width: 16; height: 13; radius: Theme.controlRadius; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.alpha(Theme.outline_variant, 0.8) }
-                        Rectangle { width: 16; height: 13; radius: Theme.controlRadius; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.alpha(Theme.outline_variant, 0.8) }
+                        Rectangle { width: 20; height: 13; radius: Theme.appControlRadius; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.alpha(Theme.outline_variant, 0.8) }
+                        Rectangle { width: 16; height: 13; radius: Theme.appControlRadius; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.alpha(Theme.outline_variant, 0.8) }
+                        Rectangle { width: 16; height: 13; radius: Theme.appControlRadius; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.alpha(Theme.outline_variant, 0.8) }
                         Rectangle {
                             width: 96
                             height: 13
-                            radius: Theme.controlRadius
+                            radius: Theme.appControlRadius
                             color: kbCard.selected ? Theme.alpha(Theme.primary, 0.25) : Theme.surfaceContainer
                             border.width: 1
                             border.color: kbCard.selected ? Theme.primary : Theme.alpha(Theme.outline_variant, 0.85)
                         }
-                        Rectangle { width: 16; height: 13; radius: Theme.controlRadius; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.alpha(Theme.outline_variant, 0.8) }
-                        Rectangle { width: 20; height: 13; radius: Theme.controlRadius; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.alpha(Theme.outline_variant, 0.8) }
+                        Rectangle { width: 16; height: 13; radius: Theme.appControlRadius; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.alpha(Theme.outline_variant, 0.8) }
+                        Rectangle { width: 20; height: 13; radius: Theme.appControlRadius; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.alpha(Theme.outline_variant, 0.8) }
                     }
                 }
             }

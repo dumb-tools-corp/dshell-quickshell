@@ -34,6 +34,14 @@ Item {
         cornerRadius: 4
     })
 
+    readonly property int radiusCard: root.pal.cardRadius !== undefined
+        ? Number(root.pal.cardRadius)
+        : Number(root.pal.cornerRadius || 0)
+    readonly property int radiusControl: root.pal.controlRadius !== undefined
+        ? Number(root.pal.controlRadius)
+        : root.radiusCard
+    readonly property int radiusPill: root.radiusControl > 0 ? 999 : 0
+
     function alpha(c, a) {
         return api ? api.alpha(c, a) : c;
     }
@@ -277,15 +285,16 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 30
                 Layout.preferredHeight: 30
-                radius: 15
+                radius: root.radiusPill
                 color: playM.containsMouse ? root.pal.primary : root.pal.surface_variant
                 border.width: 1
                 border.color: root.running ? root.pal.primary : root.pal.outline_variant
+                Behavior on color { ColorAnimation { duration: 120 } }
                 Text {
                     anchors.centerIn: parent
-                    text: root.running ? "󰏤" : "󰐊"
+                    text: root.widgetApi ? root.widgetApi.icon(root.running ? "pause" : "play") : (root.running ? "||" : ">")
                     color: playM.containsMouse ? root.pal.on_primary : root.pal.foreground
-                    font.family: root.pal.fontFamily
+                    font.family: root.widgetApi ? root.widgetApi.iconFontFor(root.running ? "pause" : "play") : root.pal.fontFamily
                     font.pixelSize: (root.widgetApi ? root.widgetApi.sf(15) : 15)
                 }
                 MouseArea {
@@ -300,13 +309,14 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: 28
-                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
-                color: skipM.containsMouse ? root.pal.surface_variant : "transparent"
+                radius: root.radiusControl
+                color: skipM.containsMouse ? root.alpha(root.pal.foreground, 0.08) : "transparent"
+                Behavior on color { ColorAnimation { duration: 120 } }
                 Text {
                     anchors.centerIn: parent
-                    text: "󰒭"
+                    text: root.widgetApi ? root.widgetApi.icon("skip-forward") : ">>"
                     color: root.pal.on_surface_variant
-                    font.family: root.pal.fontFamily
+                    font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-forward") : root.pal.fontFamily
                     font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                 }
                 MouseArea {
@@ -321,13 +331,14 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: 28
-                radius: (root.pal.cardRadius !== undefined ? root.pal.cardRadius : (root.pal.cornerRadius || 0))
-                color: rstM.containsMouse ? root.pal.surface_variant : "transparent"
+                radius: root.radiusControl
+                color: rstM.containsMouse ? root.alpha(root.pal.foreground, 0.08) : "transparent"
+                Behavior on color { ColorAnimation { duration: 120 } }
                 Text {
                     anchors.centerIn: parent
-                    text: "󰑐"
+                    text: root.widgetApi ? root.widgetApi.icon("rotate-ccw") : "R"
                     color: root.pal.on_surface_variant
-                    font.family: root.pal.fontFamily
+                    font.family: root.widgetApi ? root.widgetApi.iconFontFor("rotate-ccw") : root.pal.fontFamily
                     font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                 }
                 MouseArea {
@@ -342,13 +353,13 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 5
-            radius: 2
+            Layout.preferredHeight: 6
+            radius: root.radiusPill
             color: root.pal.surface_variant
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, 1 - (root.remainingSecs / Math.max(1, root.totalSecs))))
                 height: parent.height
-                radius: 2
+                radius: root.radiusPill
                 color: root.modeIdx === 0 ? root.pal.primary : root.pal.success
                 Behavior on width { NumberAnimation { duration: 250 } }
             }
@@ -365,10 +376,13 @@ Item {
                     required property int index
                     Layout.fillWidth: true
                     Layout.preferredHeight: 24
-                    radius: (root.pal.controlRadius !== undefined ? root.pal.controlRadius : (root.pal.cornerRadius || 0))
-                    color: root.modeIdx === pBtn.index ? root.alpha(root.pal.primary, 0.22) : root.alpha(root.pal.surface_variant, 0.6)
+                    radius: root.radiusControl
+                    color: root.modeIdx === pBtn.index
+                        ? root.alpha(root.pal.primary, pMouse.containsMouse ? 0.30 : 0.22)
+                        : (pMouse.containsMouse ? root.alpha(root.pal.foreground, 0.10) : root.alpha(root.pal.surface_variant, 0.6))
                     border.width: 1
                     border.color: root.modeIdx === pBtn.index ? root.pal.primary : root.pal.outline_variant
+                    Behavior on color { ColorAnimation { duration: 120 } }
                     Text {
                         anchors.centerIn: parent
                         text: pBtn.modelData.label
@@ -378,7 +392,9 @@ Item {
                         font.bold: root.modeIdx === pBtn.index
                     }
                     MouseArea {
+                        id: pMouse
                         anchors.fill: parent
+                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.selectPreset(pBtn.index, false)
                     }

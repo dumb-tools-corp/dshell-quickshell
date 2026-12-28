@@ -40,33 +40,41 @@ Item {
             height: 32
             anchors.verticalCenter: parent.verticalCenter
 
-            // Circular M3 state layer
+            // Square state layer
             Rectangle {
                 anchors.centerIn: parent
                 width: 32
                 height: 32
-                radius: Theme.radiusPill
+                radius: 0
                 color: Theme.stateLayer(root.isOn ? Theme.primary : Theme.foreground, root.hovered, root.pressed, root.activeFocus)
                 Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
             }
 
-            // 18x18 checkbox container
+            // 18x18 brutalist square checkbox container
             Rectangle {
+                id: cbBox
+                property real checkProgress: root.isOn ? 1.0 : 0.0
+                Behavior on checkProgress {
+                    NumberAnimation {
+                        duration: Config.reducedMotion ? 0 : 120
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                readonly property real clampedP: Math.max(0.0, Math.min(1.0, checkProgress))
+
                 anchors.centerIn: parent
                 width: 18
                 height: 18
-                radius: Theme.expressive ? Math.min(4, Theme.shapeExtraSmall) : 0
-                color: root.isOn ? Theme.primary : "transparent"
-                border.width: root.isOn ? 0 : 2
-                border.color: root.isOn ? Theme.primary : Theme.outline
-                scale: root.pressed ? 0.90 : 1.0
+                radius: 0
+                color: Theme.alpha(Theme.primary, clampedP)
+                border.width: Math.max(0, 2 * (1.0 - clampedP))
+                border.color: Theme.mix(Theme.outline, Theme.primary, clampedP)
+                scale: root.pressed ? 0.88 : 1.0
 
-                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                 Behavior on scale {
                     NumberAnimation {
                         duration: Theme.motionFastSpatialDuration
-                        easing.type: Theme.motionSpatialEasing
-                        easing.overshoot: Theme.motionFastOvershoot
+                        easing.type: Easing.OutCubic
                     }
                 }
 
@@ -76,17 +84,8 @@ Item {
                     size: 13
                     weight: 600
                     color: Theme.on_primary
-                    opacity: root.isOn ? 1.0 : 0.0
-                    scale: root.isOn ? 1.0 : 0.45
-
-                    Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration } }
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: Theme.motionFastSpatialDuration
-                            easing.type: Theme.motionSpatialEasing
-                            easing.overshoot: Theme.motionFastOvershoot
-                        }
-                    }
+                    opacity: cbBox.clampedP
+                    scale: 0.45 + 0.55 * cbBox.checkProgress
                 }
             }
         }

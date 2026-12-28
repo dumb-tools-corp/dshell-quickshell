@@ -3,7 +3,7 @@ import ".."
 
 BarIconModule {
     popupName: "battery"
-    glyph: Battery.icon
+    glyph: Battery.barIcon
     glyphColor: Battery.color
     onClicked: togglePopup()
 }

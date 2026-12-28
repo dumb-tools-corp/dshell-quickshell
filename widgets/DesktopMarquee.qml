@@ -105,12 +105,13 @@ Item {
         z: 17
         width: selRow.implicitWidth + 16
         height: 36
-        x: Math.max(14, Math.min(overlay.width - width - 14, overlay.selectionBounds.x + overlay.selectionBounds.w / 2 - width / 2))
+        x: Math.max(ShellState.desktopSafeLeft, Math.min(overlay.width - width - ShellState.desktopSafeRight, overlay.selectionBounds.x + overlay.selectionBounds.w / 2 - width / 2))
         y: {
-            const topSafe = Config.barHeight + Config.barMargin + Theme.popupGapTop;
+            const topSafe = ShellState.desktopSafeTop;
+            const maxY = overlay.height - height - ShellState.desktopSafeBottom;
             const above = overlay.selectionBounds.y - height - 10;
-            if (above >= topSafe) return above;
-            return Math.min(overlay.height - height - 14, overlay.selectionBounds.y + overlay.selectionBounds.h + 10);
+            if (above >= topSafe) return Math.min(maxY, above);
+            return Math.max(topSafe, Math.min(maxY, overlay.selectionBounds.y + overlay.selectionBounds.h + 10));
         }
         radius: Theme.popupRadius
         color: Theme.alpha(Theme.surface, 0.96)
@@ -147,7 +148,8 @@ Item {
                 border.width: 1; border.color: Theme.primary
                 Text {
                     id: stkLbl; anchors.centerIn: parent
-                    text: "󰓩 Stack"
+                    textFormat: Text.StyledText
+                    text: Theme.iconLabel("layers", "Stack")
                     color: stkM.containsMouse ? Theme.on_primary : Theme.primary
                     font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                 }
@@ -166,7 +168,8 @@ Item {
                 border.width: 1; border.color: spHM.containsMouse ? Theme.primary : Theme.outline_variant
                 Text {
                     id: spHLbl; anchors.centerIn: parent
-                    text: "󰘞 Space H"
+                    textFormat: Text.StyledText
+                    text: Theme.iconLabel("align-horizontal-space-between", "Space H")
                     color: spHM.containsMouse ? Theme.on_primary : Theme.foreground
                     font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                 }
@@ -185,7 +188,8 @@ Item {
                 border.width: 1; border.color: spVM.containsMouse ? Theme.primary : Theme.outline_variant
                 Text {
                     id: spVLbl; anchors.centerIn: parent
-                    text: "󰘟 Space V"
+                    textFormat: Text.StyledText
+                    text: Theme.iconLabel("align-vertical-space-between", "Space V")
                     color: spVM.containsMouse ? Theme.on_primary : Theme.foreground
                     font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
                 }
@@ -233,24 +237,6 @@ Item {
                     onReleased: overlay.endSpacingRequested()
                     onCanceled: if (overlay.spacingDragging) overlay.endSpacingRequested()
                 }
-            }
-
-            // Align Top
-            Rectangle {
-                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
-                color: alTM.containsMouse ? Theme.surface_variant : "transparent"
-                border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: Theme.icon("󰘡"); color: Theme.foreground; font.family: Theme.iconFontFor("󰘡"); font.pixelSize: Theme.sf(12) }
-                MouseArea { id: alTM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.alignRequested("top") }
-            }
-
-            // Align Left
-            Rectangle {
-                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
-                color: alLM.containsMouse ? Theme.surface_variant : "transparent"
-                border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: Theme.icon("󰘠"); color: Theme.foreground; font.family: Theme.iconFontFor("󰘠"); font.pixelSize: Theme.sf(12) }
-                MouseArea { id: alLM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.alignRequested("left") }
             }
 
             // Tidy Grid

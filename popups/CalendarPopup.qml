@@ -24,7 +24,8 @@ PopupBase {
     property int viewYear: today.getFullYear()
     property int viewMonth: today.getMonth()      // 0-11
     property int selectedDay: -1                  // day-of-month in the viewed month, -1 = none
-    property var events: []                       // [{title, allDay, start: Date, end: Date}]
+    property var events: []                       // merged dsearch + cloud [{title, allDay, start: Date, end: Date, meetingUrl, location, ...}]
+    property var dsearchPopupEvents: []           // wide-range dsearch fetch (pre-merge)
     property double fetchFromMs: 0
     property double fetchToMs: 0
     property string statusText: ""
@@ -53,6 +54,47 @@ PopupBase {
                 root.fetchEvents(root.viewYear, root.viewMonth);
             }
         }
+        function onCloudEventsChanged() {
+            root._syncMerged();
+        }
+    }
+
+    // Merge the wide-range dsearch fetch with CalendarService.cloudEvents
+    // (cloud wins identical title+start slots so meeting links survive).
+    function _syncMerged() {
+        const byKey = ({});
+        const out = [];
+        const addEvent = function (ev) {
+            if (!ev || !ev.start || isNaN(ev.start.getTime())) return;
+            const key = String(ev.title || "").trim().toLowerCase() + "|" + ev.start.getTime();
+            if (byKey[key]) return;
+            byKey[key] = true;
+            out.push(ev);
+        };
+        const cloud = CalendarService.cloudEvents || [];
+        for (let i = 0; i < cloud.length; i++) {
+            const ev = cloud[i];
+            addEvent({
+                id: String(ev.id || ""),
+                title: String(ev.title || "Event"),
+                allDay: !!ev.allDay,
+                start: new Date(Number(ev.startMs || 0)),
+                end: new Date(Number(ev.endMs || Number(ev.startMs || 0) + 3600000)),
+                startMs: Number(ev.startMs || 0),
+                endMs: Number(ev.endMs || 0),
+                description: String(ev.description || ""),
+                location: String(ev.location || ""),
+                url: String(ev.url || ""),
+                meetingUrl: String(ev.meetingUrl || ""),
+                accountId: String(ev.accountId || ""),
+                accountName: String(ev.accountName || ""),
+                source: String(ev.source || "cloud")
+            });
+        }
+        const local = root.dsearchPopupEvents || [];
+        for (let j = 0; j < local.length; j++) addEvent(local[j]);
+        out.sort((a, b) => a.start.getTime() - b.start.getTime());
+        root.events = out;
     }
 
     // ---- events (shared token & HTTP client via CalendarService)
@@ -73,7 +115,8 @@ PopupBase {
             _eventsXhr = null;
         }
         if (CalendarService.apiToken.length === 0) {
-            root.events = [];
+            root.dsearchPopupEvents = [];
+            root._syncMerged();
             return;
         }
         let handle = null;
@@ -84,7 +127,8 @@ PopupBase {
         }, function () {
             if (handle && handle !== root._eventsXhr) return;
             root._eventsXhr = null;
-            root.events = [];
+            root.dsearchPopupEvents = [];
+            root._syncMerged();
         });
         root._eventsXhr = handle;
     }
@@ -101,18 +145,41 @@ PopupBase {
             const parsed = JSON.parse(txt && txt.length ? txt : "[]");
             const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.events) ? parsed.events : []);
             for (const e of arr) {
-                list.push({ title: e.title, allDay: e.allDay, start: new Date(e.start), end: new Date(e.end) });
+                const startD = new Date(e.start);
+                if (isNaN(startD.getTime())) continue;
+                const endD = e.end ? new Date(e.end) : new Date(startD.getTime() + 3600000);
+                list.push({
+                    id: String(e.id || ""),
+                    title: String(e.title || e.summary || "Event"),
+                    allDay: !!e.allDay || !!e.all_day,
+                    start: startD,
+                    end: isNaN(endD.getTime()) ? startD : endD,
+                    startMs: startD.getTime(),
+                    endMs: endD.getTime(),
+                    description: String(e.description || ""),
+                    location: String(e.location || ""),
+                    url: String(e.url || ""),
+                    meetingUrl: String(e.meetingUrl || e.meeting_url || ""),
+                    accountId: String(e.accountId || ""),
+                    accountName: String(e.accountName || ""),
+                    source: "dsearch"
+                });
             }
         } catch (err) {
             console.warn("calendar: could not parse events:", err);
         }
-        root.events = list;
+        root.dsearchPopupEvents = list;
+        root._syncMerged();
     }
 
     function eventsOn(y, m, d) {
         const s = new Date(y, m, d).getTime();
         const e = new Date(y, m, d + 1).getTime();
-        return root.events.filter(ev => ev.start.getTime() < e && ev.end.getTime() > s);
+        return root.events.filter(ev => {
+            const evStart = ev.start && ev.start.getTime ? ev.start.getTime() : Number(ev.startMs || 0);
+            const evEnd = ev.end && ev.end.getTime ? ev.end.getTime() : Number(ev.endMs || 0);
+            return evStart < e && evEnd > s;
+        });
     }
 
     readonly property var upcoming: {
@@ -124,18 +191,40 @@ PopupBase {
     readonly property var selectedEvents: selectedDay > 0 ? eventsOn(viewYear, viewMonth, selectedDay) : []
     readonly property var listEvents: selectedDay > 0 ? selectedEvents : upcoming
 
-    // ---- default-calendar integration ---------------------------------------
+    // ---- event creation (calendar-sync.py via CalendarService) ---------------
+    // On error the popup stays open with the form intact; on success the
+    // agenda refreshes in place (service cache + script cache both update).
     function scheduleEvent() {
+        if (root.selectedDay <= 0) {
+            root.statusText = "Select a date first";
+            return;
+        }
         const title = rightCol.titleText.trim().length > 0 ? rightCol.titleText.trim() : "New event";
         const tm = rightCol.timeText.trim();
         if (tm.length > 0 && !/^\d{1,2}:\d{2}$/.test(tm)) {
             root.statusText = "Time looks like 14:30 (leave empty for all-day)";
             return;
         }
-        Quickshell.execDetached([dsearchBin, "calendar", "add",
-                                 isoDate(viewYear, viewMonth, selectedDay), tm.length > 0 ? tm : "allday", title]);
-        rightCol.clearTitle();
-        root.dismiss();
+        root.statusText = "";
+        CalendarService.createEvent({
+            title: title,
+            date: isoDate(viewYear, viewMonth, selectedDay),
+            start: tm,
+            end: "",
+            allDay: tm.length === 0,
+            location: rightCol.locationText.trim(),
+            description: "",
+            accountId: rightCol.targetAccountId || "",
+            meetingUrl: ""
+        }, function (res) {
+            if (res && res.ok) {
+                rightCol.clearTitle();
+                root._syncMerged();
+                root.refreshCalendar();
+            } else {
+                root.statusText = String((res && (res.error || res.message)) || "Could not create event");
+            }
+        });
     }
 
     function openCalendar(dayOrNone) {
@@ -183,64 +272,141 @@ PopupBase {
     PopupSurface {
         id: surfaceCard
         animProgress: root.animProgress
-        surfaceHeight: Math.min(root.maxPopupHeight, Math.max(240, Math.max(calLayout.implicitHeight, rightCol.implicitHeight) + 28))
+        contentHeight: (meetingBanner.visible ? meetingBanner.implicitHeight + 8 : 0)
+            + Math.max(calLayout.implicitHeight, rightCol.implicitHeight)
+        contentPadding: 14
+        maxSurfaceHeight: root.maxPopupHeight
         animateHeight: root.open && root._animShown
         clip: true
 
-        RowLayout {
+        ColumnLayout {
             anchors.fill: parent
             anchors.margins: 14
-            spacing: 14
+            spacing: 8
 
-            // ---------------- LEFT: month grid ----------------
-            CalendarGrid {
-                id: calLayout
-                Layout.alignment: Qt.AlignTop
-                Layout.preferredWidth: 264
-                today: root.today
-                viewYear: root.viewYear
-                viewMonth: root.viewMonth
-                selectedDay: root.selectedDay
-                events: root.events
-                monthNames: root.monthNames
-                dayHeaders: root.dayHeaders
-                onTodayClicked: {
-                    root.today = new Date();
-                    root.viewYear = root.today.getFullYear();
-                    root.viewMonth = root.today.getMonth();
-                    root.selectedDay = -1;
-                    root.ensureRange();
-                }
-                onShiftMonthRequested: (delta) => root.shiftMonth(delta)
-                onDayToggled: (day) => {
-                    root.selectedDay = (root.selectedDay === day) ? -1 : day;
-                    root.statusText = "";
-                }
-                onOpenCalendarRequested: (day) => root.openCalendar(day)
-            }
-
-            // vertical divider
+            // ---- live / imminent meeting banner ----
             Rectangle {
-                Layout.fillHeight: true
-                Layout.preferredWidth: 1
-                color: Theme.outline_variant
+                id: meetingBanner
+                Layout.fillWidth: true
+                visible: CalendarService.activeOrSoonMeeting !== null && !!CalendarService.activeOrSoonMeeting
+                implicitHeight: 40
+                radius: Theme.controlRadius
+                color: Theme.alpha(Theme.primaryContainer, 0.9)
+                border.width: 1
+                border.color: Theme.alpha(Theme.primary, 0.45)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 8
+                    spacing: 8
+
+                    Text {
+                        text: Theme.icon("videocam")
+                        font.family: Theme.iconFontFor("videocam")
+                        font.pixelSize: Theme.iconPx("videocam", Theme.fontSizeLarge)
+                        color: Theme.primary
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: CalendarService.activeOrSoonMeeting ? String(CalendarService.activeOrSoonMeeting.title || "Meeting") : ""
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.bold: true
+                            color: Theme.on_primary_container
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: {
+                                const ev = CalendarService.activeOrSoonMeeting;
+                                if (!ev) return "";
+                                const now = Date.now();
+                                const startMs = Number(ev.startMs || 0);
+                                if (startMs <= now) return "Live now · ends " + root.fmtTime(new Date(Number(ev.endMs || now)));
+                                return "Starts " + CalendarService.formatRelative(startMs - now) + " · " + root.fmtTime(new Date(startMs));
+                            }
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sf(10)
+                            color: Theme.on_primary_container
+                        }
+                    }
+                    M3Button {
+                        variant: "filled"
+                        size: "sm"
+                        icon: "videocam"
+                        label: "Join"
+                        accessibleName: "Join meeting"
+                        onClicked: {
+                            const ev = CalendarService.activeOrSoonMeeting;
+                            if (ev && ev.meetingUrl) CalendarService.joinMeeting(String(ev.meetingUrl));
+                        }
+                    }
+                }
             }
 
-            // ---------------- RIGHT: agenda ----------------
-            CalendarEventsSection {
-                id: rightCol
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredWidth: 270
-                viewYear: root.viewYear
-                viewMonth: root.viewMonth
-                selectedDay: root.selectedDay
-                listEvents: root.listEvents
-                statusText: root.statusText
-                monthNames: root.monthNames
-                dayNames: root.dayNames
-                onScheduleRequested: root.scheduleEvent()
-                onOpenCalendarRequested: (day) => root.openCalendar(day)
+                spacing: 14
+
+                // ---------------- LEFT: month grid ----------------
+                CalendarGrid {
+                    id: calLayout
+                    Layout.alignment: Qt.AlignTop
+                    Layout.preferredWidth: 264
+                    today: root.today
+                    viewYear: root.viewYear
+                    viewMonth: root.viewMonth
+                    selectedDay: root.selectedDay
+                    events: root.events
+                    monthNames: root.monthNames
+                    dayHeaders: root.dayHeaders
+                    onTodayClicked: {
+                        root.today = new Date();
+                        root.viewYear = root.today.getFullYear();
+                        root.viewMonth = root.today.getMonth();
+                        root.selectedDay = -1;
+                        root.ensureRange();
+                    }
+                    onShiftMonthRequested: (delta) => root.shiftMonth(delta)
+                    onDayToggled: (day) => {
+                        root.selectedDay = (root.selectedDay === day) ? -1 : day;
+                        root.statusText = "";
+                    }
+                    onOpenCalendarRequested: (day) => root.openCalendar(day)
+                }
+
+                // vertical divider
+                Rectangle {
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    Layout.topMargin: 2
+                    Layout.bottomMargin: 2
+                    color: Theme.alpha(Theme.outline_variant, 0.85)
+                }
+
+                // ---------------- RIGHT: agenda ----------------
+                CalendarEventsSection {
+                    id: rightCol
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 270
+                    viewYear: root.viewYear
+                    viewMonth: root.viewMonth
+                    selectedDay: root.selectedDay
+                    listEvents: root.listEvents
+                    statusText: root.statusText
+                    monthNames: root.monthNames
+                    dayNames: root.dayNames
+                    onScheduleRequested: root.scheduleEvent()
+                    onOpenCalendarRequested: (day) => root.openCalendar(day)
+                }
             }
         }
     }

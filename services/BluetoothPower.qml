@@ -19,9 +19,12 @@ Singleton {
     property string _activeActionOutput: ""
     property bool _needsSudoUnblock: false
 
-    // Connected Bluetooth audio card profiles (populated via `pactl -f json list cards`)
+    // Connected Bluetooth audio card profiles & battery metadata
     property string audioCardName: ""
     property var audioProfiles: []     // [{ name, label, active }]
+    property var bluetoothAudioCards: ({}) // MAC -> { cardName, activeProfile, activeCodec, profiles }
+    property var deviceBatteryMap: ({})    // MAC -> 0..100
+    property int deviceMetaRev: 0
 
     // Active BlueZ pairing request emitted by dctl bluez-agent:
     // { id, type, device, address, passkey, entered, uuid } or null.
@@ -204,15 +207,36 @@ Singleton {
         ], "Removed " + label, "Failed to remove " + label);
     }
 
+    function _normMac(mac) {
+        return String(mac || "").trim().replace(/_/g, ":").toUpperCase();
+    }
+
+    function codecTagForProfile(name) {
+        const n = String(name || "").toLowerCase();
+        if (!n || n === "off") return "";
+        if (n.indexOf("ldac") >= 0) return "LDAC";
+        if (n.indexOf("aptx_hd") >= 0 || n.indexOf("aptx-hd") >= 0) return "aptX HD";
+        if (n.indexOf("aptx_ll") >= 0 || n.indexOf("aptx-ll") >= 0) return "aptX LL";
+        if (n.indexOf("aptx") >= 0) return "aptX";
+        if (n.indexOf("aac") >= 0) return "AAC";
+        if (n.indexOf("sbc_xq") >= 0 || n.indexOf("sbc-xq") >= 0) return "SBC-XQ";
+        if (n.indexOf("a2dp-sink") === 0 || n.indexOf("a2dp_sink") === 0) return "SBC";
+        if (n.indexOf("headset-head-unit") === 0 || n.indexOf("handsfree") >= 0 || n.indexOf("hfp") >= 0 || n.indexOf("hsp") >= 0) {
+            return "HFP";
+        }
+        return "";
+    }
+
     function friendlyProfileLabel(name, desc) {
         const n = String(name || "").toLowerCase();
         const d = String(desc || "");
-        if (n.indexOf("a2dp-sink") === 0) {
+        if (n.indexOf("a2dp-sink") === 0 || n.indexOf("a2dp_sink") === 0) {
             if (n.indexOf("ldac") >= 0) return "Hi-Fi (LDAC)";
+            if (n.indexOf("aptx_hd") >= 0 || n.indexOf("aptx-hd") >= 0) return "Hi-Fi (aptX HD)";
             if (n.indexOf("aptx") >= 0) return "Hi-Fi (aptX)";
             if (n.indexOf("aac") >= 0) return "Hi-Fi (AAC)";
-            if (n.indexOf("sbc_xq") >= 0) return "Hi-Fi (SBC-XQ)";
-            return "Hi-Fi Audio (A2DP)";
+            if (n.indexOf("sbc_xq") >= 0 || n.indexOf("sbc-xq") >= 0) return "Hi-Fi (SBC-XQ)";
+            return "Hi-Fi Audio (A2DP / SBC)";
         }
         if (n.indexOf("headset-head-unit") === 0 || n.indexOf("handsfree") >= 0) {
             return "Headset + Mic (HFP)";
@@ -220,56 +244,164 @@ Singleton {
         return d.length > 0 ? d : name;
     }
 
+    function _macFromBluezCardName(cardName) {
+        const s = String(cardName || "");
+        const idx = s.indexOf("bluez_card.");
+        if (idx < 0) return "";
+        const raw = s.slice(idx + "bluez_card.".length).split(".")[0];
+        const parts = raw.split("_");
+        if (parts.length === 6) return parts.join(":").toUpperCase();
+        return raw.replace(/_/g, ":").toUpperCase();
+    }
+
+    function batteryForDevice(dev) {
+        const _rev = root.deviceMetaRev;
+        if (!dev) return -1;
+        if (dev.batteryAvailable && Number.isFinite(Number(dev.battery))) {
+            const pct = Math.round(Number(dev.battery) * 100);
+            if (pct >= 0 && pct <= 100) return pct;
+        }
+        const mac = root._normMac(dev.address);
+        if (mac && root.deviceBatteryMap && root.deviceBatteryMap[mac] !== undefined) {
+            return Number(root.deviceBatteryMap[mac]);
+        }
+        return -1;
+    }
+
+    function activeProfileFor(mac) {
+        const _rev = root.deviceMetaRev;
+        const k = root._normMac(mac);
+        const info = k ? root.bluetoothAudioCards[k] : null;
+        return info ? String(info.activeProfile || "") : "";
+    }
+
+    function activeCodecLabel(mac) {
+        const _rev = root.deviceMetaRev;
+        const k = root._normMac(mac);
+        const info = k ? root.bluetoothAudioCards[k] : null;
+        return info ? String(info.activeCodec || "") : "";
+    }
+
+    function profilesForDevice(mac) {
+        const _rev = root.deviceMetaRev;
+        const k = root._normMac(mac);
+        const info = k ? root.bluetoothAudioCards[k] : null;
+        return (info && Array.isArray(info.profiles)) ? info.profiles : [];
+    }
+
+    function setBluetoothCardProfile(mac, profile) {
+        const k = root._normMac(mac);
+        const prof = String(profile || "").trim();
+        if (!k || !prof) return false;
+        const info = root.bluetoothAudioCards[k];
+        const cardName = (info && info.cardName) ? String(info.cardName) : ("bluez_card." + k.replace(/:/g, "_"));
+        Audio.setCardProfile(cardName, prof);
+        profileRefreshDelay.restart();
+        return true;
+    }
+
     function _syncAudioProfilesFromAudio() {
+        const cards = Audio.audioCards || [];
+        const cardMap = {};
+        for (let i = 0; i < cards.length; i++) {
+            const c = cards[i];
+            const cname = String(c && c.name || "");
+            if (cname.indexOf("bluez_card.") !== 0) continue;
+            const mac = root._macFromBluezCardName(cname);
+            const activeProf = String(c.activeProfile || "");
+            const profList = Array.isArray(c.profiles) ? c.profiles : [];
+            const out = [];
+            const seenNames = ({});
+            for (let j = 0; j < profList.length; j++) {
+                const p = profList[j];
+                if (!p || p.name === "off" || p.available === false) continue;
+                if (seenNames[p.name]) continue;
+                seenNames[p.name] = true;
+                const lbl = root.friendlyProfileLabel(p.name, p.description);
+                out.push({
+                    value: p.name,
+                    name: p.name,
+                    label: lbl,
+                    codec: root.codecTagForProfile(p.name),
+                    active: p.name === activeProf
+                });
+            }
+            if (mac) {
+                cardMap[mac] = {
+                    cardName: cname,
+                    activeProfile: activeProf,
+                    activeCodec: root.codecTagForProfile(activeProf),
+                    profiles: out
+                };
+            }
+        }
+        root.bluetoothAudioCards = cardMap;
+
         if (!hasConnectedDevice) {
             root.audioCardName = "";
             root.audioProfiles = [];
+            root.deviceMetaRev += 1;
             return;
         }
-        const cards = Audio.audioCards || [];
-        let matched = null;
-        const devAddr = root.connectedDevice && root.connectedDevice.address
-                        ? String(root.connectedDevice.address).replace(/:/g, "_").toUpperCase()
-                        : "";
-        for (let i = 0; i < cards.length; i++) {
-            const c = cards[i];
-            const cname = String(c.name || "");
-            if (cname.indexOf("bluez_card.") !== 0) continue;
-            if (!devAddr || cname.toUpperCase().indexOf(devAddr) >= 0) {
-                matched = c;
-                break;
-            }
-            if (!matched) matched = c;
+        const primaryMac = root.connectedDevice ? root._normMac(root.connectedDevice.address) : "";
+        let matched = (primaryMac && cardMap[primaryMac]) ? cardMap[primaryMac] : null;
+        if (!matched) {
+            const keys = Object.keys(cardMap);
+            if (keys.length > 0) matched = cardMap[keys[0]];
         }
         if (!matched) {
             root.audioCardName = "";
             root.audioProfiles = [];
+        } else {
+            root.audioCardName = matched.cardName;
+            root.audioProfiles = matched.profiles.slice(0, 6);
+        }
+        root.deviceMetaRev += 1;
+    }
+
+    function refreshDeviceBatteries() {
+        if (btBatteryProc.running) return;
+        const macs = [];
+        for (let i = 0; i < devices.length; i++) {
+            const d = devices[i];
+            if (d && d.connected && d.address) {
+                macs.push(String(d.address).trim());
+            }
+        }
+        if (macs.length === 0) {
+            root.deviceBatteryMap = ({});
+            root.deviceMetaRev += 1;
             return;
         }
-        const activeProf = String(matched.activeProfile || "");
-        const profList = matched.profiles || [];
-        const out = [];
-        const seenLabels = ({});
-        for (let j = 0; j < profList.length; j++) {
-            const p = profList[j];
-            if (!p || p.name === "off" || p.available === false) continue;
-            const lbl = root.friendlyProfileLabel(p.name, p.description);
-            if (seenLabels[lbl] && p.name !== activeProf) continue;
-            seenLabels[lbl] = true;
-            out.push({ name: p.name, label: lbl, active: p.name === activeProf });
-        }
-        root.audioCardName = String(matched.name || "");
-        root.audioProfiles = out.slice(0, 4);
+        btBatteryProc.command = [
+            "sh", "-c",
+            "for p in $(upower -e 2>/dev/null); do " +
+            "  info=$(upower -i \"$p\" 2>/dev/null); " +
+            "  mac=$(printf '%s\\n' \"$info\" | awk -F': *' '/serial:/ {print toupper($2); exit}'); " +
+            "  pct=$(printf '%s\\n' \"$info\" | awk '/percentage:/ {gsub(/[^0-9]/, \"\", $2); print $2; exit}'); " +
+            "  if [ -n \"$mac\" ] && [ -n \"$pct\" ]; then printf '%s %s\\n' \"$mac\" \"$pct\"; fi; " +
+            "done; " +
+            "for m in \"$@\"; do " +
+            "  pct=$(bluetoothctl info \"$m\" 2>/dev/null | sed -n 's/.*Battery Percentage:.*(\\([0-9][0-9]*\\)).*/\\1/p' | head -n1); " +
+            "  if [ -n \"$pct\" ]; then printf '%s %s\\n' \"$(printf '%s' \"$m\" | tr '[:lower:]' '[:upper:]')\" \"$pct\"; fi; " +
+            "done",
+            "sh"
+        ].concat(macs);
+        btBatteryProc.running = true;
     }
 
     function refreshAudioProfiles() {
         if (!hasConnectedDevice) {
             root.audioCardName = "";
             root.audioProfiles = [];
+            root.bluetoothAudioCards = ({});
+            root.deviceBatteryMap = ({});
+            root.deviceMetaRev += 1;
             return;
         }
         Audio.refreshCards();
         root._syncAudioProfilesFromAudio();
+        root.refreshDeviceBatteries();
     }
 
     function setAudioProfile(profileName) {
@@ -409,6 +541,7 @@ Singleton {
         refreshTimer.stop();
         if (agentProc.running) agentProc.running = false;
         if (btActionProc.running) btActionProc.running = false;
+        if (btBatteryProc.running) btBatteryProc.running = false;
         if (nativeEnableProc.running) nativeEnableProc.running = false;
         if (unblockProc.running) unblockProc.running = false;
     }
@@ -453,6 +586,27 @@ Singleton {
         interval: 600
         repeat: false
         onTriggered: root.refreshAudioProfiles()
+    }
+
+    Process {
+        id: btBatteryProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const map = {};
+                const lines = String(text || "").split("\n");
+                for (let i = 0; i < lines.length; i++) {
+                    const parts = lines[i].trim().split(/\s+/);
+                    if (parts.length < 2) continue;
+                    const mac = root._normMac(parts[0]);
+                    const pct = Number(parts[1]);
+                    if (mac.length >= 11 && Number.isFinite(pct) && pct >= 0 && pct <= 100) {
+                        map[mac] = Math.round(pct);
+                    }
+                }
+                root.deviceBatteryMap = map;
+                root.deviceMetaRev += 1;
+            }
+        }
     }
 
     Process {

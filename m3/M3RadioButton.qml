@@ -42,7 +42,7 @@ Item {
                 anchors.centerIn: parent
                 width: 32
                 height: 32
-                radius: Theme.radiusPill
+                radius: 0
                 color: Theme.stateLayer(root.checked ? Theme.primary : Theme.foreground, root.hovered, root.pressed, root.activeFocus)
                 Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
             }
@@ -51,7 +51,7 @@ Item {
                 anchors.centerIn: parent
                 width: 20
                 height: 20
-                radius: Theme.expressive ? 10 : 0
+                radius: 0
                 color: "transparent"
                 border.width: 2
                 border.color: root.checked ? Theme.primary : Theme.outline
@@ -61,8 +61,7 @@ Item {
                 Behavior on scale {
                     NumberAnimation {
                         duration: Theme.motionFastSpatialDuration
-                        easing.type: Theme.motionSpatialEasing
-                        easing.overshoot: Theme.motionFastOvershoot
+                        easing.type: Easing.OutCubic
                     }
                 }
 
@@ -70,7 +69,7 @@ Item {
                     anchors.centerIn: parent
                     width: 10
                     height: 10
-                    radius: Theme.expressive ? 5 : 0
+                    radius: 0
                     color: Theme.primary
                     opacity: root.checked ? 1.0 : 0.0
                     scale: root.checked ? 1.0 : 0.2
@@ -79,8 +78,7 @@ Item {
                     Behavior on scale {
                         NumberAnimation {
                             duration: Theme.motionFastSpatialDuration
-                            easing.type: Theme.motionSpatialEasing
-                            easing.overshoot: Theme.motionFastOvershoot
+                            easing.type: Easing.OutCubic
                         }
                     }
                 }

@@ -243,194 +243,309 @@ ColumnLayout {
 
         // ---- PAIRED DEVICES ----
         SectionLabel {
-            visible: pairedList.count > 0
+            visible: BluetoothPower.pairedDevices.length > 0
             title: "PAIRED DEVICES"
-            detail: pairedList.count + " saved"
+            detail: BluetoothPower.pairedDevices.length + " saved"
         }
 
-        ListView {
+        ColumnLayout {
             id: pairedList
-            visible: count > 0
+            visible: BluetoothPower.pairedDevices.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: count > 0 ? (count * 54 + (count - 1) * 4) : 0
-            spacing: 4
-            clip: true
-            interactive: false
-            boundsBehavior: Flickable.StopAtBounds
-            model: pairedModel
+            spacing: 6
 
-            delegate: Rectangle {
-                id: devRow
-                required property var modelData
-                readonly property var dev: modelData
-                readonly property bool isConnecting: BluetoothPower.isDeviceConnecting(dev)
-                readonly property bool isDisconnecting: BluetoothPower.isDeviceDisconnecting(dev)
-                readonly property bool isBusy: BluetoothPower.isDeviceBusy(dev)
-                readonly property bool armedForget: !!dev && root.confirmForgetAddr === dev.address
-                readonly property bool rowHovered: devMouse.containsMouse || btnMouse.containsMouse || fgMouse.containsMouse
+            Repeater {
+                model: pairedModel
 
-                width: pairedList.width
-                height: 54
-                radius: Config.cornerRadius
-                color: dev && dev.connected
-                       ? Theme.alpha(Theme.primary, 0.10)
-                       : (rowHovered ? Theme.surface_variant : "transparent")
-                border.color: dev && dev.connected ? Theme.alpha(Theme.primary, 0.4) : Theme.outline_variant
-                border.width: 1
+                delegate: Rectangle {
+                    id: devRow
+                    required property var modelData
+                    readonly property var dev: modelData
+                    readonly property string devAddr: dev ? String(dev.address || "") : ""
+                    readonly property bool isConnected: !!dev && !!dev.connected
+                    readonly property bool isConnecting: BluetoothPower.isDeviceConnecting(dev)
+                    readonly property bool isDisconnecting: BluetoothPower.isDeviceDisconnecting(dev)
+                    readonly property bool isBusy: BluetoothPower.isDeviceBusy(dev)
+                    readonly property bool armedForget: !!dev && root.confirmForgetAddr === devAddr
+                    readonly property bool rowHovered: devMouse.containsMouse || btnMouse.containsMouse || fgMouse.containsMouse
+                    readonly property int batteryPct: isConnected ? BluetoothPower.batteryForDevice(dev) : -1
+                    readonly property string activeCodec: isConnected ? BluetoothPower.activeCodecLabel(devAddr) : ""
+                    readonly property string activeProfile: isConnected ? BluetoothPower.activeProfileFor(devAddr) : ""
+                    readonly property var btProfiles: isConnected ? BluetoothPower.profilesForDevice(devAddr) : []
+                    readonly property string batteryIconName: {
+                        if (batteryPct < 0) return "";
+                        if (batteryPct <= 34) return "battery-low";
+                        if (batteryPct <= 74) return "battery-medium";
+                        return "battery-full";
+                    }
 
-                MouseArea {
-                    id: devMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.NoButton
-                    z: 0
-                }
+                    Layout.fillWidth: true
+                    implicitHeight: devCardCol.implicitHeight + 16
+                    radius: Config.cornerRadius
+                    color: isConnected
+                           ? Theme.alpha(Theme.primary, 0.10)
+                           : (rowHovered ? Theme.surface_variant : "transparent")
+                    border.color: isConnected ? Theme.alpha(Theme.primary, 0.4) : Theme.outline_variant
+                    border.width: 1
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 8
-                    spacing: 8
-                    z: 1
-
-                    Text {
-                        Layout.preferredWidth: 20
-                        horizontalAlignment: Text.AlignHCenter
-                        text: Theme.icon((devRow.dev && devRow.dev.connected) ? "󰂱" : "")
-                        font.family: Theme.iconFontFor((devRow.dev && devRow.dev.connected) ? "󰂱" : "")
-                        font.pixelSize: Theme.fontSizeLarge
-                        color: (devRow.dev && devRow.dev.connected) ? Theme.primary : Theme.color7
+                    MouseArea {
+                        id: devMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.NoButton
+                        z: 0
                     }
 
                     ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
+                        id: devCardCol
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 8
+                        anchors.topMargin: 8
+                        spacing: 8
+                        z: 1
 
-                        Text {
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: devRow.dev ? (devRow.dev.name || devRow.dev.address) : ""
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: !!devRow.dev && devRow.dev.connected
-                            color: Theme.foreground
+                            spacing: 8
+
+                            Text {
+                                Layout.preferredWidth: 20
+                                horizontalAlignment: Text.AlignHCenter
+                                text: Theme.icon(devRow.isConnected ? "󰂱" : "")
+                                font.family: Theme.iconFontFor(devRow.isConnected ? "󰂱" : "")
+                                font.pixelSize: Theme.fontSizeLarge
+                                color: devRow.isConnected ? Theme.primary : Theme.color7
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: devRow.dev ? (devRow.dev.name || devRow.devAddr) : ""
+                                        elide: Text.ElideRight
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSizeSmall
+                                        font.bold: devRow.isConnected
+                                        color: Theme.foreground
+                                    }
+
+                                    // Battery badge
+                                    Rectangle {
+                                        visible: devRow.batteryPct >= 0
+                                        implicitWidth: battRow.implicitWidth + 10
+                                        implicitHeight: 18
+                                        radius: Config.cornerRadius
+                                        color: devRow.batteryPct <= 15
+                                               ? Theme.alpha(Theme.error, 0.16)
+                                               : Theme.alpha(Theme.primary, 0.14)
+                                        border.width: 1
+                                        border.color: devRow.batteryPct <= 15
+                                                      ? Theme.alpha(Theme.error, 0.5)
+                                                      : Theme.alpha(Theme.primary, 0.4)
+
+                                        Row {
+                                            id: battRow
+                                            anchors.centerIn: parent
+                                            spacing: 3
+
+                                            M3Icon {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                icon: devRow.batteryIconName
+                                                size: Theme.sf(11)
+                                                color: devRow.batteryPct <= 15 ? Theme.error : Theme.primary
+                                            }
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: devRow.batteryPct + "%"
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.sf(9)
+                                                font.bold: true
+                                                color: devRow.batteryPct <= 15 ? Theme.error : Theme.primary
+                                            }
+                                        }
+                                    }
+
+                                    // Active codec chip
+                                    Rectangle {
+                                        visible: devRow.activeCodec.length > 0
+                                        implicitWidth: codecRow.implicitWidth + 10
+                                        implicitHeight: 18
+                                        radius: Config.cornerRadius
+                                        color: Theme.surfaceContainerHigh
+                                        border.width: 1
+                                        border.color: Theme.outline_variant
+
+                                        Row {
+                                            id: codecRow
+                                            anchors.centerIn: parent
+                                            spacing: 3
+
+                                            M3Icon {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                icon: "headphones"
+                                                size: Theme.sf(10)
+                                                color: Theme.primary
+                                            }
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: devRow.activeCodec
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.sf(9)
+                                                font.bold: true
+                                                color: Theme.foreground
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: {
+                                        if (!devRow.dev) return "";
+                                        if (devRow.isConnecting) return "Connecting…";
+                                        if (devRow.isDisconnecting) return "Disconnecting…";
+                                        if (devRow.isBusy) return "Working…";
+                                        if (devRow.armedForget) return "Click Forget again to remove";
+                                        if (devRow.isConnected) return "Connected";
+                                        return "Paired · " + devRow.devAddr;
+                                    }
+                                    elide: Text.ElideRight
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.sf(10)
+                                    color: devRow.armedForget ? Theme.error
+                                         : (devRow.isConnected || devRow.isBusy ? Theme.primary : Theme.outline)
+                                }
+                            }
+
+                            // Connect / Disconnect button
+                            Rectangle {
+                                implicitWidth: 74
+                                implicitHeight: 24
+                                radius: Config.cornerRadius
+                                opacity: devRow.isBusy ? 0.7 : 1.0
+                                Accessible.role: Accessible.Button
+                                Accessible.name: (devRow.isConnected ? "Disconnect " : "Connect ") + (devRow.dev ? (devRow.dev.name || devRow.devAddr) : "")
+                                color: (!devRow.isBusy && btnMouse.containsMouse)
+                                       ? (devRow.isConnected ? Theme.error : Theme.primary)
+                                       : Theme.surface
+                                border.color: Theme.outline_variant
+                                border.width: 1
+
+                                Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration } }
+                                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: !devRow.isBusy
+                                    text: devRow.isConnected ? "Disconnect" : "Connect"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                                    font.bold: true
+                                    color: (!devRow.isBusy && btnMouse.containsMouse)
+                                           ? (devRow.isConnected ? Theme.on_error : Theme.on_primary)
+                                           : (devRow.isConnected ? Theme.error : Theme.foreground)
+                                }
+
+                                M3CircularProgress {
+                                    anchors.centerIn: parent
+                                    visible: devRow.isBusy
+                                    indeterminate: true
+                                    size: 16
+                                    strokeWidth: 2
+                                    accentColor: devRow.isConnected ? Theme.error : Theme.primary
+                                    trackColor: Theme.alpha(Theme.on_surface_variant, 0.22)
+                                }
+
+                                MouseArea {
+                                    id: btnMouse
+                                    anchors.fill: parent
+                                    enabled: !devRow.isBusy
+                                    hoverEnabled: true
+                                    cursorShape: devRow.isBusy ? Qt.BusyCursor : Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (!devRow.dev || devRow.isBusy) return;
+                                        if (devRow.isConnected) BluetoothPower.disconnectDevice(devRow.dev);
+                                        else BluetoothPower.connectDevice(devRow.dev);
+                                    }
+                                }
+                            }
+
+                            // Forget / Remove device button (2-click safety confirm)
+                            Rectangle {
+                                implicitWidth: devRow.armedForget ? 50 : 24
+                                implicitHeight: 24
+                                radius: Config.cornerRadius
+                                opacity: devRow.isBusy ? 0.5 : 1.0
+                                Accessible.role: Accessible.Button
+                                Accessible.name: (devRow.armedForget ? "Confirm forget " : "Forget ") + (devRow.dev ? (devRow.dev.name || devRow.devAddr) : "")
+                                color: devRow.armedForget ? Theme.error
+                                     : (fgMouse.containsMouse ? Theme.alpha(Theme.error, 0.18) : "transparent")
+                                border.width: 1
+                                border.color: devRow.armedForget ? Theme.error : Theme.outline_variant
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: devRow.armedForget ? "Forget" : Theme.icon("trash-2")
+                                    font.family: devRow.armedForget ? Theme.fontFamily : Theme.iconFontFor("trash-2")
+                                    font.pixelSize: devRow.armedForget ? Math.max(9, Math.round(9 * Config.fontScale)) : Math.max(12, Math.round(14 * Config.fontScale))
+                                    font.bold: devRow.armedForget
+                                    color: devRow.armedForget ? Theme.on_error
+                                         : (fgMouse.containsMouse ? Theme.error : Theme.on_surface_variant)
+                                }
+
+                                MouseArea {
+                                    id: fgMouse
+                                    anchors.fill: parent
+                                    enabled: !devRow.isBusy
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (!devRow.dev || devRow.isBusy) return;
+                                        if (devRow.armedForget) {
+                                            root.confirmForgetAddr = "";
+                                            forgetConfirmTimer.stop();
+                                            BluetoothPower.forgetDevice(devRow.dev);
+                                        } else {
+                                            root.confirmForgetAddr = devRow.devAddr;
+                                            forgetConfirmTimer.restart();
+                                        }
+                                    }
+                                }
+                            }
                         }
 
-                        Text {
+                        // Per-device Profile / Codec switcher dropdown on connected audio devices
+                        RowLayout {
+                            visible: devRow.isConnected && devRow.btProfiles.length > 0
                             Layout.fillWidth: true
-                            text: {
-                                if (!devRow.dev) return "";
-                                if (devRow.isConnecting) return "Connecting…";
-                                if (devRow.isDisconnecting) return "Disconnecting…";
-                                if (devRow.isBusy) return "Working…";
-                                if (devRow.armedForget) return "Click Forget again to remove";
-                                if (devRow.dev.connected) {
-                                    return devRow.dev.batteryAvailable
-                                           ? ("Connected · " + Math.round(devRow.dev.battery * 100) + "%")
-                                           : "Connected";
-                                }
-                                return "Paired · " + devRow.dev.address;
+                            spacing: 8
+
+                            Text {
+                                text: "Codec / Profile"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(9)
+                                font.bold: true
+                                color: Theme.on_surface_variant
                             }
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            color: devRow.armedForget ? Theme.error
-                                 : ((devRow.dev && devRow.dev.connected) || devRow.isBusy ? Theme.primary : Theme.outline)
-                        }
-                    }
 
-                    // Connect / Disconnect button
-                    Rectangle {
-                        implicitWidth: 74
-                        implicitHeight: 24
-                        radius: Config.cornerRadius
-                        opacity: devRow.isBusy ? 0.7 : 1.0
-                        Accessible.role: Accessible.Button
-                        Accessible.name: ((devRow.dev && devRow.dev.connected) ? "Disconnect " : "Connect ") + (devRow.dev ? (devRow.dev.name || devRow.dev.address) : "")
-                        color: (!devRow.isBusy && btnMouse.containsMouse)
-                               ? ((devRow.dev && devRow.dev.connected) ? Theme.error : Theme.primary)
-                               : Theme.surface
-                        border.color: Theme.outline_variant
-                        border.width: 1
-
-                        Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration } }
-                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-
-                        Text {
-                            anchors.centerIn: parent
-                            visible: !devRow.isBusy
-                            text: (devRow.dev && devRow.dev.connected) ? "Disconnect" : "Connect"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                            font.bold: true
-                            color: (!devRow.isBusy && btnMouse.containsMouse)
-                                   ? ((devRow.dev && devRow.dev.connected) ? Theme.on_error : Theme.on_primary)
-                                   : ((devRow.dev && devRow.dev.connected) ? Theme.error : Theme.foreground)
-                        }
-
-                        M3CircularProgress {
-                            anchors.centerIn: parent
-                            visible: devRow.isBusy
-                            indeterminate: true
-                            size: 16
-                            strokeWidth: 2
-                            accentColor: (devRow.dev && devRow.dev.connected) ? Theme.error : Theme.primary
-                            trackColor: Theme.alpha(Theme.on_surface_variant, 0.22)
-                        }
-
-                        MouseArea {
-                            id: btnMouse
-                            anchors.fill: parent
-                            enabled: !devRow.isBusy
-                            hoverEnabled: true
-                            cursorShape: devRow.isBusy ? Qt.BusyCursor : Qt.PointingHandCursor
-                            onClicked: {
-                                if (!devRow.dev || devRow.isBusy) return;
-                                if (devRow.dev.connected) BluetoothPower.disconnectDevice(devRow.dev);
-                                else BluetoothPower.connectDevice(devRow.dev);
-                            }
-                        }
-                    }
-
-                    // Forget / Remove device button (2-click safety confirm)
-                    Rectangle {
-                        implicitWidth: devRow.armedForget ? 50 : 24
-                        implicitHeight: 24
-                        radius: Config.cornerRadius
-                        opacity: devRow.isBusy ? 0.5 : 1.0
-                        Accessible.role: Accessible.Button
-                        Accessible.name: (devRow.armedForget ? "Confirm forget " : "Forget ") + (devRow.dev ? (devRow.dev.name || devRow.dev.address) : "")
-                        color: devRow.armedForget ? Theme.error
-                             : (fgMouse.containsMouse ? Theme.alpha(Theme.error, 0.18) : "transparent")
-                        border.width: 1
-                        border.color: devRow.armedForget ? Theme.error : Theme.outline_variant
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: devRow.armedForget ? "Forget" : "󰆴"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: devRow.armedForget ? Math.max(9, Math.round(9 * Config.fontScale)) : Math.max(12, Math.round(14 * Config.fontScale))
-                            font.bold: devRow.armedForget
-                            color: devRow.armedForget ? Theme.on_error
-                                 : (fgMouse.containsMouse ? Theme.error : Theme.on_surface_variant)
-                        }
-
-                        MouseArea {
-                            id: fgMouse
-                            anchors.fill: parent
-                            enabled: !devRow.isBusy
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (!devRow.dev || devRow.isBusy) return;
-                                if (devRow.armedForget) {
-                                    root.confirmForgetAddr = "";
-                                    forgetConfirmTimer.stop();
-                                    BluetoothPower.forgetDevice(devRow.dev);
-                                } else {
-                                    root.confirmForgetAddr = String(devRow.dev.address || "");
-                                    forgetConfirmTimer.restart();
-                                }
+                            M3Dropdown {
+                                fillWidth: true
+                                controlHeight: 26
+                                icon: "tune"
+                                placeholder: "Select audio profile"
+                                accessibleName: "Audio codec and profile for " + (devRow.dev ? (devRow.dev.name || devRow.devAddr) : "Bluetooth device")
+                                options: devRow.btProfiles
+                                currentValue: devRow.activeProfile
+                                onSelected: (profName) => BluetoothPower.setBluetoothCardProfile(devRow.devAddr, String(profName))
                             }
                         }
                     }

@@ -63,10 +63,11 @@ Item {
         anchors.centerIn: parent
         spacing: 4
 
-        M3Icon {
+        Text {
             anchors.verticalCenter: parent.verticalCenter
-            icon: "usb"
-            size: Theme.sf(14)
+            text: Theme.barIcon("usb")
+            font.family: Theme.barIconFont
+            font.pixelSize: Theme.sf(14)
             color: root.active ? Theme.primary : root.fgColor
         }
 

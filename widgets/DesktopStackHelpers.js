@@ -151,6 +151,154 @@ function computeDistributeGap(sorted, axis) {
     return Math.max(4, Math.round((totalSpan - sumSize) / (sorted.length - 1)));
 }
 
+// Compute non-overlapping linear positions along one axis clamped inside [minBound, maxBound].
+// Shifts the whole group inward if placing from startPos would hit maxBound (preventing items
+// near the bottom/right screen edge from clamping onto the same coordinate and stacking).
+function computeClampedLinearLayout(sizes, startPos, gap, minBound, maxBound) {
+    const n = Array.isArray(sizes) ? sizes.length : 0;
+    if (n === 0) return { positions: [], gap: 0 };
+    const lo = Math.round(Number(minBound) || 0);
+    const hi = Math.round(Number(maxBound) || 0);
+    let sumSizes = 0;
+    for (let i = 0; i < n; i++) sumSizes += Math.max(0, Number(sizes[i]) || 0);
+
+    let effGap = Math.max(0, Math.round(Number(gap) || 0));
+    const hasValidBounds = hi > lo;
+    if (hasValidBounds && n > 1) {
+        const availSpan = hi - lo;
+        if (sumSizes + effGap * (n - 1) > availSpan) {
+            effGap = Math.max(0, Math.floor((availSpan - sumSizes) / (n - 1)));
+        }
+    }
+
+    const totalSpan = sumSizes + effGap * Math.max(0, n - 1);
+    let cursor = Math.round(Number(startPos) || 0);
+    if (hasValidBounds) {
+        const maxStart = Math.max(lo, hi - totalSpan);
+        cursor = Math.max(lo, Math.min(cursor, maxStart));
+    }
+
+    const positions = [];
+    for (let i = 0; i < n; i++) {
+        positions.push(Math.round(cursor));
+        cursor += Math.max(0, Number(sizes[i]) || 0) + effGap;
+    }
+    return { positions: positions, gap: effGap };
+}
+
+// Compute clamped origin and per-axis gaps for a tidy grid so rows/columns stay inside screen bounds.
+function computeClampedGridLayout(originX, originY, cols, rows, cellW, cellH, gap, minX, maxX, minY, maxY) {
+    const c = Math.max(1, Math.round(Number(cols) || 1));
+    const r = Math.max(1, Math.round(Number(rows) || 1));
+    const cw = Math.max(1, Number(cellW) || 1);
+    const ch = Math.max(1, Number(cellH) || 1);
+    const baseGap = Math.max(0, Math.round(Number(gap) || 0));
+
+    const xLo = Math.round(Number(minX) || 0);
+    const xHi = Math.round(Number(maxX) || 0);
+    const yLo = Math.round(Number(minY) || 0);
+    const yHi = Math.round(Number(maxY) || 0);
+
+    let gapX = baseGap;
+    if (xHi > xLo && c > 1 && c * cw + gapX * (c - 1) > (xHi - xLo)) {
+        gapX = Math.max(0, Math.floor(((xHi - xLo) - c * cw) / (c - 1)));
+    }
+    let gapY = baseGap;
+    if (yHi > yLo && r > 1 && r * ch + gapY * (r - 1) > (yHi - yLo)) {
+        gapY = Math.max(0, Math.floor(((yHi - yLo) - r * ch) / (r - 1)));
+    }
+
+    const gridW = c * cw + Math.max(0, c - 1) * gapX;
+    const gridH = r * ch + Math.max(0, r - 1) * gapY;
+    let ox = Math.round(Number(originX) || 0);
+    let oy = Math.round(Number(originY) || 0);
+    if (xHi > xLo) ox = Math.max(xLo, Math.min(ox, Math.max(xLo, xHi - gridW)));
+    if (yHi > yLo) oy = Math.max(yLo, Math.min(oy, Math.max(yLo, yHi - gridH)));
+
+    return { originX: ox, originY: oy, gapX: gapX, gapY: gapY };
+}
+
+// Resolve a non-overlapping desktop position (tx, ty) for a w x h item inside
+// [minX..maxX, minY..maxY], avoiding every obstacle rect { x, y, w, h } with `gap` spacing.
+function resolveNonOverlappingPos(tx, ty, w, h, obstacles, minX, maxX, minY, maxY, gap) {
+    const iw = Math.max(1, Math.round(Number(w) || 96));
+    const ih = Math.max(1, Math.round(Number(h) || 102));
+    const pad = Math.max(0, Math.round(Number(gap) || 8));
+    const loX = Math.round(Number(minX) || 0);
+    const loY = Math.round(Number(minY) || 0);
+    const hiX = Math.max(loX, Math.round((Number(maxX) || (loX + iw)) - iw));
+    const hiY = Math.max(loY, Math.round((Number(maxY) || (loY + ih)) - ih));
+
+    function clampX(v) { return Math.max(loX, Math.min(hiX, Math.round(v))); }
+    function clampY(v) { return Math.max(loY, Math.min(hiY, Math.round(v))); }
+
+    const cx = clampX(tx);
+    const cy = clampY(ty);
+    const list = Array.isArray(obstacles) ? obstacles : [];
+
+    function overlaps(px, py, p) {
+        for (let i = 0; i < list.length; i++) {
+            const o = list[i];
+            if (!o) continue;
+            if (px < o.x + o.w + p && px + iw + p > o.x && py < o.y + o.h + p && py + ih + p > o.y) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (!overlaps(cx, cy, 0)) return { x: cx, y: cy };
+
+    let best = null;
+    let bestD2 = 1e18;
+
+    function consider(px, py, p) {
+        const nx = clampX(px);
+        const ny = clampY(py);
+        if (overlaps(nx, ny, p)) return;
+        const dx = nx - cx;
+        const dy = ny - cy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) {
+            bestD2 = d2;
+            best = { x: nx, y: ny };
+        }
+    }
+
+    // 1. Try positions snugly adjacent to every obstacle
+    for (let i = 0; i < list.length; i++) {
+        const o = list[i];
+        if (!o) continue;
+        consider(o.x - iw - pad, cy, 0);
+        consider(o.x + o.w + pad, cy, 0);
+        consider(cx, o.y - ih - pad, 0);
+        consider(cx, o.y + o.h + pad, 0);
+        consider(o.x - iw - pad, o.y, 0);
+        consider(o.x + o.w + pad, o.y, 0);
+        consider(o.x, o.y - ih - pad, 0);
+        consider(o.x, o.y + o.h + pad, 0);
+    }
+    if (best) return best;
+
+    // 2. Expanding ring search around desired (cx, cy)
+    const step = 24;
+    const maxRing = Math.ceil(Math.max(hiX - loX, hiY - loY) / step) + 1;
+    for (let r = 1; r <= maxRing; r++) {
+        const d = r * step;
+        for (let ox = -d; ox <= d; ox += step) {
+            consider(cx + ox, cy - d, 0);
+            consider(cx + ox, cy + d, 0);
+        }
+        for (let oy = -d + step; oy < d; oy += step) {
+            consider(cx - d, cy + oy, 0);
+            consider(cx + d, cy + oy, 0);
+        }
+        if (best) return best;
+    }
+
+    return { x: cx, y: cy };
+}
+
 function collectMarqueeKeys(allItems, baseKeys, startX, startY, curX, curY) {
     const rx = Math.min(startX, curX);
     const ry = Math.min(startY, curY);
@@ -303,6 +451,8 @@ function handleWidgetHydrationChange(root, ctx, wid, nowHasData) {
     if (!info) return;
     const st = info.stack;
     const activeIdx = Math.max(0, Math.min(st.members.length - 1, Number(st.activeIndex) || 0));
+    const curLdr = findWidgetLoader(root, ctx, String(st.members[activeIdx]));
+    if (curLdr && curLdr.item && (curLdr.item.dragging || curLdr.item.resizing)) return;
 
     if (prev === false && nowHasData === true) {
         if (info.memberIndex !== activeIdx) ctx.config.setStackActiveIndex(st.id, info.memberIndex, false);

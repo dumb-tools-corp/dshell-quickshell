@@ -198,11 +198,11 @@ Rectangle {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: Theme.icon(root.currentLayoutMeta.glyph)
+            text: Theme.barIcon(root.currentLayoutMeta.glyph)
             color: root.currentLayout === "scrolling" ? root.mutedColor : Theme.primary
             opacity: root.currentLayout === "scrolling" ? 0.85 : 1.0
-            font.family: Theme.iconFontFor(root.currentLayoutMeta.glyph)
-            font.pixelSize: Theme.iconPx(root.currentLayoutMeta.glyph, Theme.fontSizeSmall + 1)
+            font.family: Theme.barIconFont
+            font.pixelSize: Theme.fontSizeSmall + 1
             style: Text.Normal
             Behavior on color { ColorAnimation { duration: 180 } }
         }
@@ -307,10 +307,13 @@ Rectangle {
 
                 Rectangle {
                     id: layoutMenuCard
+                    readonly property bool bottomAnchored: !!(root.parentBar && root.parentBar.isBottomBar)
                     width: 214
                     height: layMenuCol.implicitHeight + 16
                     x: {
-                        const p = root.mapToItem(null, 0, 0);
+                        const p = (root.parentBar && root.parentBar.contentItem)
+                            ? root.mapToItem(root.parentBar.contentItem, 0, 0)
+                            : root.mapToItem(null, 0, 0);
                         const base = root.parentBar ? root.parentBar.margins.left : Theme.barMargin;
                         const maxX = Math.max(Theme.popupGapLeft, layoutMenuWin.width - width - Theme.popupGapRight);
                         return Math.round(Math.max(Theme.popupGapLeft, Math.min(maxX, base + p.x)));
@@ -323,7 +326,7 @@ Rectangle {
                     }
                     opacity: layoutMenuWin.menuAnim
                     scale: 0.96 + 0.04 * layoutMenuWin.menuAnim
-                    transformOrigin: Item.Top
+                    transformOrigin: bottomAnchored ? Item.Bottom : Item.Top
                     radius: Theme.popupRadius
                     color: Theme.alpha(Theme.surface, 0.97)
                     border.width: Theme.popupBorderWidth

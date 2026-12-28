@@ -2,13 +2,15 @@ import QtQuick
 import QtQuick.Layouts
 
 // Stage 2 Sign-In panel for SDDM quickshell-lock theme:
-// Circular avatar (click to cycle users), display name, Fluent bottom-accent
-// password box with peek & submit buttons, shake feedback, and Caps/Num/status pills.
+// Brutalist square avatar (click to cycle users), display name, bottom-accent
+// password box with peek & submit buttons, shake feedback, and Caps/Num/status badges.
 Item {
     id: signInLayer
 
     property bool signInOpen: false
     property bool powerMenuOpen: false
+    property bool sessionMenuOpen: false
+    property int sessionsCount: 0
     property bool allowPowerActions: true
     property string avatarUrl: ""
     property string syncedAvatarUrl: ""
@@ -27,6 +29,8 @@ Item {
     property int shakeNonce: 0
 
     property string fontFamily: "JetBrainsMono Nerd Font"
+    property string iconFontFamily: fontFamily
+    property bool hasLucide: false
     property real fontScale: 1.0
     property int fontSize: 13
     property int fontSizeSmall: 11
@@ -47,6 +51,7 @@ Item {
     signal passwordEdited(string value)
     signal submitRequested()
     signal showPasswordRequested(bool show)
+    signal openSessionMenuRequested()
     signal openPowerMenuRequested()
     signal escapePressed()
     signal refreshLedsRequested()
@@ -94,16 +99,19 @@ Item {
         spacing: 16
         width: 320
 
-        // Circular Windows 11 User Avatar (exact match to LockScreen.qml)
+        // Brutalist sharp framed avatar (matches LockScreenSignIn.qml)
         Rectangle {
+            id: avatarWrap
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 128
-            height: 128
-            radius: width / 2
-            color: signInLayer.alpha(signInLayer.cSurface, 0.72)
+            width: 116
+            height: 116
+            radius: 0
+            color: signInLayer.alpha(signInLayer.cSurface, 0.78)
             border.width: 2
-            border.color: signInLayer.popupBorderColor
+            border.color: signInLayer.cPrimary
             clip: true
+            scale: (signInLayer.usersCount > 1 && avatarMouse.containsMouse) ? 1.03 : 1.0
+            Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
             Image {
                 id: avatarImg
@@ -113,6 +121,7 @@ Item {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
+                smooth: true
                 visible: status === Image.Ready
                 onStatusChanged: {
                     if (status === Image.Error && !signInLayer._avatarUseFallback
@@ -126,14 +135,16 @@ Item {
             Text {
                 anchors.centerIn: parent
                 visible: avatarImg.status !== Image.Ready
-                text: "󰀄"
-                font.family: signInLayer.fontFamily
+                text: signInLayer.hasLucide ? "\ue468" : "󰀄"
+                font.family: signInLayer.iconFontFamily
                 font.pixelSize: Math.round(58 * signInLayer.fontScale)
                 color: signInLayer.alpha(signInLayer.cForeground, 0.85)
             }
 
             MouseArea {
+                id: avatarMouse
                 anchors.fill: parent
+                hoverEnabled: true
                 enabled: signInLayer.usersCount > 1
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: {
@@ -169,10 +180,14 @@ Item {
                 height: parent.height
                 x: 0
                 radius: signInLayer.cornerRadius
-                color: signInLayer.alpha(signInLayer.cSurface, 0.88)
+                color: signInLayer.alpha(signInLayer.cSurface, passInput.activeFocus ? 0.92 : 0.84)
                 border.width: 1
-                border.color: signInLayer.popupBorderColor
+                border.color: signInLayer.statusIsError
+                    ? signInLayer.alpha(signInLayer.cError, 0.75)
+                    : (passInput.activeFocus ? signInLayer.alpha(signInLayer.cPrimary, 0.85) : signInLayer.popupBorderColor)
                 clip: true
+                Behavior on color { ColorAnimation { duration: 100 } }
+                Behavior on border.color { ColorAnimation { duration: 100 } }
 
                 SequentialAnimation {
                     id: shakeAnim
@@ -210,7 +225,7 @@ Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             visible: passInput.text.length === 0
-                            text: signInLayer.authenticating ? "Authenticating…" : "Password"
+                            text: signInLayer.authenticating ? "Signing in…" : "Password"
                             font.family: signInLayer.fontFamily
                             font.pixelSize: signInLayer.fontSize
                             color: signInLayer.cOnSurfaceVariant
@@ -221,7 +236,7 @@ Item {
                             id: passInput
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
-                            focus: signInLayer.signInOpen && !signInLayer.powerMenuOpen
+                            focus: signInLayer.signInOpen && !signInLayer.powerMenuOpen && !signInLayer.sessionMenuOpen
                             enabled: !signInLayer.authenticating
                             echoMode: signInLayer.showPassword ? TextInput.Normal : TextInput.Password
                             passwordCharacter: "•"
@@ -249,9 +264,27 @@ Item {
                                     signInLayer.refreshLedsRequested();
                                     return;
                                 }
-                                if (ev.key === Qt.Key_Tab && signInLayer.allowPowerActions) {
-                                    signInLayer.openPowerMenuRequested();
-                                    ev.accepted = true;
+                                if (ev.key === Qt.Key_F2 || (ev.key === Qt.Key_S && (ev.modifiers & Qt.AltModifier))) {
+                                    if (signInLayer.sessionsCount > 0) {
+                                        signInLayer.openSessionMenuRequested();
+                                        ev.accepted = true;
+                                    }
+                                } else if (ev.key === Qt.Key_Tab) {
+                                    if (signInLayer.sessionsCount > 1) {
+                                        signInLayer.openSessionMenuRequested();
+                                        ev.accepted = true;
+                                    } else if (signInLayer.allowPowerActions) {
+                                        signInLayer.openPowerMenuRequested();
+                                        ev.accepted = true;
+                                    }
+                                } else if (ev.key === Qt.Key_Backtab) {
+                                    if (signInLayer.allowPowerActions) {
+                                        signInLayer.openPowerMenuRequested();
+                                        ev.accepted = true;
+                                    } else if (signInLayer.sessionsCount > 0) {
+                                        signInLayer.openSessionMenuRequested();
+                                        ev.accepted = true;
+                                    }
                                 } else if (ev.key === Qt.Key_Escape) {
                                     signInLayer.escapePressed();
                                     ev.accepted = true;
@@ -267,12 +300,17 @@ Item {
                         Layout.preferredHeight: 30
                         radius: signInLayer.cornerRadius
                         color: eyeM.containsMouse ? signInLayer.alpha(signInLayer.cForeground, 0.10) : "transparent"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Reveal password"
+                        Behavior on color { ColorAnimation { duration: 100 } }
 
                         Text {
                             anchors.centerIn: parent
-                            text: signInLayer.showPassword ? "󰈉" : "󰈈"
-                            font.family: signInLayer.fontFamily
-                            font.pixelSize: 14
+                            text: signInLayer.hasLucide
+                                  ? (signInLayer.showPassword ? "\ue0bb" : "\ue0ba")
+                                  : (signInLayer.showPassword ? "󰈉" : "󰈈")
+                            font.family: signInLayer.iconFontFamily
+                            font.pixelSize: Math.max(13, signInLayer.fontSize + 1)
                             color: signInLayer.cOnSurfaceVariant
                         }
                         MouseArea {
@@ -288,21 +326,28 @@ Item {
 
                     // Submit arrow button
                     Rectangle {
+                        readonly property bool canSubmit: signInLayer.passwordText.length > 0 && !signInLayer.authenticating
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 32
                         radius: signInLayer.cornerRadius
-                        color: (signInLayer.passwordText.length > 0 && !signInLayer.authenticating)
+                        color: canSubmit
                                ? (subM.containsMouse ? Qt.lighter(signInLayer.cPrimary, 1.12) : signInLayer.cPrimary)
                                : (subM.containsMouse ? signInLayer.alpha(signInLayer.cForeground, 0.10) : "transparent")
-                        Behavior on color { ColorAnimation { duration: 120 } }
+                        opacity: signInLayer.authenticating ? 0.62 : 1.0
+                        Behavior on color { ColorAnimation { duration: 100 } }
+                        Behavior on opacity { NumberAnimation { duration: 100 } }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Unlock"
 
                         Text {
                             anchors.centerIn: parent
-                            text: signInLayer.authenticating ? "󰔟" : "󰁔"
-                            font.family: signInLayer.fontFamily
-                            font.pixelSize: 15
+                            text: signInLayer.hasLucide
+                                  ? (signInLayer.authenticating ? "\ue296" : "\ue049")
+                                  : (signInLayer.authenticating ? "󰔟" : "󰁔")
+                            font.family: signInLayer.iconFontFamily
+                            font.pixelSize: Math.max(14, signInLayer.fontSize + 1)
                             font.bold: true
-                            color: (signInLayer.passwordText.length > 0 && !signInLayer.authenticating)
+                            color: parent.canSubmit
                                    ? signInLayer.cOnPrimary
                                    : signInLayer.cOnSurfaceVariant
                         }
@@ -334,32 +379,54 @@ Item {
                     height: 24
                     width: capsRow.implicitWidth + 16
                     radius: signInLayer.cornerRadius
-                    color: signInLayer.alpha(signInLayer.cSurface, 0.88)
+                    color: signInLayer.alpha(signInLayer.cSurface, 0.86)
                     border.width: 1
-                    border.color: signInLayer.alpha(signInLayer.cWarning, 0.65)
+                    border.color: signInLayer.alpha(signInLayer.cWarning, 0.55)
                     Row {
                         id: capsRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Text { text: "󰪛"; font.family: signInLayer.fontFamily; font.pixelSize: signInLayer.fontSizeSmall; color: signInLayer.cWarning }
-                        Text { text: "Caps Lock is on"; font.family: signInLayer.fontFamily; font.pixelSize: signInLayer.fontSizeSmall; font.bold: true; color: signInLayer.cWarning }
+                        Text {
+                            text: signInLayer.hasLucide ? "\ue1e4" : "󰪛"
+                            font.family: signInLayer.iconFontFamily
+                            font.pixelSize: signInLayer.fontSizeSmall
+                            color: signInLayer.cWarning
+                        }
+                        Text {
+                            text: "Caps Lock"
+                            font.family: signInLayer.fontFamily
+                            font.pixelSize: signInLayer.fontSizeSmall
+                            font.bold: true
+                            color: signInLayer.cWarning
+                        }
                     }
                 }
 
                 Rectangle {
                     visible: signInLayer.numLockOn
                     height: 24
-                    width: numRow.implicitWidth + 14
+                    width: numRow.implicitWidth + 16
                     radius: signInLayer.cornerRadius
-                    color: signInLayer.alpha(signInLayer.cSurface, 0.88)
+                    color: signInLayer.alpha(signInLayer.cSurface, 0.86)
                     border.width: 1
                     border.color: signInLayer.popupBorderColor
                     Row {
                         id: numRow
                         anchors.centerIn: parent
-                        spacing: 5
-                        Text { text: "󰎠"; font.family: signInLayer.fontFamily; font.pixelSize: signInLayer.fontSizeSmall; color: signInLayer.cOnSurfaceVariant }
-                        Text { text: "Num"; font.family: signInLayer.fontFamily; font.pixelSize: signInLayer.fontSizeSmall; font.bold: true; color: signInLayer.cForeground }
+                        spacing: 6
+                        Text {
+                            text: signInLayer.hasLucide ? "\ue0ef" : "󰎠"
+                            font.family: signInLayer.iconFontFamily
+                            font.pixelSize: signInLayer.fontSizeSmall
+                            color: signInLayer.cForeground
+                        }
+                        Text {
+                            text: "Num Lock"
+                            font.family: signInLayer.fontFamily
+                            font.pixelSize: signInLayer.fontSizeSmall
+                            font.bold: true
+                            color: signInLayer.cForeground
+                        }
                     }
                 }
             }
@@ -370,9 +437,9 @@ Item {
                 width: Math.min(parent.width, statusTxt.implicitWidth + 20)
                 height: statusTxt.implicitHeight + 10
                 radius: signInLayer.cornerRadius
-                color: signInLayer.alpha(signInLayer.cSurface, 0.88)
+                color: signInLayer.alpha(signInLayer.cSurface, 0.86)
                 border.width: 1
-                border.color: signInLayer.statusIsError ? signInLayer.alpha(signInLayer.cError, 0.68) : signInLayer.popupBorderColor
+                border.color: signInLayer.statusIsError ? signInLayer.alpha(signInLayer.cError, 0.60) : signInLayer.popupBorderColor
 
                 Text {
                     id: statusTxt

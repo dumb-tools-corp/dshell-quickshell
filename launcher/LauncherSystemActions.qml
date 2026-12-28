@@ -238,6 +238,29 @@ Item {
         Quickshell.execDetached([Config.helperBin, "show-in-folder", String(filePath)]);
     }
 
+    function resolveDesktopPath(id, callback) {
+        const raw = String(id || "").trim();
+        if (!raw) { if (callback) callback(""); return; }
+        const file = raw.endsWith(".desktop") ? raw : (raw + ".desktop");
+        const script =
+            "for d in \"$HOME/.local/share/applications\" " +
+            "\"$HOME/.local/share/flatpak/exports/share/applications\" " +
+            "\"/var/lib/flatpak/exports/share/applications\" " +
+            "\"/usr/local/share/applications\" " +
+            "\"/usr/share/applications\"; do " +
+            "  if [ -f \"$d/$1\" ]; then printf '%s' \"$d/$1\"; exit 0; fi; " +
+            "done; " +
+            "IFS=':'; for base in $XDG_DATA_DIRS; do " +
+            "  [ -n \"$base\" ] && [ -f \"$base/applications/$1\" ] && { printf '%s' \"$base/applications/$1\"; exit 0; }; " +
+            "done; unset IFS; " +
+            "found=$(find \"$HOME/.local/share/applications\" /usr/share/applications /var/lib/flatpak/exports/share/applications -maxdepth 3 -name \"$1\" 2>/dev/null | head -n1); " +
+            "[ -n \"$found\" ] && printf '%s' \"$found\"";
+        runCapture(["sh", "-c", script, "_", file], function (out, code) {
+            const p = String(out || "").trim();
+            if (callback) callback(p);
+        });
+    }
+
     function copyDesktopPath(id) {
         const file = id.endsWith(".desktop") ? id : (id + ".desktop");
         const script =

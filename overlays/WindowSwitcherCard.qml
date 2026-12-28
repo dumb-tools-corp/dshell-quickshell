@@ -26,27 +26,32 @@ Rectangle {
     readonly property string monBadge: winData ? String(winData.monitorName || "") : ""
     readonly property bool isMinimized: !!(winData && winData.minimized)
 
-    radius: Config.cornerRadius
+    radius: Theme.cardRadius
     clip: true
-    color: selected ? Theme.alpha(Theme.primary, 0.16)
-                    : (tileM.containsMouse ? Theme.alpha(Theme.foreground, 0.08) : Theme.alpha(Theme.surface_variant, 0.65))
+    color: selected ? Theme.surfaceContainerHighest
+                    : (tileM.containsMouse ? Theme.surfaceContainerHigh : Theme.surfaceContainer)
     border.width: selected ? 2 : 1
-    border.color: selected ? Theme.primary : Theme.alpha(Theme.outline_variant, 0.55)
+    border.color: selected ? Theme.primary : (tileM.containsMouse ? Theme.alpha(Theme.foreground, 0.28) : Theme.alpha(Theme.outline_variant, 0.7))
     Accessible.role: Accessible.ListItem
     Accessible.name: String((winData && winData.title) || appName)
 
-    Behavior on border.color { ColorAnimation { duration: 100 } }
+    Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     // Live Wayland window thumbnail
-    ScreencopyView {
-        id: swThumb
+    Item {
         anchors.fill: parent
         anchors.margins: 2
         anchors.bottomMargin: 24
-        captureSource: tile.wlHandle
-        live: tile.liveOpen && tile.wlHandle !== null
-        paintCursor: false
-        constraintSize: Qt.size(tile.width, tile.height - 24)
+
+        ScreencopyView {
+            id: swThumb
+            anchors.fill: parent
+            captureSource: tile.wlHandle
+            live: tile.liveOpen && tile.wlHandle !== null
+            paintCursor: false
+            constraintSize: Qt.size(Math.max(80, tile.width - 4), Math.max(60, tile.height - 26))
+        }
     }
 
     // Fallback icon while frame loads or when unavailable
@@ -55,18 +60,14 @@ Rectangle {
         anchors.fill: parent
         anchors.bottomMargin: 24
 
-        Image {
+        AppIcon {
             id: appIc
-            visible: status === Image.Ready && tile.iconSource.length > 0
+            visible: ready && tile.iconSource.length > 0
             anchors.centerIn: parent
             width: 34
             height: 34
+            size: 34
             source: tile.iconSource
-            sourceSize: Qt.size(64, 64)
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            smooth: true
-            mipmap: true
         }
 
         Text {
@@ -80,13 +81,21 @@ Rectangle {
         }
     }
 
-    // Bottom strip with app icon, short name & workspace pill
+    // Bottom strip with crisp hairline divider, app icon, short name & workspace pill
     Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 24
-        color: tile.selected ? Theme.alpha(Theme.primary, 0.24) : Theme.alpha(Theme.surface, 0.92)
+        height: 26
+        color: tile.selected ? Theme.alpha(Theme.primary, 0.16) : Theme.alpha(Theme.surface, 0.96)
+
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 1
+            color: tile.selected ? Theme.alpha(Theme.primary, 0.45) : Theme.alpha(Theme.outline_variant, 0.7)
+        }
 
         RowLayout {
             anchors.fill: parent
@@ -94,14 +103,13 @@ Rectangle {
             anchors.rightMargin: 5
             spacing: 5
 
-            Image {
-                visible: status === Image.Ready && tile.iconSource.length > 0
+            AppIcon {
+                visible: ready && tile.iconSource.length > 0
                 Layout.preferredWidth: 13
                 Layout.preferredHeight: 13
+                size: 13
                 source: tile.iconSource
-                sourceSize: Qt.size(24, 24)
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
+                plateBorderColor: "transparent"
             }
 
             Text {

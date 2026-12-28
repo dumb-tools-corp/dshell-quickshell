@@ -13,6 +13,7 @@ Item {
     property int currentSessionIdx: 0
     property string activeSessionName: "Hyprland"
     property bool sessionMenuOpen: false
+    property int sessionFocusIndex: 0
 
     property var powerActions: []
     property bool powerMenuOpen: false
@@ -23,8 +24,15 @@ Item {
     property string currentKbShortName: "US"
 
     property string fontFamily: "JetBrainsMono Nerd Font"
+    property string iconFontFamily: fontFamily
+    property bool hasLucide: false
     property int fontSizeSmall: 11
     property int cornerRadius: 0
+    property int popupBorderWidth: 1
+
+    readonly property color glassColor: Qt.rgba(0, 0, 0, signInOpen ? 0.38 : 0.28)
+    readonly property color glassHover: Qt.rgba(1, 1, 1, 0.16)
+    readonly property color glassBorder: Qt.rgba(1, 1, 1, signInOpen ? 0.18 : 0.13)
 
     property color cSurface: "#0a0a0a"
     property color cSurfaceVariant: "#141414"
@@ -38,10 +46,14 @@ Item {
     property color popupBorderColor: Qt.rgba(1, 1, 1, 0.16)
 
     signal sessionSelected(int idx)
+    signal sessionFocusChanged(int idx)
+    signal sessionMenuClosed()
+    signal sessionMenuTabNext()
     signal sessionMenuToggled()
     signal powerFocusChanged(int idx)
     signal powerActionTriggered(string actionId)
     signal powerMenuClosed()
+    signal powerMenuTabPrev()
     signal powerMenuToggled()
     signal keyboardLayoutCycled()
     signal userActivity()
@@ -49,6 +61,10 @@ Item {
     function alpha(c, a) {
         const col = Qt.color(c);
         return Qt.rgba(col.r, col.g, col.b, a);
+    }
+
+    function focusSessionMenu() {
+        sessionMenuBox.forceActiveFocus();
     }
 
     function focusPowerMenu() {
@@ -68,16 +84,46 @@ Item {
         height: sessBtn.height
 
         Rectangle {
+            id: sessionMenuBox
             visible: bottomBar.sessionMenuOpen
             anchors.left: parent.left
             anchors.bottom: sessBtn.top
             anchors.bottomMargin: 8
-            width: 220
+            width: 240
             implicitHeight: smCol.implicitHeight + 12
             radius: bottomBar.cornerRadius
-            color: bottomBar.alpha(bottomBar.cSurface, 0.94)
-            border.width: 1
+            color: bottomBar.alpha(bottomBar.cSurface, 0.96)
+            border.width: bottomBar.popupBorderWidth
             border.color: bottomBar.popupBorderColor
+
+            // Absorb stray clicks on padding/gaps so they don't hit the backdrop and close the menu
+            MouseArea { anchors.fill: parent }
+
+            Keys.onPressed: (ev) => {
+                bottomBar.userActivity();
+                const n = bottomBar.sessionsList.length;
+                if (n <= 0) {
+                    bottomBar.sessionMenuClosed();
+                    ev.accepted = true;
+                    return;
+                }
+                if (ev.key === Qt.Key_Up || ev.key === Qt.Key_Left) {
+                    bottomBar.sessionFocusChanged((bottomBar.sessionFocusIndex - 1 + n) % n);
+                    ev.accepted = true;
+                } else if (ev.key === Qt.Key_Down || ev.key === Qt.Key_Right) {
+                    bottomBar.sessionFocusChanged((bottomBar.sessionFocusIndex + 1) % n);
+                    ev.accepted = true;
+                } else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) {
+                    bottomBar.sessionSelected(bottomBar.sessionFocusIndex);
+                    ev.accepted = true;
+                } else if (ev.key === Qt.Key_Tab) {
+                    bottomBar.sessionMenuTabNext();
+                    ev.accepted = true;
+                } else if (ev.key === Qt.Key_Backtab || ev.key === Qt.Key_Escape) {
+                    bottomBar.sessionMenuClosed();
+                    ev.accepted = true;
+                }
+            }
 
             ColumnLayout {
                 id: smCol
@@ -94,11 +140,14 @@ Item {
                         required property int index
                         required property var modelData
                         readonly property bool selected: bottomBar.currentSessionIdx === index
+                        readonly property bool kbFocused: sessionMenuBox.activeFocus && bottomBar.sessionFocusIndex === index
                         Layout.fillWidth: true
                         height: 32
                         radius: bottomBar.cornerRadius
                         color: selected ? bottomBar.alpha(bottomBar.cPrimary, 0.22)
-                             : (smM.containsMouse ? bottomBar.cSurfaceVariant : "transparent")
+                             : ((smM.containsMouse || kbFocused) ? bottomBar.cSurfaceVariant : "transparent")
+                        border.width: kbFocused ? 1 : 0
+                        border.color: bottomBar.cPrimary
 
                         RowLayout {
                             anchors.fill: parent
@@ -106,8 +155,10 @@ Item {
                             anchors.rightMargin: 10
                             spacing: 8
                             Text {
-                                text: smItem.selected ? "󰄬" : "󰖲"
-                                font.family: bottomBar.fontFamily
+                                text: bottomBar.hasLucide
+                                      ? (smItem.selected ? "\ue06c" : "\ue11d")
+                                      : (smItem.selected ? "󰄬" : "󰖲")
+                                font.family: bottomBar.iconFontFamily
                                 font.pixelSize: 13
                                 color: smItem.selected ? bottomBar.cPrimary : bottomBar.cOnSurfaceVariant
                             }
@@ -127,6 +178,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            onEntered: bottomBar.sessionFocusChanged(smItem.index)
                             onClicked: bottomBar.sessionSelected(smItem.index)
                         }
                     }
@@ -140,10 +192,12 @@ Item {
             width: sessRow.implicitWidth + 20
             radius: bottomBar.cornerRadius
             color: bottomBar.sessionMenuOpen || sessBtnM.containsMouse
-                   ? Qt.rgba(1, 1, 1, 0.18)
-                   : Qt.rgba(0, 0, 0, 0.34)
-            border.width: bottomBar.sessionMenuOpen ? 1 : 0
-            border.color: Qt.rgba(1, 1, 1, 0.28)
+                   ? bottomBar.glassHover
+                   : bottomBar.glassColor
+            border.width: 1
+            border.color: bottomBar.sessionMenuOpen
+                          ? bottomBar.alpha(bottomBar.cPrimary, 0.85)
+                          : bottomBar.glassBorder
 
             Row {
                 id: sessRow
@@ -151,8 +205,8 @@ Item {
                 spacing: 8
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "󰖲"
-                    font.family: bottomBar.fontFamily
+                    text: bottomBar.hasLucide ? "\ue11d" : "󰖲"
+                    font.family: bottomBar.iconFontFamily
                     font.pixelSize: 14
                     color: "#ffffff"
                 }
@@ -162,6 +216,16 @@ Item {
                     font.family: bottomBar.fontFamily
                     font.pixelSize: bottomBar.fontSizeSmall
                     color: Qt.rgba(1, 1, 1, 0.90)
+                }
+                Text {
+                    visible: bottomBar.sessionsList.length > 1
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: bottomBar.hasLucide
+                          ? (bottomBar.sessionMenuOpen ? "\ue070" : "\ue06d")
+                          : (bottomBar.sessionMenuOpen ? "󰅃" : "󰅀")
+                    font.family: bottomBar.iconFontFamily
+                    font.pixelSize: 12
+                    color: Qt.rgba(1, 1, 1, 0.72)
                 }
             }
 
@@ -196,22 +260,27 @@ Item {
             width: 184
             implicitHeight: pmCol.implicitHeight + 12
             radius: bottomBar.cornerRadius
-            color: bottomBar.alpha(bottomBar.cSurface, 0.94)
-            border.width: 1
+            color: bottomBar.alpha(bottomBar.cSurface, 0.96)
+            border.width: bottomBar.popupBorderWidth
             border.color: bottomBar.popupBorderColor
+
+            MouseArea { anchors.fill: parent }
 
             Keys.onPressed: (ev) => {
                 bottomBar.userActivity();
                 const n = bottomBar.powerActions.length;
-                if (ev.key === Qt.Key_Up) {
+                if (ev.key === Qt.Key_Up || ev.key === Qt.Key_Left) {
                     bottomBar.powerFocusChanged((bottomBar.powerFocusIndex - 1 + n) % n);
                     ev.accepted = true;
-                } else if (ev.key === Qt.Key_Down) {
+                } else if (ev.key === Qt.Key_Down || ev.key === Qt.Key_Right) {
                     bottomBar.powerFocusChanged((bottomBar.powerFocusIndex + 1) % n);
                     ev.accepted = true;
                 } else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) {
                     const act = bottomBar.powerActions[bottomBar.powerFocusIndex];
                     if (act) bottomBar.powerActionTriggered(act.id);
+                    ev.accepted = true;
+                } else if (ev.key === Qt.Key_Backtab) {
+                    bottomBar.powerMenuTabPrev();
                     ev.accepted = true;
                 } else if (ev.key === Qt.Key_Escape || ev.key === Qt.Key_Tab) {
                     bottomBar.powerMenuClosed();
@@ -251,7 +320,7 @@ Item {
                             spacing: 10
                             Text {
                                 text: pmItem.modelData.glyph
-                                font.family: bottomBar.fontFamily
+                                font.family: bottomBar.iconFontFamily
                                 font.pixelSize: 14
                                 color: pmItem.armed
                                        ? (pmItem.modelData.danger ? bottomBar.cOnError : bottomBar.cOnWarning)
@@ -292,7 +361,9 @@ Item {
                 height: 36
                 width: kbRow.implicitWidth + 18
                 radius: bottomBar.cornerRadius
-                color: kbM.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.34)
+                color: kbM.containsMouse ? bottomBar.glassHover : bottomBar.glassColor
+                border.width: 1
+                border.color: kbM.containsMouse ? Qt.rgba(1, 1, 1, 0.28) : bottomBar.glassBorder
 
                 Row {
                     id: kbRow
@@ -300,8 +371,8 @@ Item {
                     spacing: 6
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰌌"
-                        font.family: bottomBar.fontFamily
+                        text: bottomBar.hasLucide ? "\ue284" : "󰌌"
+                        font.family: bottomBar.iconFontFamily
                         font.pixelSize: 14
                         color: "#ffffff"
                     }
@@ -331,15 +402,15 @@ Item {
                 height: 36
                 radius: bottomBar.cornerRadius
                 color: bottomBar.powerMenuOpen || pwrBtnM.containsMouse
-                       ? Qt.rgba(1, 1, 1, 0.18)
-                       : Qt.rgba(0, 0, 0, 0.34)
-                border.width: bottomBar.powerMenuOpen ? 1 : 0
-                border.color: Qt.rgba(1, 1, 1, 0.28)
+                       ? bottomBar.glassHover
+                       : bottomBar.glassColor
+                border.width: 1
+                border.color: bottomBar.powerMenuOpen ? Qt.rgba(1, 1, 1, 0.32) : bottomBar.glassBorder
 
                 Text {
                     anchors.centerIn: parent
-                    text: "󰐥"
-                    font.family: bottomBar.fontFamily
+                    text: bottomBar.hasLucide ? "\ue140" : "󰐥"
+                    font.family: bottomBar.iconFontFamily
                     font.pixelSize: 16
                     color: "#ffffff"
                 }

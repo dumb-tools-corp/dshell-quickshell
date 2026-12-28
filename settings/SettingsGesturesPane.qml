@@ -487,7 +487,7 @@ ColumnLayout {
                 Rectangle {
                     Layout.preferredWidth: badgeLbl.implicitWidth + 18
                     Layout.preferredHeight: 24
-                    radius: Theme.radiusPill
+                    radius: Theme.appPillRadius
                     color: root.recording || root.hasRecorded ? Theme.primaryContainer : Theme.surfaceContainerHigh
                     border.width: 1
                     border.color: root.recording || root.hasRecorded ? Theme.primary : Theme.outline_variant
@@ -509,7 +509,7 @@ ColumnLayout {
                 id: touchpadFrame
                 Layout.fillWidth: true
                 Layout.preferredHeight: 224
-                radius: Theme.cardRadius
+                radius: Theme.appCardRadius
                 color: Theme.background
                 border.width: root.recording ? 2 : 1.5
                 border.color: root.recording
@@ -790,7 +790,7 @@ ColumnLayout {
             Rectangle {
                 Layout.preferredWidth: 36
                 Layout.preferredHeight: 36
-                radius: Theme.controlRadius
+                radius: Theme.appControlRadius
                 color: Theme.primaryContainer
                 border.width: 1
                 border.color: Theme.primary
@@ -916,7 +916,7 @@ ColumnLayout {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Theme.listGap
+            spacing: Theme.appListGap
 
             Repeater {
                 model: root.gesturesList

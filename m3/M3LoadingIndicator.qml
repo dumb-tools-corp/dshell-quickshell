@@ -50,20 +50,11 @@ Item {
             const p = morphCanvas.phase;
             const rot = p * Math.PI * 2;
 
-            // Morph smoothly between 4-lobe clover, 6-lobe scallop, and 8-petal soft burst
-            const seg = p * 3.0;
-            const w4 = Math.max(0, 1.0 - Math.abs(seg - 0.0)) + Math.max(0, 1.0 - Math.abs(seg - 3.0));
-            const w6 = Math.max(0, 1.0 - Math.abs(seg - 1.0));
-            const w8 = Math.max(0, 1.0 - Math.abs(seg - 2.0));
-
+            const r = baseR * 0.85;
             ctx.beginPath();
             const steps = 64;
             for (let i = 0; i <= steps; i++) {
                 const a = (i / steps) * Math.PI * 2;
-                const mod = w4 * (0.20 * Math.cos(4 * a))
-                          + w6 * (0.14 * Math.cos(6 * a))
-                          + w8 * (0.10 * Math.cos(8 * a));
-                const r = Theme.expressive ? (baseR * (1.0 + mod)) : (baseR * 0.85);
                 const x = cx + r * Math.cos(a + rot);
                 const y = cy + r * Math.sin(a + rot);
                 if (i === 0) ctx.moveTo(x, y);

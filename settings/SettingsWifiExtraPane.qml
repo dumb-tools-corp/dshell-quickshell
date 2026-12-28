@@ -234,7 +234,7 @@ ColumnLayout {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Theme.listGap
+            spacing: Theme.appListGap
 
             M3ListItem {
                 position: "first"

@@ -18,7 +18,7 @@ RowLayout {
 
     signal selected(var value)
 
-    spacing: Theme.expressive ? 2 : 0
+    spacing: 2
 
     function _valOf(item) {
         if (item.value !== undefined) return item.value;
@@ -43,28 +43,18 @@ RowLayout {
             readonly property var segVal: root._valOf(modelData)
             readonly property string segLabel: root._labelOf(modelData)
             readonly property string segIcon: modelData.icon ? String(modelData.icon) : ""
-            readonly property bool isFirst: index === 0
-            readonly property bool isLast: index === root.options.length - 1
             readonly property bool active: String(root.currentValue) === String(segVal)
             readonly property bool pressed: segMouse.pressed && root.enabled
             readonly property bool hovered: segMouse.containsMouse && root.enabled
-
-            readonly property int outerR: Theme.expressive ? Math.round(height * 0.5) : 0
-            readonly property int innerR: Theme.expressive ? Theme.shapeExtraSmall : 0
-            readonly property int morphR: Theme.expressive ? Theme.pressMorphRadius : 0
 
             Layout.fillWidth: root.fillWidth
             implicitWidth: segRow.implicitWidth + root.horizontalPadding * 2
             implicitHeight: root.buttonHeight
             opacity: root.enabled ? 1.0 : 0.42
-
-            topLeftRadius: pressed ? morphR : ((active || isFirst) ? outerR : innerR)
-            bottomLeftRadius: pressed ? morphR : ((active || isFirst) ? outerR : innerR)
-            topRightRadius: pressed ? morphR : ((active || isLast) ? outerR : innerR)
-            bottomRightRadius: pressed ? morphR : ((active || isLast) ? outerR : innerR)
+            radius: 0
 
             color: active ? Theme.primary : Theme.surfaceContainerHigh
-            border.width: Theme.expressive ? (active ? 0 : 1) : 1
+            border.width: 1
             border.color: active ? Theme.primary : Theme.outline_variant
             clip: true
 
@@ -72,18 +62,10 @@ RowLayout {
             Accessible.checked: active
             Accessible.name: segLabel
 
-            Behavior on topLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-            Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-            Behavior on topRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-            Behavior on bottomRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
             Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
             Rectangle {
                 anchors.fill: parent
-                topLeftRadius: parent.topLeftRadius
-                bottomLeftRadius: parent.bottomLeftRadius
-                topRightRadius: parent.topRightRadius
-                bottomRightRadius: parent.bottomRightRadius
                 color: Theme.stateLayer(seg.active ? Theme.on_primary : Theme.foreground, seg.hovered, seg.pressed, false)
                 Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
             }
@@ -94,9 +76,9 @@ RowLayout {
                 spacing: 5
 
                 M3Icon {
-                    visible: seg.segIcon.length > 0 || (Theme.expressive && root.showCheckIcon && seg.active)
+                    visible: seg.segIcon.length > 0
                     anchors.verticalCenter: parent.verticalCenter
-                    icon: seg.segIcon.length > 0 ? seg.segIcon : "check"
+                    icon: seg.segIcon
                     size: Theme.sf(13)
                     filled: seg.active
                     color: seg.active ? Theme.on_primary : Theme.primary

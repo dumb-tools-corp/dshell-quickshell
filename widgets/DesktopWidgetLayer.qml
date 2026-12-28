@@ -123,15 +123,33 @@ Repeater {
             item.singleDragMoved.connect(function (gx, gy, gw, gh) {
                 desk.updateStackDropTarget(wid, gx, gy, gw, gh);
             });
-            item.dragEnded.connect(desk.clearSnapGuides);
+            item.dragEnded.connect(function () {
+                desk.clearSnapGuides();
+                desk.stackDropTargetId = "";
+            });
             item.activated.connect(function () { desk.bringToFront(widgetLoader); });
             item.selectionToggled.connect(function () { desk.toggleKeySelection("w:" + wid); });
             item.groupDragStarted.connect(function () { desk.beginGroupDrag(); });
             item.groupDragMoved.connect(function (dx, dy) { desk.moveGroupDrag("w:" + wid, dx, dy); });
             item.groupDragEnded.connect(function () { desk.finishGroupDrag(); });
+            function syncActiveStackPosBeforeSwitch() {
+                const it = widgetLoader.item;
+                if (!it || !it.isStackTop || it.dragging || it.resizing || desk.groupDragging) return;
+                const curCfg = widgetLoader.cfg;
+                const liveX = Math.round(it.x);
+                const liveY = Math.round(it.y);
+                const savedX = Math.round(Number(curCfg.x) || 0);
+                const savedY = Math.round(Number(curCfg.y) || 0);
+                if (liveX !== savedX || liveY !== savedY) {
+                    const targetW = Math.round(Number(curCfg.width) || it.width);
+                    const targetH = Math.round(Number(curCfg.height) || it.height);
+                    Config.updateStackGeometry(desk.screenName, wid, liveX, liveY, targetW, targetH, !!it.expanded);
+                }
+            }
             item.stackShuffleRequested.connect(function (delta) {
                 const info = desk.findStackForWidgetOnScreen(wid);
                 if (info) {
+                    syncActiveStackPosBeforeSwitch();
                     const dirs = Object.assign({}, desk.stackSwitchDirs || {});
                     dirs[String(info.stack.id || "")] = (Number(delta) < 0) ? -1 : 1;
                     desk.stackSwitchDirs = dirs;
@@ -141,6 +159,7 @@ Repeater {
             item.stackSelectRequested.connect(function (idx) {
                 const info = desk.findStackForWidgetOnScreen(wid);
                 if (info) {
+                    syncActiveStackPosBeforeSwitch();
                     const curIdx = Number(info.stack.activeIndex) || 0;
                     const dirs = Object.assign({}, desk.stackSwitchDirs || {});
                     dirs[String(info.stack.id || "")] = (Number(idx) < curIdx) ? -1 : 1;
@@ -174,8 +193,18 @@ Repeater {
                     }
                     return;
                 }
+                let fx = gx, fy = gy;
+                if (typeof desk.resolveItemPosition === "function") {
+                    const res = desk.resolveItemPosition(widgetLoader.item, gx, gy, gw, gh, false, true);
+                    if (res) {
+                        fx = res.x;
+                        fy = res.y;
+                        widgetLoader.item.x = fx;
+                        widgetLoader.item.y = fy;
+                    }
+                }
                 desk.pushDesktopUndo("Move " + (widgetLoader.modelData.name || wid));
-                Config.updateStackGeometry(desk.screenName, wid, gx, gy, gw, gh, gExp);
+                Config.updateStackGeometry(desk.screenName, wid, fx, fy, gw, gh, gExp);
             });
             desk.refreshWidgetKeyboardFocus();
             Qt.callLater(desk.reconcileStackHydration, "");
@@ -191,6 +220,14 @@ Repeater {
             target: widgetRepeater.desktop
             function onWidthChanged() { widgetLoader.syncItem(); }
             function onHeightChanged() { widgetLoader.syncItem(); }
+        }
+
+        Connections {
+            target: ShellState
+            function onDesktopSafeTopChanged() { widgetLoader.syncItem(); }
+            function onDesktopSafeBottomChanged() { widgetLoader.syncItem(); }
+            function onDesktopSafeLeftChanged() { widgetLoader.syncItem(); }
+            function onDesktopSafeRightChanged() { widgetLoader.syncItem(); }
         }
     }
 }

@@ -19,42 +19,30 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: 38
-    radius: pressed ? Theme.pressMorphRadius : Theme.navRadius
+    radius: 0
     color: selected ? Theme.primaryContainer : "transparent"
+    border.width: 0
     clip: true
 
     activeFocusOnTab: enabled
     Accessible.role: Accessible.ListItem
     Accessible.name: label
 
-    Behavior on radius {
-        NumberAnimation {
-            duration: Theme.motionFastSpatialDuration
-            easing.type: Theme.motionSpatialEasing
-            easing.overshoot: Theme.motionFastOvershoot
-        }
-    }
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     Keys.onReturnPressed: if (enabled) root.clicked()
     Keys.onSpacePressed: if (enabled) root.clicked()
 
-    // M3 State Layer
+    // State Layer
     Rectangle {
         anchors.fill: parent
-        radius: parent.radius
-        color: Theme.stateLayer(root.selected ? Theme.on_primary_container : Theme.foreground, root.hovered, root.pressed, root.activeFocus)
+        color: Theme.stateLayer(
+            root.selected ? Theme.on_primary_container : Theme.foreground,
+            root.hovered,
+            root.pressed,
+            root.activeFocus
+        )
         Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-    }
-
-    // Brutalist 0px accent bar (strictly hidden in M3 Expressive mode)
-    Rectangle {
-        visible: root.selected && Theme.navAccentBar
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        width: 2
-        color: Theme.primary
     }
 
     RowLayout {

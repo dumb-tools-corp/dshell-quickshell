@@ -13,9 +13,14 @@ PanelWindow {
     property var parentBar: null
     property var anchorItem: null
     property string popupName: ""
+    readonly property string barEdge: parentBar
+        ? String(parentBar.barEdge || (parentBar.isBottomBar ? "bottom" : "top"))
+        : "top"
+    readonly property bool isBottomBar: barEdge === "bottom"
+    readonly property bool isSideBar: barEdge === "left" || barEdge === "right"
     // Edges.Left  -> popup grows to the left of the module (right edges aligned)
     // Edges.Right -> popup grows to the right of the module (left edges aligned)
-    // neither     -> centred under the module
+    // neither     -> centred under/above the module
     property int popupGravity: Edges.Bottom | Edges.Left
     // Escape closes the popup. A subclass with its own Escape behaviour (e.g. cancelling a
     // password prompt) binds this to false while that behaviour is active.
@@ -30,22 +35,43 @@ PanelWindow {
     property real animProgress: _animShown ? 1.0 : 0.0
     Behavior on animProgress {
         NumberAnimation {
-            duration: root._animShown ? 150 : 110
+            duration: root._animShown ? UxTokens.popupOpenAnimMs : UxTokens.popupCloseAnimMs
             easing.type: root._animShown ? Easing.OutCubic : Easing.InCubic
         }
     }
+
+    property int _computedLeft: Theme.popupGapLeft
+    property int _computedTop: Theme.barMargin + Theme.barHeight + Theme.popupGapTop
+    property int _computedBottom: 0
+    property bool _sideBottomAligned: false
+
+    readonly property bool _useBottomAnchor: root.barEdge === "bottom" || (root.isSideBar && root._sideBottomAligned)
 
     visible: root.open || root._closing
     screen: parentBar ? parentBar.screen : null
 
     anchors {
-        top: true
-        left: true
+        top: !root._useBottomAnchor
+        bottom: root._useBottomAnchor
+        left: root.barEdge !== "right"
+        right: root.barEdge === "right"
     }
-    margins.top: parentBar
-        ? parentBar.margins.top + parentBar.height + Theme.popupGapTop
-        : Theme.barMargin + Theme.barHeight + Theme.popupGapTop
-    margins.left: Theme.popupGapLeft
+    margins.top: root._useBottomAnchor ? 0 : (root.isSideBar
+        ? root._computedTop
+        : (parentBar
+            ? parentBar.margins.top + parentBar.height + Theme.popupGapTop
+            : Theme.barMargin + Theme.barHeight + Theme.popupGapTop))
+    margins.bottom: root._useBottomAnchor ? (root.isSideBar
+        ? root._computedBottom
+        : (parentBar && parentBar.bottomPopupOffset !== undefined
+            ? parentBar.bottomPopupOffset
+            : (56 + Theme.popupGapTop))) : 0
+    margins.left: root.barEdge === "right" ? 0 : (root.barEdge === "left"
+        ? (parentBar && parentBar.bottomPopupOffset !== undefined ? parentBar.bottomPopupOffset : Theme.popupGapLeft)
+        : root._computedLeft)
+    margins.right: root.barEdge === "right"
+        ? (parentBar && parentBar.bottomPopupOffset !== undefined ? parentBar.bottomPopupOffset : Theme.popupGapRight)
+        : 0
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
 
@@ -62,21 +88,44 @@ PanelWindow {
 
     function reposition() {
         if (!anchorItem || !parentBar) {
-            margins.left = Theme.popupGapLeft;
+            if (!root.isSideBar) root._computedLeft = Theme.popupGapLeft;
             return;
         }
-        const p = anchorItem.mapToItem(null, 0, 0);
-        const px = p.x + parentBar.margins.left;
-        const screenW = parentBar.width + parentBar.margins.left + parentBar.margins.right;
-        let x;
-        if (popupGravity & Edges.Left)
-            x = px + anchorItem.width - implicitWidth;
-        else if (popupGravity & Edges.Right)
-            x = px;
-        else
-            x = px + anchorItem.width / 2 - implicitWidth / 2;
-        const maxX = Math.max(Theme.popupGapLeft, screenW - implicitWidth - Theme.popupGapRight);
-        margins.left = Math.round(Math.max(Theme.popupGapLeft, Math.min(maxX, x)));
+        const p = parentBar.contentItem
+            ? anchorItem.mapToItem(parentBar.contentItem, 0, 0)
+            : anchorItem.mapToItem(null, 0, 0);
+        const screenW = (parentBar.screen && parentBar.screen.width > 0)
+            ? parentBar.screen.width
+            : (parentBar.width + parentBar.margins.left + parentBar.margins.right);
+        const screenH = (parentBar.screen && parentBar.screen.height > 0)
+            ? parentBar.screen.height
+            : (parentBar.height + parentBar.margins.top + parentBar.margins.bottom);
+        const gravity = (popupGravity & Edges.Left)
+            ? "left"
+            : ((popupGravity & Edges.Right) ? "right" : "center");
+        const solved = ShellGeometry.computePopupAnchor({
+            barEdge: root.barEdge,
+            anchorX: p.x + parentBar.margins.left,
+            anchorY: p.y + parentBar.margins.top,
+            anchorW: anchorItem.width,
+            anchorH: anchorItem.height,
+            popupW: implicitWidth,
+            popupH: implicitHeight,
+            screenW: screenW,
+            screenH: screenH,
+            gravity: gravity,
+            gapTop: Theme.popupGapTop,
+            gapLeft: Theme.popupGapLeft,
+            gapRight: Theme.popupGapRight
+        });
+        root._sideBottomAligned = solved.sideBottomAligned;
+        if (root.isSideBar) {
+            if (solved.sideBottomAligned) root._computedBottom = solved.bottom;
+            else root._computedTop = solved.top;
+        } else {
+            root._computedLeft = solved.left;
+        }
+        if (root.open) ShellState.activePopupBottomAnchored = root._useBottomAnchor;
     }
 
     Connections {
@@ -90,7 +139,12 @@ PanelWindow {
             closeAnimTimer.stop();
             _closing = false;
             reposition();
-            Qt.callLater(() => { if (root.open) root._animShown = true; });
+            Qt.callLater(() => {
+                if (root.open) {
+                    root.reposition();
+                    root._animShown = true;
+                }
+            });
         } else {
             _animShown = false;
             _closing = true;
@@ -101,10 +155,17 @@ PanelWindow {
     onVisibleChanged: if (visible) reposition()
     onAnchorItemChanged: if (visible) reposition()
     onImplicitWidthChanged: if (visible) reposition()
+    onScreenChanged: if (visible) reposition()
+    onBarEdgeChanged: if (visible) reposition()
     Component.onCompleted: {
         if (root.open) {
             reposition();
-            Qt.callLater(() => { if (root.open) root._animShown = true; });
+            Qt.callLater(() => {
+                if (root.open) {
+                    root.reposition();
+                    root._animShown = true;
+                }
+            });
         }
     }
 

@@ -19,6 +19,20 @@ ColumnLayout {
     signal dayToggled(int day)
     signal openCalendarRequested(int day)
 
+    // 0 = Sunday-first, 1 = Monday-first (Wave 2 may add the Config key;
+    // read it defensively so an absent key keeps the Monday-first default).
+    readonly property int firstDayOfWeek: (Config.calendarFirstDayOfWeek !== undefined ? Config.calendarFirstDayOfWeek : 1)
+
+    // dayHeaders arrives Monday-first (Mo..Su); rotate it for the configured start.
+    readonly property var orderedDayHeaders: {
+        const headers = calRoot.dayHeaders || [];
+        if (headers.length !== 7) return headers;
+        const startIdx = (((calRoot.firstDayOfWeek + 6) % 7) + 7) % 7; // Mon-first index of configured first weekday
+        const out = [];
+        for (let i = 0; i < 7; i++) out.push(headers[(startIdx + i) % 7]);
+        return out;
+    }
+
     spacing: 10
 
     function hasEventsOn(y, m, d) {
@@ -28,7 +42,9 @@ ColumnLayout {
         const e = new Date(y, m, d + 1).getTime();
         for (let i = 0; i < list.length; i++) {
             const ev = list[i];
-            if (ev.start.getTime() < e && ev.end.getTime() > s) return true;
+            const evStart = ev.start && ev.start.getTime ? ev.start.getTime() : Number(ev.startMs || 0);
+            const evEnd = ev.end && ev.end.getTime ? ev.end.getTime() : Number(ev.endMs || 0);
+            if (evStart < e && evEnd > s) return true;
         }
         return false;
     }
@@ -49,11 +65,15 @@ ColumnLayout {
 
         Rectangle {
             implicitWidth: 48
-            implicitHeight: 24
-            radius: Config.cornerRadius
-            color: todayMouse.containsMouse ? Theme.surface_variant : "transparent"
-            border.color: Theme.outline_variant
+            implicitHeight: 26
+            radius: Theme.controlRadius
+            color: todayMouse.containsMouse ? Theme.surfaceContainerHigh : "transparent"
+            border.color: todayMouse.containsMouse ? Theme.alpha(Theme.primary, 0.55) : Theme.outline_variant
             border.width: 1
+            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+            Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+            Accessible.role: Accessible.Button
+            Accessible.name: "Jump to today"
 
             Text {
                 anchors.centerIn: parent
@@ -74,16 +94,18 @@ ColumnLayout {
         }
 
         IconButton {
-            implicitWidth: 24
-            implicitHeight: 24
-            glyph: "󰅁"
+            implicitWidth: 26
+            implicitHeight: 26
+            glyph: "chevron_left"
+            accessibleName: "Previous month"
             onClicked: calRoot.shiftMonthRequested(-1)
         }
 
         IconButton {
-            implicitWidth: 24
-            implicitHeight: 24
-            glyph: "󰅂"
+            implicitWidth: 26
+            implicitHeight: 26
+            glyph: "chevron_right"
+            accessibleName: "Next month"
             onClicked: calRoot.shiftMonthRequested(1)
         }
     }
@@ -96,7 +118,7 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
 
         Repeater {
-            model: calRoot.dayHeaders
+            model: calRoot.orderedDayHeaders
 
             delegate: Item {
                 required property string modelData
@@ -109,7 +131,7 @@ ColumnLayout {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sf(10)
                     font.bold: true
-                    color: Theme.on_surface_variant
+                    color: Theme.alpha(Theme.on_surface_variant, 0.88)
                 }
             }
         }
@@ -125,7 +147,8 @@ ColumnLayout {
 
         readonly property int firstDayOfWeek: {
             const d = new Date(calRoot.viewYear, calRoot.viewMonth, 1).getDay();
-            return d === 0 ? 6 : d - 1;      // 0 = Monday
+            const start = calRoot.firstDayOfWeek;   // 0 = Sunday, 1 = Monday
+            return (d - start + 7) % 7;
         }
         readonly property int daysInMonth: new Date(calRoot.viewYear, calRoot.viewMonth + 1, 0).getDate()
         readonly property int daysInPrevMonth: new Date(calRoot.viewYear, calRoot.viewMonth, 0).getDate()
@@ -151,15 +174,18 @@ ColumnLayout {
                 readonly property bool isSelected: isCurrentMonth && displayDay === calRoot.selectedDay
                 readonly property bool hasEvents: isCurrentMonth && calRoot.events.length > 0
                     && calRoot.hasEventsOn(calRoot.viewYear, calRoot.viewMonth, displayDay)
+                readonly property bool isHovered: dayMouse.containsMouse && isCurrentMonth
 
                 width: 36
                 height: 32
-                radius: Config.cornerRadius
+                radius: Theme.controlRadius
                 color: isToday ? Theme.primary
-                     : (isSelected ? Theme.alpha(Theme.primary, 0.3)
-                     : (dayMouse.containsMouse && isCurrentMonth ? Theme.surface_variant : "transparent"))
-                border.color: (isSelected && isToday) ? Theme.on_primary : "transparent"
-                border.width: 1
+                     : (isSelected ? Theme.primaryContainer
+                     : (isHovered ? Theme.stateLayer(Theme.foreground, true, false, false) : "transparent"))
+                border.color: isSelected ? (isToday ? Theme.on_primary : Theme.primary) : "transparent"
+                border.width: isSelected ? 1 : 0
+                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
                 Text {
                     anchors.centerIn: parent
@@ -169,7 +195,8 @@ ColumnLayout {
                     font.pixelSize: Theme.fontSizeSmall
                     font.bold: cell.isToday || cell.isSelected
                     color: cell.isToday ? Theme.on_primary
-                         : (cell.isCurrentMonth ? Theme.foreground : Theme.alpha(Theme.foreground, 0.3))
+                         : cell.isSelected ? Theme.on_primary_container
+                         : (cell.isCurrentMonth ? Theme.foreground : Theme.alpha(Theme.foreground, 0.28))
                 }
 
                 // Event dot
@@ -180,8 +207,9 @@ ColumnLayout {
                     anchors.bottomMargin: 4
                     width: 4
                     height: 4
-                    radius: Config.cornerRadius
-                    color: cell.isToday ? Theme.on_primary : Theme.secondary
+                    radius: Theme.shapeFull
+                    color: cell.isToday ? Theme.on_primary
+                         : (cell.isSelected ? Theme.primary : Theme.secondary)
                 }
 
                 MouseArea {

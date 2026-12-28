@@ -34,7 +34,7 @@ Scope {
     }
     property bool overlayOpen: false
     property string captureMode: "smart" // "smart" | "region" | "window" | "scroll" | "record"
-    property string audioMode: "none"    // "none" | "system" | "mic"
+    property string audioMode: "system"  // "none" | "system" | "mic" | "custom"
     property string freezePath: runtimeDir + "/qs_capture_freeze.png"
     property int freezeSeq: 0
     property var monitorSnapshots: ({})
@@ -82,7 +82,7 @@ Scope {
     property bool recordActive: false
     property string recordPath: ""
     property int recordSeconds: 0
-    property int recordFps: 60             // 60 | 30 | 0 (Auto)
+    property int recordFps: 30             // 30 | 60 | 0 (Auto)
     property string recordFormat: "mp4"    // "mp4" | "mkv" | "gif"
     property bool recordCountdownEnabled: recordCountdownSecs > 0
     property bool countdownActive: false

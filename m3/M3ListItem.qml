@@ -32,52 +32,37 @@ Rectangle {
     readonly property bool hovered: (interactive ? itemMouse.containsMouse : itemHover.hovered) && enabled
     readonly property bool pressed: interactive && itemMouse.pressed && enabled
 
-    readonly property int _outerR: Theme.listOuterRadius
-    readonly property int _innerR: Theme.listInnerRadius
-    readonly property int _topR: (position === "single" || position === "first") ? _outerR : _innerR
-    readonly property int _botR: (position === "single" || position === "last") ? _outerR : _innerR
-
     Layout.fillWidth: true
     implicitHeight: Math.max(48, bodyRow.implicitHeight + padY * 2)
     opacity: enabled ? 1.0 : 0.42
-
-    topLeftRadius: pressed ? Theme.pressMorphRadius : (selected ? _outerR : _topR)
-    topRightRadius: pressed ? Theme.pressMorphRadius : (selected ? _outerR : _topR)
-    bottomLeftRadius: pressed ? Theme.pressMorphRadius : (selected ? _outerR : _botR)
-    bottomRightRadius: pressed ? Theme.pressMorphRadius : (selected ? _outerR : _botR)
+    radius: 0
 
     color: selected ? Theme.primaryContainer : Theme.surfaceContainer
-    border.width: activeFocus ? 2 : (Theme.expressive ? 0 : 1)
-    border.color: activeFocus ? Theme.primary : Theme.outline_variant
+    border.width: activeFocus ? 2 : 1
+    border.color: activeFocus
+        ? Theme.primary
+        : (selected ? Theme.alpha(Theme.primary, 0.38) : Theme.outline_variant)
     clip: true
 
     activeFocusOnTab: interactive && enabled
     Accessible.role: Accessible.ListItem
     Accessible.name: headline + (supportingText.length > 0 ? (", " + supportingText) : "")
 
-    Behavior on topLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-    Behavior on topRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-    Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-    Behavior on bottomRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     Keys.onReturnPressed: if (interactive && enabled) root.clicked()
     Keys.onSpacePressed: if (interactive && enabled) root.clicked()
 
-    // M3 State Layer
+    // State Layer
     Rectangle {
         anchors.fill: parent
-        topLeftRadius: parent.topLeftRadius
-        topRightRadius: parent.topRightRadius
-        bottomLeftRadius: parent.bottomLeftRadius
-        bottomRightRadius: parent.bottomRightRadius
         color: Theme.stateLayer(root.selected ? Theme.on_primary_container : Theme.foreground, root.hovered, root.pressed, root.activeFocus)
         Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
     }
 
-    // Brutalist hairline divider only when cornerRadius === 0 and requested
+    // Brutalist hairline divider when requested
     Rectangle {
-        visible: root.showDivider && !Theme.expressive && (root.position === "first" || root.position === "middle")
+        visible: root.showDivider && (root.position === "first" || root.position === "middle")
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -117,13 +102,14 @@ Rectangle {
 
         Rectangle {
             visible: root.leadingIcon.length > 0 && root.leadingIconBadge
-            Layout.preferredWidth: 34
-            Layout.preferredHeight: 34
-            radius: Theme.radiusPill
+            Layout.preferredWidth: 32
+            Layout.preferredHeight: 32
+            radius: 0
             color: root.selected ? Theme.primary : Theme.surfaceContainerHigh
+            border.width: 0
 
             M3Icon {
-                anchors.centerIn: parent
+                anchors.fill: parent
                 icon: root.leadingIcon
                 size: Theme.sf(16)
                 filled: root.selected

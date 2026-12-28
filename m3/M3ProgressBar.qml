@@ -9,11 +9,10 @@ Item {
     property real value: 0.0 // 0.0 .. 1.0
     property bool indeterminate: false
     property color accentColor: Theme.primary
-    property int trackHeight: Theme.expressive ? 6 : 4
+    property int trackHeight: 4
     property real markerRatio: -1.0 // optional threshold tick (0..1)
 
     readonly property real norm: Math.max(0.0, Math.min(1.0, Number(value) || 0.0))
-    readonly property int gapPx: (Theme.expressive && !indeterminate && norm > 0.01 && norm < 0.99) ? 4 : 0
     readonly property real activeW: Math.round(width * norm)
 
     implicitWidth: 160
@@ -29,27 +28,14 @@ Item {
         easing.type: Easing.InOutCubic
     }
 
-    // Inactive track (right of active bar with gap in determinate expressive mode)
+    // Inactive track
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
-        x: root.indeterminate ? 0 : Math.min(root.width, root.activeW + root.gapPx)
+        x: root.indeterminate ? 0 : Math.min(root.width, root.activeW)
         width: Math.max(0, root.width - x)
         height: root.trackHeight
-        radius: Theme.trackRadius
+        radius: 0
         color: Theme.surfaceContainerHighest
-
-        // M3 Expressive end stop dot
-        Rectangle {
-            visible: Theme.expressive && !root.indeterminate && parent.width >= 10
-            anchors.right: parent.right
-            anchors.rightMargin: 2
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(4, root.trackHeight - 2)
-            height: width
-            radius: Theme.shapeFull
-            color: root.accentColor
-            opacity: 0.72
-        }
     }
 
     // Active track (determinate)

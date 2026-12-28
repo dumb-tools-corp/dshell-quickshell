@@ -22,33 +22,16 @@ Rectangle {
     signal stepped(int delta)
     signal resetRequested()
 
-    readonly property int _outerR: Theme.listOuterRadius
-    readonly property int _innerR: Theme.listInnerRadius
-    readonly property int _topR: (listPosition === "single" || listPosition === "first") ? _outerR : _innerR
-    readonly property int _botR: (listPosition === "single" || listPosition === "last") ? _outerR : _innerR
-
     implicitHeight: contentCol.implicitHeight + 24
-    topLeftRadius: _topR
-    topRightRadius: _topR
-    bottomLeftRadius: _botR
-    bottomRightRadius: _botR
+    radius: 0
     color: Theme.surfaceContainer
-    border.width: row.highlighted ? 2 : (Theme.expressive ? 0 : 1)
+    border.width: row.highlighted ? 2 : 1
     border.color: row.highlighted ? Theme.primary : Theme.outline_variant
     clip: true
 
-    Behavior on topLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
-    Behavior on topRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
-    Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
-    Behavior on bottomRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
-
-    // M3 State layer
+    // State layer
     Rectangle {
         anchors.fill: parent
-        topLeftRadius: parent.topLeftRadius
-        topRightRadius: parent.topRightRadius
-        bottomLeftRadius: parent.bottomLeftRadius
-        bottomRightRadius: parent.bottomRightRadius
         color: row.highlighted
             ? Theme.alpha(Theme.primary, 0.14)
             : Theme.stateLayer(Theme.foreground, rowHover.hovered, false, false)
@@ -57,9 +40,9 @@ Rectangle {
 
     HoverHandler { id: rowHover }
 
-    // Bottom hairline separator ONLY in 0px Brutalist mode
+    // Bottom hairline separator hidden when segmented list gap is used
     Rectangle {
-        visible: row.showDivider && !Theme.expressive
+        visible: false
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -160,7 +143,7 @@ Rectangle {
                 }
 
                 M3Slider {
-                    Layout.preferredWidth: Theme.expressive ? 104 : 92
+                    Layout.preferredWidth: 92
                     Layout.preferredHeight: 28
                     value: Number(row.currentValue) || 0
                     minValue: Number(row.itemData.min) || 0
@@ -178,9 +161,9 @@ Rectangle {
                 Rectangle {
                     Layout.preferredWidth: Math.max(46, valPillTxt.implicitWidth + 14)
                     Layout.preferredHeight: 26
-                    radius: Theme.radiusPill
+                    radius: 0
                     color: Theme.surfaceContainerHigh
-                    border.width: Theme.expressive ? 0 : 1
+                    border.width: 1
                     border.color: Theme.outline_variant
 
                     Text {

@@ -8,6 +8,9 @@ Item {
 
     property bool signInOpen: false
     property string fontFamily: "JetBrainsMono Nerd Font"
+    property string iconFontFamily: fontFamily
+    property bool hasLucide: false
+    property int cornerRadius: 0
     property real fontScale: 1.0
     property date now: new Date()
 
@@ -80,16 +83,36 @@ Item {
         }
     }
 
-    // Bottom-center subtle cue
-    Text {
+    // Bottom-center subtle unlock cue (matches LockScreenCurtain.qml)
+    Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 32
-        text: "Click or press any key to unlock"
-        font.family: curtainLayer.fontFamily
-        font.pixelSize: Math.max(10, Math.round(12 * curtainLayer.fontScale))
-        color: Qt.rgba(1, 1, 1, 0.72)
-        style: Text.Raised
-        styleColor: Qt.rgba(0, 0, 0, 0.45)
+        anchors.bottomMargin: 28
+        height: 32
+        width: cueRow.implicitWidth + 22
+        radius: curtainLayer.cornerRadius
+        color: Qt.rgba(0, 0, 0, 0.32)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.16)
+
+        Row {
+            id: cueRow
+            anchors.centerIn: parent
+            spacing: 7
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: curtainLayer.hasLucide ? "\ue284" : "󰌌"
+                font.family: curtainLayer.iconFontFamily
+                font.pixelSize: Math.max(11, Math.round(13 * curtainLayer.fontScale))
+                color: Qt.rgba(1, 1, 1, 0.86)
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Click or press any key to unlock"
+                font.family: curtainLayer.fontFamily
+                font.pixelSize: Math.max(10, Math.round(12 * curtainLayer.fontScale))
+                color: Qt.rgba(1, 1, 1, 0.82)
+            }
+        }
     }
 }

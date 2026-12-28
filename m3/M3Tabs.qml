@@ -112,10 +112,7 @@ Item {
         height: 3
         width: curTab ? Math.max(28, Math.min(curTab.width - 16, curTab.contentW + 10)) : 0
         x: curTab ? Math.round(curTab.x + (curTab.width - width) * 0.5) : 0
-        topLeftRadius: Theme.expressive ? 3 : 0
-        topRightRadius: Theme.expressive ? 3 : 0
-        bottomLeftRadius: 0
-        bottomRightRadius: 0
+        radius: 0
         color: Theme.primary
 
         Behavior on x {

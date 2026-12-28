@@ -76,9 +76,10 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: 6
                 Text {
-                    text: (toastWin.toastKind === "video") ? "󰑋 Recording"
-                        : (toastWin.toastKind === "gif" ? "󰵸 GIF Exported"
-                        : (toastWin.toastKind === "scroll" ? "󰹑 Scrolling Capture" : "󰄀 Screenshot Saved"))
+                    textFormat: Text.StyledText
+                    text: (toastWin.toastKind === "video") ? Theme.iconLabel("video", "Recording")
+                        : (toastWin.toastKind === "gif" ? Theme.iconLabel("film", "GIF Exported")
+                        : (toastWin.toastKind === "scroll" ? Theme.iconLabel("scan", "Scrolling Capture") : Theme.iconLabel("camera", "Screenshot Saved")))
                     color: Theme.foreground
                     font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
                     Layout.fillWidth: true

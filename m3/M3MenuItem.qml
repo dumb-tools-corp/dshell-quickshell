@@ -22,7 +22,7 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: 36
     opacity: enabled ? 1.0 : 0.42
-    radius: pressed ? Theme.pressMorphRadius : (selected ? Theme.radiusPill : Theme.shapeMedium)
+    radius: 0
     color: selected
         ? (danger ? Theme.alpha(Theme.error, 0.18) : Theme.primaryContainer)
         : "transparent"
@@ -31,13 +31,6 @@ Rectangle {
     Accessible.role: Accessible.MenuItem
     Accessible.name: label
 
-    Behavior on radius {
-        NumberAnimation {
-            duration: Theme.motionFastSpatialDuration
-            easing.type: Theme.motionSpatialEasing
-            easing.overshoot: Theme.motionFastOvershoot
-        }
-    }
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     Rectangle {

@@ -178,24 +178,63 @@ Rectangle {
             }
         }
 
-        // Minimal single-line selected window label + hint
+        // Selected window footer + crisp Brutalist keycap hints
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 8
             readonly property var curWin: (capsule.selectedIndex >= 0 && capsule.selectedIndex < capsule.filteredWindows.length)
                 ? capsule.filteredWindows[capsule.selectedIndex] : null
 
             Text {
                 Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: parent.curWin
-                      ? (parent.curWin.title + "  ·  " + (parent.curWin.minimized ? "Minimized (restore here)" : ("WS " + Helpers.romanWs(parent.curWin.wsId, parent.curWin.wsName))))
+                      ? (parent.curWin.title + "  ·  " + (parent.curWin.minimized ? "Minimized (restore)" : ("WS " + Helpers.romanWs(parent.curWin.wsId, parent.curWin.wsName))))
                       : (capsule.filterQuery.length > 0 ? "Esc to clear filter" : "")
                 color: Theme.foreground
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
+            }
+
+            Row {
+                spacing: 6
+                visible: capsule.filteredWindows.length > 0
+
+                Rectangle {
+                    width: cntLbl.implicitWidth + 10
+                    height: 18
+                    color: Theme.surfaceContainerHigh
+                    border.width: 1
+                    border.color: Theme.outline_variant
+                    Text {
+                        id: cntLbl
+                        anchors.centerIn: parent
+                        text: (capsule.selectedIndex + 1) + "/" + capsule.filteredWindows.length
+                        color: Theme.on_surface_variant
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(9)
+                        font.bold: true
+                    }
+                }
+
+                Rectangle {
+                    width: hintLbl.implicitWidth + 10
+                    height: 18
+                    color: Theme.surfaceContainerHigh
+                    border.width: 1
+                    border.color: Theme.outline_variant
+                    Text {
+                        id: hintLbl
+                        anchors.centerIn: parent
+                        text: "TYPE FILTER · ESC"
+                        color: Theme.on_surface_variant
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sf(8)
+                        font.bold: true
+                        font.letterSpacing: 0.5
+                    }
+                }
             }
         }
     }

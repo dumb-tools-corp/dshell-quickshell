@@ -164,25 +164,29 @@ Singleton {
 
     readonly property bool chargeLimitedActive: plugged && !charging && healthModeEnabled && !topUpOnce && percentage >= (chargeLimitPercent - 2) && percentage <= (chargeLimitPercent + 3)
 
-    readonly property var chargingIcons: ["󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"]
-    readonly property var dischargingIcons: ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
-
-    // Same plug glyph as the Waybar battery module when on AC
-    readonly property string plugIcon: ""
+    readonly property string plugIcon: "plug"
 
     readonly property string icon: {
-        if (!hasBattery) return "󰚥";
-        const idx = Math.max(0, Math.min(9, Math.round(percent / 10) - 1));
-        if (plugged) return plugIcon;
-        return dischargingIcons[idx];
+        if (!hasBattery) return plugIcon;
+        if (charging) return "battery-charging";
+        if (full) return "battery-full";
+        if (plugged) return "battery-charging";
+        if (percent >= 75) return "battery-full";
+        if (percent >= 35) return "battery-medium";
+        return "battery-low";
     }
 
-    readonly property string popupIcon: {
+    readonly property string popupIcon: icon
+
+    // Top bar ALWAYS uses JetBrainsMono Nerd Font glyphs.
+    readonly property var barChargingIcons: ["󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"]
+    readonly property var barDischargingIcons: ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
+    readonly property string barIcon: {
         if (!hasBattery) return "󰚥";
         const idx = Math.max(0, Math.min(9, Math.round(percent / 10) - 1));
-        if (charging) return chargingIcons[idx];
-        if (plugged) return "󰂄";
-        return dischargingIcons[idx];
+        if (charging) return barChargingIcons[idx];
+        if (plugged) return "";
+        return barDischargingIcons[idx];
     }
 
     readonly property color color: {

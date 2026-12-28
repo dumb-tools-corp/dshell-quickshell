@@ -203,8 +203,8 @@ ColumnLayout {
                 }
 
                 AppearanceSliderRow {
-                    position: "middle"
-                    showDivider: true
+                    position: "last"
+                    showDivider: false
                     label: "Border width"
                     unit: "px"
                     numericValue: HyprSettings.borderSize

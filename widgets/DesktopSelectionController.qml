@@ -29,6 +29,7 @@ Item {
     property int activeSpacingPx: 16
     property string activeSpacingAxis: "h" // "h" | "v"
     property var spacingDragSnapshot: []
+    property real spacingDragStartPos: 0
     property var selectionBounds: ({ x: 0, y: 0, w: 0, h: 0 })
 
     // ---- Desktop Undo / Redo History ----
@@ -45,7 +46,7 @@ Item {
 
     Timer {
         id: undoMenuHideTimer
-        interval: 5 * 60 * 1000
+        interval: UxTokens.undoLayoutMs
         repeat: false
         onTriggered: selCtrl.undoMenuVisible = false
     }
@@ -181,12 +182,6 @@ Item {
         selectedKeys = [];
         syncSelectionVisuals();
         Config.batchRemoveDesktopItems(selCtrl.desktop.screenName, widgetIds, folderIds);
-        const total = widgetIds.length + folderIds.length;
-        if (total === 1) {
-            Notify.status(folderIds.length === 1 ? "Removed folder from desktop" : "Removed widget from desktop");
-        } else {
-            Notify.status("Removed " + total + " items from desktop");
-        }
         selCtrl.desktop.scheduleFolderContrast(false);
     }
 
@@ -240,16 +235,44 @@ Item {
         if (entries.length > 0) pushDesktopUndo("Move / align items");
         const widgetPatches = [];
         const folderPatches = [];
+        const batchSet = {};
+        for (let i = 0; i < entries.length; i++) {
+            if (entries[i] && entries[i].key) batchSet[entries[i].key] = true;
+        }
+        // Build static obstacles outside this batch so moved items cannot land on top of unselected widgets/files
+        const staticWidgetObs = [];
+        const staticFolderObs = [];
+        const all = allVisibleDesktopItems();
+        for (let i = 0; i < all.length; i++) {
+            if (batchSet[all[i].key]) continue;
+            const rect = { x: all[i].item.x, y: all[i].item.y, w: all[i].item.width, h: all[i].item.height };
+            if (all[i].kind === "w") staticWidgetObs.push(rect);
+            else staticFolderObs.push(rect);
+        }
+        const placedWidgets = [];
+        const placedFolders = [];
+        const hBounds = _axisBounds("h");
+        const vBounds = _axisBounds("v");
         for (let i = 0; i < entries.length; i++) {
             const e = entries[i];
             const it = e.item;
             if (!it) continue;
-            const c = (typeof it.clampPosition === "function")
+            let c = (typeof it.clampPosition === "function")
                 ? it.clampPosition(it.x, it.y, it.width, it.height)
                 : { x: Math.round(it.x), y: Math.round(it.y) };
+            if (hBounds.max > hBounds.min && vBounds.max > vBounds.min) {
+                const obs = e.kind === "f"
+                    ? staticWidgetObs.concat(staticFolderObs, placedWidgets, placedFolders)
+                    : staticFolderObs.concat(placedFolders);
+                c = Helpers.resolveNonOverlappingPos(
+                    c.x, c.y, it.width, it.height, obs,
+                    hBounds.min, hBounds.max, vBounds.min, vBounds.max, 8
+                );
+            }
             it.x = c.x;
             it.y = c.y;
             if (e.kind === "w") {
+                placedWidgets.push({ x: c.x, y: c.y, w: it.width, h: it.height });
                 const patchObj = { x: c.x, y: c.y, width: it.width, height: it.height, expanded: !!it.expanded };
                 const stInfo = selCtrl.desktop.findStackForWidgetOnScreen(e.id);
                 if (stInfo) {
@@ -260,6 +283,7 @@ Item {
                     widgetPatches.push({ id: e.id, patch: patchObj });
                 }
             } else {
+                placedFolders.push({ x: c.x, y: c.y, w: it.width, h: it.height });
                 folderPatches.push({
                     id: e.id,
                     patch: { x: c.x, y: c.y, width: it.width, height: it.height, expanded: false }
@@ -278,26 +302,79 @@ Item {
         groupDragStarts = ({});
     }
 
+    function _axisBounds(axis) {
+        const bw = selCtrl.desktop ? Number(selCtrl.desktop.width) || 0 : 0;
+        const bh = selCtrl.desktop ? Number(selCtrl.desktop.height) || 0 : 0;
+        if (axis === "h") {
+            return { min: ShellState.desktopSafeLeft, max: bw >= 200 ? (bw - ShellState.desktopSafeRight) : 0 };
+        }
+        return { min: ShellState.desktopSafeTop, max: bh >= 200 ? (bh - ShellState.desktopSafeBottom) : 0 };
+    }
+
+    function resolveItemPosition(activeItem, rx, ry, w, h, avoidWidgets, avoidFolders) {
+        const hBounds = _axisBounds("h");
+        const vBounds = _axisBounds("v");
+        if (hBounds.max <= hBounds.min || vBounds.max <= vBounds.min) {
+            return { x: Math.round(rx), y: Math.round(ry) };
+        }
+        const exStack = (activeItem && activeItem.widgetId)
+            ? selCtrl.desktop.findStackForWidgetOnScreen(activeItem.widgetId)
+            : null;
+        const obstacles = [];
+        if (avoidWidgets !== false) {
+            for (let i = 0; i < widgetRepeater.count; i++) {
+                const ldr = widgetRepeater.itemAt(i);
+                if (ldr && ldr.item && ldr.item !== activeItem && ldr.active && ldr.item.visible && ldr.item.isStackTop) {
+                    if (exStack && exStack.stack.members.indexOf(String(ldr.modelData.id)) >= 0) continue;
+                    obstacles.push({ x: ldr.item.x, y: ldr.item.y, w: ldr.item.width, h: ldr.item.height });
+                }
+            }
+        }
+        if (avoidFolders !== false) {
+            for (let j = 0; j < folderRepeater.count; j++) {
+                const fc = folderRepeater.itemAt(j);
+                if (fc && fc !== activeItem && fc.visible) {
+                    obstacles.push({ x: fc.x, y: fc.y, w: fc.width, h: fc.height });
+                }
+            }
+        }
+        return Helpers.resolveNonOverlappingPos(
+            rx, ry, w, h, obstacles,
+            hBounds.min, hBounds.max, vBounds.min, vBounds.max, 8
+        );
+    }
+
     function distributeEqually(axis) {
         const sel = getSelectedEntries();
         if (sel.length < 2) return;
         selCtrl.activeSpacingAxis = axis;
         const sorted = sel.slice().sort((a, b) => axis === "h" ? (a.item.x - b.item.x) : (a.item.y - b.item.y));
-        const gap = Helpers.computeDistributeGap(sorted, axis);
-        let cursor = axis === "h" ? sorted[0].item.x : sorted[0].item.y;
-        const crossAnchor = axis === "h" ? sorted[0].item.y : sorted[0].item.x;
+        const desiredGap = Helpers.computeDistributeGap(sorted, axis);
+        const sizes = sorted.map(e => axis === "h" ? e.item.width : e.item.height);
+        const startPos = axis === "h" ? sorted[0].item.x : sorted[0].item.y;
+        const bounds = _axisBounds(axis);
+        const layout = Helpers.computeClampedLinearLayout(sizes, startPos, desiredGap, bounds.min, bounds.max);
+        const crossBounds = _axisBounds(axis === "h" ? "v" : "h");
+        let maxCross = 0;
+        for (let i = 0; i < sorted.length; i++) {
+            maxCross = Math.max(maxCross, axis === "h" ? sorted[i].item.height : sorted[i].item.width);
+        }
+        let crossAnchor = axis === "h" ? sorted[0].item.y : sorted[0].item.x;
+        if (crossBounds.max > crossBounds.min) {
+            crossAnchor = Math.max(crossBounds.min, Math.min(crossAnchor, Math.max(crossBounds.min, crossBounds.max - maxCross)));
+        }
         for (let i = 0; i < sorted.length; i++) {
             const it = sorted[i].item;
-            const tx = axis === "h" ? cursor : crossAnchor;
-            const ty = axis === "h" ? crossAnchor : cursor;
+            const pos = layout.positions[i];
+            const tx = axis === "h" ? pos : crossAnchor;
+            const ty = axis === "h" ? crossAnchor : pos;
             const c = it.clampPosition(tx, ty, it.width, it.height);
             it.x = c.x;
             it.y = c.y;
-            cursor += (axis === "h" ? it.width : it.height) + gap;
         }
-        selCtrl.activeSpacingPx = gap;
+        selCtrl.activeSpacingPx = layout.gap;
         commitEntries(sorted);
-        Notify.status("Spaced " + sorted.length + " items equally (" + gap + "px)");
+        Notify.status("Spaced " + sorted.length + " items equally (" + layout.gap + "px)");
     }
 
     function beginLiveSpacing(axis) {
@@ -306,6 +383,7 @@ Item {
         selCtrl.activeSpacingAxis = axis || Helpers.detectSpacingAxis(sel);
         const sorted = sel.slice().sort((a, b) => selCtrl.activeSpacingAxis === "h" ? (a.item.x - b.item.x) : (a.item.y - b.item.y));
         selCtrl.spacingDragSnapshot = sorted;
+        selCtrl.spacingDragStartPos = selCtrl.activeSpacingAxis === "h" ? sorted[0].item.x : sorted[0].item.y;
         selCtrl.activeSpacingPx = Helpers.computeAverageGap(sorted, selCtrl.activeSpacingAxis);
         selCtrl.spacingDragging = true;
     }
@@ -313,18 +391,20 @@ Item {
     function updateLiveSpacing(gapPx) {
         if (!selCtrl.spacingDragging || selCtrl.spacingDragSnapshot.length < 2) return;
         const gap = Math.max(0, Math.min(140, Math.round(gapPx)));
-        selCtrl.activeSpacingPx = gap;
         const axis = selCtrl.activeSpacingAxis;
         const sorted = selCtrl.spacingDragSnapshot;
-        let cursor = axis === "h" ? sorted[0].item.x : sorted[0].item.y;
+        const sizes = sorted.map(e => axis === "h" ? e.item.width : e.item.height);
+        const bounds = _axisBounds(axis);
+        const layout = Helpers.computeClampedLinearLayout(sizes, selCtrl.spacingDragStartPos, gap, bounds.min, bounds.max);
+        selCtrl.activeSpacingPx = layout.gap;
         for (let i = 0; i < sorted.length; i++) {
             const it = sorted[i].item;
-            const tx = axis === "h" ? cursor : it.x;
-            const ty = axis === "h" ? it.y : cursor;
+            const pos = layout.positions[i];
+            const tx = axis === "h" ? pos : it.x;
+            const ty = axis === "h" ? it.y : pos;
             const c = it.clampPosition(tx, ty, it.width, it.height);
             it.x = c.x;
             it.y = c.y;
-            cursor += (axis === "h" ? it.width : it.height) + gap;
         }
         syncSelectionVisuals();
     }
@@ -358,11 +438,22 @@ Item {
             }
             const gap = Math.max(12, selCtrl.activeSpacingPx || 16);
             const cols = Math.max(2, Math.ceil(Math.sqrt(sorted.length)));
+            const rows = Math.ceil(sorted.length / cols);
+            const hBounds = _axisBounds("h");
+            const vBounds = _axisBounds("v");
+            const grid = Helpers.computeClampedGridLayout(
+                originX, originY, cols, rows, cellW, cellH, gap,
+                hBounds.min, hBounds.max, vBounds.min, vBounds.max
+            );
             for (let i = 0; i < sorted.length; i++) {
                 const col = i % cols;
                 const row = Math.floor(i / cols);
                 const it = sorted[i].item;
-                const c = it.clampPosition(originX + col * (cellW + gap), originY + row * (cellH + gap), it.width, it.height);
+                const c = it.clampPosition(
+                    grid.originX + col * (cellW + grid.gapX),
+                    grid.originY + row * (cellH + grid.gapY),
+                    it.width, it.height
+                );
                 it.x = c.x;
                 it.y = c.y;
             }
@@ -401,8 +492,8 @@ Item {
 
     function computeSnap(activeItem, rx, ry, w, h) {
         const gap = Math.max(8, Theme.popupGapLeft);
-        const margin = Math.max(8, Theme.popupGapLeft);
-        const topSafe = Config.barHeight + Config.barMargin + Theme.popupGapTop;
+        const margin = ShellState.desktopSafeLeft;
+        const topSafe = ShellState.desktopSafeTop;
         const siblings = collectSiblingRects(activeItem);
         const res = Helpers.computeSnap(
             rx, ry, w, h,

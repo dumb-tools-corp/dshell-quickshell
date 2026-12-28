@@ -29,12 +29,22 @@ RowLayout {
         onClicked: root.backClicked()
     }
 
-    M3Icon {
+    Rectangle {
         visible: root.glyph.length > 0
-        icon: root.glyph
-        size: root.glyphSize
-        color: root.glyphColor
+        Layout.preferredWidth: 28
+        Layout.preferredHeight: 28
         Layout.alignment: Qt.AlignVCenter
+        radius: Theme.controlRadius
+        color: Theme.alpha(root.glyphColor, 0.14)
+        border.width: 1
+        border.color: Theme.alpha(root.glyphColor, 0.38)
+
+        M3Icon {
+            anchors.centerIn: parent
+            icon: root.glyph
+            size: Math.max(14, root.glyphSize - 2)
+            color: root.glyphColor
+        }
     }
 
     ColumnLayout {

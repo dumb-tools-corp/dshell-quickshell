@@ -1,46 +1,54 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
-import "../popups"
+import "../m3"
 import ".."
 
-// Right column of CaptureRecordModal: Audio source, Format, Framerate,
-// Video Quality, Countdown timer, and Constant Frame Rate controls.
+// Right column of CaptureRecordModal: Audio source, Format, Framerate (including Constant),
+// Video Quality, and Countdown timer controls.
 Flickable {
     id: opts
 
-    property string audioMode: "none"
+    property string audioMode: "system"
     property string customAudioSource: ""
     property var audioSources: []
-    property int recordFps: 60
+    property int recordFps: 30
     property string recordFormat: "mp4"
     property string recordQuality: "high"
     property int countdownSecs: 3
     property bool constantFps: false
+    property var previewScreen: null
+    property var customRegion: null
+    property bool isDefaultMonitor: true
+    property bool monitorDialogOpen: false
 
+    signal selectMonitorRequested()
+    signal pickRegionRequested()
     signal audioModeSelected(string mode)
     signal customAudioSourceSelected(string src)
     signal formatSelected(string fmt)
-    signal fpsSelected(int fps)
+    signal framerateModeSelected(int fps, bool constant)
     signal qualitySelected(string quality)
     signal countdownSelected(int secs)
-    signal constantFpsToggled()
 
     contentWidth: width
-    contentHeight: settingsCol.implicitHeight + 28
+    contentHeight: settingsCol.implicitHeight + 32
     boundsBehavior: Flickable.StopAtBounds
     clip: true
 
+    ScrollBar.vertical: M3ScrollBar {}
+
     ColumnLayout {
         id: settingsCol
-        x: 14
-        y: 14
-        width: parent.width - 28
-        spacing: 12
+        x: 16
+        y: 16
+        width: parent.width - 32
+        spacing: 14
 
         // 1. Audio Source
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 7
             opacity: opts.recordFormat === "gif" ? 0.45 : 1.0
 
             Text {
@@ -48,53 +56,25 @@ Flickable {
                 color: Theme.on_surface_variant
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.sf(10)
-                font.bold: true
-                font.letterSpacing: 0.6
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.7
             }
 
-            RowLayout {
+            M3ConnectedButtonGroup {
                 Layout.fillWidth: true
-                spacing: 5
-                Repeater {
-                    model: [
-                        { id: "none",   label: "󰖁 Off" },
-                        { id: "system", label: "󰕾 System" },
-                        { id: "mic",    label: "󰍬 Mic" },
-                        { id: "custom", label: "󰒓 Device" }
-                    ]
-                    delegate: Rectangle {
-                        id: aChip
-                        required property var modelData
-                        readonly property bool sel: opts.audioMode === modelData.id
-                        Layout.fillWidth: true
-                        height: 28
-                        radius: Config.cornerRadius
-                        activeFocusOnTab: opts.recordFormat !== "gif"
-                        color: sel ? Theme.primary : ((aM.containsMouse || activeFocus) ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.5))
-                        border.width: activeFocus ? 2 : 1
-                        border.color: activeFocus ? Theme.foreground : (sel ? Theme.primary : Theme.outline_variant)
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: "Audio " + modelData.label
-                        Keys.onReturnPressed: (ev) => { if (opts.recordFormat !== "gif") opts.audioModeSelected(aChip.modelData.id); ev.accepted = true; }
-                        Keys.onSpacePressed: (ev) => { if (opts.recordFormat !== "gif") opts.audioModeSelected(aChip.modelData.id); ev.accepted = true; }
-                        Text {
-                            anchors.centerIn: parent
-                            text: aChip.modelData.label
-                            color: aChip.sel ? Theme.on_primary : Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                            font.bold: aChip.sel
-                        }
-                        MouseArea {
-                            id: aM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            enabled: opts.recordFormat !== "gif"
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: opts.audioModeSelected(aChip.modelData.id)
-                        }
-                    }
-                }
+                fillWidth: true
+                showCheckIcon: false
+                buttonHeight: 32
+                horizontalPadding: 7
+                enabled: opts.recordFormat !== "gif"
+                currentValue: opts.audioMode
+                options: [
+                    { id: "system", label: "System", icon: "volume_up" },
+                    { id: "mic",    label: "Mic",    icon: "mic" },
+                    { id: "custom", label: "Device", icon: "tune" },
+                    { id: "none",   label: "Off",    icon: "volume_off" }
+                ]
+                onSelected: (val) => opts.audioModeSelected(String(val))
             }
 
             // Device picker when Custom audio source is chosen
@@ -110,25 +90,41 @@ Flickable {
                         required property var modelData
                         readonly property bool sel: opts.customAudioSource === modelData.name
                         Layout.fillWidth: true
-                        height: 26
-                        radius: Config.cornerRadius
-                        color: sel ? Theme.alpha(Theme.primary, 0.20) : Theme.alpha(Theme.surface_variant, 0.4)
+                        height: 30
+                        radius: Theme.controlRadius
+                        color: sel
+                            ? Theme.primaryContainer
+                            : (srcM.containsMouse ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
                         border.width: 1
-                        border.color: sel ? Theme.primary : Theme.outline_variant
-                        Text {
+                        border.color: sel ? Theme.primary : Theme.popupBorderColor
+
+                        RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
-                            verticalAlignment: Text.AlignVCenter
-                            text: srcRow.modelData.label
-                            elide: Text.ElideRight
-                            color: srcRow.sel ? Theme.primary : Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: srcRow.sel
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            spacing: 7
+
+                            M3Icon {
+                                icon: srcRow.modelData.isMonitor ? "speaker" : "mic"
+                                size: Theme.sf(13)
+                                color: srcRow.sel ? Theme.primary : Theme.on_surface_variant
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: srcRow.modelData.label
+                                elide: Text.ElideRight
+                                color: srcRow.sel ? Theme.on_primary_container : Theme.foreground
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(10)
+                                font.weight: srcRow.sel ? Font.DemiBold : Font.Normal
+                            }
                         }
+
                         MouseArea {
+                            id: srcM
                             anchors.fill: parent
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: opts.customAudioSourceSelected(srcRow.modelData.name)
                         }
@@ -137,257 +133,201 @@ Flickable {
             }
         }
 
-        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline_variant }
+        Rectangle {
+            Layout.fillWidth: true
+            height: 1
+            color: Theme.alpha(Theme.outline_variant, 0.55)
+        }
 
         // 2. Output Format
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 7
+
             Text {
                 text: "FORMAT"
                 color: Theme.on_surface_variant
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.sf(10)
-                font.bold: true
-                font.letterSpacing: 0.6
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.7
             }
-            RowLayout {
+
+            M3ConnectedButtonGroup {
                 Layout.fillWidth: true
-                spacing: 6
-                Repeater {
-                    model: [
-                        { id: "mp4", label: "MP4" },
-                        { id: "mkv", label: "MKV" },
-                        { id: "gif", label: "GIF" }
-                    ]
-                    delegate: Rectangle {
-                        id: fChip
-                        required property var modelData
-                        readonly property bool sel: opts.recordFormat === modelData.id
-                        Layout.fillWidth: true
-                        height: 28
-                        radius: Config.cornerRadius
-                        activeFocusOnTab: true
-                        color: sel ? Theme.primary : ((fM.containsMouse || activeFocus) ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.5))
-                        border.width: activeFocus ? 2 : 1
-                        border.color: activeFocus ? Theme.foreground : (sel ? Theme.primary : Theme.outline_variant)
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: "Format " + modelData.label
-                        Keys.onReturnPressed: (ev) => { opts.formatSelected(fChip.modelData.id); ev.accepted = true; }
-                        Keys.onSpacePressed: (ev) => { opts.formatSelected(fChip.modelData.id); ev.accepted = true; }
-                        Text {
-                            anchors.centerIn: parent
-                            text: fChip.modelData.label
-                            color: fChip.sel ? Theme.on_primary : Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                            font.bold: fChip.sel
-                        }
-                        MouseArea {
-                            id: fM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: opts.formatSelected(fChip.modelData.id)
-                        }
-                    }
-                }
+                fillWidth: true
+                showCheckIcon: false
+                buttonHeight: 32
+                horizontalPadding: 10
+                currentValue: opts.recordFormat
+                options: [
+                    { id: "mp4", label: "MP4" },
+                    { id: "mkv", label: "MKV" },
+                    { id: "gif", label: "GIF" }
+                ]
+                onSelected: (val) => opts.formatSelected(String(val))
             }
         }
 
-        // 3. Framerate
+        // 3. Framerate (Constant is an option directly inside the selector)
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 7
+
             Text {
                 text: "FRAMERATE"
                 color: Theme.on_surface_variant
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.sf(10)
-                font.bold: true
-                font.letterSpacing: 0.6
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.7
             }
-            RowLayout {
+
+            M3ConnectedButtonGroup {
                 Layout.fillWidth: true
-                spacing: 6
-                Repeater {
-                    model: [
-                        { val: 60, label: "60 fps" },
-                        { val: 30, label: "30 fps" },
-                        { val: 0,  label: "Auto" }
-                    ]
-                    delegate: Rectangle {
-                        id: rChip
-                        required property var modelData
-                        readonly property bool sel: opts.recordFps === modelData.val
-                        Layout.fillWidth: true
-                        height: 28
-                        radius: Config.cornerRadius
-                        activeFocusOnTab: true
-                        color: sel ? Theme.primary : ((rM.containsMouse || activeFocus) ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.5))
-                        border.width: activeFocus ? 2 : 1
-                        border.color: activeFocus ? Theme.foreground : (sel ? Theme.primary : Theme.outline_variant)
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: "Framerate " + modelData.label
-                        Keys.onReturnPressed: (ev) => { opts.fpsSelected(rChip.modelData.val); ev.accepted = true; }
-                        Keys.onSpacePressed: (ev) => { opts.fpsSelected(rChip.modelData.val); ev.accepted = true; }
-                        Text {
-                            anchors.centerIn: parent
-                            text: rChip.modelData.label
-                            color: rChip.sel ? Theme.on_primary : Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                            font.bold: rChip.sel
-                        }
-                        MouseArea {
-                            id: rM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: opts.fpsSelected(rChip.modelData.val)
-                        }
+                fillWidth: true
+                showCheckIcon: false
+                buttonHeight: 32
+                horizontalPadding: 7
+                currentValue: opts.constantFps ? "constant" : String(opts.recordFps)
+                options: [
+                    { id: "30",       label: "30 fps" },
+                    { id: "60",       label: "60 fps" },
+                    { id: "constant", label: "Constant" },
+                    { id: "0",        label: "Auto" }
+                ]
+                onSelected: (val) => {
+                    const key = String(val);
+                    if (key === "constant") {
+                        opts.framerateModeSelected(30, true);
+                    } else {
+                        opts.framerateModeSelected(Number(key), false);
                     }
                 }
+            }
+
+            Text {
+                visible: opts.constantFps
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: "Records continuous 30 fps frames even when the screen is static."
+                color: Theme.on_surface_variant
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(9)
             }
         }
 
         // 4. Video Quality
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 7
             opacity: opts.recordFormat === "gif" ? 0.45 : 1.0
+
             Text {
                 text: "QUALITY"
                 color: Theme.on_surface_variant
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.sf(10)
-                font.bold: true
-                font.letterSpacing: 0.6
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.7
             }
-            RowLayout {
+
+            M3ConnectedButtonGroup {
                 Layout.fillWidth: true
-                spacing: 6
-                Repeater {
-                    model: [
-                        { id: "standard", label: "Standard" },
-                        { id: "high",     label: "High" },
-                        { id: "lossless", label: "Lossless" }
-                    ]
-                    delegate: Rectangle {
-                        id: qChip
-                        required property var modelData
-                        readonly property bool sel: opts.recordQuality === modelData.id
-                        Layout.fillWidth: true
-                        height: 28
-                        radius: Config.cornerRadius
-                        activeFocusOnTab: opts.recordFormat !== "gif"
-                        color: sel ? Theme.primary : ((qM.containsMouse || activeFocus) ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.5))
-                        border.width: activeFocus ? 2 : 1
-                        border.color: activeFocus ? Theme.foreground : (sel ? Theme.primary : Theme.outline_variant)
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: "Quality " + modelData.label
-                        Keys.onReturnPressed: (ev) => { if (opts.recordFormat !== "gif") opts.qualitySelected(qChip.modelData.id); ev.accepted = true; }
-                        Keys.onSpacePressed: (ev) => { if (opts.recordFormat !== "gif") opts.qualitySelected(qChip.modelData.id); ev.accepted = true; }
-                        Text {
-                            anchors.centerIn: parent
-                            text: qChip.modelData.label
-                            color: qChip.sel ? Theme.on_primary : Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                            font.bold: qChip.sel
-                        }
-                        MouseArea {
-                            id: qM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            enabled: opts.recordFormat !== "gif"
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: opts.qualitySelected(qChip.modelData.id)
-                        }
-                    }
-                }
+                fillWidth: true
+                showCheckIcon: false
+                buttonHeight: 32
+                horizontalPadding: 8
+                enabled: opts.recordFormat !== "gif"
+                currentValue: opts.recordQuality
+                options: [
+                    { id: "standard", label: "Standard" },
+                    { id: "high",     label: "High" },
+                    { id: "lossless", label: "Lossless" }
+                ]
+                onSelected: (val) => opts.qualitySelected(String(val))
             }
         }
 
         // 5. Countdown Timer (displays in Bar Pill)
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 7
+
             Text {
-                text: "COUNTDOWN (BAR PILL)"
+                text: "COUNTDOWN"
                 color: Theme.on_surface_variant
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.sf(10)
-                font.bold: true
-                font.letterSpacing: 0.6
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.7
             }
-            RowLayout {
+
+            M3ConnectedButtonGroup {
                 Layout.fillWidth: true
-                spacing: 6
-                Repeater {
-                    model: [
-                        { val: 0, label: "Off" },
-                        { val: 3, label: "3s" },
-                        { val: 5, label: "5s" }
-                    ]
-                    delegate: Rectangle {
-                        id: cdChip
-                        required property var modelData
-                        readonly property bool sel: opts.countdownSecs === modelData.val
-                        Layout.fillWidth: true
-                        height: 28
-                        radius: Config.cornerRadius
-                        activeFocusOnTab: true
-                        color: sel ? Theme.primary : ((cdM.containsMouse || activeFocus) ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.5))
-                        border.width: activeFocus ? 2 : 1
-                        border.color: activeFocus ? Theme.foreground : (sel ? Theme.primary : Theme.outline_variant)
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: "Countdown " + modelData.label
-                        Keys.onReturnPressed: (ev) => { opts.countdownSelected(cdChip.modelData.val); ev.accepted = true; }
-                        Keys.onSpacePressed: (ev) => { opts.countdownSelected(cdChip.modelData.val); ev.accepted = true; }
-                        Text {
-                            anchors.centerIn: parent
-                            text: cdChip.modelData.label
-                            color: cdChip.sel ? Theme.on_primary : Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                            font.bold: cdChip.sel
-                        }
-                        MouseArea {
-                            id: cdM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: opts.countdownSelected(cdChip.modelData.val)
-                        }
-                    }
-                }
+                fillWidth: true
+                showCheckIcon: false
+                buttonHeight: 32
+                horizontalPadding: 10
+                currentValue: String(opts.countdownSecs)
+                options: [
+                    { id: "0", label: "Off" },
+                    { id: "3", label: "3s" },
+                    { id: "5", label: "5s" }
+                ]
+                onSelected: (val) => opts.countdownSelected(Number(val))
             }
         }
 
-        // 6. Constant Frame Rate (--no-damage)
-        RowLayout {
+        Rectangle {
             Layout.fillWidth: true
-            spacing: 8
+            height: 1
+            color: Theme.alpha(Theme.outline_variant, 0.55)
+        }
+
+        // 6. Capture Area (Monitor & Region)
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 7
+
+            Text {
+                text: "CAPTURE AREA"
+                color: Theme.on_surface_variant
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(10)
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.7
+            }
+
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 1
-                Text {
-                    text: "Constant frame rate"
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                spacing: 6
+
+                M3Chip {
+                    Layout.fillWidth: true
+                    variant: "suggestion"
+                    icon: "monitor"
+                    label: opts.monitorDialogOpen
+                        ? "Select Monitor"
+                        : (opts.isDefaultMonitor
+                            ? "Recording default monitor"
+                            : ("Recording " + (opts.previewScreen ? opts.previewScreen.name : "monitor")))
+                    chipHeight: 32
+                    selected: !opts.customRegion
+                    onClicked: opts.selectMonitorRequested()
                 }
-                Text {
-                    text: "Record continuous frames even when static"
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(9)
+
+                M3Chip {
+                    Layout.fillWidth: true
+                    variant: "suggestion"
+                    icon: "crop_free"
+                    label: opts.customRegion
+                        ? ("Region (" + opts.customRegion.w + "×" + opts.customRegion.h + ")")
+                        : "Select Region…"
+                    chipHeight: 32
+                    selected: !!opts.customRegion
+                    onClicked: opts.pickRegionRequested()
                 }
-            }
-            ToggleSwitch {
-                checked: opts.constantFps
-                onToggled: opts.constantFpsToggled()
             }
         }
     }

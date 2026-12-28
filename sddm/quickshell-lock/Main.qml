@@ -60,11 +60,21 @@ FocusScope {
         return s.startsWith("file://") ? s : ("file://" + s);
     }
 
+    readonly property string lucideFontUrl: toFileUrl(cfgStr("iconFont", "/var/lib/sddm-quickshell/lucide.ttf"))
+    FontLoader {
+        id: lucideFont
+        source: root.lucideFontUrl
+    }
+    readonly property bool hasLucide: lucideFont.status === FontLoader.Ready
+    readonly property string iconFontFamily: root.hasLucide ? lucideFont.name : root.fontFamily
+
     readonly property string fontFamily: cfgStr("fontFamily", "JetBrainsMono Nerd Font")
     readonly property real fontScale: Math.max(0.75, Math.min(1.6, cfgReal("fontScale", 1.0)))
     readonly property int fontSize: Math.max(10, Math.round(13 * fontScale))
     readonly property int fontSizeSmall: Math.max(9, Math.round(11 * fontScale))
     readonly property int cornerRadius: cfgInt("cornerRadius", 0)
+    readonly property bool highContrast: cfgBool("highContrast", false)
+    readonly property int popupBorderWidth: root.highContrast ? 2 : 1
     readonly property bool allowPowerActions: cfgBool("lockScreenAllowPowerActions", true)
     readonly property bool isDark: cfgStr("mode", "dark") !== "light"
 
@@ -83,15 +93,17 @@ FocusScope {
     readonly property color cOnError: cfgStr("colorOnError", "#fafafa")
     readonly property color cWarning: cfgStr("colorWarning", "#f2a420")
     readonly property color cOnWarning: cfgStr("colorOnWarning", "#050505")
-    readonly property color popupBorderColor: isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14)
+    readonly property color popupBorderColor: root.highContrast
+        ? (isDark ? Qt.rgba(1, 1, 1, 0.55) : Qt.rgba(0, 0, 0, 0.55))
+        : (isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14))
 
     readonly property string wallpaperUrl: toFileUrl(cfgStr("background", "/var/lib/sddm-quickshell/wallpaper"))
     readonly property string syncedAvatarUrl: toFileUrl(cfgStr("avatar", "/var/lib/sddm-quickshell/face.png"))
 
     readonly property var powerActions: [
-        { id: "sleep",    glyph: "󰤄", label: "Sleep",     danger: false },
-        { id: "reboot",   glyph: "󰑐", label: "Restart",   danger: true  },
-        { id: "poweroff", glyph: "󰐥", label: "Shut down", danger: true  }
+        { id: "sleep",    glyph: root.hasLucide ? "\ue11e" : "󰤄", label: "Sleep",     danger: false },
+        { id: "reboot",   glyph: root.hasLucide ? "\ue148" : "󰑐", label: "Restart",   danger: true  },
+        { id: "poweroff", glyph: root.hasLucide ? "\ue140" : "󰐥", label: "Shut down", danger: true  }
     ]
 
     // ---- Users & Sessions
@@ -121,7 +133,7 @@ FocusScope {
         return syncedAvatarUrl;
     }
 
-    readonly property string activeSessionName: (currentSessionIdx >= 0 && currentSessionIdx < sessionsList.length)
+    readonly property string activeSessionName: (currentSessionIdx >= 0 && currentSessionIdx < sessionsList.length && sessionsList[currentSessionIdx])
                                                 ? sessionsList[currentSessionIdx].name
                                                 : "Hyprland"
 
@@ -133,6 +145,7 @@ FocusScope {
     property bool userMenuOpen: false
     property string confirmPowerAction: ""
     property int powerFocusIndex: 0
+    property int sessionFocusIndex: 0
 
     property string passwordText: ""
     property string statusMessage: ""
@@ -370,6 +383,9 @@ FocusScope {
             anchors.fill: parent
             signInOpen: root.signInOpen
             fontFamily: root.fontFamily
+            iconFontFamily: root.iconFontFamily
+            hasLucide: root.hasLucide
+            cornerRadius: root.cornerRadius
             fontScale: root.fontScale
             now: root.now
             onOpenSignInRequested: (ch) => root.openSignIn(ch)
@@ -382,6 +398,8 @@ FocusScope {
             anchors.fill: parent
             signInOpen: root.signInOpen
             powerMenuOpen: root.powerMenuOpen
+            sessionMenuOpen: root.sessionMenuOpen
+            sessionsCount: root.sessionsList.length
             allowPowerActions: root.allowPowerActions
             avatarUrl: root.avatarUrl
             syncedAvatarUrl: root.syncedAvatarUrl
@@ -396,6 +414,8 @@ FocusScope {
             numLockOn: root.numLockOn
             shakeNonce: root.shakeNonce
             fontFamily: root.fontFamily
+            iconFontFamily: root.iconFontFamily
+            hasLucide: root.hasLucide
             fontScale: root.fontScale
             fontSize: root.fontSize
             fontSizeSmall: root.fontSizeSmall
@@ -433,12 +453,22 @@ FocusScope {
             }
             onSubmitRequested: root.submitPassword()
             onShowPasswordRequested: (show) => { root.showPassword = show; }
+            onOpenSessionMenuRequested: {
+                if (root.sessionsList.length === 0) return;
+                root.sessionMenuOpen = true;
+                root.powerMenuOpen = false;
+                root.confirmPowerAction = "";
+                root.sessionFocusIndex = Math.max(0, Math.min(root.currentSessionIdx, root.sessionsList.length - 1));
+                Qt.callLater(() => bottomBar.focusSessionMenu());
+                curtainIdleTimer.restart();
+            }
             onOpenPowerMenuRequested: {
                 root.powerMenuOpen = true;
                 root.sessionMenuOpen = false;
                 root.powerFocusIndex = 0;
                 root.confirmPowerAction = "";
                 Qt.callLater(() => bottomBar.focusPowerMenu());
+                curtainIdleTimer.restart();
             }
             onEscapePressed: {
                 if (root.powerMenuOpen || root.sessionMenuOpen || root.userMenuOpen) {
@@ -468,6 +498,7 @@ FocusScope {
             currentSessionIdx: root.currentSessionIdx
             activeSessionName: root.activeSessionName
             sessionMenuOpen: root.sessionMenuOpen
+            sessionFocusIndex: root.sessionFocusIndex
             powerActions: root.powerActions
             powerMenuOpen: root.powerMenuOpen
             confirmPowerAction: root.confirmPowerAction
@@ -477,8 +508,11 @@ FocusScope {
                                 ? keyboard.layouts[keyboard.currentLayout].shortName.toUpperCase()
                                 : "US"
             fontFamily: root.fontFamily
+            iconFontFamily: root.iconFontFamily
+            hasLucide: root.hasLucide
             fontSizeSmall: root.fontSizeSmall
             cornerRadius: root.cornerRadius
+            popupBorderWidth: root.popupBorderWidth
             cSurface: root.cSurface
             cSurfaceVariant: root.cSurfaceVariant
             cForeground: root.cForeground
@@ -492,14 +526,41 @@ FocusScope {
 
             onSessionSelected: (idx) => {
                 root.currentSessionIdx = idx;
+                root.sessionFocusIndex = idx;
                 root.sessionMenuOpen = false;
-                authPanel.focusInput();
+                Qt.callLater(() => authPanel.focusInput());
+                curtainIdleTimer.restart();
+            }
+            onSessionFocusChanged: (idx) => {
+                root.sessionFocusIndex = idx;
+            }
+            onSessionMenuClosed: {
+                root.sessionMenuOpen = false;
+                Qt.callLater(() => authPanel.focusInput());
+                curtainIdleTimer.restart();
+            }
+            onSessionMenuTabNext: {
+                root.sessionMenuOpen = false;
+                if (root.allowPowerActions) {
+                    root.powerMenuOpen = true;
+                    root.powerFocusIndex = 0;
+                    root.confirmPowerAction = "";
+                    Qt.callLater(() => bottomBar.focusPowerMenu());
+                } else {
+                    Qt.callLater(() => authPanel.focusInput());
+                }
                 curtainIdleTimer.restart();
             }
             onSessionMenuToggled: {
                 root.sessionMenuOpen = !root.sessionMenuOpen;
                 root.powerMenuOpen = false;
                 root.confirmPowerAction = "";
+                if (root.sessionMenuOpen) {
+                    root.sessionFocusIndex = Math.max(0, Math.min(root.currentSessionIdx, root.sessionsList.length - 1));
+                    Qt.callLater(() => bottomBar.focusSessionMenu());
+                } else {
+                    Qt.callLater(() => authPanel.focusInput());
+                }
                 curtainIdleTimer.restart();
             }
             onPowerFocusChanged: (idx) => {
@@ -514,6 +575,18 @@ FocusScope {
                 root.powerMenuOpen = false;
                 root.confirmPowerAction = "";
                 Qt.callLater(() => authPanel.focusInput());
+            }
+            onPowerMenuTabPrev: {
+                root.powerMenuOpen = false;
+                root.confirmPowerAction = "";
+                if (root.sessionsList.length > 0) {
+                    root.sessionMenuOpen = true;
+                    root.sessionFocusIndex = Math.max(0, Math.min(root.currentSessionIdx, root.sessionsList.length - 1));
+                    Qt.callLater(() => bottomBar.focusSessionMenu());
+                } else {
+                    Qt.callLater(() => authPanel.focusInput());
+                }
+                curtainIdleTimer.restart();
             }
             onPowerMenuToggled: {
                 root.powerMenuOpen = !root.powerMenuOpen;

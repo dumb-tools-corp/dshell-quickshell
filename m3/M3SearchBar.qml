@@ -33,13 +33,12 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: barHeight
-    radius: Theme.radiusPill
+    radius: 0
     color: input.activeFocus ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
-    border.width: input.activeFocus ? 2 : (Theme.expressive ? 0 : 1)
+    border.width: input.activeFocus ? 2 : 1
     border.color: input.activeFocus ? Theme.primary : Theme.outline_variant
     clip: true
 
-    Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
     Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
     RowLayout {

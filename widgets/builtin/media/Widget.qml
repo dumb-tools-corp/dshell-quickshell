@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 
 // Migrated Media Player desktop widget using capability-gated `widgetApi.media`.
 // Zero direct Mpris / Quickshell imports.
@@ -49,6 +50,13 @@ Item {
     readonly property int artSize: showExpandedDetails
         ? Math.max(64, Math.min(104, Math.round(bodyHeight * 0.42)))
         : Math.max(46, Math.min(68, bodyHeight - 24))
+    readonly property int radiusCard: th.cardRadius !== undefined
+        ? Number(th.cardRadius)
+        : Number(th.cornerRadius || 0)
+    readonly property int radiusControl: th.controlRadius !== undefined
+        ? Number(th.controlRadius)
+        : root.radiusCard
+    readonly property int radiusPill: root.radiusControl > 0 ? 999 : 0
 
     // Header badge & multi-player cycle button consumed by ExternalWidgetHost.qml
     readonly property string headerBadgeText: hasPlayer ? (isPlaying ? "●" : "○") : ""
@@ -83,7 +91,8 @@ Item {
         spacing: 8
 
         Text {
-            text: "󰌾 Media permission disabled"
+            textFormat: Text.StyledText
+            text: root.widgetApi ? root.widgetApi.iconLabel("lock", "Media permission disabled") : "Media permission disabled"
             color: root.th.warning
             font.family: root.th.fontFamily
             font.pixelSize: root.th.fontSizeSmall
@@ -101,7 +110,7 @@ Item {
         Rectangle {
             implicitWidth: mPermLbl.implicitWidth + 16
             implicitHeight: 24
-            radius: root.th.cornerRadius
+            radius: root.radiusControl
             color: root.th.warning
             Text {
                 id: mPermLbl
@@ -137,9 +146,9 @@ Item {
                 spacing: 4
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "󰝛"
+                    text: root.widgetApi ? root.widgetApi.icon("music") : ""
                     color: root.th.outline
-                    font.family: root.th.fontFamily
+                    font.family: root.widgetApi ? root.widgetApi.iconFontFor("music") : root.th.fontFamily
                     font.pixelSize: (root.widgetApi ? root.widgetApi.sf(26) : 26)
                 }
                 Text {
@@ -160,11 +169,13 @@ Item {
             spacing: 12
 
             Rectangle {
+                id: widgetArtWrap
+                readonly property real artRadius: root.radiusCard
                 Layout.preferredWidth: root.artSize
                 Layout.preferredHeight: root.artSize
-                radius: (root.th.cardRadius !== undefined ? root.th.cardRadius : (root.th.cornerRadius || 0))
+                radius: artRadius
                 color: root.th.surface_variant
-                border.width: 1
+                border.width: artRadius > 0 ? 0 : 1
                 border.color: root.th.outline_variant
                 clip: true
 
@@ -191,6 +202,34 @@ Item {
                             artRetryTimer.interval = retryCount === 0 ? 5000 : 15000;
                             artRetryTimer.restart();
                         }
+                    }
+                }
+
+                Shape {
+                    id: artMaskShape
+                    readonly property real r: Math.max(0, Math.min(widgetArtWrap.artRadius, Math.min(width, height) * 0.5))
+                    visible: r > 0.5 && artImg.status === Image.Ready && width > 1 && height > 1
+                    anchors.fill: parent
+                    antialiasing: true
+                    ShapePath {
+                        strokeWidth: 0
+                        strokeColor: "transparent"
+                        fillColor: root.th.surface
+                        fillRule: ShapePath.OddEvenFill
+                        startX: -0.5; startY: -0.5
+                        PathLine { x: widgetArtWrap.width + 0.5; y: -0.5 }
+                        PathLine { x: widgetArtWrap.width + 0.5; y: widgetArtWrap.height + 0.5 }
+                        PathLine { x: -0.5; y: widgetArtWrap.height + 0.5 }
+                        PathLine { x: -0.5; y: -0.5 }
+                        PathMove { x: artMaskShape.r; y: 0 }
+                        PathLine { x: widgetArtWrap.width - artMaskShape.r; y: 0 }
+                        PathArc { x: widgetArtWrap.width; y: artMaskShape.r; radiusX: artMaskShape.r; radiusY: artMaskShape.r; direction: PathArc.Clockwise }
+                        PathLine { x: widgetArtWrap.width; y: widgetArtWrap.height - artMaskShape.r }
+                        PathArc { x: widgetArtWrap.width - artMaskShape.r; y: widgetArtWrap.height; radiusX: artMaskShape.r; radiusY: artMaskShape.r; direction: PathArc.Clockwise }
+                        PathLine { x: artMaskShape.r; y: widgetArtWrap.height }
+                        PathArc { x: 0; y: widgetArtWrap.height - artMaskShape.r; radiusX: artMaskShape.r; radiusY: artMaskShape.r; direction: PathArc.Clockwise }
+                        PathLine { x: 0; y: artMaskShape.r }
+                        PathArc { x: artMaskShape.r; y: 0; radiusX: artMaskShape.r; radiusY: artMaskShape.r; direction: PathArc.Clockwise }
                     }
                 }
 
@@ -270,12 +309,12 @@ Item {
                     spacing: 10
 
                     Rectangle {
-                        width: 24; height: 24; radius: 4
+                        width: 24; height: 24; radius: root.radiusControl
                         color: cPrevMouse.containsMouse ? root.th.surface_variant : "transparent"
                         Text {
                             anchors.centerIn: parent
-                            text: "󰒮"
-                            font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
+                            text: root.widgetApi ? root.widgetApi.icon("skip-back") : "<<"
+                            font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-back") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                             color: root.canGoPrevious ? root.th.foreground : root.th.outline
                         }
                         MouseArea {
@@ -285,13 +324,13 @@ Item {
                     }
 
                     Rectangle {
-                        width: 28; height: 28; radius: 14
+                        width: 28; height: 28; radius: root.radiusPill
                         color: cPlayMouse.containsMouse ? root.th.primary : root.th.surface_variant
                         border.width: 1; border.color: root.th.outline
                         Text {
                             anchors.centerIn: parent
-                            text: root.isPlaying ? "󰏤" : "󰐊"
-                            font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
+                            text: root.widgetApi ? root.widgetApi.icon(root.isPlaying ? "pause" : "play") : (root.isPlaying ? "||" : ">")
+                            font.family: root.widgetApi ? root.widgetApi.iconFontFor(root.isPlaying ? "pause" : "play") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                             color: cPlayMouse.containsMouse ? root.th.on_primary : root.th.foreground
                         }
                         MouseArea {
@@ -301,12 +340,12 @@ Item {
                     }
 
                     Rectangle {
-                        width: 24; height: 24; radius: 4
+                        width: 24; height: 24; radius: root.radiusControl
                         color: cNextMouse.containsMouse ? root.th.surface_variant : "transparent"
                         Text {
                             anchors.centerIn: parent
-                            text: "󰒭"
-                            font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
+                            text: root.widgetApi ? root.widgetApi.icon("skip-forward") : ">>"
+                            font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-forward") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
                             color: root.canGoNext ? root.th.foreground : root.th.outline
                         }
                         MouseArea {
@@ -332,7 +371,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     height: 5
-                    radius: 2.5
+                    radius: root.radiusPill
                     color: root.th.surface_variant
 
                     Rectangle {
@@ -340,7 +379,7 @@ Item {
                             ? Math.max(0, Math.min(parent.width, parent.width * (root.displayPosition / root.trackLength)))
                             : 0
                         height: parent.height
-                        radius: 2.5
+                        radius: root.radiusPill
                         color: root.th.primary
                         Behavior on width { NumberAnimation { duration: 150 } }
                     }
@@ -369,12 +408,12 @@ Item {
                 spacing: 22
 
                 Rectangle {
-                    width: 34; height: 34; radius: 4
+                    width: 34; height: 34; radius: root.radiusControl
                     color: ePrevMouse.containsMouse ? root.th.surface_variant : "transparent"
                     Text {
                         anchors.centerIn: parent
-                        text: "󰒮"
-                        font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(19) : 19)
+                        text: root.widgetApi ? root.widgetApi.icon("skip-back") : "<<"
+                        font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-back") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(19) : 19)
                         color: root.canGoPrevious ? root.th.foreground : root.th.outline
                     }
                     MouseArea {
@@ -384,13 +423,13 @@ Item {
                 }
 
                 Rectangle {
-                    width: 42; height: 42; radius: 21
+                    width: 42; height: 42; radius: root.radiusPill
                     color: ePlayMouse.containsMouse ? root.th.primary : root.th.surface_variant
                     border.width: 1; border.color: root.th.primary
                     Text {
                         anchors.centerIn: parent
-                        text: root.isPlaying ? "󰏤" : "󰐊"
-                        font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(20) : 20)
+                        text: root.widgetApi ? root.widgetApi.icon(root.isPlaying ? "pause" : "play") : (root.isPlaying ? "||" : ">")
+                        font.family: root.widgetApi ? root.widgetApi.iconFontFor(root.isPlaying ? "pause" : "play") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(20) : 20)
                         color: ePlayMouse.containsMouse ? root.th.on_primary : root.th.foreground
                     }
                     MouseArea {
@@ -400,12 +439,12 @@ Item {
                 }
 
                 Rectangle {
-                    width: 34; height: 34; radius: 4
+                    width: 34; height: 34; radius: root.radiusControl
                     color: eNextMouse.containsMouse ? root.th.surface_variant : "transparent"
                     Text {
                         anchors.centerIn: parent
-                        text: "󰒭"
-                        font.family: root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(19) : 19)
+                        text: root.widgetApi ? root.widgetApi.icon("skip-forward") : ">>"
+                        font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-forward") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(19) : 19)
                         color: root.canGoNext ? root.th.foreground : root.th.outline
                     }
                     MouseArea {

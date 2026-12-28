@@ -42,6 +42,85 @@ function _toggleDockFile(root, api, path) {
     root.providerRevision++;
 }
 
+function _normFsPath(raw, homeDir) {
+    let p = String(raw || "").trim();
+    if (!p) return "";
+    if (p === "~" && homeDir) p = homeDir;
+    else if (p.indexOf("~/") === 0 && homeDir) p = homeDir + p.slice(1);
+    while (p.length > 1 && p.charAt(p.length - 1) === "/") p = p.slice(0, -1);
+    return p;
+}
+
+function _findDesktopEntryByPath(api, path, homeDir) {
+    const norm = _normFsPath(path, homeDir);
+    if (!norm || !api.config) return null;
+    const list = api.config.desktopFolders || [];
+    for (let i = 0; i < list.length; i++) {
+        const f = list[i];
+        if (!f || f.enabled === false) continue;
+        if (_normFsPath(f.path, homeDir) === norm) return f;
+    }
+    return null;
+}
+
+function _isDesktopFile(root, api, path) {
+    return !!_findDesktopEntryByPath(api, path, root.homeDir || "");
+}
+
+function _toggleDesktopFile(root, api, path, isDir) {
+    const p = String(path || "").trim();
+    if (!p || !api.config) return;
+    const existing = _findDesktopEntryByPath(api, p, root.homeDir || "");
+    if (existing) {
+        api.config.removeDesktopFolder(existing.id);
+    } else {
+        if (!api.config.desktopWidgetsEnabled) api.config.set("desktopWidgetsEnabled", true);
+        const screenName = root.targetScreen ? String(root.targetScreen.name || "") : "";
+        api.config.addDesktopFolder(p, "", "", "", undefined, undefined, !isDir, screenName);
+    }
+    root.providerRevision++;
+}
+
+function _findDesktopEntryForApp(api, appId) {
+    const key = _normAppId(appId);
+    if (!key || !api.config) return null;
+    const list = api.config.desktopFolders || [];
+    for (let i = 0; i < list.length; i++) {
+        const f = list[i];
+        if (!f || f.enabled === false) continue;
+        const fp = String(f.path || "").trim();
+        if (!fp.toLowerCase().endsWith(".desktop")) continue;
+        const slash = fp.lastIndexOf("/");
+        const base = slash >= 0 ? fp.slice(slash + 1) : fp;
+        if (_normAppId(base) === key) return f;
+    }
+    return null;
+}
+
+function _isDesktopApp(api, appId) {
+    return !!_findDesktopEntryForApp(api, appId);
+}
+
+function _toggleDesktopApp(root, api, entry) {
+    const appId = (entry && entry.id) ? String(entry.id) : String(entry || "");
+    const key = _normAppId(appId);
+    if (!key || !api.config) return;
+    const existing = _findDesktopEntryForApp(api, appId);
+    if (existing) {
+        api.config.removeDesktopFolder(existing.id);
+        root.providerRevision++;
+        return;
+    }
+    const screenName = root.targetScreen ? String(root.targetScreen.name || "") : "";
+    root.sysActionsItem.resolveDesktopPath(appId, function (desktopPath) {
+        const resolved = String(desktopPath || "").trim();
+        if (!resolved) return;
+        if (!api.config.desktopWidgetsEnabled) api.config.set("desktopWidgetsEnabled", true);
+        api.config.addDesktopFolder(resolved, "", "", "", undefined, undefined, true, screenName);
+        root.providerRevision++;
+    });
+}
+
 function fileCtx(root, api) {
     return {
         helpers: api.helpers,
@@ -65,7 +144,9 @@ function fileCtx(root, api) {
         execDetached: (cmd) => api.quickshell.execDetached(cmd),
         notify: (msg) => api.notify.status(msg),
         isDockFile: (p) => _isDockFile(api, p),
-        toggleDockFile: (p) => _toggleDockFile(root, api, p)
+        toggleDockFile: (p) => _toggleDockFile(root, api, p),
+        isDesktopFile: (p) => _isDesktopFile(root, api, p),
+        toggleDesktopFile: (p, isDir) => _toggleDesktopFile(root, api, p, isDir)
     };
 }
 
@@ -78,24 +159,27 @@ function itemCtx(root, api) {
         store: root.launcherStoreItem.store,
         sysCommands: root.sysCommands,
         settingsCatalog: root.settingsCatalog,
-        openSettings: (view, page, item, cat) => {
+        openSettings: (view, page, item, cat, subTab) => {
             const v = String(view || "").trim().toLowerCase();
             const p = String(page || "").trim().toLowerCase();
             let targetCat = String(cat || "").trim().toLowerCase();
+            let targetSub = String(subTab || "").trim().toLowerCase();
             if (targetCat.length === 0) {
                 targetCat = v;
                 if (v === "general") {
                     if (p === "desktop") targetCat = "desktop";
+                    else if (p === "dock") targetCat = "dock";
                     else if (p === "lock") targetCat = "power";
                     else if (p === "input") targetCat = "mouse";
-                    else targetCat = "bardock";
+                    else targetCat = "bar";
                 } else if (v === "battery") {
                     targetCat = "power";
                 } else if (v === "status") {
                     targetCat = "backup";
                 }
             }
-            const targetItem = String(item || "").trim();
+            const rawItem = String(item || "").trim();
+            const targetItem = targetSub.length > 0 ? (targetSub + ":" + rawItem) : rawItem;
             if (targetItem.length > 0) {
                 api.quickshell.execDetached(["quickshell", "ipc", "call", "settings", "openItem", targetCat, targetItem]);
             } else {
@@ -111,6 +195,8 @@ function itemCtx(root, api) {
         togglePinned: root.launcherStoreItem.togglePinned,
         isDockApp: (id) => _isDockApp(api, id),
         toggleDockApp: (id) => _toggleDockApp(root, api, id),
+        isDesktopApp: (id) => _isDesktopApp(api, id),
+        toggleDesktopApp: (e) => _toggleDesktopApp(root, api, e),
         frecencyBoost: root.launcherStoreItem.frecencyBoost,
         bumpApp: root.launcherStoreItem.bumpApp,
         launchApp: root.launchApp,

@@ -55,9 +55,10 @@ Rectangle {
         spacing: 4
 
         Text {
+            readonly property string bellGlyph: root.isDnd ? "notifications_off" : (root.unread > 0 ? "notifications_active" : "notifications")
             anchors.verticalCenter: parent.verticalCenter
-            text: root.isDnd ? "󰂛" : (root.unread > 0 ? "󱅫" : "󰂚")
-            font.family: Theme.fontFamily
+            text: Theme.barIcon(bellGlyph)
+            font.family: Theme.barIconFont
             font.pixelSize: Theme.fontSize
             color: root.isDnd ? Theme.warning : (root.unread > 0 ? Theme.primary : root.fgColor)
             style: Text.Normal
