@@ -40,7 +40,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "TOP BAR"
         }
 
@@ -59,7 +59,7 @@ ColumnLayout {
                 onChangedTo: (v) => HyprSettings.setConfig("barHeight", v, "Bar height")
             }
 
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
 
             SettingRow {
                 objectName: "setting-item:bar_surface"

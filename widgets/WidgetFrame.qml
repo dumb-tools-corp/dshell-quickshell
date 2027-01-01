@@ -8,7 +8,7 @@ Rectangle {
 
     property string widgetId: ""
     property string title: "WIDGET"
-    property string icon: "󰕮"
+    property string icon: "layout-grid"
     property bool expanded: false
 
     property int minWidth: 215
@@ -365,9 +365,9 @@ Rectangle {
             anchors.centerIn: parent
             spacing: 4
 
-            M3Icon {
+            BaseIcon {
                 anchors.verticalCenter: parent.verticalCenter
-                icon: "chevron_left"
+                icon: "chevron-left"
                 size: Theme.sf(11)
                 color: prevStackM.containsMouse ? Theme.primary : Theme.on_surface_variant
                 MouseArea {
@@ -408,9 +408,9 @@ Rectangle {
                 }
             }
 
-            M3Icon {
+            BaseIcon {
                 anchors.verticalCenter: parent.verticalCenter
-                icon: "chevron_right"
+                icon: "chevron-right"
                 size: Theme.sf(11)
                 color: nextStackM.containsMouse ? Theme.primary : Theme.on_surface_variant
                 MouseArea {
@@ -446,7 +446,7 @@ Rectangle {
             anchors.centerIn: parent
             width: dropStackRow.implicitWidth + 18
             height: 28
-            radius: Config.cornerRadius
+            radius: Theme.windowRounding
             color: Theme.alpha(Theme.surface, 0.96)
             border.width: 1
             border.color: Theme.primary
@@ -455,8 +455,8 @@ Rectangle {
                 id: dropStackRow
                 anchors.centerIn: parent
                 spacing: 6
-                Text { text: Theme.icon("󰓩"); color: Theme.primary; font.family: Theme.iconFontFor("󰓩"); font.pixelSize: Theme.fontSize }
-                Text { text: "Drop to stack"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true }
+                BaseIcon { icon: "sparkles"; size: Theme.fontSize; color: Theme.primary }
+                Text { text: "Drop to stack"; color: Theme.foreground; font.family: Theme.widgetFontFamily; font.pixelSize: Theme.sf(10); font.bold: true }
             }
         }
     }

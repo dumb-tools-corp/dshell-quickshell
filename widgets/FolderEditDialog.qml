@@ -108,9 +108,9 @@ Rectangle {
 
                     Text {
                         anchors.centerIn: parent
-                        text: customizer.folder.folderIcon
+                        text: customizer.folder.resolvedFolderIcon
                         color: customizer.folder.glyphOnFolder
-                        font.family: Theme.fontFamily
+                        font.family: customizer.folder.folderIconUsesLucideFont ? Theme.iconFontFor(customizer.folder.folderIcon) : Theme.fontFamily
                         font.pixelSize: Theme.sf(15)
                     }
                 }
@@ -146,10 +146,10 @@ Rectangle {
                             Keys.onEscapePressed: customizer.folder.customizerOpen = false
                         }
 
-                        M3Icon {
+                        BaseIcon {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            icon: "edit"
+                            icon: "pencil"
                             size: Theme.sf(11)
                             color: labelIn.activeFocus ? customizer.folder.accentColor : Theme.outline
                             opacity: (labelIn.activeFocus || labelHover.hovered) ? 0.95 : 0.4
@@ -189,9 +189,9 @@ Rectangle {
                     color: closeM.containsMouse ? Theme.surfaceContainerHigh : "transparent"
                     Behavior on color { ColorAnimation { duration: 80 } }
 
-                    M3Icon {
+                    BaseIcon {
                         anchors.centerIn: parent
-                        icon: "close"
+                        icon: "x"
                         size: Theme.sf(14)
                         color: closeM.containsMouse ? Theme.foreground : Theme.on_surface_variant
                     }
@@ -264,7 +264,7 @@ Rectangle {
                         delegate: Rectangle {
                             id: iconCell
                             required property var modelData
-                            readonly property bool sel: customizer.folder.folderIcon === modelData.glyph
+                            readonly property bool sel: Theme.icon(customizer.folder.folderIcon) === Theme.icon(modelData.glyph)
                             Layout.fillWidth: true
                             Layout.preferredHeight: 32
                             radius: Theme.controlRadius
@@ -275,12 +275,11 @@ Rectangle {
                             border.color: sel ? customizer.folder.accentColor : "transparent"
                             Behavior on color { ColorAnimation { duration: 80 } }
 
-                            Text {
+                            BaseIcon {
                                 anchors.centerIn: parent
-                                text: iconCell.modelData.glyph
+                                icon: iconCell.modelData.glyph
+                                size: Theme.sf(15)
                                 color: iconCell.sel ? customizer.folder.accentColor : Theme.foreground
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(15)
                             }
 
                             MouseArea {
@@ -531,7 +530,7 @@ Rectangle {
             spacing: 0
 
             FooterAction {
-                icon: "open_in_new"
+                icon: "external-link"
                 label: "Open"
                 onClicked: {
                     customizer.folder.customizerOpen = false;
@@ -548,7 +547,7 @@ Rectangle {
 
             FooterAction {
                 visible: !customizer.folder.isFile
-                icon: "visibility"
+                icon: "eye"
                 label: "Peek"
                 onClicked: customizer.folder.toggleQuickPeek()
             }
@@ -560,7 +559,7 @@ Rectangle {
             }
 
             FooterAction {
-                icon: "visibility_off"
+                icon: "eye-off"
                 label: "Hide"
                 muted: true
                 onClicked: {
@@ -576,7 +575,7 @@ Rectangle {
             }
 
             FooterAction {
-                icon: "delete"
+                icon: "trash-2"
                 label: "Unpin"
                 danger: true
                 onClicked: {
@@ -648,7 +647,7 @@ Rectangle {
             anchors.centerIn: parent
             spacing: 4
 
-            M3Icon {
+            BaseIcon {
                 icon: actBtn.icon
                 size: Theme.sf(12)
                 color: (actM.containsMouse && actBtn.danger) ? Theme.error

@@ -174,32 +174,32 @@ PopupBase {
             ColumnLayout {
                 id: col
                 width: flick.width
-                spacing: 8
+                spacing: Theme.spaceS
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: Theme.spaceS
 
                     Text {
                         text: AppMenu.activeAppLabel.length > 0 ? AppMenu.activeAppLabel : "App Menu"
-                        font.family: Theme.fontFamily
+                        font.family: Theme.monoFontFamily
                         font.pixelSize: Theme.fontSize
                         font.bold: true
-                        color: Theme.foreground
+                        color: Theme.fg1
                         elide: Text.ElideRight
                         Layout.maximumWidth: 150
                     }
                     Text {
                         Layout.fillWidth: true
                         text: AppMenu.activeWindowTitle
-                        font.family: Theme.fontFamily
+                        font.family: Theme.monoFontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                         elide: Text.ElideRight
                     }
                 }
 
-                M3TextField {
+                BaseTextField {
                     id: searchField
                     Layout.fillWidth: true
                     variant: "filled"
@@ -208,11 +208,7 @@ PopupBase {
                     onEdited: (v) => { root.query = v; }
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 1
-                    color: Theme.outline_variant
-                }
+                BaseDivider {}
 
                 Repeater {
                     id: repeater
@@ -229,75 +225,28 @@ PopupBase {
                         readonly property bool isSelected: isItem && flatIndex === root.selectedFlat
 
                         Layout.fillWidth: true
-                        implicitHeight: isHeader ? 22 : 30
+                        implicitHeight: isHeader ? 22 : 32
 
-                        Text {
+                        SectionLabel {
                             visible: row.isHeader
-                            anchors.left: parent.left
-                            anchors.leftMargin: 8
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: row.modelData ? String(row.modelData.label || "").toUpperCase() : ""
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
-                            font.letterSpacing: 1.0
-                            color: Theme.on_surface_variant
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.spaceS
+                            title: row.modelData ? String(row.modelData.label || "").toUpperCase() : ""
                         }
 
-                        Rectangle {
+                        BaseMenuItem {
                             visible: row.isItem
                             anchors.fill: parent
-                            radius: 0
-                            color: (row.isSelected || rowMouse.containsMouse)
-                                   ? Theme.alpha(Theme.primary, 0.16) : "transparent"
-                            border.width: row.isSelected ? 1 : 0
-                            border.color: Theme.primary
-                            Accessible.role: Accessible.MenuItem
-                            Accessible.name: row.entry ? String(row.entry.label || "") : ""
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                spacing: 8
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: row.entry ? String(row.entry.label || "") : ""
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSizeSmall
-                                    color: Theme.foreground
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    visible: row.entry && String(row.entry.shortcut || "").length > 0
-                                    text: row.entry ? String(row.entry.shortcut || "") : ""
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.sf(10)
-                                    color: Theme.on_surface_variant
-                                }
-                                Text {
-                                    visible: row.entry && String(row.entry.kind || "") === "dbus"
-                                    text: "DBus"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.sf(9)
-                                    font.bold: true
-                                    color: Theme.on_surface_variant
-                                }
-                            }
-
-                            MouseArea {
-                                id: rowMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onEntered: if (row.isItem) root.selectedFlat = row.flatIndex
-                                onClicked: {
-                                    if (!row.entry) return;
-                                    root.selectedFlat = row.flatIndex;
-                                    AppMenu.activateItem(row.entry);
-                                    root.dismiss();
-                                }
+                            label: row.entry ? String(row.entry.label || "") : ""
+                            shortcut: row.entry && String(row.entry.kind || "") !== "dbus" ? String(row.entry.shortcut || "") : ""
+                            trailingIcon: row.entry && String(row.entry.kind || "") === "dbus" ? "cable" : ""
+                            selected: row.isSelected
+                            onHoveredChanged: if (hovered && row.isItem) root.selectedFlat = row.flatIndex
+                            onClicked: {
+                                if (!row.entry) return;
+                                root.selectedFlat = row.flatIndex;
+                                AppMenu.activateItem(row.entry);
+                                root.dismiss();
                             }
                         }
                     }
@@ -308,24 +257,24 @@ PopupBase {
                     visible: root.displayItems.length === 0 && !AppMenu.loading
                     text: AppMenu.lastError.length > 0 ? AppMenu.lastError
                         : (root.query.length > 0 ? "No matching menu actions" : "No app focused")
-                    font.family: Theme.fontFamily
+                    font.family: Theme.monoFontFamily
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                     horizontalAlignment: Text.AlignHCenter
-                    topPadding: 12
-                    bottomPadding: 12
+                    topPadding: Theme.spaceM
+                    bottomPadding: Theme.spaceM
                 }
 
                 Text {
                     Layout.fillWidth: true
                     visible: AppMenu.loading
                     text: "Loading menu…"
-                    font.family: Theme.fontFamily
+                    font.family: Theme.monoFontFamily
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                     horizontalAlignment: Text.AlignHCenter
-                    topPadding: 12
-                    bottomPadding: 12
+                    topPadding: Theme.spaceM
+                    bottomPadding: Theme.spaceM
                 }
             }
         }

@@ -15,19 +15,19 @@ GridLayout {
     readonly property alias tileNetworkItem: tileNetwork
     readonly property alias tileBtItem: tileBt
     readonly property alias tilePowerItem: tilePower
-    readonly property alias tileDisplayItem: tileDisplay
+    readonly property alias tileCaptureItem: tileCapture
 
     signal openViewRequested(string name)
     signal toggleDndRequested()
-    signal openNotifCenterRequested()
+    signal captureRequested(string mode)
 
     function focusPrimaryTile() {
         tileNetwork.forceActiveFocus();
     }
 
     columns: 2
-    columnSpacing: 8
-    rowSpacing: 8
+    columnSpacing: Theme.spaceS
+    rowSpacing: Theme.spaceS
 
     QuickTile {
         id: tileNetwork
@@ -64,7 +64,7 @@ GridLayout {
     QuickTile {
         id: tileBt
         showFocusRing: gridRoot.keyboardNavActive
-        glyph: BluetoothPower.enabled ? "󰂯" : "󰂲"
+        glyph: BluetoothPower.enabled ? "bluetooth" : "bluetooth-off"
         title: "Bluetooth"
         subtitle: BluetoothPower.subtitle
         active: BluetoothPower.enabled
@@ -79,13 +79,13 @@ GridLayout {
     QuickTile {
         id: tileDnd
         showFocusRing: gridRoot.keyboardNavActive
-        glyph: gridRoot.dndOn ? "󰂛" : "󰂚"
+        glyph: gridRoot.dndOn ? "bell-off" : "bell"
         title: "Do Not Disturb"
         subtitle: gridRoot.dndOn ? "Silenced" : (gridRoot.notifDaemon && gridRoot.notifDaemon.history.count > 0 ? (gridRoot.notifDaemon.history.count + " saved") : "Off")
         active: gridRoot.dndOn
         hasDetail: true
         onClicked: gridRoot.toggleDndRequested()
-        onDetailClicked: gridRoot.openNotifCenterRequested()
+        onDetailClicked: gridRoot.openViewRequested("notifications")
         KeyNavigation.up: tileNetwork
         KeyNavigation.right: tileNightLight
         KeyNavigation.down: tileCaffeine
@@ -94,7 +94,7 @@ GridLayout {
     QuickTile {
         id: tileNightLight
         showFocusRing: gridRoot.keyboardNavActive
-        glyph: NightLight.enabled ? "󰖔" : "󰖨"
+        glyph: NightLight.enabled ? "moon" : "sun"
         title: "Night Light"
         subtitle: NightLight.enabled ? NightLight.temp : "Off"
         active: NightLight.enabled
@@ -107,7 +107,7 @@ GridLayout {
     QuickTile {
         id: tileCaffeine
         showFocusRing: gridRoot.keyboardNavActive
-        glyph: Caffeine.active ? "󰅶" : "󰛊"
+        glyph: "coffee"
         title: "Caffeine"
         subtitle: Caffeine.active ? "Keep awake" : "Off"
         active: Caffeine.active
@@ -120,14 +120,14 @@ GridLayout {
     QuickTile {
         id: tileTheme
         showFocusRing: gridRoot.keyboardNavActive
-        glyph: Theme.isDark ? "dark_mode" : "light_mode"
+        glyph: Theme.isDark ? "moon" : "sun"
         title: "Dark Mode"
         subtitle: Theme.isDark ? "On" : "Off"
         active: Theme.isDark
         onClicked: Theme.toggleMode()
         KeyNavigation.up: tileNightLight
         KeyNavigation.left: tileCaffeine
-        KeyNavigation.down: tileDisplay
+        KeyNavigation.down: tileCapture
     }
 
     QuickTile {
@@ -141,20 +141,28 @@ GridLayout {
         onClicked: gridRoot.openViewRequested("battery")
         onDetailClicked: gridRoot.openViewRequested("battery")
         KeyNavigation.up: tileCaffeine
-        KeyNavigation.right: tileDisplay
+        KeyNavigation.right: tileCapture
         KeyNavigation.down: gridRoot.downTarget
     }
 
     QuickTile {
-        id: tileDisplay
+        id: tileCapture
         showFocusRing: gridRoot.keyboardNavActive
-        glyph: Display.count >= 2 ? "󰍺" : "󰍹"
-        title: "Displays"
-        subtitle: Display.primarySummary
-        active: Display.count >= 2
-        hasDetail: true
-        onClicked: gridRoot.openViewRequested("display")
-        onDetailClicked: gridRoot.openViewRequested("display")
+        glyph: ShellState.recording ? "disc" : "camera"
+        title: ShellState.recording ? "Recording" : "Capture"
+        subtitle: {
+            if (ShellState.recording) {
+                const s = Math.max(0, Math.floor(Number(ShellState.recordingSeconds) || 0));
+                const m = Math.floor(s / 60);
+                const r = s % 60;
+                return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r + " · Stop";
+            }
+            return "Snap · Record";
+        }
+        active: ShellState.recording
+        hasDetail: !ShellState.recording
+        onClicked: gridRoot.captureRequested(ShellState.recording ? "stop" : "smart")
+        onDetailClicked: gridRoot.captureRequested("record")
         KeyNavigation.up: tileTheme
         KeyNavigation.left: tilePower
         KeyNavigation.down: gridRoot.downTarget

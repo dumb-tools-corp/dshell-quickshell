@@ -5,7 +5,8 @@ import ".."
 import "../services"
 
 // Floating toast overlay window for active desktop notifications.
-// Positioned top-right directly below the bar, stacked by sender (appName).
+// Uses a fixed-size transparent layer window with a tight input Region mask around the stack
+// so incoming, dismissed, or expanded toasts never trigger Wayland buffer reallocations.
 Scope {
     id: root
 
@@ -38,10 +39,20 @@ Scope {
         return true;
     }
 
+    Connections {
+        target: root.daemon
+        function onEntriesRevChanged() {
+            if (root.expandedSender.length > 0 && root.countForSender(root.expandedSender) <= 1) {
+                root.expandedSender = "";
+            }
+        }
+    }
+
     LazyLoader {
         active: !!root.daemon && root.daemon.entries.count > 0 && !ShellState.screenLocked
 
         PanelWindow {
+            id: toastWin
             readonly property bool bottomMode: ShellState.notificationsAtBottom
             screen: root.daemon.targetScreen
             anchors {
@@ -52,10 +63,18 @@ Scope {
             margins.top: ShellState.notificationTopMargin
             margins.bottom: ShellState.notificationBottomMargin
             margins.right: ShellState.notificationRightMargin
-            implicitWidth: Math.max(280, stack.implicitWidth)
-            implicitHeight: stack.implicitHeight
+            // Fixed layer-surface dimensions avoid Wayland buffer reallocation flicker;
+            // Region mask keeps the rest of the overlay 100% click-through.
+            implicitWidth: 356
+            implicitHeight: screen
+                ? Math.max(240, screen.height - ShellState.notificationTopMargin - ShellState.notificationBottomMargin - 16)
+                : 760
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
+
+            mask: Region {
+                item: stack
+            }
 
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "quickshell-notifications"
@@ -65,10 +84,18 @@ Scope {
 
             Column {
                 id: stack
-                anchors.top: parent.bottomMode ? undefined : parent.top
-                anchors.bottom: parent.bottomMode ? parent.bottom : undefined
+                anchors.top: toastWin.bottomMode ? undefined : parent.top
+                anchors.bottom: toastWin.bottomMode ? parent.bottom : undefined
                 anchors.right: parent.right
                 spacing: root.daemon.cardSpacing
+
+                move: Transition {
+                    NumberAnimation {
+                        properties: "y"
+                        duration: Theme.durationFast
+                        easing.type: Theme.easingDecelerate
+                    }
+                }
 
                 Repeater {
                     model: root.daemon.entries
@@ -117,9 +144,8 @@ Scope {
                             anchors.bottom: parent.bottom
                             height: 10
                             radius: Theme.notifRadius
-                            color: Theme.surfaceContainer
-                            border.width: 1
-                            border.color: Theme.outline_variant
+                            color: Theme.bg1
+                            border.width: 0
                         }
 
                         // Second-layer deck edge peeking beneath grouped sender toasts
@@ -133,9 +159,8 @@ Scope {
                             anchors.bottomMargin: toastWrap.sCount >= 3 ? 5 : 0
                             height: 10
                             radius: Theme.notifRadius
-                            color: Theme.surfaceContainerHigh
-                            border.width: 1
-                            border.color: Theme.outline_variant
+                            color: Theme.cardBg
+                            border.width: 0
                         }
 
                         NotificationCard {
@@ -156,6 +181,8 @@ Scope {
                             actions: toastWrap.actions
                             hasInlineReply: toastWrap.hasInlineReply
                             inlineReplyPlaceholder: toastWrap.inlineReplyPlaceholder
+                            stackCount: toastWrap.isLead ? toastWrap.sCount : 1
+                            stackExpanded: toastWrap.isExpanded
 
                             onExpired: root.daemon.expireEid(toastWrap.eid)
                             onDismissed: root.daemon.dismissEid(toastWrap.eid)
@@ -168,41 +195,12 @@ Scope {
                             }
                             onActionInvoked: (identifier) => root.daemon.invoke(toastWrap.eid, identifier)
                             onReplySubmitted: (text) => root.daemon.sendReply(toastWrap.eid, text)
-                        }
-
-                        // Sender stack count badge ("+2 more" / "Collapse")
-                        Rectangle {
-                            visible: toastWrap.isLead && toastWrap.sCount > 1
-                            anchors.right: cardItem.right
-                            anchors.rightMargin: 8
-                            anchors.top: cardItem.top
-                            anchors.topMargin: 7
-                            z: 5
-                            width: stackBadgeLbl.implicitWidth + 12
-                            height: 18
-                            radius: Theme.controlRadius
-                            color: stackBadgeM.containsMouse ? Theme.primary : Theme.primaryContainer
-                            border.width: 1
-                            border.color: Theme.primary
-
-                            Text {
-                                id: stackBadgeLbl
-                                anchors.centerIn: parent
-                                text: toastWrap.isExpanded ? "Collapse" : ("+" + (toastWrap.sCount - 1) + " more")
-                                color: stackBadgeM.containsMouse ? Theme.on_primary : Theme.primary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(9)
-                                font.bold: true
+                            onToggleStackRequested: {
+                                root.expandedSender = (root.expandedSender === toastWrap.sKey) ? "" : toastWrap.sKey;
                             }
-
-                            MouseArea {
-                                id: stackBadgeM
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.expandedSender = (root.expandedSender === toastWrap.sKey) ? "" : toastWrap.sKey;
-                                }
+                            onSnoozeAppRequested: (name) => {
+                                root.daemon.cycleAppSnooze(name);
+                                root.daemon.dismissEid(toastWrap.eid);
                             }
                         }
                     }

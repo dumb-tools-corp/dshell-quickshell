@@ -17,13 +17,13 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: hdrRow.implicitHeight + 18
     radius: Theme.cardRadius
-    color: hdrHover.hovered ? Theme.surfaceContainerHigh : Theme.surfaceContainer
+    color: hdrHover.hovered ? Theme.cardBgHover : Theme.cardBg
     border.width: 1
-    border.color: hdr.expanded ? Theme.alpha(Theme.primary, 0.45) : Theme.outline_variant
+    border.color: hdr.expanded ? Theme.alpha(Theme.primary, 0.45) : Theme.stroke2
     clip: true
 
-    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-    Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+    Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
+    Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
 
     HoverHandler { id: hdrHover }
 
@@ -48,7 +48,7 @@ Rectangle {
             radius: Theme.controlRadius
             color: hdr.expanded ? Theme.alpha(Theme.primary, 0.16) : Theme.surfaceContainerHigh
 
-            M3Icon {
+            BaseIcon {
                 anchors.centerIn: parent
                 icon: hdr.icon
                 size: Theme.sf(15)
@@ -66,7 +66,7 @@ Rectangle {
 
                 Text {
                     text: hdr.title
-                    color: hdr.expanded ? Theme.primary : Theme.foreground
+                    color: hdr.expanded ? Theme.primary : Theme.fg1
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
                     font.bold: true
@@ -98,15 +98,15 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: hdr.subtitle
-                color: Theme.on_surface_variant
+                color: Theme.fg3
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.sf(10)
                 elide: Text.ElideRight
             }
         }
 
-        M3Icon {
-            icon: hdr.expanded ? "expand_less" : "expand_more"
+        BaseIcon {
+            icon: hdr.expanded ? "chevron-up" : "chevron-down"
             size: Theme.sf(16)
             color: hdr.expanded ? Theme.primary : Theme.on_surface_variant
         }

@@ -11,7 +11,7 @@ Rectangle {
     property string popupName: "mpris"
     property color fgColor: Theme.foreground
     property color mutedColor: Theme.color7
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
+    property color hoverColor: Theme.subtleBgHover
     property bool textHalo: false
     property color haloColor: "transparent"
     property bool useScrim: false
@@ -39,11 +39,11 @@ Rectangle {
         anchors.centerIn: parent
         width: parent.width - 2
         height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
+        radius: Theme.moduleRadius
         color: root.scrimColor
         border.width: 1
         border.color: root.scrimBorder
-        Behavior on color { ColorAnimation { duration: 180 } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
     }
 
     Row {
@@ -64,13 +64,13 @@ Rectangle {
                 }
                 return str;
             }
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.fontSize
             font.bold: true
             color: root.fgColor
             style: root.textHalo ? Text.Outline : Text.Normal
             styleColor: root.haloColor
-            Behavior on color { ColorAnimation { duration: 200 } }
+            Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
         }
     }
 

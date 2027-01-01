@@ -9,13 +9,21 @@ Singleton {
     id: root
 
     readonly property string monoFontFamily: Config.fontFamily
+    // Desktop widgets always use JetBrainsMono Nerd Font for crisp tabular typography.
+    readonly property string widgetFontFamily: /jetbrains/i.test(String(Config.fontFamily || ""))
+        ? String(Config.fontFamily).trim()
+        : "JetBrainsMono Nerd Font Propo"
     // Proportional Nerd Font variant for standalone icons so glyphs center accurately inside icon boxes.
     readonly property string nerdIconFontFamily: {
         const f = String(Config.fontFamily || "JetBrainsMono Nerd Font Propo").trim();
         if (/Nerd Font(\s+Mono)?$/i.test(f)) return f.replace(/Nerd Font(\s+Mono)?$/i, "Nerd Font Propo");
         return f;
     }
-    readonly property string fontFamily: Config.fontFamily
+    // Use Segoe UI Variable Static Text for UI prose/labels (Base UI Design System typography);
+    // reserve Theme.monoFontFamily for values, keybinds, commands, and metrics.
+    readonly property string fontFamily: /mono|code|fira|hack|iosevka|cascadia|consolas/i.test(String(Config.fontFamily || ""))
+        ? "Segoe UI Variable Static Text"
+        : String(Config.fontFamily || "Segoe UI Variable Static Text")
     // Lucide v1.96.0 icon font (~/.local/share/fonts/lucide.ttf) replaces both JetBrains Nerd & Material icons.
     FontLoader {
         id: lucideFontLoader
@@ -26,16 +34,17 @@ Singleton {
 
     // Unified Lucide iconography for popups, Settings, Launcher, Notifications, Overlays & SDDM.
     function icon(str) { return IconMap.resolveLucide(str); }
-    function isM3Icon(str) { return false; }
-    function iconFontFor(str) { return IconMap.hasLucide(str) ? lucideIconFontFamily : nerdIconFontFamily; }
+    function iconFontFor(str) { return lucideIconFontFamily; }
     // Top Bar iconography: ALWAYS JetBrainsMono Nerd Font Propo (never Lucide).
     readonly property string barIconFont: nerdIconFontFamily
     function barIcon(str) { return IconMap.resolveBarNerd(str); }
     function escapeHtml(s) { return String(s === undefined || s === null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
     // Inline icon + label for a single Text (set textFormat: Text.StyledText).
+    // Deprecated: Lucide glyphs do not render reliably inside StyledText rich text
+    // (they collapse/misalign against the system font). Prefer a Row of BaseIcon + Text.
+    // Returning only the label keeps legacy callers readable until they are migrated.
     function iconLabel(str, label) {
-        const label_ = escapeHtml(label);
-        return "<font face=\"" + iconFontFor(str) + "\">" + escapeHtml(icon(str)) + "</font> " + label_;
+        return escapeHtml(label);
     }
     function iconPx(str, px) { return px; }
 
@@ -43,6 +52,17 @@ Singleton {
     readonly property int fontSizeSmall: Math.max(9, Math.round(11 * Config.fontScale))
     readonly property int fontSizeLarge: Math.max(12, Math.round(15 * Config.fontScale))
     function sf(px) { return Math.max(8, Math.round(Number(px) * Config.fontScale)); }
+
+    // ---- Base UI Design System: typography ramp (scaled with the user font scale) ----
+    readonly property int fontSizeCaption2: sf(10)
+    readonly property int fontSizeCaption1: sf(11)
+    readonly property int fontSizeBody1: sf(13)
+    readonly property int fontSizeBody2: sf(15)
+    readonly property int fontSizeSubtitle2: sf(15)
+    readonly property int fontSizeSubtitle1: sf(18)
+    readonly property int fontSizeTitle3: sf(22)
+    readonly property int fontSizeTitle2: sf(26)
+
     readonly property int barHeight: Config.barHeight
     // Bar and popup geometry is driven by the user's persisted settings.
     readonly property int barMargin: Config.barMargin
@@ -51,63 +71,125 @@ Singleton {
     // Fixed width of every icon module on the right (like Waybar)
     readonly property int moduleWidth: 31
 
-    // ---- Brutalist Visual System ----
-    // Pure 0px square geometry, Nerd Font iconography, 1px structural borders, and crisp cubic motion.
-    readonly property bool isBrutalist: true
+    // ---- Base UI Design System visual system ----
+    // Single source of truth for every corner radius in the shell. All Base UI tokens
+    // alias Hyprland's live window rounding so outer surfaces, inner cards, list items,
+    // controls, menus, overlays, sliders and widgets share one consistent rounding value.
+    // `isBrutalist` is a legacy alias for square Hyprland window chrome.
+    readonly property bool isBrutalist: windowRounding === 0
     readonly property bool expressive: false
 
-    readonly property int shapeNone: 0
-    readonly property int shapeExtraSmall: 0
-    readonly property int shapeSmall: 0
-    readonly property int shapeMedium: 0
-    readonly property int shapeLarge: 0
-    readonly property int shapeExtraLarge: 0
-    readonly property int shapeFull: 0
-    readonly property int iconMicroRadius: 0
-    readonly property int notifRadius: 0
-    readonly property int osdRadius: 0
+    readonly property int shapeNone: windowRounding
+    readonly property int shapeExtraSmall: windowRounding
+    readonly property int shapeSmall: windowRounding
+    readonly property int shapeMedium: windowRounding
+    readonly property int shapeLarge: windowRounding
+    readonly property int shapeExtraLarge: windowRounding
+    readonly property int shapeFull: windowRounding
+    readonly property int iconMicroRadius: windowRounding
+    readonly property int notifRadius: windowRounding
+    readonly property int osdRadius: windowRounding
 
-    readonly property int barRadius: 0
-    readonly property int popupRadius: 0
-    readonly property int dialogRadius: 0
-    readonly property int radiusLg: 0
-    readonly property int cardRadius: 0
-    readonly property int radiusMd: 0
-    readonly property int controlRadius: 0
-    readonly property int radiusSm: 0
-    readonly property int navRadius: 0
-    readonly property int trackRadius: 0
-    readonly property int toggleRadius: 0
-    readonly property int radiusPill: 0
-    readonly property int moduleRadius: 0
-    readonly property int pressMorphRadius: 0
-    readonly property int listOuterRadius: 0
-    readonly property int listInnerRadius: 0
-    readonly property int listGap: 0
+    readonly property int barRadius: windowRounding
+    readonly property int popupRadius: windowRounding
+    readonly property int dialogRadius: windowRounding
+    readonly property int radiusLg: windowRounding
+    readonly property int cardRadius: windowRounding
+    readonly property int radiusMd: windowRounding
+    readonly property int controlRadius: windowRounding
+    readonly property int radiusSm: windowRounding
+    readonly property int navRadius: windowRounding
+    readonly property int trackRadius: windowRounding
+    readonly property int toggleRadius: windowRounding
+    readonly property int radiusPill: windowRounding
+    readonly property int moduleRadius: windowRounding
+    readonly property int pressMorphRadius: windowRounding
+    readonly property int listOuterRadius: windowRounding
+    readonly property int listInnerRadius: windowRounding
+    readonly property int listGap: 3
 
-    // Aliases kept for settings components (uniform 0px brutalist geometry).
-    readonly property int appCardRadius: 0
-    readonly property int appPopupRadius: 0
-    readonly property int appDialogRadius: 0
-    readonly property int appControlRadius: 0
-    readonly property int appSmallRadius: 0
-    readonly property int appNavRadius: 0
-    readonly property int appPillRadius: 0
-    readonly property int appTrackRadius: 0
-    readonly property int appListOuterRadius: 0
-    readonly property int appListInnerRadius: 0
-    readonly property int appListGap: 0
+    // Shared control heights so text buttons and icon buttons align in every row.
+    readonly property int controlHeightXs: 24
+    readonly property int controlHeightSm: 32
+    readonly property int controlHeightMd: 38
 
-    // Motion tokens: crisp cubic curves with zero spring overshoot.
-    readonly property int motionFastSpatialDuration: Config.reducedMotion ? 0 : 140
-    readonly property int motionDefaultSpatialDuration: Config.reducedMotion ? 0 : 185
-    readonly property int motionSlowSpatialDuration: Config.reducedMotion ? 0 : 240
-    readonly property int motionFastEffectsDuration: Config.reducedMotion ? 0 : 120
-    readonly property int motionDefaultEffectsDuration: Config.reducedMotion ? 0 : 165
+    readonly property int dockRadius: windowRounding
+    readonly property int dockPopupRadius: windowRounding
+    readonly property int dockControlRadius: windowRounding
+    readonly property int dockPillRadius: windowRounding
+
+    readonly property int barPopupRadius: windowRounding
+    readonly property int barPopupCardRadius: windowRounding
+    readonly property int barPopupControlRadius: windowRounding
+
+    readonly property int launcherRadius: windowRounding
+    readonly property int launcherCardRadius: windowRounding
+    readonly property int launcherControlRadius: windowRounding
+
+    // Aliases kept for settings components (bound to centralized Base UI shape tokens).
+    readonly property int appCardRadius: cardRadius
+    readonly property int appPopupRadius: popupRadius
+    readonly property int appDialogRadius: dialogRadius
+    readonly property int appControlRadius: controlRadius
+    readonly property int appSmallRadius: shapeSmall
+    readonly property int appNavRadius: navRadius
+    readonly property int appPillRadius: radiusPill
+    readonly property int appTrackRadius: trackRadius
+    readonly property int appListOuterRadius: listOuterRadius
+    readonly property int appListInnerRadius: listInnerRadius
+    readonly property int appListGap: listGap
+
+    // Base UI Design System motion tokens: fast, crisp cubic deceleration with zero overshoot.
+    readonly property int motionFastSpatialDuration: Config.reducedMotion ? 0 : 120
+    readonly property int motionDefaultSpatialDuration: Config.reducedMotion ? 0 : 165
+    readonly property int motionSlowSpatialDuration: Config.reducedMotion ? 0 : 220
+    readonly property int motionFastEffectsDuration: Config.reducedMotion ? 0 : 100
+    readonly property int motionDefaultEffectsDuration: Config.reducedMotion ? 0 : 140
     readonly property int motionSpatialEasing: Easing.OutCubic
-    readonly property int motionEffectsEasing: Easing.OutCubic
+    readonly property int motionEffectsEasing: Easing.InOutCubic
     readonly property real motionFastOvershoot: 0.0
     readonly property real motionDefaultOvershoot: 0.0
+
+    // ---- Base UI Design System: radius scale (aliases of the single rounding token) ----
+    readonly property int radiusNone: windowRounding
+    readonly property int radiusSmall: windowRounding
+    readonly property int radiusMedium: windowRounding
+    readonly property int radiusLarge: windowRounding
+    readonly property int radiusXLarge: windowRounding
+    readonly property int radius2XLarge: windowRounding
+    readonly property int radiusCircular: windowRounding
+
+    // ---- Base UI Design System: stroke widths ----
+    readonly property int strokeThin: 1
+    readonly property int strokeThick: 2
+    readonly property int strokeThicker: 3
+    readonly property int strokeThickest: 4
+
+    // ---- Base UI Design System: spacing scale (4px grid with 2px nudges) ----
+    readonly property int spaceNone: 0
+    readonly property int spaceXXS: 2
+    readonly property int spaceXS: 4
+    readonly property int spaceSNudge: 6
+    readonly property int spaceS: 8
+    readonly property int spaceMNudge: 10
+    readonly property int spaceM: 12
+    readonly property int spaceL: 16
+    readonly property int spaceXL: 20
+    readonly property int spaceXXL: 24
+    readonly property int spaceXXXL: 32
+
+    // ---- Base UI Design System: duration scale (ms; 0 under reduced motion) ----
+    readonly property int durationUltraFast: Config.reducedMotion ? 0 : 50
+    readonly property int durationFaster: Config.reducedMotion ? 0 : 100
+    readonly property int durationFast: Config.reducedMotion ? 0 : 150
+    readonly property int durationNormal: Config.reducedMotion ? 0 : 200
+    readonly property int durationGentle: Config.reducedMotion ? 0 : 250
+    readonly property int durationSlow: Config.reducedMotion ? 0 : 300
+
+    // ---- Base UI Design System: easing curves ----
+    readonly property int easingEasyEase: Easing.InOutCubic
+    readonly property int easingDecelerate: Easing.OutCubic
+    readonly property int easingAccelerate: Easing.InCubic
 
     // State Layer Opacities
     readonly property real stateHoverOpacity: 0.08
@@ -120,21 +202,23 @@ Singleton {
         return "transparent";
     }
 
-    // Palette-faithful Surface Containers
+    // Palette-faithful Surface Containers (strictly opaque Qt colors)
     function mix(c1, c2, t) {
+        const a = Qt.color(c1);
+        const b = Qt.color(c2);
         const k = Math.max(0.0, Math.min(1.0, Number(t) || 0.0));
         return Qt.rgba(
-            c1.r * (1.0 - k) + c2.r * k,
-            c1.g * (1.0 - k) + c2.g * k,
-            c1.b * (1.0 - k) + c2.b * k,
-            c1.a * (1.0 - k) + c2.a * k
+            a.r * (1.0 - k) + b.r * k,
+            a.g * (1.0 - k) + b.g * k,
+            a.b * (1.0 - k) + b.b * k,
+            a.a * (1.0 - k) + b.a * k
         );
     }
     readonly property color surfaceContainerLowest: background
-    readonly property color surfaceContainerLow: mix(background, surface, 0.55)
-    readonly property color surfaceContainer: surface
-    readonly property color surfaceContainerHigh: surface_variant
-    readonly property color surfaceContainerHighest: mix(surface_variant, foreground, isDark ? 0.08 : 0.06)
+    readonly property color surfaceContainerLow: isDark ? mix(background, surface_variant, 0.45) : mix(background, surface, 0.55)
+    readonly property color surfaceContainer: isDark ? mix(surface, surface_variant, 0.65) : surface
+    readonly property color surfaceContainerHigh: isDark ? mix(surface_variant, foreground, 0.04) : surface_variant
+    readonly property color surfaceContainerHighest: mix(surface_variant, foreground, isDark ? 0.10 : 0.06)
     readonly property color primaryContainer: mix(surface_variant, primary, isDark ? 0.24 : 0.16)
     readonly property color on_primary_container: isDark ? mix(foreground, primary, 0.15) : mix(foreground, primary, 0.35)
     readonly property color secondaryContainer: mix(surface_variant, secondary, isDark ? 0.22 : 0.16)
@@ -146,13 +230,16 @@ Singleton {
         ? (isDark ? Qt.rgba(1, 1, 1, 0.55) : Qt.rgba(0, 0, 0, 0.55))
         : (isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14))
     readonly property int popupBorderWidth: Config.highContrast ? 2 : 1
-    // Synced with Hyprland general:gaps_out & general:border_size so popups
-    // align cleanly with tiled windows without breaking their outer border.
+    // Synced with Hyprland general:gaps_out, general:border_size & decoration:rounding
+    // so popups, dock, and launcher align cleanly with tiled windows.
     property int windowGapTop: 11
     property int windowGapRight: 11
     property int windowGapBottom: 11
     property int windowGapLeft: 11
     property int windowBorderSize: 1
+    property int windowRounding: 0
+
+    onWindowRoundingChanged: Config.cornerRadius = windowRounding
     readonly property int popupGapTop: windowGapTop + windowBorderSize
     readonly property int popupGapRight: windowGapRight + windowBorderSize
     readonly property int popupGapBottom: windowGapBottom + windowBorderSize
@@ -258,6 +345,96 @@ Singleton {
         if (!col) return Qt.rgba(0, 0, 0, Number(a) || 0);
         return Qt.rgba(col.r, col.g, col.b, a);
     }
+
+    // =====================================================================
+    // Base UI Design System — semantic color tokens
+    // Base UI semantic colors (Neutral/Brand backgrounds, strokes and
+    // foregrounds) are derived from the active
+    // dtheme palette via mix()/alpha(). Hover lightens toward the contrast
+    // foreground in dark mode and darkens toward it in light mode; pressed
+    // states recede toward the deepest neutral. Every preset and both modes
+    // therefore stay harmonious with the generated palette.
+    // =====================================================================
+
+    // ---- Neutral backgrounds (bg1 = surface container) ----
+    readonly property color bg1: surfaceContainer
+    readonly property color bg1Hover: mix(bg1, foreground, isDark ? 0.18 : 0.05)
+    readonly property color bg1Pressed: isDark ? mix(bg1, background, 0.28) : mix(bg1, foreground, 0.12)
+    readonly property color bg1Selected: mix(bg1, foreground, isDark ? 0.10 : 0.08)
+
+    // bg2 = lower surface container
+    readonly property color bg2: surfaceContainerLow
+    readonly property color bg2Hover: mix(bg2, foreground, isDark ? 0.18 : 0.05)
+    readonly property color bg2Pressed: isDark ? mix(bg2, background, 0.30) : mix(bg2, foreground, 0.14)
+
+    // bg3 = lowest/deepest surface; bg6 = progress track
+    readonly property color bg3: surfaceContainerLowest
+    readonly property color bg6: isDark ? mix(surface_variant, foreground, 0.14) : mix(background, foreground, 0.10)
+
+    readonly property color bgDisabled: isDark ? surface_variant : mix(background, foreground, 0.05)
+    readonly property color bgOverlay: alpha("#000000", isDark ? 0.50 : 0.40)
+
+    // ---- Subtle (transparent-by-default) fills ----
+    readonly property color subtleBg: "transparent"
+    readonly property color subtleBgHover: mix(surface, foreground, isDark ? 0.20 : 0.05)
+    readonly property color subtleBgPressed: mix(surface, foreground, isDark ? 0.15 : 0.12)
+    readonly property color subtleBgSelected: mix(surface, foreground, isDark ? 0.17 : 0.08)
+
+    // ---- Card surfaces ----
+    readonly property color cardBg: mix(bg1, foreground, isDark ? 0.14 : 0.03)
+    readonly property color cardBgHover: mix(cardBg, foreground, isDark ? 0.10 : 0.05)
+    readonly property color cardBgPressed: isDark ? mix(cardBg, background, 0.22) : mix(cardBg, foreground, 0.10)
+    readonly property color cardBgSelected: mix(cardBg, foreground, isDark ? 0.07 : 0.08)
+
+    // ---- Brand backgrounds ----
+    readonly property color brandBg: primary
+    readonly property color brandBgHover: mix(primary, foreground, isDark ? 0.16 : 0.10)
+    readonly property color brandBgPressed: mix(primary, isDark ? background : foreground, isDark ? 0.32 : 0.22)
+    readonly property color brandBgSelected: mix(primary, isDark ? background : foreground, isDark ? 0.18 : 0.12)
+    readonly property color brandBg2: primaryContainer
+    readonly property color brandBg2Hover: mix(brandBg2, primary, isDark ? 0.32 : 0.20)
+    readonly property color brandBg2Pressed: isDark ? mix(brandBg2, background, 0.30) : mix(brandBg2, primary, 0.42)
+
+    // ---- Compound brand (brand-colored buttons, strokes & text) ----
+    readonly property color compoundBrandBg: primary
+    readonly property color compoundBrandBgHover: brandBgHover
+    readonly property color compoundBrandBgPressed: brandBgPressed
+    readonly property color compoundBrandStroke: primary
+    readonly property color compoundBrandStrokeHover: brandBgHover
+    readonly property color compoundBrandStrokePressed: brandBgPressed
+    readonly property color compoundBrandFg: primary
+    readonly property color compoundBrandFgHover: mix(primary, foreground, isDark ? 0.22 : 0.16)
+    readonly property color compoundBrandFgPressed: mix(primary, isDark ? background : foreground, isDark ? 0.28 : 0.20)
+
+    // ---- Strokes / borders ----
+    // stroke1: control border (strongest neutral outline)
+    readonly property color stroke1: mix(outline, foreground, isDark ? 0.12 : 0.0)
+    readonly property color stroke1Hover: mix(outline, foreground, isDark ? 0.26 : 0.18)
+    readonly property color stroke1Pressed: mix(outline, foreground, isDark ? 0.18 : 0.28)
+    // stroke2: card / divider hairline; stroke3: fainter section divider
+    readonly property color stroke2: outline_variant
+    readonly property color stroke3: mix(outline_variant, background, isDark ? 0.40 : 0.30)
+    // Accessible stroke: stronger bottom bevel on inputs/dropdowns and unchecked
+    // checkbox / radio / switch borders.
+    readonly property color strokeAccessible: on_surface_variant
+    readonly property color strokeAccessibleHover: mix(on_surface_variant, foreground, isDark ? 0.28 : 0.20)
+    readonly property color strokeAccessiblePressed: mix(on_surface_variant, foreground, isDark ? 0.12 : 0.34)
+    // High-contrast aware keyboard focus ring.
+    readonly property color strokeFocus: Config.highContrast
+        ? (isDark ? Qt.rgba(1, 1, 1, 1) : Qt.rgba(0, 0, 0, 1))
+        : primary
+    readonly property color strokeDisabled: mix(outline, background, isDark ? 0.32 : 0.55)
+
+    // ---- Foregrounds / text ----
+    readonly property color fg1: foreground
+    readonly property color fg2: mix(foreground, background, isDark ? 0.10 : 0.14)
+    readonly property color fg2Hover: foreground
+    readonly property color fg2Pressed: foreground
+    readonly property color fg3: on_surface_variant
+    readonly property color fg4: mix(on_surface_variant, background, isDark ? 0.06 : 0.10)
+    readonly property color fgDisabled: mix(foreground, background, isDark ? 0.62 : 0.70)
+    readonly property color fgOnBrand: on_primary
+    readonly property color fgInverted: on_inverse_surface
 
     function _runDtheme(args, followUpArgs) {
         const a = (args || []).map(String);
@@ -441,6 +618,7 @@ Singleton {
         const parts = String(raw || "").split("===SEP===");
         const gapsRaw = (parts[0] || "").trim();
         const borderRaw = (parts[1] || "").trim();
+        const roundingRaw = (parts[2] || "").trim();
         try {
             const obj = JSON.parse(gapsRaw || "{}");
             const spec = typeof obj.css === "string" ? obj.css
@@ -479,6 +657,12 @@ Singleton {
                 root.windowBorderSize = Math.round(bObj.int);
             }
         } catch (e) {}
+        try {
+            const rObj = JSON.parse(roundingRaw || "{}");
+            if (typeof rObj.int === "number" && rObj.int >= 0) {
+                root.windowRounding = Math.round(rObj.int);
+            }
+        } catch (e) {}
     }
 
     function refreshWindowGaps() {
@@ -491,7 +675,9 @@ Singleton {
             "sh", "-c",
             "hyprctl getoption general:gaps_out -j 2>/dev/null || echo '{}'; " +
             "echo '===SEP==='; " +
-            "hyprctl getoption general:border_size -j 2>/dev/null || echo '{}'"
+            "hyprctl getoption general:border_size -j 2>/dev/null || echo '{}'; " +
+            "echo '===SEP==='; " +
+            "hyprctl getoption decoration:rounding -j 2>/dev/null || echo '{}'"
         ]
         stdout: StdioCollector {
             onStreamFinished: root.applyWindowMetrics(text)
@@ -543,6 +729,7 @@ Singleton {
     onActiveWallpaperPathChanged: scheduleSddmSync()
 
     Component.onCompleted: {
+        Config.cornerRadius = root.windowRounding;
         root.refreshWindowGaps();
         root.scheduleSddmSync();
     }

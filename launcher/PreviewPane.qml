@@ -1,8 +1,9 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import ".."
 
-// Modular preview pane for Launcher results:
+// Modular Base UI preview pane for Launcher results:
 // - Image / PDF / Note / Rendered HTML page preview (`kind === "image"` or `kind === "html"` with thumbnail) + optional OCR excerpt
 // - Scrollable text / web / snippet preview (`kind === "text"`)
 // - Metadata info table + compact secondary shortcut hints
@@ -30,11 +31,11 @@ Rectangle {
     }
     Component.onCompleted: if (pane.previewKey.length > 0 && !Config.reducedMotion) contentEnter.restart()
 
-    Rectangle {
+    BaseDivider {
         anchors.left: parent.left
-        width: 1
-        height: parent.height
-        color: Theme.outline_variant
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        vertical: true
     }
 
     ParallelAnimation {
@@ -42,27 +43,26 @@ Rectangle {
         NumberAnimation {
             target: previewCol
             property: "opacity"
-            from: 0.25
+            from: 0.35
             to: 1.0
-            duration: Theme.motionFastEffectsDuration
-            easing.type: Easing.OutCubic
+            duration: Theme.durationFaster
+            easing.type: Theme.easingDecelerate
         }
         NumberAnimation {
             target: previewCol
             property: "contentShift"
-            from: 10
+            from: 8
             to: 0
-            duration: Theme.motionDefaultSpatialDuration
-            easing.type: Theme.motionSpatialEasing
-            easing.overshoot: Theme.motionDefaultOvershoot * 0.25
+            duration: Theme.durationNormal
+            easing.type: Theme.easingDecelerate
         }
     }
 
     ColumnLayout {
         id: previewCol
         anchors.fill: parent
-        anchors.margins: 12
-        spacing: 8
+        anchors.margins: Theme.spaceM
+        spacing: Theme.spaceS
         property real contentShift: 0
         transform: Translate { x: previewCol.contentShift }
 
@@ -72,10 +72,10 @@ Rectangle {
             visible: pane.showLinkBlock
             Layout.fillWidth: true
             Layout.preferredHeight: linkCol.implicitHeight + 24
-            radius: Theme.cardRadius
-            color: Theme.surfaceContainerHigh
-            border.width: 1
-            border.color: Theme.alpha(Theme.primary, 0.38)
+            radius: Theme.launcherCardRadius
+            color: Theme.cardBg
+            border.width: Theme.strokeThin
+            border.color: Theme.alpha(Theme.compoundBrandStroke, 0.38)
             clip: true
 
             ColumnLayout {
@@ -83,21 +83,21 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: 12
+                anchors.margins: Theme.spaceM
                 spacing: 9
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: Theme.spaceMNudge
 
                     Rectangle {
                         Layout.preferredWidth: 40
                         Layout.preferredHeight: 40
                         Layout.alignment: Qt.AlignTop
-                        radius: Theme.shapeSmall
-                        color: Theme.alpha(Theme.primary, 0.14)
-                        border.width: 1
-                        border.color: Theme.alpha(Theme.primary, 0.30)
+                        radius: Theme.launcherControlRadius
+                        color: Theme.brandBg2
+                        border.width: Theme.strokeThin
+                        border.color: Theme.alpha(Theme.compoundBrandStroke, 0.30)
 
                         Image {
                             id: linkFavicon
@@ -111,12 +111,12 @@ Rectangle {
                             cache: true
                             visible: status === Image.Ready && source.toString().length > 0
                         }
-                        M3Icon {
+                        BaseIcon {
                             anchors.centerIn: parent
                             visible: !linkFavicon.visible
-                            icon: "language"
+                            icon: "globe"
                             size: Theme.sf(18)
-                            color: Theme.primary
+                            color: Theme.compoundBrandFg
                         }
                     }
 
@@ -128,10 +128,10 @@ Rectangle {
                         Text {
                             Layout.fillWidth: true
                             text: String(pane.previewData.title || pane.previewData.domain || pane.previewData.url || "")
-                            color: Theme.foreground
+                            color: Theme.fg1
                             font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: true
+                            font.pixelSize: Theme.fontSizeCaption1
+                            font.weight: Font.DemiBold
                             wrapMode: Text.Wrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
@@ -145,9 +145,9 @@ Rectangle {
                                 return (site.length > 0 && dom.length > 0 && site.toLowerCase() !== dom.toLowerCase())
                                     ? (site + " · " + dom) : (dom || site);
                             }
-                            color: Theme.primary
+                            color: Theme.compoundBrandFg
                             font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
+                            font.pixelSize: Theme.fontSizeCaption2
                             elide: Text.ElideRight
                             maximumLineCount: 1
                         }
@@ -158,9 +158,9 @@ Rectangle {
                     Layout.fillWidth: true
                     visible: String(pane.previewData.description || "").length > 0
                     text: String(pane.previewData.description || "")
-                    color: Theme.alpha(Theme.foreground, 0.78)
+                    color: Theme.fg2
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
+                    font.pixelSize: Theme.fontSizeCaption2
                     wrapMode: Text.Wrap
                     maximumLineCount: 4
                     elide: Text.ElideRight
@@ -183,31 +183,31 @@ Rectangle {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: linkUrlRow.implicitHeight + 12
-                    radius: Theme.controlRadius
-                    color: Theme.alpha(Theme.background, 0.55)
-                    border.width: 1
-                    border.color: Theme.outline_variant
+                    radius: Theme.launcherControlRadius
+                    color: Theme.bg3
+                    border.width: Theme.strokeThin
+                    border.color: Theme.stroke2
 
                     RowLayout {
                         id: linkUrlRow
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 6
+                        anchors.leftMargin: Theme.spaceS
+                        anchors.rightMargin: Theme.spaceS
+                        spacing: Theme.spaceSNudge
 
-                        M3Icon {
+                        BaseIcon {
                             Layout.alignment: Qt.AlignTop
                             icon: "link"
                             size: Theme.sf(12)
-                            color: Theme.on_surface_variant
+                            color: Theme.fg3
                         }
                         Text {
                             Layout.fillWidth: true
                             text: String(pane.previewData.url || "")
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
+                            color: Theme.fg3
+                            font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.sf(9)
                             wrapMode: Text.WrapAnywhere
                             maximumLineCount: 3
@@ -225,12 +225,16 @@ Rectangle {
             Layout.preferredHeight: pane.previewData.isPage
                 ? (pane.showOcrBelowImage ? 210 : 270)
                 : (pane.showOcrBelowImage ? 150 : 190)
-            radius: Theme.cardRadius
-            color: pane.previewData.isPage ? "#f5f5f7" : Theme.surfaceContainerHigh
+            radius: Theme.launcherRadius
+            color: pane.previewData.isPage ? "#f5f5f7" : Theme.bg2
+            border.width: Theme.strokeThin
+            border.color: Theme.stroke2
             clip: true
-            Image {
+            BaseImage {
                 id: previewImg
                 anchors.fill: parent
+                radius: Theme.launcherRadius
+                maskColor: pane.previewData.isPage ? "#f5f5f7" : Theme.bg2
                 source: pane.showImageBlock ? String(pane.previewData.source || "") : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
@@ -241,19 +245,19 @@ Rectangle {
             ColumnLayout {
                 visible: previewImg.status !== Image.Ready
                 anchors.centerIn: parent
-                spacing: 6
-                M3Icon {
+                spacing: Theme.spaceSNudge
+                BaseIcon {
                     Layout.alignment: Qt.AlignHCenter
-                    icon: previewImg.status === Image.Error ? "broken_image" : "image"
-                    color: pane.previewData.isPage ? "#666670" : Theme.on_surface_variant
+                    icon: previewImg.status === Image.Error ? "image-off" : "image"
+                    color: pane.previewData.isPage ? "#666670" : Theme.fg3
                     size: Theme.sf(24)
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: previewImg.status === Image.Error ? "Preview unavailable" : "Loading preview…"
-                    color: pane.previewData.isPage ? "#666670" : Theme.on_surface_variant
+                    color: pane.previewData.isPage ? "#666670" : Theme.fg3
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.fontSizeCaption1
                 }
             }
         }
@@ -263,26 +267,27 @@ Rectangle {
             visible: pane.showOcrBelowImage
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: Theme.cardRadius
-            color: Theme.surface_variant
-            border.width: 1
-            border.color: Theme.outline_variant
+            radius: Theme.launcherCardRadius
+            color: Theme.bg2
+            border.width: Theme.strokeThin
+            border.color: Theme.stroke2
             clip: true
             Flickable {
                 anchors.fill: parent
-                anchors.margins: 8
+                anchors.margins: Theme.spaceS
                 contentWidth: width
                 contentHeight: ocrTextItem.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
+                ScrollBar.vertical: BaseScrollBar {}
                 Text {
                     id: ocrTextItem
                     width: parent.width
                     text: String(pane.previewData.ocrText || "")
                     wrapMode: Text.Wrap
-                    color: Theme.on_surface
+                    color: Theme.fg1
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.fontSizeCaption1
                 }
             }
         }
@@ -292,26 +297,27 @@ Rectangle {
             visible: pane.showTextBlock
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: Theme.cardRadius
-            color: Theme.surface_variant
-            border.width: 1
-            border.color: Theme.outline_variant
+            radius: Theme.launcherCardRadius
+            color: Theme.bg2
+            border.width: Theme.strokeThin
+            border.color: Theme.stroke2
             clip: true
             Flickable {
                 anchors.fill: parent
-                anchors.margins: 10
+                anchors.margins: Theme.spaceMNudge
                 contentWidth: width
                 contentHeight: bodyText.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
+                ScrollBar.vertical: BaseScrollBar {}
                 Text {
                     id: bodyText
                     width: parent.width
                     text: pane.previewData.kind === "text" ? String(pane.previewData.text || "") : ""
                     wrapMode: Text.WrapAnywhere
-                    color: Theme.on_surface
+                    color: Theme.fg1
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.fontSizeCaption1
                 }
             }
         }
@@ -321,11 +327,8 @@ Rectangle {
             Layout.fillHeight: true
         }
 
-        Rectangle {
+        BaseDivider {
             visible: Array.isArray(pane.previewData.meta) && pane.previewData.meta.length > 0
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: Theme.outline_variant
         }
 
         Repeater {
@@ -333,13 +336,13 @@ Rectangle {
             delegate: RowLayout {
                 required property var modelData
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Theme.spaceS
                 Text {
                     Layout.preferredWidth: 68
                     text: parent.modelData[0]
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.fontSizeCaption1
                 }
                 Text {
                     Layout.fillWidth: true
@@ -347,9 +350,9 @@ Rectangle {
                     wrapMode: Text.WrapAnywhere
                     maximumLineCount: 2
                     elide: Text.ElideRight
-                    color: Theme.on_surface
+                    color: Theme.fg1
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.fontSizeCaption1
                 }
             }
         }
@@ -360,9 +363,9 @@ Rectangle {
             Layout.fillWidth: true
             text: "↵ Open · ^E nvim · ^C Path · ^Y Snippet"
             elide: Text.ElideRight
-            font.family: Theme.fontFamily
-            font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-            color: Theme.on_surface_variant
+            font.family: Theme.monoFontFamily
+            font.pixelSize: Theme.sf(9)
+            color: Theme.fg3
         }
     }
 }

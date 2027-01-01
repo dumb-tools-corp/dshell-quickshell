@@ -188,39 +188,18 @@ PopupBase {
                 ColumnLayout {
                     id: list
                     width: flick.width
-                    spacing: 2
+                    spacing: Theme.spaceXXS
 
                     // Back row when inside a submenu
-                    Rectangle {
+                    BaseMenuItem {
                         id: backRow
-                        readonly property bool highlighted: root.selectedKey === "back" || backMouse.containsMouse
                         visible: root.stack.length > 0
-                        Layout.fillWidth: true
                         implicitHeight: 30
-                        radius: Config.cornerRadius
-                        color: highlighted ? Theme.alpha(Theme.foreground, 0.12) : "transparent"
-                        border.width: root.selectedKey === "back" ? 1 : 0
-                        border.color: Theme.primary
-                        Accessible.role: Accessible.MenuItem
-                        Accessible.name: "Back to previous menu"
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: parent.left
-                            anchors.leftMargin: 10
-                            text: "‹  Back"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize
-                            color: Theme.on_surface_variant
-                        }
-                        MouseArea {
-                            id: backMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: root.selectedKey = "back"
-                            onClicked: root.popSubmenu()
-                        }
+                        icon: "chevron-left"
+                        label: "Back"
+                        selected: root.selectedKey === "back"
+                        onHoveredChanged: if (hovered) root.selectedKey = "back"
+                        onClicked: root.popSubmenu()
                     }
 
                     Repeater {
@@ -237,42 +216,38 @@ PopupBase {
                             Layout.fillWidth: true
                             implicitHeight: (e && e.isSeparator) ? 9 : 30
 
-                            Rectangle {
+                            BaseDivider {
                                 visible: !!(row.e && row.e.isSeparator)
                                 anchors.centerIn: parent
-                                width: parent.width - 8
-                                height: 1
-                                color: Theme.outline_variant
+                                width: parent.width - Theme.spaceS
                             }
 
                             Rectangle {
                                 visible: !!(row.e && !row.e.isSeparator)
                                 anchors.fill: parent
-                                radius: Config.cornerRadius
+                                radius: Theme.controlRadius
                                 color: ((rowMouse.containsMouse || row.isKeySelected) && row.e && row.e.enabled)
-                                       ? Theme.alpha(Theme.foreground, 0.12) : "transparent"
-                                border.width: (row.isKeySelected && row.e && row.e.enabled) ? 1 : 0
-                                border.color: Theme.primary
+                                       ? Theme.subtleBgPressed : Theme.subtleBg
+                                border.width: (row.isKeySelected && row.e && row.e.enabled) ? Theme.strokeThick : 0
+                                border.color: Theme.strokeFocus
                                 Accessible.role: Accessible.MenuItem
                                 Accessible.name: String((row.e && row.e.text) || "")
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    spacing: 8
+                                    anchors.leftMargin: Theme.spaceS
+                                    anchors.rightMargin: Theme.spaceS
+                                    spacing: Theme.spaceS
 
-                                    Text {
+                                    BaseIcon {
                                         visible: !!(row.e && row.e.buttonType !== QsMenuButtonType.None)
                                         Layout.preferredWidth: 14
-                                        horizontalAlignment: Text.AlignHCenter
-                                        text: !row.e ? ""
+                                        icon: !row.e ? ""
                                               : (row.e.buttonType === QsMenuButtonType.RadioButton
-                                                ? (row.e.checkState === Qt.Checked ? "●" : "○")
-                                                : (row.e.checkState === Qt.Checked ? "✓" : "☐"))
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSizeSmall
-                                        color: (row.e && row.e.checkState === Qt.Checked) ? Theme.primary : Theme.outline
+                                                ? (row.e.checkState === Qt.Checked ? "circle-dot" : "circle")
+                                                : (row.e.checkState === Qt.Checked ? "square-check" : "square"))
+                                        size: Theme.fontSizeSmall
+                                        color: (row.e && row.e.checkState === Qt.Checked) ? Theme.compoundBrandFg : Theme.stroke1
                                     }
                                     IconImage {
                                         visible: !!(row.e && row.e.icon !== "")
@@ -283,16 +258,15 @@ PopupBase {
                                         Layout.fillWidth: true
                                         text: row.e ? String(row.e.text || "") : ""
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
+                                        font.family: Theme.monoFontFamily
                                         font.pixelSize: Theme.fontSize
-                                        color: (row.e && row.e.enabled) ? Theme.foreground : Theme.outline
+                                        color: (row.e && row.e.enabled) ? Theme.fg1 : Theme.stroke1
                                     }
-                                    Text {
+                                    BaseIcon {
                                         visible: !!(row.e && row.e.hasChildren)
-                                        text: "›"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSize
-                                        color: Theme.on_surface_variant
+                                        icon: "chevron-right"
+                                        size: Theme.fontSize
+                                        color: Theme.fg3
                                     }
                                 }
 
@@ -318,62 +292,28 @@ PopupBase {
                     }
 
                     // Divider before tray visibility action
-                    Rectangle {
+                    BaseDivider {
                         visible: root.stack.length === 0 && root.current !== null && root.appKey.length > 0
-                        Layout.fillWidth: true
-                        Layout.topMargin: 4
-                        Layout.bottomMargin: 4
-                        height: 1
-                        color: Theme.outline_variant
+                        Layout.topMargin: Theme.spaceXS
+                        Layout.bottomMargin: Theme.spaceXS
+                        subtle: true
                     }
 
                     // Hide App from Tray permanently (restorable in Bar Settings)
-                    Rectangle {
+                    BaseMenuItem {
                         id: hideRow
                         readonly property bool isKeySelected: root.selectedKey === "hide"
                         visible: root.stack.length === 0 && root.appKey.length > 0
-                        Layout.fillWidth: true
                         implicitHeight: 30
-                        radius: Config.cornerRadius
-                        color: (hideMouse.containsMouse || isKeySelected) ? Theme.alpha(Theme.error, 0.18) : "transparent"
-                        border.width: isKeySelected ? 1 : 0
-                        border.color: Theme.error
-                        Accessible.role: Accessible.MenuItem
-                        Accessible.name: "Never show " + root.appLabel + " in tray"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
-                            spacing: 8
-
-                            Text {
-                                text: Theme.icon("󰈉")
-                                font.family: Theme.iconFontFor("󰈉")
-                                font.pixelSize: Theme.fontSize
-                                color: Theme.error
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: "Never Show in Tray"
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                color: (hideMouse.containsMouse || hideRow.isKeySelected) ? Theme.error : Theme.on_surface_variant
-                            }
-                        }
-
-                        MouseArea {
-                            id: hideMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: root.selectedKey = "hide"
-                            onClicked: {
-                                Config.hideTrayApp(root.appKey);
-                                Notify.status("Hidden " + root.appLabel + " from system tray");
-                                root.dismiss();
-                            }
+                        icon: "eye-off"
+                        label: "Never Show in Tray"
+                        danger: hovered || isKeySelected
+                        selected: isKeySelected
+                        onHoveredChanged: if (hovered) root.selectedKey = "hide"
+                        onClicked: {
+                            Config.hideTrayApp(root.appKey);
+                            Notify.status("Hidden " + root.appLabel + " from system tray");
+                            root.dismiss();
                         }
                     }
                 }

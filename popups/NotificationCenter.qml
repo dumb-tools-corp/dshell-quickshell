@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -219,21 +220,16 @@ Scope {
                 onCleared: if (root.daemon) root.daemon.closeCenter()
             }
 
-            Rectangle {
+            BaseSurface {
                 id: centerFrame
                 width: parent.width
                 height: parent.height
-                y: centerWin._animShown ? 0 : (centerWin.bottomMode ? 8 : -8)
-                opacity: centerWin._animShown ? 1.0 : 0.0
-                scale: centerWin._animShown ? 1.0 : 0.975
-                transformOrigin: centerWin.bottomMode ? Item.BottomRight : Item.TopRight
-                Behavior on y { NumberAnimation { duration: centerWin._animShown ? 175 : 130; easing.type: centerWin._animShown ? Easing.OutCubic : Easing.InCubic } }
-                Behavior on opacity { NumberAnimation { duration: centerWin._animShown ? 160 : 120; easing.type: centerWin._animShown ? Easing.OutCubic : Easing.InCubic } }
-                Behavior on scale { NumberAnimation { duration: centerWin._animShown ? 175 : 130; easing.type: centerWin._animShown ? Easing.OutCubic : Easing.InCubic } }
-                color: Theme.surface
-                border.width: Theme.popupBorderWidth
-                border.color: Theme.popupBorderColor
-                radius: Theme.notifRadius
+                animProgress: centerWin._animShown ? 1.0 : 0.0
+                slideOffset: centerWin.bottomMode ? 8 : -8
+                minScale: 0.975
+                origin: centerWin.bottomMode ? Item.BottomRight : Item.TopRight
+                surfaceRadius: Theme.popupRadius
+                surfaceColor: Theme.surfaceContainer
 
                 Column {
                     id: centerCol
@@ -241,7 +237,7 @@ Scope {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.margins: 14
-                    spacing: 10
+                    spacing: Theme.spaceMNudge
 
                     NotificationCenterHeader {
                         width: parent.width
@@ -250,15 +246,16 @@ Scope {
                     }
 
                     // Scheduled Summary card (shown when deferred notifications exist)
-                    Rectangle {
+                    BaseCard {
                         id: summaryCard
                         visible: !!root.daemon && root.daemon.summaryCount > 0
                         width: parent.width
-                        height: summaryCol.implicitHeight + 20
-                        radius: Theme.notifRadius
-                        color: Theme.alpha(Theme.primary, Theme.isDark ? 0.12 : 0.08)
-                        border.width: 1
-                        border.color: Theme.alpha(Theme.primary, 0.45)
+                        padding: 10
+                        spacing: Theme.spaceSNudge
+                        variant: "filled"
+                        radius: Theme.cardRadius
+                        color: Theme.brandBg2
+                        border.color: Theme.alpha(Theme.compoundBrandStroke, 0.45)
 
                         readonly property string queuedAppsPreview: {
                             const _rev = root.daemon ? root.daemon.summaryRev : 0;
@@ -278,95 +275,61 @@ Scope {
                             return names.length > 3 ? (shown + " +" + (names.length - 3)) : shown;
                         }
 
-                        Column {
+                        ColumnLayout {
                             id: summaryCol
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: 10
-                            spacing: 6
+                            Layout.fillWidth: true
+                            spacing: Theme.spaceSNudge
 
                             Item {
-                                width: parent.width
-                                height: 24
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 24
 
                                 Row {
                                     anchors.left: parent.left
                                     anchors.right: deliverBtn.left
-                                    anchors.rightMargin: 8
+                                    anchors.rightMargin: Theme.spaceS
                                     anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 6
+                                    spacing: Theme.spaceSNudge
 
-                                    M3Icon {
+                                    BaseIcon {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        icon: "schedule"
+                                        icon: "clock"
                                         size: Theme.sf(14)
-                                        color: Theme.primary
+                                        color: Theme.compoundBrandFg
                                     }
 
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "Scheduled Summary"
-                                        font.family: Theme.fontFamily
+                                        font.family: Theme.monoFontFamily
                                         font.pixelSize: Theme.fontSizeSmall
                                         font.bold: true
-                                        color: Theme.foreground
+                                        color: Theme.fg1
                                     }
 
-                                    Rectangle {
+                                    BaseBadge {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: Math.max(20, sumCountLbl.implicitWidth + 10)
-                                        height: 18
-                                        radius: Theme.controlRadius
-                                        color: Theme.primary
-
-                                        Text {
-                                            id: sumCountLbl
-                                            anchors.centerIn: parent
-                                            text: String(root.daemon ? root.daemon.summaryCount : 0)
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.sf(9)
-                                            font.bold: true
-                                            color: Theme.on_primary
-                                        }
+                                        text: String(root.daemon ? root.daemon.summaryCount : 0)
+                                        appearance: "filled"
+                                        tone: "brand"
+                                        compact: true
                                     }
                                 }
 
-                                Rectangle {
+                                BaseButton {
                                     id: deliverBtn
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: deliverLbl.implicitWidth + 16
-                                    height: 24
-                                    radius: Theme.controlRadius
-                                    color: deliverM.containsMouse ? Theme.primary : Theme.surface
-                                    border.width: 1
-                                    border.color: Theme.primary
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: "Deliver scheduled summary now"
-
-                                    Text {
-                                        id: deliverLbl
-                                        anchors.centerIn: parent
-                                        text: "Deliver Now"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.sf(9)
-                                        font.bold: true
-                                        color: deliverM.containsMouse ? Theme.on_primary : Theme.primary
-                                    }
-
-                                    MouseArea {
-                                        id: deliverM
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: if (root.daemon) root.daemon.deliverSummaryNow()
-                                    }
+                                    variant: "outlined"
+                                    size: "xs"
+                                    label: "Deliver Now"
+                                    accessibleName: "Deliver scheduled summary now"
+                                    onClicked: if (root.daemon) root.daemon.deliverSummaryNow()
                                 }
                             }
 
                             Text {
-                                width: parent.width
+                                Layout.fillWidth: true
                                 text: {
                                     const _rev = root.daemon ? root.daemon.summaryRev : 0;
                                     const times = (root.daemon && typeof root.daemon.summaryTimes === "function")
@@ -379,35 +342,20 @@ Scope {
                                 }
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
-                                font.family: Theme.fontFamily
+                                font.family: Theme.monoFontFamily
                                 font.pixelSize: Theme.sf(9)
-                                color: Theme.on_surface_variant
+                                color: Theme.fg3
                             }
                         }
                     }
 
                     // Empty state
-                    Item {
+                    EmptyState {
                         visible: !!root.daemon && root.daemon.history.count === 0 && root.daemon.summaryCount === 0
                         width: parent.width
                         height: 136
-
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: Theme.icon("notifications_none")
-                                font.family: Theme.iconFontFor("notifications_none"); font.pixelSize: Theme.sf(30)
-                                color: Theme.outline
-                            }
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "All caught up"
-                                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
-                                color: Theme.on_surface_variant
-                            }
-                        }
+                        glyph: "bell"
+                        title: "All caught up"
                     }
 
                     // Grouped history stacks list

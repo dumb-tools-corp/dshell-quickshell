@@ -346,7 +346,7 @@ ColumnLayout {
     PanelHeader {
         visible: !root.embeddedInSettings
         showBack: root.showBack
-        glyph: WifiState.wiredConnected ? "󰈀" : "󰤨"
+        glyph: WifiState.wiredConnected ? "network" : "wifi"
         title: WifiState.wiredConnected ? "Network" : "Wi-Fi"
         subtitle: {
             if (WifiState.wiredConnected && WifiState.isConnected && WifiState.hotspotActive) return "Wired + Wi-Fi + Hotspot";
@@ -359,22 +359,23 @@ ColumnLayout {
         }
         onBackClicked: root.backClicked()
 
-        M3LoadingIndicator {
+        BaseLoadingIndicator {
             visible: WifiState.rescanning
             running: WifiState.rescanning
             indicatorSize: 20
         }
 
-        IconButton {
+        BaseIconButton {
             visible: !WifiState.rescanning && (WifiState.wifiOn || WifiState.wiredConnected)
-            glyph: "󰑐"
-            active: WifiState.rescanning
-            Accessible.role: Accessible.Button
-            Accessible.name: "Rescan Wi-Fi networks"
+            icon: "refresh-cw"
+            variant: "standard"
+            buttonSize: 28
+            iconSize: Theme.sf(14)
+            accessibleName: "Rescan Wi-Fi networks"
             onClicked: WifiState.rescan()
         }
 
-        ToggleSwitch {
+        BaseSwitch {
             checked: WifiState.wifiOn
             interactive: !WifiState.hwBlocked
             Accessible.role: Accessible.CheckBox
@@ -383,58 +384,112 @@ ColumnLayout {
         }
     }
 
-    Divider { visible: !root.embeddedInSettings }
+    BaseDivider { visible: !root.embeddedInSettings }
 
-    // Native M3 Expressive top preference item when hosted inside SettingsApp
+    // Native Base UI top preference card when hosted inside SettingsApp
     ColumnLayout {
         visible: root.embeddedInSettings
         Layout.fillWidth: true
         spacing: 8
 
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: 4
-            text: "Wi-Fi"
-            color: Theme.primary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.bold: true
+        BaseSectionLabel {
+            text: "WI-FI"
+            detail: WifiState.hwBlocked
+                ? "HARDWARE BLOCKED"
+                : (WifiState.rescanning
+                    ? "SCANNING…"
+                    : (WifiState.isConnected ? "CONNECTED" : (WifiState.wifiOn ? "ON" : "OFF")))
+            detailColor: WifiState.hwBlocked
+                ? Theme.error
+                : (WifiState.isConnected ? Theme.success : (WifiState.rescanning ? Theme.primary : Theme.fg3))
         }
 
-        M3ListItem {
-            position: "single"
-            leadingIcon: WifiState.wiredConnected ? "devices" : "wifi"
-            leadingIconBadge: true
-            selected: false
-            headline: "Wi-Fi Radio"
-            supportingText: WifiState.hwBlocked
-                ? "Blocked by hardware switch"
-                : (WifiState.wifiOn
-                    ? (WifiState.isConnected ? ("Connected to " + WifiState.ssid) : "Enabled · Scanning for wireless networks")
-                    : "Turned off")
+        BaseCard {
+            variant: "elevated"
+            padding: 14
+            spacing: 0
 
-            M3LoadingIndicator {
-                visible: WifiState.rescanning
-                running: WifiState.rescanning
-                indicatorSize: 20
-            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
 
-            M3IconButton {
-                visible: !WifiState.rescanning && (WifiState.wifiOn || WifiState.wiredConnected)
-                icon: "refresh"
-                variant: "standard"
-                buttonSize: 30
-                iconSize: Theme.sf(15)
-                accessibleName: "Rescan Wi-Fi networks"
-                onClicked: WifiState.rescan()
-            }
+                Rectangle {
+                    Layout.preferredWidth: 38
+                    Layout.preferredHeight: 38
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: Theme.controlRadius
+                    color: WifiState.wifiOn
+                        ? Theme.alpha(Theme.primary, Theme.isDark ? 0.14 : 0.10)
+                        : Theme.bg1
+                    border.width: Theme.strokeThin
+                    border.color: WifiState.wifiOn
+                        ? Theme.alpha(Theme.primary, 0.30)
+                        : Theme.stroke2
 
-            ToggleSwitch {
-                checked: WifiState.wifiOn
-                interactive: !WifiState.hwBlocked
-                Accessible.role: Accessible.CheckBox
-                Accessible.name: "Toggle Wi-Fi"
-                onToggled: WifiState.toggleWifi()
+                    BaseIcon {
+                        anchors.centerIn: parent
+                        icon: WifiState.wiredConnected
+                            ? "network"
+                            : (WifiState.wifiOn ? WifiState.signalGlyph(WifiState.isConnected ? WifiState.signalStrength : 1.0) : "wifi-off")
+                        size: Theme.sf(17)
+                        color: WifiState.wifiOn ? Theme.primary : Theme.fg3
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 2
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Wi-Fi Radio"
+                        color: Theme.fg1
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: WifiState.hwBlocked
+                            ? "Blocked by hardware switch"
+                            : (WifiState.wifiOn
+                                ? (WifiState.isConnected
+                                    ? ("Connected to " + WifiState.ssid + (WifiState.wifiSpeed.length > 0 ? (" · " + WifiState.wifiSpeed) : ""))
+                                    : "Enabled · Scanning for wireless networks")
+                                : "Turned off")
+                        color: Theme.fg3
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        elide: Text.ElideRight
+                    }
+                }
+
+                BaseLoadingIndicator {
+                    visible: WifiState.rescanning
+                    running: WifiState.rescanning
+                    indicatorSize: 20
+                }
+
+                BaseButton {
+                    visible: !WifiState.rescanning && (WifiState.wifiOn || WifiState.wiredConnected)
+                    variant: "outlined"
+                    size: "xs"
+                    icon: "refresh-cw"
+                    label: "Scan"
+                    accessibleName: "Rescan Wi-Fi networks"
+                    onClicked: WifiState.rescan()
+                }
+
+                BaseSwitch {
+                    checked: WifiState.wifiOn
+                    interactive: !WifiState.hwBlocked
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: "Toggle Wi-Fi"
+                    onToggled: WifiState.toggleWifi()
+                }
             }
         }
     }
@@ -449,7 +504,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: message.length > 0
         implicitHeight: statusRow.implicitHeight + 14
-        radius: Theme.shapeMedium
+        radius: Theme.cardRadius
         color: Theme.alpha(tone, 0.10)
         border.width: 1
         border.color: Theme.alpha(tone, 0.32)
@@ -463,9 +518,9 @@ ColumnLayout {
             anchors.rightMargin: 10
             spacing: 8
 
-            M3Icon {
+            BaseIcon {
                 Layout.alignment: Qt.AlignVCenter
-                icon: (WifiState.hwBlocked || root.statusIsError) ? "error" : "info"
+                icon: (WifiState.hwBlocked || root.statusIsError) ? "circle-alert" : "info"
                 size: Theme.sf(14)
                 color: statusBanner.tone
             }
@@ -503,9 +558,9 @@ ColumnLayout {
         embedded: root.embeddedInSettings
     }
 
-    EmptyState {
+    BaseEmptyState {
         visible: !WifiState.wifiOn && !WifiState.wiredConnected
-        glyph: "󰖪"
+        icon: "wifi-off"
         title: "Wi-Fi is turned off"
         subtitle: "Turn it on to see nearby networks"
     }

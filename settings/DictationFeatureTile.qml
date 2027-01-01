@@ -6,7 +6,7 @@ import ".."
 Rectangle {
     id: dTile
 
-    property string icon: "tune"
+    property string icon: "sliders-horizontal"
     property string title: ""
     property string subtitle: ""
     property bool active: false
@@ -14,15 +14,15 @@ Rectangle {
     signal toggled()
 
     implicitHeight: 50
-    radius: Theme.appControlRadius
+    radius: Theme.controlRadius
     color: dTile.active
         ? Theme.alpha(Theme.primary, 0.12)
-        : (dHov.hovered ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
+        : (dHov.hovered ? Theme.cardBgHover : Theme.cardBg)
     border.width: 1
-    border.color: dTile.active ? Theme.primary : Theme.outline_variant
+    border.color: dTile.active ? Theme.primary : Theme.stroke2
 
-    Behavior on color { ColorAnimation { duration: 110 } }
-    Behavior on border.color { ColorAnimation { duration: 110 } }
+    Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
+    Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
 
     HoverHandler { id: dHov }
 
@@ -38,7 +38,7 @@ Rectangle {
         anchors.rightMargin: 10
         spacing: 10
 
-        M3Icon {
+        BaseIcon {
             icon: dTile.icon
             size: Theme.sf(15)
             color: dTile.active ? Theme.primary : Theme.on_surface_variant
@@ -51,7 +51,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: dTile.title
-                color: dTile.active ? Theme.foreground : Theme.on_surface_variant
+                color: dTile.active ? Theme.fg1 : Theme.fg3
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.bold: dTile.active
@@ -61,14 +61,14 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: dTile.subtitle
-                color: Theme.on_surface_variant
+                color: Theme.fg3
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.sf(9)
                 elide: Text.ElideRight
             }
         }
 
-        M3Icon {
+        BaseIcon {
             icon: dTile.active ? "check" : "circle"
             size: Theme.sf(dTile.active ? 14 : 8)
             color: dTile.active ? Theme.primary : Theme.outline_variant

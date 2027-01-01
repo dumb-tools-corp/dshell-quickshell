@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../.."
 import ".."
 
-// Sub-page of AppearancePanel: M3 Expressive palette preset carousel + wallpaper matching & accent blend.
+// Sub-page of AppearancePanel: Base UI palette preset carousel + wallpaper matching & accent blend.
 ColumnLayout {
     id: pg
 
@@ -34,15 +34,15 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "PALETTE PRESETS"
             detail: Theme.inspiration
         }
 
-        M3Button {
+        BaseButton {
             variant: "tonal"
             size: "xs"
-            icon: "refresh"
+            icon: "refresh-cw"
             label: "Reapply"
             accessibleName: "Reapply theme palette"
             onClicked: {
@@ -52,8 +52,8 @@ ColumnLayout {
         }
     }
 
-    // Material 3 Expressive horizontal preset carousel (scroll wheel or drag to browse)
-    M3Carousel {
+    // Base UI horizontal preset carousel (scroll wheel or drag to browse)
+    BaseCarousel {
         carouselHeight: 92
         itemSpacing: 10
         model: pg.presetCards
@@ -64,24 +64,22 @@ ColumnLayout {
 
             width: sel ? 184 : 156
             height: 88
-            radius: pcM.pressed ? Theme.shapeMedium : Theme.shapeExtraLarge
+            radius: Theme.windowRounding
             color: pCard.modelData.bg
             border.width: pCard.sel ? 2 : 1
-            border.color: pCard.sel ? Theme.primary : (pcM.containsMouse ? Theme.alpha(Theme.primary, 0.72) : Theme.outline_variant)
+            border.color: pCard.sel ? Theme.primary : (pcM.containsMouse ? Theme.alpha(Theme.primary, 0.72) : Theme.stroke2)
             clip: true
 
             Behavior on width {
                 NumberAnimation {
-                    duration: Theme.motionDefaultSpatialDuration
-                    easing.type: Theme.motionSpatialEasing
-                    easing.overshoot: Theme.motionDefaultOvershoot * 0.45
+                    duration: Theme.durationFast
+                    easing.type: Easing.OutCubic
                 }
             }
             Behavior on radius {
                 NumberAnimation {
-                    duration: Theme.motionFastSpatialDuration
-                    easing.type: Theme.motionSpatialEasing
-                    easing.overshoot: Theme.motionFastOvershoot
+                    duration: Theme.durationFaster
+                    easing.type: Easing.OutCubic
                 }
             }
 
@@ -156,7 +154,7 @@ ColumnLayout {
                     radius: Theme.radiusPill
                     color: Theme.primary
 
-                    M3Icon {
+                    BaseIcon {
                         anchors.centerIn: parent
                         icon: "check"
                         size: Theme.sf(11)
@@ -181,13 +179,13 @@ ColumnLayout {
         }
     }
 
-    SectionLabel { title: "PALETTE BEHAVIOUR" }
+    BaseSectionLabel { title: "PALETTE BEHAVIOUR" }
 
     ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.listGap
 
-        M3ListItem {
+        BaseListItem {
             position: "first"
             showDivider: true
             interactive: true
@@ -195,7 +193,7 @@ ColumnLayout {
             supportingText: "Auto-switch wallpaper to chosen palette"
             onClicked: HyprSettings.setConfig("themeMatchWallpaper", !Config.themeMatchWallpaper, "Match wallpaper to theme")
 
-            ToggleSwitch {
+            BaseSwitch {
                 checked: Config.themeMatchWallpaper
                 Accessible.role: Accessible.CheckBox
                 Accessible.name: "Match wallpaper to palette"
@@ -203,11 +201,11 @@ ColumnLayout {
             }
         }
 
-        M3ListItem {
+        BaseListItem {
             position: "last"
             headline: "Accent Color Source"
 
-            M3ConnectedButtonGroup {
+            BaseConnectedButtonGroup {
                 buttonHeight: 28
                 horizontalPadding: 8
                 showCheckIcon: false

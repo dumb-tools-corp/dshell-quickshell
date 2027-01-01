@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import ".."
 import "LauncherHelpers.js" as Helpers
 
-// Reusable list row delegate for Launcher results (apps, commands, dsearch files,
+// Reusable Base UI list row delegate for Launcher results (apps, commands, dsearch files,
 // OCR/PDF hits, web captures, calendar events, clipboard, dmenu).
 Item {
     id: row
@@ -21,6 +21,7 @@ Item {
     signal contextRequested(int rowIndex)
 
     readonly property bool cur: index === selectedIndex
+    readonly property bool rowHovered: row.hoverArmed && rowPress.containsMouse
 
     height: (showSectionHeader ? 24 : 0) + 52
     Accessible.role: Accessible.ListItem
@@ -28,14 +29,14 @@ Item {
 
     Text {
         visible: row.showSectionHeader
-        x: 8
+        x: Theme.spaceS
         y: 6
         text: row.modelData.section || ""
         font.family: Theme.fontFamily
-        font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-        font.bold: true
+        font.pixelSize: Theme.fontSizeCaption2
+        font.weight: Font.DemiBold
         font.letterSpacing: 0.5
-        color: Theme.on_surface_variant
+        color: Theme.fg3
     }
 
     Rectangle {
@@ -44,22 +45,35 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 52
-        radius: row.cur ? Theme.shapeMedium : Theme.controlRadius
-        color: row.cur ? Theme.primaryContainer : ((row.hoverArmed && rowHover.hovered) ? Theme.alpha(Theme.foreground, 0.05) : "transparent")
-        border.width: row.cur ? 1 : 0
-        border.color: Theme.alpha(Theme.primary, 0.45)
-        scale: rowPress.pressed ? 0.988 : 1.0
-        transformOrigin: Item.Center
-        Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
-        Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-        Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot * 0.4 } }
+        radius: Theme.launcherControlRadius
+        color: {
+            if (rowPress.pressed) return Theme.subtleBgPressed;
+            if (row.cur) return Theme.subtleBgSelected;
+            if (row.rowHovered) return Theme.subtleBgHover;
+            return Theme.subtleBg;
+        }
+        border.width: row.cur ? Theme.strokeThin : 0
+        border.color: row.cur ? Theme.stroke2 : "transparent"
+
+        Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+
+        // 3px left vertical brand selection indicator pill (Base UI list selection accent)
+        Rectangle {
+            visible: row.cur
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spaceXXS
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.strokeThicker
+            height: 22
+            radius: Theme.radiusCircular
+            color: Theme.compoundBrandBg
+        }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 12
-            spacing: 12
+            anchors.leftMargin: Theme.spaceM
+            anchors.rightMargin: Theme.spaceM
+            spacing: Theme.spaceM
 
             Item {
                 Layout.preferredWidth: 30
@@ -77,28 +91,28 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 2
                     visible: parent.swatchHex !== ""
-                    radius: Theme.shapeSmall
+                    radius: Theme.launcherControlRadius
                     color: parent.swatchHex !== "" ? parent.swatchHex : "transparent"
-                    border.width: 1
-                    border.color: row.cur ? Theme.primary : Theme.outline
+                    border.width: Theme.strokeThin
+                    border.color: row.cur ? Theme.compoundBrandStroke : Theme.stroke1
                 }
 
                 Rectangle {
                     anchors.fill: parent
                     visible: parent.swatchHex === "" && !parent.showImage
-                    radius: row.cur ? Theme.shapeMedium : Theme.shapeSmall
-                    color: row.cur ? Theme.alpha(Theme.primary, 0.20) : Theme.surface_variant
-                    border.width: 1
-                    border.color: row.cur ? Theme.alpha(Theme.primary, 0.45) : Theme.outline_variant
-                    Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-                    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
-                    Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-                    M3Icon {
+                    radius: Theme.launcherControlRadius
+                    color: row.cur ? Theme.brandBg2 : Theme.bg2
+                    border.width: Theme.strokeThin
+                    border.color: row.cur ? Theme.alpha(Theme.compoundBrandStroke, 0.45) : Theme.stroke2
+                    Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+                    BaseIcon {
                         anchors.centerIn: parent
-                        icon: row.modelData.glyph && row.modelData.glyph !== "" ? row.modelData.glyph : "description"
-                        size: Math.max(14, Math.round(16 * Config.fontScale))
-                        color: row.cur ? Theme.primary : Theme.on_surface_variant
-                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                        icon: row.modelData.glyph && row.modelData.glyph !== "" ? row.modelData.glyph : "file-text"
+                        size: Theme.sf(16)
+                        filled: row.cur
+                        color: row.cur ? Theme.compoundBrandFg : Theme.fg2
+                        Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
                     }
                 }
                 AppIcon {
@@ -118,14 +132,18 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 18
-                    textFormat: Text.StyledText
-                    text: row.highlightFn(row.modelData.title || "", row.modelData.hits || [], String(Theme.primary))
+                    readonly property bool hasHits: !!(row.modelData.hits && row.modelData.hits.length > 0)
+                    textFormat: hasHits ? Text.StyledText : Text.PlainText
+                    text: hasHits
+                        ? row.highlightFn(row.modelData.title || "", row.modelData.hits, String(Theme.compoundBrandFg))
+                        : String(row.modelData.title || "")
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     maximumLineCount: 1
-                    color: Theme.on_surface
+                    color: Theme.fg1
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
+                    font.pixelSize: Theme.fontSizeBody1
+                    font.weight: row.cur ? Font.DemiBold : Font.Normal
                 }
                 Text {
                     Layout.fillWidth: true
@@ -135,45 +153,42 @@ Item {
                     wrapMode: Text.NoWrap
                     maximumLineCount: 1
                     elide: Text.ElideMiddle
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.fontSizeCaption1
                 }
             }
 
-            Text {
+            BaseIcon {
                 visible: !!row.modelData.pinned
-                text: Theme.icon("󰐃")
-                color: Theme.primary
-                font.family: Theme.iconFontFor("󰐃")
-                font.pixelSize: Theme.fontSizeSmall
+                icon: "pin"
+                color: Theme.compoundBrandFg
+                size: Theme.sf(12)
             }
 
-            Text {
+            BaseBadge {
                 visible: !!row.modelData.badge && row.modelData.badge !== "" && !row.cur
-                text: row.modelData.badge || ""
-                color: {
-                    const b = String(row.modelData.badge || "");
-                    return (b === "Phrase" || b === "RAG" || b.indexOf("Match") === 0 || b.indexOf("Vision") === 0)
-                        ? Theme.primary : Theme.on_surface_variant;
-                }
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                readonly property string badgeText: String(row.modelData.badge || "")
+                readonly property bool accentBadge: badgeText === "Phrase" || badgeText === "RAG" || badgeText.indexOf("Match") === 0 || badgeText.indexOf("Vision") === 0
+                text: badgeText
+                compact: true
+                appearance: accentBadge ? "tint" : "subtle"
+                tone: accentBadge ? "brand" : "neutral"
             }
 
             Rectangle {
                 visible: row.cur
                 Layout.preferredWidth: 22
                 Layout.preferredHeight: 20
-                radius: Theme.shapeExtraSmall
-                color: Theme.alpha(Theme.foreground, 0.10)
-                border.width: 1
-                border.color: Theme.outline_variant
-                Text {
+                radius: Theme.launcherControlRadius
+                color: Theme.bg2
+                border.width: Theme.strokeThin
+                border.color: Theme.stroke1
+                BaseIcon {
                     anchors.centerIn: parent
-                    text: "↵"
-                    font.pixelSize: Math.max(10, Math.round(12 * Config.fontScale))
-                    color: Theme.on_surface_variant
+                    icon: "corner-down-left"
+                    size: Theme.sf(11)
+                    color: Theme.fg2
                 }
             }
         }
@@ -183,6 +198,7 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
             onEntered: if (row.hoverArmed) row.hovered(row.index)
             onPositionChanged: if (row.hoverArmed) row.hovered(row.index)
             onClicked: (m) => {
@@ -191,6 +207,5 @@ Item {
                 else row.activated(row.modelData);
             }
         }
-        HoverHandler { id: rowHover }
     }
 }

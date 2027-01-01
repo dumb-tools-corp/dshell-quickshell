@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Stage 2 of the LockScreen: blurred wallpaper backdrop, avatar/username, Fluent
+// Stage 2 of the LockScreen: blurred wallpaper backdrop, avatar/username, Base
 // password box with peek/submit, and caps/num-lock + PAM feedback.
 Item {
     id: signIn
@@ -43,7 +43,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 116
             height: 116
-            radius: 0
+            radius: Theme.windowRounding
             color: Theme.alpha(Theme.surface, 0.78)
             border.width: 2
             border.color: Theme.primary
@@ -65,9 +65,9 @@ Item {
                 visible: avatarImg.status !== Image.Ready
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Theme.icon("account_circle")
-                    font.family: Theme.iconFontFor("account_circle")
-                    font.pixelSize: Theme.iconPx("account_circle", Math.round(58 * Config.fontScale))
+                    text: Theme.icon("circle-user")
+                    font.family: Theme.iconFontFor("circle-user")
+                    font.pixelSize: Theme.iconPx("circle-user", Math.round(58 * Config.fontScale))
                     color: Theme.alpha(Theme.foreground, 0.85)
                 }
             }
@@ -88,7 +88,7 @@ Item {
         // Spacer
         Item { width: 1; height: 4 }
 
-        // Windows 11 Fluent Password Input Box (bottom accent bar + peek + submit)
+        // Base password input with bottom accent, peek, and submit affordances.
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 304
@@ -126,7 +126,7 @@ Item {
                     }
                 }
 
-                // Fluent bottom accent line
+                // Focus accent line.
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
@@ -251,9 +251,9 @@ Item {
                         Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                         Text {
                             anchors.centerIn: parent
-                            text: Theme.icon(lockRoot.showPassword ? "󰈉" : "󰈈")
-                            font.family: Theme.iconFontFor(lockRoot.showPassword ? "󰈉" : "󰈈")
-                            font.pixelSize: Theme.iconPx(lockRoot.showPassword ? "󰈉" : "󰈈", Theme.fontSize + 1)
+                            text: Theme.icon(lockRoot.showPassword ? "eye-off" : "eye")
+                            font.family: Theme.iconFontFor(lockRoot.showPassword ? "eye-off" : "eye")
+                            font.pixelSize: Theme.iconPx(lockRoot.showPassword ? "eye-off" : "eye", Theme.fontSize + 1)
                             color: Theme.on_surface_variant
                         }
                         MouseArea {
@@ -284,7 +284,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            readonly property string glyph: lockRoot.authenticating ? "hourglass_empty" : "arrow_forward"
+                            readonly property string glyph: lockRoot.authenticating ? "hourglass" : "arrow-right"
                             text: Theme.icon(glyph)
                             font.family: Theme.iconFontFor(glyph)
                             font.pixelSize: Theme.iconPx(glyph, Theme.fontSizeLarge)
@@ -317,40 +317,60 @@ Item {
                 Rectangle {
                     visible: lockRoot.capsLockOn
                     height: 24
-                    width: capsLabel.implicitWidth + 16
+                    width: capsRow.implicitWidth + 16
                     radius: Theme.radiusSm
                     color: Theme.alpha(Theme.surface, 0.86)
                     border.width: 1
                     border.color: Theme.alpha(Theme.warning, 0.55)
-                    Text {
-                        id: capsLabel
+                    Row {
+                        id: capsRow
                         anchors.centerIn: parent
-                        text: Theme.iconLabel("󰪛", "Caps Lock")
-                        textFormat: Text.StyledText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.bold: true
-                        color: Theme.warning
+                        spacing: Theme.spaceXS
+                        BaseIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            icon: "arrow-big-up-dash"
+                            size: Theme.sf(12)
+                            color: Theme.warning
+                        }
+                        Text {
+                            id: capsLabel
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Caps Lock"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.bold: true
+                            color: Theme.warning
+                        }
                     }
                 }
 
                 Rectangle {
                     visible: lockRoot.numLockOn
                     height: 24
-                    width: numLabel.implicitWidth + 16
+                    width: numRow.implicitWidth + 16
                     radius: Theme.radiusSm
                     color: Theme.alpha(Theme.surface, 0.86)
                     border.width: 1
                     border.color: Theme.popupBorderColor
-                    Text {
-                        id: numLabel
+                    Row {
+                        id: numRow
                         anchors.centerIn: parent
-                        text: Theme.iconLabel("󰎠", "Num Lock")
-                        textFormat: Text.StyledText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.bold: true
-                        color: Theme.foreground
+                        spacing: Theme.spaceXS
+                        BaseIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            icon: "pin"
+                            size: Theme.sf(12)
+                            color: Theme.foreground
+                        }
+                        Text {
+                            id: numLabel
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Num Lock"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.bold: true
+                            color: Theme.foreground
+                        }
                     }
                 }
             }

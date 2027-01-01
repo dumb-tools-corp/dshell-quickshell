@@ -14,7 +14,7 @@ import "LockScreenLogic.js" as LockScreenLogic
 //   Stage 1 (Curtain): Full crisp wallpaper, upper-center bold clock & date, bottom-right
 //                      status icons, and optional Now Playing media card. Click, swipe up,
 //                      or start typing any key to smoothly lift the curtain.
-//   Stage 2 (Sign-In): Blurred wallpaper, centered circular avatar, username, Fluent
+//   Stage 2 (Sign-In): Blurred wallpaper, centered circular avatar, username, Base
 //                      bottom-accent password box with peek toggle & submit arrow, and
 //                      a Windows-style bottom-right power popup menu.
 //
@@ -63,9 +63,9 @@ Scope {
     readonly property bool allowPowerActions: Config.lockScreenAllowPowerActions !== false
     readonly property string keyboardLayout: String(ShellState.keyboardLayout || "")
     readonly property var powerActions: [
-        { id: "sleep",    glyph: "bedtime",            label: "Sleep",     danger: false },
-        { id: "reboot",   glyph: "restart_alt",        label: "Restart",   danger: true  },
-        { id: "poweroff", glyph: "power_settings_new", label: "Shut down", danger: true  }
+        { id: "sleep",    glyph: "moon",       label: "Sleep",     danger: false },
+        { id: "reboot",   glyph: "rotate-ccw", label: "Restart",   danger: true  },
+        { id: "poweroff", glyph: "power",      label: "Shut down", danger: true  }
     ]
 
     // Safe PAM status check (never submits credentials to PAM or triggers pam_faillock)
@@ -567,7 +567,7 @@ Scope {
                 }
 
                 // =============================================================
-                // STAGE 2: WINDOWS 11 SIGN-IN SCREEN (Avatar + Fluent Input)
+                // STAGE 2: WINDOWS 11 SIGN-IN SCREEN (Avatar + Base Input)
                 // =============================================================
                 LockScreenSignIn {
                     id: signInLayer

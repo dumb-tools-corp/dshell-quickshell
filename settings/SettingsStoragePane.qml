@@ -115,12 +115,12 @@ ColumnLayout {
 
     function categoryIcon(catId) {
         switch (String(catId || "")) {
-        case "documents": return "description";
+        case "documents": return "file-text";
         case "downloads": return "download";
         case "media": return "image";
-        case "apps": return "apps";
+        case "apps": return "layout-grid";
         case "caches": return "archive";
-        case "trash": return "delete";
+        case "trash": return "trash-2";
         default: return "folder";
         }
     }
@@ -137,12 +137,12 @@ ColumnLayout {
     component SectionHeader: Text {
         property string labelText: ""
         Layout.leftMargin: 4
-        text: labelText
-        color: Theme.primary
+        text: String(labelText || "").toUpperCase()
+        color: Theme.on_surface_variant
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
+        font.pixelSize: Theme.sf(10)
         font.bold: true
-        font.letterSpacing: 0.6
+        font.letterSpacing: 1.0
     }
 
     Process {
@@ -251,17 +251,17 @@ ColumnLayout {
             font.pixelSize: Theme.sf(10)
         }
 
-        M3Button {
+        BaseButton {
             variant: "outlined"
             size: "xs"
-            icon: "refresh"
+            icon: "refresh-cw"
             label: root.loading ? (root.hasData ? "Updating…" : "Scanning…") : "Refresh"
             enabled: !root.loading
             onClicked: root.refreshSummary()
         }
     }
 
-    M3Card {
+    BaseCard {
         visible: root.errorText.length > 0
         variant: "outlined"
         padding: 12
@@ -271,8 +271,8 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            M3Icon {
-                icon: "error"
+            BaseIcon {
+                icon: "circle-alert"
                 size: Theme.sf(16)
                 color: Theme.error
             }
@@ -291,13 +291,13 @@ ColumnLayout {
     // =========================================================================
     // MOUNTED FILESYSTEMS
     // =========================================================================
-    M3Card {
+    BaseCard {
         objectName: "setting-item:storage_mounts"
         variant: "outlined"
         padding: 16
         spacing: 12
 
-        M3ProgressBar {
+        BaseProgressBar {
             visible: root.loading && !root.hasData
             Layout.fillWidth: true
             indeterminate: true
@@ -325,8 +325,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 10
 
-                    M3Icon {
-                        icon: "hard_drive"
+                    BaseIcon {
+                        icon: "hard-drive"
                         size: Theme.sf(18)
                         color: root.usageColor(modelData.percent)
                     }
@@ -355,7 +355,7 @@ ColumnLayout {
                             Rectangle {
                                 Layout.preferredHeight: 18
                                 Layout.preferredWidth: fsLbl.implicitWidth + 10
-                                radius: 0
+                                radius: Theme.windowRounding
                                 color: Theme.surfaceContainerHigh
                                 border.width: 1
                                 border.color: Theme.outline_variant
@@ -405,7 +405,7 @@ ColumnLayout {
                     }
                 }
 
-                M3ProgressBar {
+                BaseProgressBar {
                     Layout.fillWidth: true
                     value: Math.max(0.0, Math.min(1.0, Number(modelData.percent || 0) / 100.0))
                     accentColor: root.usageColor(modelData.percent)
@@ -433,7 +433,7 @@ ColumnLayout {
 
         SectionHeader { labelText: "HOME DIRECTORY BREAKDOWN & CLEANUP" }
 
-        M3Card {
+        BaseCard {
             objectName: "setting-item:storage_categories"
             variant: "outlined"
             padding: 16
@@ -451,7 +451,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 8
 
-                        M3Icon {
+                        BaseIcon {
                             icon: root.categoryIcon(modelData.id)
                             size: Theme.sf(15)
                             color: Theme.primary
@@ -485,7 +485,7 @@ ColumnLayout {
                         }
                     }
 
-                    M3ProgressBar {
+                    BaseProgressBar {
                         Layout.fillWidth: true
                         value: root.categoriesTotalBytes > 0
                             ? Math.max(0.0, Math.min(1.0, Number(modelData.bytes || 0) / root.categoriesTotalBytes))
@@ -514,7 +514,7 @@ ColumnLayout {
 
             Repeater {
                 model: [
-                    { id: "trash", label: "Empty Trash", desc: "Permanently deletes items in ~/.local/share/Trash", icon: "delete" },
+                    { id: "trash", label: "Empty Trash", desc: "Permanently deletes items in ~/.local/share/Trash", icon: "trash-2" },
                     { id: "thumbnails", label: "Clear Thumbnails", desc: "Removes cached image previews in ~/.cache/thumbnails", icon: "image" },
                     { id: "cache", label: "Clear User Cache", desc: "Removes unlocked entries in ~/.cache", icon: "archive" },
                     { id: "pacman-cache", label: "Clean Pacman Cache", desc: "Runs paccache -rk2 (or pacman -Sc) via pkexec", icon: "shield" }
@@ -528,7 +528,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    M3Icon {
+                    BaseIcon {
                         icon: modelData.icon
                         size: Theme.sf(15)
                         color: Theme.on_surface_variant
@@ -556,17 +556,17 @@ ColumnLayout {
                         }
                     }
 
-                    M3Button {
+                    BaseButton {
                         visible: !isArmed
                         variant: "outlined"
                         size: "xs"
-                        icon: "delete"
+                        icon: "trash-2"
                         label: isBusy ? "Cleaning…" : "Clean"
                         enabled: root.busyCleanupTarget.length === 0
                         onClicked: root.pendingCleanupTarget = modelData.id
                     }
 
-                    M3Button {
+                    BaseButton {
                         visible: isArmed
                         variant: "danger"
                         size: "xs"
@@ -576,11 +576,11 @@ ColumnLayout {
                         onClicked: root.runCleanup(modelData.id)
                     }
 
-                    M3Button {
+                    BaseButton {
                         visible: isArmed
                         variant: "outlined"
                         size: "xs"
-                        icon: "close"
+                        icon: "x"
                         label: "Cancel"
                         onClicked: root.pendingCleanupTarget = ""
                     }
@@ -598,7 +598,7 @@ ColumnLayout {
 
         SectionHeader { labelText: "DRIVE HEALTH (S.M.A.R.T.)" }
 
-        M3Card {
+        BaseCard {
             objectName: "setting-item:storage_smart"
             variant: "outlined"
             padding: 16
@@ -629,8 +629,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 10
 
-                        M3Icon {
-                            icon: failed ? "error" : (passed ? "check" : "hard_drive")
+                        BaseIcon {
+                            icon: failed ? "circle-alert" : (passed ? "check" : "hard-drive")
                             size: Theme.sf(18)
                             color: failed ? Theme.error : (passed ? Theme.success : Theme.on_surface_variant)
                         }
@@ -655,7 +655,7 @@ ColumnLayout {
                                 Rectangle {
                                     Layout.preferredHeight: 18
                                     Layout.preferredWidth: statusLbl.implicitWidth + 10
-                                    radius: 0
+                                    radius: Theme.windowRounding
                                     color: failed
                                         ? Theme.alpha(Theme.error, 0.22)
                                         : (passed ? Theme.alpha(Theme.success, 0.20) : Theme.surfaceContainerHigh)
@@ -697,7 +697,7 @@ ColumnLayout {
                             }
                         }
 
-                        M3Button {
+                        BaseButton {
                             variant: "tonal"
                             size: "xs"
                             icon: "shield"
@@ -729,7 +729,7 @@ ColumnLayout {
                                 required property var modelData
                                 implicitWidth: attrText.implicitWidth + 12
                                 implicitHeight: 22
-                                radius: 0
+                                radius: Theme.windowRounding
                                 color: Theme.surfaceContainerHigh
                                 border.width: 1
                                 border.color: Theme.outline_variant

@@ -18,39 +18,39 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "LAUNCHER"
             detail: "settings.json"
         }
 
         SectionCard {
             NavRow {
-                glyph: "󰍉"
+                glyph: "search"
                 title: "General"
                 shortcut: "G"
                 shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: (Config.launcherCollapsible ? "Collapsible" : "Always expanded") + " · " + hub.root.searchHost()
                 onClicked: hub.root.navigate("launcher")
             }
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
             NavRow {
-                glyph: "󰏌"
+                glyph: "external-link"
                 title: "Opening Files"
                 shortcut: "O"
                 shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: hub.root.editorSummary()
                 onClicked: hub.root.navigate("open")
             }
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
             NavRow {
-                glyph: "󰈲"
+                glyph: "filter"
                 title: "Result Filters"
                 shortcut: "R"
                 shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
                 subtitle: hub.root.filterSummary()
                 onClicked: hub.root.navigate("filters")
             }
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
             NavRow {
                 glyph: "bolt"
                 title: "Bangs (!)"
@@ -66,7 +66,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "SEARCH & INDEXING"
             detail: hub.root.dsearchLoaded ? "dsearch" : (hub.root.dsearchError.length > 0 ? "Offline" : "Loading…")
             detailColor: hub.root.dsearchError.length > 0 ? Theme.error : Theme.outline
@@ -74,7 +74,7 @@ ColumnLayout {
 
         SectionCard {
             NavRow {
-                glyph: "󰉋"
+                glyph: "folder"
                 title: "Folders & Exclusions"
                 shortcut: "F"
                 shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
@@ -83,9 +83,9 @@ ColumnLayout {
                     : "Loading…"
                 onClicked: hub.root.navigate("folders")
             }
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
             NavRow {
-                glyph: "󰜏"
+                glyph: "file-search"
                 title: "Search & Watcher"
                 shortcut: "S"
                 shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
@@ -96,9 +96,9 @@ ColumnLayout {
                     : "Loading…"
                 onClicked: hub.root.navigate("search")
             }
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
             NavRow {
-                glyph: "󰈙"
+                glyph: "file-text"
                 title: "PDFs & Notes"
                 shortcut: "P"
                 shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
@@ -108,9 +108,9 @@ ColumnLayout {
                     : "Loading…"
                 onClicked: hub.root.navigate("pdfnotes")
             }
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
             NavRow {
-                glyph: "󰋩"
+                glyph: "image"
                 title: "Documents & Images"
                 shortcut: "D"
                 shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText
@@ -120,9 +120,9 @@ ColumnLayout {
                     : "Loading…"
                 onClicked: hub.root.navigate("media")
             }
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
             NavRow {
-                glyph: "󰍛"
+                glyph: "cpu"
                 title: "Models & Resources"
                 shortcut: "M"
                 shortcutActive: hub.root.active && hub.root.page === "" && !hub.root.editingText

@@ -1,17 +1,16 @@
 import QtQuick
 import ".."
 
-// Material 3 Expressive Icon Button (wraps M3IconButton)
-M3IconButton {
+// Base UI icon button (wraps BaseIconButton).
+BaseIconButton {
     id: root
 
-    property string glyph: ""
+    property alias glyph: root.icon
     property bool active: false
 
-    icon: glyph
     variant: "outlined"
-    buttonSize: 28
-    iconSize: Math.max(12, Math.round(14 * Config.fontScale))
+    size: "sm"
+    iconSize: Math.max(12, Theme.sf(14))
     checkable: active
     checked: active
 }

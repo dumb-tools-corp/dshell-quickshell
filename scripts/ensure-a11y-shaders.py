@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write Hyprland GLSL screen shaders for accessibility color filters.
+"""Write Hyprland 0.57+ GLSL 300 es screen shaders for accessibility color filters.
 
 Writes clean GLSL 300 es shaders into ~/.config/hypr/shaders/ (or --dir)
 and prints a single JSON object listing the written paths. Stdlib only.
@@ -10,17 +10,17 @@ import os
 import sys
 
 HEADER = """#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 v_texcoord;
 uniform sampler2D tex;
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 """
 
 SHADERS = {
     "deuteranopia.glsl": HEADER + """
 void main() {
     vec4 c = texture(tex, v_texcoord);
-    // Machado et al. (2009) deuteranopia simulation matrix (severity 1.0)
+    // Machado et al. (2009) deuteranopia color-vision filter
     vec3 rgb = vec3(
         0.625 * c.r + 0.375 * c.g,
         0.700 * c.r + 0.300 * c.g,
@@ -31,7 +31,7 @@ void main() {
     "protanopia.glsl": HEADER + """
 void main() {
     vec4 c = texture(tex, v_texcoord);
-    // Machado et al. (2009) protanopia simulation matrix (severity 1.0)
+    // Machado et al. (2009) protanopia color-vision filter
     vec3 rgb = vec3(
         0.567 * c.r + 0.433 * c.g,
         0.558 * c.r + 0.442 * c.g,
@@ -42,7 +42,7 @@ void main() {
     "tritanopia.glsl": HEADER + """
 void main() {
     vec4 c = texture(tex, v_texcoord);
-    // Machado et al. (2009) tritanopia simulation matrix (severity 1.0)
+    // Machado et al. (2009) tritanopia color-vision filter
     vec3 rgb = vec3(
         0.950 * c.r + 0.050 * c.g,
         0.000 * c.r + 0.433 * c.g + 0.567 * c.b,

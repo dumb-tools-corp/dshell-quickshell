@@ -47,25 +47,25 @@ Singleton {
         focus: {
             id: "focus",
             label: "Focus",
-            icon: "󰔟",
+            icon: "focus",
             desc: "DND on · Minimal widgets · 25m timer"
         },
         presentation: {
             id: "presentation",
             label: "Present",
-            icon: "󰐨",
+            icon: "presentation",
             desc: "DND on · Hide desktop widgets · Caffeine on"
         },
         night: {
             id: "night",
             label: "Night",
-            icon: "󰖔",
+            icon: "moon",
             desc: "Dark theme · Warm Night Light · DND on"
         }
     })
 
     function getMeta(modeId) {
-        return modeMeta[modeId] || { id: "", label: "Normal", icon: "󰀻", desc: "" };
+        return modeMeta[modeId] || { id: "", label: "Normal", icon: "circle", desc: "" };
     }
 
     function captureSnapshot() {

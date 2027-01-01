@@ -5,38 +5,46 @@ singleton Theme 1.0 Theme.qml
 # Root shell components
 ShellIpcHandlers 1.0 ShellIpcHandlers.qml
 ShellClipboardGuard 1.0 ShellClipboardGuard.qml
-M3Icon 1.0 M3Icon.qml
 AppIcon 1.0 AppIcon.qml
 ContextMenuMetrics 1.0 ContextMenuMetrics.qml
 ThemeAwwwWatchers 1.0 ThemeAwwwWatchers.qml
 ThemeSddmSync 1.0 ThemeSddmSync.qml
 
-# Material 3 Expressive component library (m3/)
-M3Button 1.0 m3/M3Button.qml
-M3IconButton 1.0 m3/M3IconButton.qml
-M3ConnectedButtonGroup 1.0 m3/M3ConnectedButtonGroup.qml
-M3Dropdown 1.0 m3/M3Dropdown.qml
-M3Chip 1.0 m3/M3Chip.qml
-M3Checkbox 1.0 m3/M3Checkbox.qml
-M3RadioButton 1.0 m3/M3RadioButton.qml
-M3ListItem 1.0 m3/M3ListItem.qml
-M3Card 1.0 m3/M3Card.qml
-M3Menu 1.0 m3/M3Menu.qml
-M3MenuItem 1.0 m3/M3MenuItem.qml
-M3SearchBar 1.0 m3/M3SearchBar.qml
-M3TextField 1.0 m3/M3TextField.qml
-M3NavItem 1.0 m3/M3NavItem.qml
-M3NavigationBar 1.0 m3/M3NavigationBar.qml
-M3Slider 1.0 m3/M3Slider.qml
-M3ProgressBar 1.0 m3/M3ProgressBar.qml
-M3CircularProgress 1.0 m3/M3CircularProgress.qml
-M3LoadingIndicator 1.0 m3/M3LoadingIndicator.qml
-M3Tabs 1.0 m3/M3Tabs.qml
-M3Carousel 1.0 m3/M3Carousel.qml
-M3PageTransition 1.0 m3/M3PageTransition.qml
-M3ScrollField 1.0 m3/M3ScrollField.qml
-M3ScrollBar 1.0 m3/M3ScrollBar.qml
-M3Dialog 1.0 m3/M3Dialog.qml
+# Base UI component library (ui/)
+BaseIcon 1.0 ui/BaseIcon.qml
+BaseButton 1.0 ui/BaseButton.qml
+BaseIconButton 1.0 ui/BaseIconButton.qml
+BaseImage 1.0 ui/BaseImage.qml
+BaseConnectedButtonGroup 1.0 ui/BaseConnectedButtonGroup.qml
+BaseSwitch 1.0 ui/BaseSwitch.qml
+BaseCheckbox 1.0 ui/BaseCheckbox.qml
+BaseRadioButton 1.0 ui/BaseRadioButton.qml
+BaseChip 1.0 ui/BaseChip.qml
+BaseTextField 1.0 ui/BaseTextField.qml
+BaseSearchBar 1.0 ui/BaseSearchBar.qml
+BaseDropdown 1.0 ui/BaseDropdown.qml
+BaseSlider 1.0 ui/BaseSlider.qml
+BaseScrollField 1.0 ui/BaseScrollField.qml
+BaseProgressBar 1.0 ui/BaseProgressBar.qml
+BaseCircularProgress 1.0 ui/BaseCircularProgress.qml
+BaseLoadingIndicator 1.0 ui/BaseLoadingIndicator.qml
+BaseTabs 1.0 ui/BaseTabs.qml
+BaseListItem 1.0 ui/BaseListItem.qml
+BaseMenu 1.0 ui/BaseMenu.qml
+BaseMenuItem 1.0 ui/BaseMenuItem.qml
+BaseNavItem 1.0 ui/BaseNavItem.qml
+BaseNavigationBar 1.0 ui/BaseNavigationBar.qml
+BaseCarousel 1.0 ui/BaseCarousel.qml
+BasePageTransition 1.0 ui/BasePageTransition.qml
+BaseCard 1.0 ui/BaseCard.qml
+BaseDialog 1.0 ui/BaseDialog.qml
+BaseScrollBar 1.0 ui/BaseScrollBar.qml
+BaseSurface 1.0 ui/BaseSurface.qml
+BaseTooltip 1.0 ui/BaseTooltip.qml
+BaseDivider 1.0 ui/BaseDivider.qml
+BaseBadge 1.0 ui/BaseBadge.qml
+BaseSectionLabel 1.0 ui/BaseSectionLabel.qml
+BaseEmptyState 1.0 ui/BaseEmptyState.qml
 
 # Domain state singletons (services/)
 singleton Notify 1.0 services/Notify.qml
@@ -62,6 +70,8 @@ singleton ShellHealth 1.0 services/ShellHealth.qml
 singleton WidgetRegistry 1.0 services/WidgetRegistry.qml
 singleton PrivacyMonitor 1.0 services/PrivacyMonitor.qml
 singleton Accessibility 1.0 services/Accessibility.qml
+singleton CursorTheme 1.0 services/CursorTheme.qml
+singleton SettingsCache 1.0 services/SettingsCache.qml
 singleton AppMenu 1.0 services/AppMenu.qml
 singleton MonitorTopology 1.0 services/MonitorTopology.qml
 AtomicFileWriter 1.0 services/AtomicFileWriter.qml

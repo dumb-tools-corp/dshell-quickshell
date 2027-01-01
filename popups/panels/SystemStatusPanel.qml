@@ -255,7 +255,7 @@ ColumnLayout {
 
         IconButton {
             visible: root.showBack
-            glyph: "chevron_left"
+            glyph: "chevron-left"
             Accessible.role: Accessible.Button
             Accessible.name: "Back"
             onClicked: root.backClicked()
@@ -267,7 +267,7 @@ ColumnLayout {
             Layout.preferredWidth: 24
             Layout.preferredHeight: 24
             Layout.alignment: Qt.AlignVCenter
-            radius: 0
+            radius: Theme.windowRounding
             color: avatarBtnM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh
             border.width: 1
             border.color: avatarBtnM.containsMouse ? Theme.primary : Theme.alpha(Theme.primary, 0.38)
@@ -289,10 +289,10 @@ ColumnLayout {
                 visible: status === Image.Ready
             }
 
-            M3Icon {
+            BaseIcon {
                 anchors.centerIn: parent
                 visible: statusAvatarImg.status !== Image.Ready
-                icon: "account_circle"
+                icon: "user"
                 size: 15
                 color: Theme.primary
             }
@@ -303,11 +303,11 @@ ColumnLayout {
                 radius: parent.radius
                 color: Theme.alpha(Theme.background, 0.58)
                 visible: avatarBtnM.containsMouse
-                M3Icon {
+                BaseIcon {
                     anchors.centerIn: parent
-                    icon: "photo_camera"
+                    icon: "camera"
                     size: 10
-                    color: Theme.foreground
+                    color: Theme.fg1
                 }
             }
 
@@ -337,7 +337,7 @@ ColumnLayout {
             Rectangle {
                 width: 6
                 height: 6
-                radius: 0
+                radius: Theme.windowRounding
                 color: ShellHealth.alertSeverity === "error" ? Theme.error : Theme.warning
             }
 
@@ -351,7 +351,7 @@ ColumnLayout {
         }
     }
 
-    Divider {}
+    BaseDivider {}
 
     // Active shell health issue cards (shown only when an issue exists)
     ColumnLayout {
@@ -368,7 +368,7 @@ ColumnLayout {
                 readonly property string unitName: isUnit ? String(modelData.id).slice(5) : ""
                 Layout.fillWidth: true
                 implicitHeight: issueInner.implicitHeight + 12
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 color: Theme.alpha(
                     modelData.severity === "error" ? Theme.error : (modelData.severity === "info" ? Theme.primary : Theme.warning),
                     0.12
@@ -388,7 +388,7 @@ ColumnLayout {
                     Rectangle {
                         width: 7
                         height: 7
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: issueRow.modelData.severity === "error"
                             ? Theme.error
                             : (issueRow.modelData.severity === "info" ? Theme.primary : Theme.warning)
@@ -407,7 +407,7 @@ ColumnLayout {
                         visible: issueRow.isUnit
                         width: 54
                         height: 22
-                        radius: Config.cornerRadius
+                        radius: Theme.windowRounding
                         color: rstUnitM.containsMouse ? Theme.primary : Theme.surface_variant
                         border.width: 1
                         border.color: Theme.outline_variant
@@ -432,7 +432,7 @@ ColumnLayout {
         }
     }
 
-    Divider { visible: ShellHealth.hasIssues }
+    BaseDivider { visible: ShellHealth.hasIssues }
 
     // ---- CPU & SYSTEM MONITOR ----
     SystemStatusTelemetrySection {

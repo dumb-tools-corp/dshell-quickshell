@@ -239,7 +239,7 @@ Singleton {
         }
         evalCoalesceTimer.restart();
 
-        if (path === "general.gaps_out" || path === "general.border_size") {
+        if (path === "general.gaps_out" || path === "general.border_size" || path === "decoration.rounding") {
             gapSyncTimer.restart();
         }
         if (!skipHistory) {
@@ -323,7 +323,7 @@ Singleton {
         const kwVal = typeof coerced === "boolean" ? (coerced ? "true" : "false") : String(coerced);
         Quickshell.execDetached(["hyprctl", "keyword", cn, kwVal]);
 
-        if (luaPath === "general.gaps_out" || luaPath === "general.border_size") {
+        if (luaPath === "general.gaps_out" || luaPath === "general.border_size" || luaPath === "decoration.rounding") {
             gapSyncTimer.restart();
         }
         if (oldVal !== null) {

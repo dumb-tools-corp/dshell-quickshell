@@ -65,15 +65,15 @@ ColumnLayout {
         visible: body.isConfirm
         Layout.fillWidth: true
         implicitHeight: 68
-        radius: Theme.shapeLarge
-        color: Theme.surfaceContainerHigh
-        border.width: 1
+        radius: Theme.cardRadius
+        color: Theme.cardBg
+        border.width: Theme.strokeThin
         border.color: Theme.alpha(Theme.primary, 0.45)
 
         Text {
             anchors.centerIn: parent
             text: body.formattedPasskey
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Math.round(32 * Config.fontScale)
             font.bold: true
             font.letterSpacing: 4
@@ -86,9 +86,9 @@ ColumnLayout {
         visible: body.isDisplay
         Layout.fillWidth: true
         implicitHeight: dispCol.implicitHeight + 24
-        radius: Theme.shapeLarge
-        color: Theme.surfaceContainerHigh
-        border.width: 1
+        radius: Theme.cardRadius
+        color: Theme.cardBg
+        border.width: Theme.strokeThin
         border.color: Theme.alpha(Theme.primary, 0.45)
 
         ColumnLayout {
@@ -145,10 +145,10 @@ ColumnLayout {
         visible: body.isAuthorize && body.serviceUuid.length > 0
         Layout.fillWidth: true
         implicitHeight: uuidCol.implicitHeight + 16
-        radius: Theme.shapeLarge
-        color: Theme.surfaceContainerHigh
-        border.width: 1
-        border.color: Theme.outline_variant
+        radius: Theme.cardRadius
+        color: Theme.cardBg
+        border.width: Theme.strokeThin
+        border.color: Theme.stroke2
 
         ColumnLayout {
             id: uuidCol
@@ -176,24 +176,44 @@ ColumnLayout {
         }
     }
 
-    // M3 Expressive Filled PIN / Passkey input box
+    // Base UI PIN / Passkey input box
     Rectangle {
         visible: body.isInputMode
         Layout.fillWidth: true
-        implicitHeight: 44
-        topLeftRadius: Theme.shapeSmall
-        topRightRadius: Theme.shapeSmall
-        bottomLeftRadius: 0
-        bottomRightRadius: 0
-        color: Theme.surfaceContainerHighest
+        implicitHeight: 40
+        radius: Theme.radiusMedium
+        color: Theme.bg1
+        border.width: Theme.strokeThin
+        border.color: codeInputHover.hovered ? Theme.stroke1Hover : Theme.stroke1
         clip: true
+
+        HoverHandler { id: codeInputHover }
 
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: codeInput.activeFocus ? 2 : 1
-            color: codeInput.activeFocus ? Theme.primary : Theme.outline
+            height: Theme.strokeThin
+            color: codeInputHover.hovered ? Theme.strokeAccessibleHover : Theme.strokeAccessible
+        }
+
+        Rectangle {
+            id: codeFocusBar
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: Theme.strokeThick
+            color: Theme.compoundBrandStroke
+            transform: Scale {
+                origin.x: codeFocusBar.width * 0.5
+                xScale: codeInput.activeFocus ? 1.0 : 0.0
+                Behavior on xScale {
+                    NumberAnimation {
+                        duration: codeInput.activeFocus ? Theme.durationNormal : Theme.durationUltraFast
+                        easing.type: codeInput.activeFocus ? Theme.easingDecelerate : Theme.easingAccelerate
+                    }
+                }
+            }
         }
 
         TextInput {

@@ -1,8 +1,8 @@
 import QtQuick
 import ".."
 
-// Reusable HyprSettings undo history pill button (wraps M3Button).
-M3Button {
+// Reusable HyprSettings undo history pill button (wraps BaseButton).
+BaseButton {
     id: root
 
     visible: HyprSettings.history.length > 0

@@ -11,7 +11,7 @@ Rectangle {
     property var notifications: parentBar ? parentBar.notifications : null
     property color fgColor: Theme.foreground
     property color mutedColor: Theme.color8
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
+    property color hoverColor: Theme.subtleBgHover
     property bool textHalo: false
     property color haloColor: "transparent"
     property bool useScrim: false
@@ -35,18 +35,18 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.name: isDnd ? "Notifications (Do Not Disturb)" : (unread > 0 ? (unread + " unread notifications") : "Notifications")
 
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
 
     Rectangle {
         visible: root.useScrim && !root.isOpen && !root.isHovered
         anchors.centerIn: parent
         width: parent.width - 2
         height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
+        radius: Theme.moduleRadius
         color: root.scrimColor
         border.width: 1
         border.color: root.scrimBorder
-        Behavior on color { ColorAnimation { duration: 180 } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
     }
 
     Row {
@@ -55,21 +55,21 @@ Rectangle {
         spacing: 4
 
         Text {
-            readonly property string bellGlyph: root.isDnd ? "notifications_off" : (root.unread > 0 ? "notifications_active" : "notifications")
+            readonly property string bellGlyph: root.isDnd ? "bell-off" : (root.unread > 0 ? "bell-ring" : "bell")
             anchors.verticalCenter: parent.verticalCenter
             text: Theme.barIcon(bellGlyph)
             font.family: Theme.barIconFont
             font.pixelSize: Theme.fontSize
             color: root.isDnd ? Theme.warning : (root.unread > 0 ? Theme.primary : root.fgColor)
             style: Text.Normal
-            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
         }
 
         Text {
             visible: root.unread > 0 && !root.isDnd
             anchors.verticalCenter: parent.verticalCenter
             text: root.unread > 99 ? "99+" : String(root.unread)
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
             font.bold: true
             color: Theme.primary
@@ -82,7 +82,7 @@ Rectangle {
         visible: root.isDnd
         width: 5
         height: 5
-        radius: Config.cornerRadius
+        radius: Theme.moduleRadius
         color: Theme.warning
         anchors.top: parent.top
         anchors.right: parent.right

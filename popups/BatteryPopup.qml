@@ -9,7 +9,7 @@ PopupBase {
 
     popupName: "battery"
     readonly property int maxPopupWidth: Math.min(382, screen ? Math.max(280, screen.width - Theme.popupGapLeft - Theme.popupGapRight) : 382)
-    readonly property int maxPopupHeight: Math.min(640, screen ? Math.max(240, screen.height - Theme.barHeight - 40) : 640)
+    readonly property int maxPopupHeight: Math.min(760, screen ? Math.max(240, screen.height - Theme.barHeight - 36) : 760)
     implicitWidth: maxPopupWidth
     implicitHeight: maxPopupHeight
 

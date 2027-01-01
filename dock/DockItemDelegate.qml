@@ -55,8 +55,11 @@ Item {
     readonly property bool isPressed: !isDivider && slotMouse.pressed
     readonly property real animatedSize: targetSize
 
-    // Launch bounce pulse
+    // Launch / minimize arrival bounce pulse
     property real launchBounce: 0.0
+    function pulseSlot() {
+        if (!Config.reducedMotion) launchAnim.restart();
+    }
     SequentialAnimation {
         id: launchAnim
         NumberAnimation {
@@ -201,7 +204,7 @@ Item {
         anchors.centerIn: parent
         width: (slot.dock && slot.dock.vertical) ? Math.max(16, slot.dock.tileSize - 16) : 1
         height: (slot.dock && slot.dock.vertical) ? 1 : Math.max(16, slot.dock.tileSize - 16)
-        radius: 0
+        radius: Theme.dockControlRadius
         color: Theme.outline_variant
     }
 
@@ -222,7 +225,7 @@ Item {
             : 4
         width: (slot.dock && slot.dock.vertical) ? (parent.width - 8) : 3
         height: (slot.dock && slot.dock.vertical) ? 3 : (parent.height - 8)
-        radius: Theme.radiusPill
+        radius: Theme.dockPillRadius
         color: Theme.primary
         z: 20
     }
@@ -243,7 +246,7 @@ Item {
             && (slot.dock.isImageFile(slot.itemData.path)
                 || !!(slot.dock.fileThumbCache && slot.dock.fileThumbCache[slot.itemData.path]))
 
-        radius: 0
+        radius: Theme.dockControlRadius
 
         // Container hierarchy (highlight active & opened/running icons when dockShowActiveBox is enabled)
         color: {
@@ -360,10 +363,10 @@ Item {
         }
 
         // File fallback icon
-        M3Icon {
+        BaseIcon {
             visible: !slot.isDivider && slotIconImg.status !== Image.Ready && thumbSourceImg.status !== Image.Ready && slot.itemData.kind === "file"
             anchors.centerIn: parent
-            icon: (!slot.isDivider && slot.itemData.fallbackGlyph) ? slot.itemData.fallbackGlyph : "description"
+            icon: (!slot.isDivider && slot.itemData.fallbackGlyph) ? slot.itemData.fallbackGlyph : "file-text"
             size: Math.round(parent.width * 0.50)
             color: slot.isFocused ? Theme.on_primary_container : Theme.on_secondary_container
         }

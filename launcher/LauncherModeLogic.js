@@ -16,7 +16,7 @@ function enterMode(root, m) {
     root.wallpaperSearchActive = false;
     root.navExpanded = false;
     if (m === "clipboard") root.clipboardProviderItem.refresh();
-    else if (m === "files" || m === "all") root.fileProviderItem.ensureFileCache();
+    else if (m === "files") root.fileProviderItem.ensureFileCache();
     else if (m === "emoji") root.emojiSnippetItem.loadEmoji();
     else if (m === "wallpapers") {
         root.wallpaperProviderItem.clearSearch();
@@ -64,13 +64,16 @@ function present(root, m, api) {
     root.widgetDataCtxOpen = false;
     root.confirmKey = "";
     enterMode(root, root.mode);
+    root._everOpened = true;
     root._openedAtMs = Date.now();
     root.open = true;
     if (root.showPreview && root.current) root.previewControllerItem.schedule();
     root.focusTimerItem.restart();
     if (wasOpen) return;
-    root.sysActionsItem.captureActiveWindow();
-    root.sysActionsItem.refreshOpenWindows();
+    if (!root.sysActionsItem.syncFromShellState(api.shellState)) {
+        root.sysActionsItem.captureActiveWindow();
+        root.sysActionsItem.refreshOpenWindows();
+    }
 }
 
 function presentDmenu(root, prompt, inPath, outPath, api) {
@@ -93,6 +96,7 @@ function presentDmenu(root, prompt, inPath, outPath, api) {
         "_", String(inPath || "")
     ], function (raw) {
         root.dmenuLines = String(raw || "").split("\n").filter(l => l.length > 0);
+        root._everOpened = true;
         root.open = true;
         root.focusTimerItem.restart();
     });
@@ -135,12 +139,29 @@ function pasteIntoPreviousApp(root, text, skipHistory) {
     root.dismiss();
 }
 
+var _iconPathCache = {};
+var _iconPathCacheCount = 0;
+
+function _cachedIconPath(quickshell, name) {
+    const key = String(name || "");
+    if (!key) return "";
+    if (_iconPathCache.hasOwnProperty(key)) return _iconPathCache[key];
+    const resolved = quickshell.iconPath(key, true);
+    if (_iconPathCacheCount >= 512) {
+        _iconPathCache = {};
+        _iconPathCacheCount = 0;
+    }
+    _iconPathCache[key] = resolved;
+    _iconPathCacheCount++;
+    return resolved;
+}
+
 function iconSrc(root, name, fallback, api) {
     if (name && name.charAt(0) === "/") return "file://" + name;
-    if (name) { const p = api.quickshell.iconPath(name, true); if (p !== "") return p; }
+    if (name) { const p = _cachedIconPath(api.quickshell, name); if (p !== "") return p; }
     if (fallback) {
         if (fallback.charAt(0) === "/") return "file://" + fallback;
-        const fp = api.quickshell.iconPath(fallback, true); if (fp !== "") return fp;
+        const fp = _cachedIconPath(api.quickshell, fallback); if (fp !== "") return fp;
     }
     return "";
 }

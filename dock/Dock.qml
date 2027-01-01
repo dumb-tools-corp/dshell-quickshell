@@ -962,11 +962,11 @@ PanelWindow {
         const lower = String(path || "").toLowerCase();
         if (isFolderPath(path)) return "folder";
         if (isImageFile(lower)) return "image";
-        if (/\.(mp4|mkv|webm|mov)$/.test(lower)) return "movie";
-        if (/\.(mp3|flac|ogg|wav)$/.test(lower)) return "audio_file";
-        if (/\.(zip|tar|gz|xz|zst|7z)$/.test(lower)) return "folder_zip";
-        if (/\.(csv|xls|xlsx|ods)$/.test(lower)) return "table_chart";
-        return "description";
+        if (/\.(mp4|mkv|webm|mov)$/.test(lower)) return "film";
+        if (/\.(mp3|flac|ogg|wav)$/.test(lower)) return "file-audio";
+        if (/\.(zip|tar|gz|xz|zst|7z)$/.test(lower)) return "folder-archive";
+        if (/\.(csv|xls|xlsx|ods)$/.test(lower)) return "table";
+        return "file-text";
     }
 
     function togglePinApp(appId) {
@@ -1095,7 +1095,7 @@ PanelWindow {
     property int _dockDataRev: 0
     readonly property var _emptyDockItem: ({
         kind: "divider", key: "", appId: "", path: "", name: "",
-        entry: null, icon: "", fallbackGlyph: "description",
+        entry: null, icon: "", fallbackGlyph: "file-text",
         running: false, focused: false, windows: [], trayItem: null,
         pinned: false, pinnedIndex: -1, slotNumber: 0
     })
@@ -1272,6 +1272,57 @@ PanelWindow {
         ShellState.scheduleOcclusionRefresh();
     }
 
+    function dockIconTargetForWindow(addr, className, initialClass) {
+        if (!dockWindow.visible || !dockWindow.dockShown || !dockWindow.screen || !dockWindow.contentItem) return null;
+        const rep = dockWindow.vertical ? colRepeater : rowRepeater;
+        if (!rep || rep.count <= 0) return null;
+        const cleanAddr = formatHyprAddr(addr);
+        const normCls = Projection.normalizeAppId(className || "");
+        const normInit = Projection.normalizeAppId(initialClass || "");
+        const normClsTail = normCls.indexOf(".") >= 0 ? normCls.slice(normCls.lastIndexOf(".") + 1) : normCls;
+        const normInitTail = normInit.indexOf(".") >= 0 ? normInit.slice(normInit.lastIndexOf(".") + 1) : normInit;
+
+        let matchedSlot = null;
+        let fallbackSlot = null;
+        for (let i = 0; i < rep.count; i++) {
+            const slot = rep.itemAt(i);
+            if (!slot || slot.isDivider) continue;
+            const it = slot.itemData;
+            if (!it || it.kind !== "app") continue;
+            if (cleanAddr && Array.isArray(it.windows)) {
+                for (let j = 0; j < it.windows.length; j++) {
+                    if (it.windows[j] && formatHyprAddr(it.windows[j].address) === cleanAddr) {
+                        matchedSlot = slot;
+                        break;
+                    }
+                }
+            }
+            if (matchedSlot) break;
+            if (!fallbackSlot && (normCls || normInit)) {
+                const itId = Projection.normalizeAppId(it.appId || it.key || "");
+                const itTail = itId.indexOf(".") >= 0 ? itId.slice(itId.lastIndexOf(".") + 1) : itId;
+                if (itId && (itId === normCls || itId === normInit
+                    || (itTail.length >= 2 && (itTail === normClsTail || itTail === normInitTail)))) {
+                    fallbackSlot = slot;
+                }
+            }
+        }
+        const chosen = matchedSlot || fallbackSlot;
+        if (!chosen) return null;
+        const pt = chosen.mapToItem(dockWindow.contentItem, chosen.width * 0.5, chosen.height * 0.5);
+        const scrW = dockWindow.screen.width || 0;
+        const scrH = dockWindow.screen.height || 0;
+        const winOffX = (dockWindow.vertical && dockWindow.dockPosition === "right") ? (scrW - dockWindow.width) : 0;
+        const winOffY = dockWindow.vertical ? dockWindow.barTopClearance : (scrH - dockWindow.height);
+        return {
+            x: winOffX + pt.x,
+            y: winOffY + pt.y,
+            size: dockWindow.tileSize,
+            icon: (chosen.itemData && chosen.itemData.icon) ? String(chosen.itemData.icon) : "",
+            slot: chosen
+        };
+    }
+
     function closeAppWindows(item) {
         if (!item || !item.windows || item.windows.length === 0) return;
         const cmds = [];
@@ -1402,7 +1453,6 @@ PanelWindow {
             if (it.kind === "file") return "File";
             const n = (it.windows && it.windows.length) ? it.windows.length : 0;
             if (n > 1) return n + " open";
-            if (it.running) return "Running";
         }
         return "";
     }
@@ -1411,16 +1461,16 @@ PanelWindow {
         : ""
     readonly property string contextMenuGlyph: (dockWindow.contextMenuMode === "item" && dockWindow.contextMenuItem && dockWindow.contextMenuItem.fallbackGlyph)
         ? String(dockWindow.contextMenuItem.fallbackGlyph)
-        : "apps"
+        : "layout-grid"
 
     readonly property var contextMenuEntries: {
         const item = dockWindow.contextMenuItem;
         if (dockWindow.contextMenuMode !== "item" || !item) return [];
         const out = [];
         if (item.kind === "file") {
-            out.push({ label: "Open", icon: "folder_open", run: () => dockWindow.launchApp(item) });
+            out.push({ label: "Open", icon: "folder-open", run: () => dockWindow.launchApp(item) });
             out.push({ kind: "divider" });
-            out.push({ label: "Unpin from Dock", icon: "push_pin", run: () => dockWindow.removePinnedFile(item.path) });
+            out.push({ label: "Unpin from Dock", icon: "pin", run: () => dockWindow.removePinnedFile(item.path) });
             return out;
         }
         if (item.kind !== "app") return [];
@@ -1440,7 +1490,7 @@ PanelWindow {
                 const wWs = (w.wsId !== undefined && Number(w.wsId) > 0) ? String(w.wsId) : "·";
                 out.push({
                     label: String(w.title || w.className || ("Window " + (i + 1))),
-                    icon: wMin ? "visibility_off" : "window",
+                    icon: wMin ? "eye-off" : "app-window",
                     badge: wWs,
                     checked: focusedAddr.length > 0 && wAddr === focusedAddr,
                     run: () => dockWindow.focusWindowDeferred(wAddr, wMin)
@@ -1453,14 +1503,14 @@ PanelWindow {
             const firstWin = wins.length > 0 ? wins[0] : null;
             const anyMin = wins.some(w => w && w.minimized);
             if (wins.length <= 1) {
-                out.push({ label: anyMin ? "Restore" : "Focus", icon: "open_in_new", run: () => dockWindow.activateItem(item, true) });
+                out.push({ label: anyMin ? "Restore" : "Focus", icon: "external-link", run: () => dockWindow.activateItem(item, true) });
             }
             if (firstWin && !firstWin.minimized && firstWin.address) {
-                out.push({ label: "Minimize", icon: "remove", run: () => dockWindow.minimizeWindowAddr(firstWin.address) });
+                out.push({ label: "Minimize", icon: "minus", run: () => dockWindow.minimizeWindowAddr(firstWin.address) });
             }
-            out.push({ label: "New Window", icon: "add_box", run: () => dockWindow.launchApp(item) });
+            out.push({ label: "New Window", icon: "square-plus", run: () => dockWindow.launchApp(item) });
         } else {
-            out.push({ label: "Open", icon: "open_in_new", run: () => dockWindow.launchApp(item) });
+            out.push({ label: "Open", icon: "external-link", run: () => dockWindow.launchApp(item) });
         }
 
         const da = (entry && entry.actions) ? entry.actions : [];
@@ -1469,9 +1519,11 @@ PanelWindow {
             for (let i = 0; i < da.length; i++) {
                 const action = da[i];
                 if (!action) continue;
+                const aLabel = String(action.name || "Action");
+                const isQuit = /\b(quit|exit)\b/i.test(aLabel);
                 out.push({
-                    label: String(action.name || "Action"),
-                    icon: "play_arrow",
+                    label: aLabel,
+                    icon: isQuit ? "log-out" : "chevron-right",
                     run: () => dockWindow.runAppAction(item, action)
                 });
             }
@@ -1479,7 +1531,7 @@ PanelWindow {
 
         out.push({ kind: "divider" });
         if (item.pinned) {
-            out.push({ label: "Unpin from Dock", icon: "push_pin", run: () => dockWindow.togglePinApp(pinId) });
+            out.push({ label: "Unpin from Dock", icon: "pin", run: () => dockWindow.togglePinApp(pinId) });
         } else {
             out.push({ label: "Pin to Dock", icon: "pin", run: () => dockWindow.togglePinApp(pinId) });
         }
@@ -1488,7 +1540,7 @@ PanelWindow {
             const closeLabel = wins.length > 1
                 ? ("Close All (" + wins.length + ")")
                 : "Close";
-            out.push({ label: closeLabel, icon: "close", danger: true, run: () => dockWindow.closeAppWindows(item) });
+            out.push({ label: closeLabel, icon: "x", danger: true, run: () => dockWindow.closeAppWindows(item) });
         }
         return out;
     }
@@ -1629,7 +1681,7 @@ PanelWindow {
             return Math.round((dockWindow.height - height) / 2);
         }
 
-        radius: 0
+        radius: Theme.windowRounding
 
         color: dropArea.containsDrag
             ? Theme.alpha(Theme.mix(dockWindow.dockSurfaceColor, Theme.primaryContainer, 0.42), Math.max(0.85, dockWindow.surfaceOpacity))
@@ -1710,6 +1762,7 @@ PanelWindow {
             spacing: dockWindow.itemSpacing
 
             Repeater {
+                id: rowRepeater
                 model: dockWindow.vertical ? null : dockModel
                 delegate: DockItemDelegate {
                     dock: dockWindow
@@ -1731,7 +1784,7 @@ PanelWindow {
                 : (dockPill.width - width - 7)
             y: {
                 if (!dockWindow.edgeToEdge) return 8;
-                const pad = 10;
+                const pad = 0;
                 const maxY = Math.max(pad, dockPill.height - implicitHeight - pad);
                 if (dockWindow.dockAlignment === "left") return pad;
                 if (dockWindow.dockAlignment === "right") return maxY;
@@ -1740,6 +1793,7 @@ PanelWindow {
             spacing: dockWindow.itemSpacing
 
             Repeater {
+                id: colRepeater
                 model: dockWindow.vertical ? dockModel : null
                 delegate: DockItemDelegate {
                     dock: dockWindow

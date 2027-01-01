@@ -9,6 +9,7 @@ Item {
     required property bool popupOpen
     required property bool popupVisible
     required property string activeView
+    property var notifDaemon: null
 
     readonly property alias statusLoader: statusLoader
     readonly property alias generalLoader: generalLoader
@@ -20,6 +21,7 @@ Item {
     readonly property alias batteryLoader: batteryLoader
     readonly property alias audioLoader: audioLoader
     readonly property alias displayLoader: displayLoader
+    readonly property alias notificationsLoader: notificationsLoader
 
     readonly property int activeViewHeight: {
         if (activeView === "status" && statusLoader.item) return statusLoader.item.implicitHeight;
@@ -32,6 +34,7 @@ Item {
         if (activeView === "battery" && batteryLoader.item) return batteryLoader.item.implicitHeight;
         if (activeView === "audio" && audioLoader.item) return audioLoader.item.implicitHeight;
         if (activeView === "display" && displayLoader.item) return displayLoader.item.implicitHeight;
+        if (activeView === "notifications" && notificationsLoader.item) return notificationsLoader.item.implicitHeight;
         return -1;
     }
 
@@ -193,6 +196,21 @@ Item {
             showBack: true
             active: subRoot.popupOpen && subRoot.activeView === "display"
             onBackClicked: subRoot.backToMainRequested()
+        }
+    }
+
+    Loader {
+        id: notificationsLoader
+        width: subRoot.width
+        active: subRoot.popupVisible && subRoot.activeView === "notifications"
+        visible: active
+        sourceComponent: NotificationsPanel {
+            width: notificationsLoader.width
+            daemon: subRoot.notifDaemon
+            showBack: true
+            active: subRoot.popupOpen && subRoot.activeView === "notifications"
+            onBackClicked: subRoot.backToMainRequested()
+            onRequestDismiss: subRoot.dismissRequested()
         }
     }
 }

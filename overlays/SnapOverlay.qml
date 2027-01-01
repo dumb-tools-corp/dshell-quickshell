@@ -27,7 +27,7 @@ Scope {
     property real ph: 0
     property string zoneLabel: ""
     property string zoneSublabel: ""
-    property string zoneIcon: "󰯌"
+    property string zoneIcon: "grid-2x2"
     property int autoCommitMs: 0
     property int zoneRevision: 0
     property string _lastZoneSig: ""
@@ -166,7 +166,7 @@ Scope {
 
             root.zoneLabel = String(d.label || "");
             root.zoneSublabel = String(d.sublabel || "");
-            root.zoneIcon = String(d.icon || "󰯌");
+            root.zoneIcon = String(d.icon || "grid-2x2");
             root.autoCommitMs = Math.max(0, Math.round(Number(d.autoCommitMs) || 0));
             const nextSig = root.hasPreview
                 ? (root.monitorName + "|" + Math.round(root.px) + "," + Math.round(root.py) + "," + Math.round(root.pw) + "," + Math.round(root.ph))

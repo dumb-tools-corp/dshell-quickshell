@@ -8,7 +8,7 @@ PopupBase {
     id: root
 
     popupName: "bluetooth"
-    readonly property int maxPopupWidth: Math.min(356, screen ? Math.max(280, screen.width - Theme.popupGapLeft - Theme.popupGapRight) : 356)
+    readonly property int maxPopupWidth: Math.min(372, screen ? Math.max(280, screen.width - Theme.popupGapLeft - Theme.popupGapRight) : 372)
     readonly property int maxPopupHeight: Math.min(540, screen ? Math.max(240, screen.height - Theme.barHeight - 40) : 540)
     implicitWidth: maxPopupWidth
     implicitHeight: maxPopupHeight

@@ -31,7 +31,7 @@ Item {
         fontSize: 12,
         fontSizeSmall: 11,
         fontScale: 1.0,
-        cornerRadius: 4
+        cornerRadius: 0
     })
 
     readonly property int radiusCard: root.pal.cardRadius !== undefined
@@ -40,7 +40,7 @@ Item {
     readonly property int radiusControl: root.pal.controlRadius !== undefined
         ? Number(root.pal.controlRadius)
         : root.radiusCard
-    readonly property int radiusPill: root.radiusControl > 0 ? 999 : 0
+    readonly property int radiusPill: root.radiusControl
 
     function alpha(c, a) {
         return api ? api.alpha(c, a) : c;

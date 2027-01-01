@@ -66,7 +66,7 @@ PopupBase {
         alertIssues: ShellHealth.issues,
         activeMode: ShellState.activeMode,
         modeLabel: modeMeta ? modeMeta.label : "",
-        modeGlyph: modeMeta ? modeMeta.icon : "󰔟",
+        modeGlyph: modeMeta ? modeMeta.icon : "hourglass",
         timerRunning: ShellState.timerRunning,
         timerLabel: ShellState.timerLabel,
         timerSource: ShellState.timerSource,
@@ -76,8 +76,8 @@ PopupBase {
     function toneColor(tone) {
         if (tone === "error") return Theme.error;
         if (tone === "warning") return Theme.warning;
-        if (tone === "primary") return Theme.primary;
-        return Theme.foreground;
+        if (tone === "primary") return Theme.compoundBrandFg;
+        return Theme.fg1;
     }
 
     function syncExpanded() {
@@ -262,17 +262,17 @@ PopupBase {
                 ColumnLayout {
                     id: list
                     width: flick.width
-                    spacing: 2
+                    spacing: Theme.spaceXXS
 
                     Text {
                         visible: root.entries.length === 0
                         Layout.fillWidth: true
-                        Layout.margins: 8
+                        Layout.margins: Theme.spaceS
                         horizontalAlignment: Text.AlignHCenter
                         text: "No active items"
-                        font.family: Theme.fontFamily
+                        font.family: Theme.monoFontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                     }
 
                     ScriptModel {
@@ -293,84 +293,38 @@ PopupBase {
                             readonly property color accentCol: root.toneColor(item.tone)
 
                             Layout.fillWidth: true
-                            spacing: 2
+                            spacing: Theme.spaceXXS
 
-                            Rectangle {
+                            BaseDivider {
                                 visible: group.index > 0
-                                Layout.fillWidth: true
-                                Layout.leftMargin: 4
-                                Layout.rightMargin: 4
-                                Layout.topMargin: 2
-                                Layout.bottomMargin: 2
-                                height: 1
-                                color: Theme.alpha(Theme.outline_variant, 0.7)
+                                subtle: true
+                                Layout.leftMargin: Theme.spaceXS
+                                Layout.rightMargin: Theme.spaceXS
                             }
 
                             // State header row (click to expand / collapse actions)
-                            Rectangle {
+                            BaseListItem {
                                 Layout.fillWidth: true
                                 implicitHeight: 36
+                                padX: Theme.spaceS
+                                padY: Theme.spaceXS
                                 radius: Theme.controlRadius
-                                color: (hdrMouse.containsMouse || group.headerSelected)
-                                    ? Theme.alpha(Theme.foreground, 0.10)
-                                    : (group.isExpanded ? Theme.alpha(group.accentCol, 0.10) : "transparent")
-                                border.width: group.headerSelected ? 1 : 0
-                                border.color: Theme.primary
+                                interactive: true
+                                selected: group.headerSelected || group.isExpanded
+                                leadingIcon: group.item.icon
+                                leadingIconColor: group.accentCol
+                                headline: group.item.title
+                                supportingText: String(group.item.detail || "")
                                 Accessible.role: Accessible.MenuItem
                                 Accessible.name: group.item.title + (group.item.detail ? (", " + group.item.detail) : "")
+                                onHoveredChanged: if (hovered) root.selectedKey = "state:" + group.item.id
+                                onClicked: root.toggleExpand(group.item.id)
 
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    spacing: 8
-
-                                    M3Icon {
-                                        icon: group.item.m3Icon
-                                        size: Theme.sf(16)
-                                        color: group.accentCol
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 0
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: group.item.title
-                                            elide: Text.ElideRight
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSizeSmall
-                                            font.bold: true
-                                            color: Theme.foreground
-                                        }
-                                        Text {
-                                            visible: String(group.item.detail || "").length > 0
-                                            Layout.fillWidth: true
-                                            text: String(group.item.detail || "")
-                                            elide: Text.ElideRight
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.sf(10)
-                                            color: Theme.on_surface_variant
-                                        }
-                                    }
-
-                                    M3Icon {
-                                        visible: Array.isArray(group.item.actions) && group.item.actions.length > 0
-                                        icon: group.isExpanded ? "expand_less" : "expand_more"
-                                        size: Theme.sf(15)
-                                        color: Theme.on_surface_variant
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: hdrMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onEntered: root.selectedKey = "state:" + group.item.id
-                                    onClicked: root.toggleExpand(group.item.id)
+                                BaseIcon {
+                                    visible: Array.isArray(group.item.actions) && group.item.actions.length > 0
+                                    icon: group.isExpanded ? "chevron-up" : "chevron-down"
+                                    size: Theme.sf(15)
+                                    color: Theme.fg3
                                 }
                             }
 
@@ -378,67 +332,27 @@ PopupBase {
                             ColumnLayout {
                                 visible: group.isExpanded && Array.isArray(group.item.actions) && group.item.actions.length > 0
                                 Layout.fillWidth: true
-                                Layout.leftMargin: 0
-                                Layout.rightMargin: 0
-                                Layout.topMargin: 2
-                                Layout.bottomMargin: 2
-                                spacing: 2
+                                Layout.topMargin: Theme.spaceXXS
+                                Layout.bottomMargin: Theme.spaceXXS
+                                spacing: Theme.spaceXXS
 
                                 Repeater {
                                     model: Array.isArray(group.item.actions) ? group.item.actions : []
-                                    delegate: Rectangle {
+                                    delegate: BaseMenuItem {
                                         id: actRow
                                         required property var modelData
                                         required property int index
                                         readonly property bool isKeySel: root.selectedKey === ("act:" + group.item.id + ":" + index)
                                         readonly property color actTone: root.toneColor(modelData.tone)
+                                        readonly property bool isError: modelData.tone === "error"
 
-                                        Layout.fillWidth: true
                                         implicitHeight: 30
-                                        radius: Theme.controlRadius
-                                        color: (actMouse.containsMouse || actRow.isKeySel)
-                                            ? (modelData.tone === "error"
-                                                ? Theme.alpha(Theme.error, 0.16)
-                                                : Theme.alpha(Theme.foreground, 0.11))
-                                            : "transparent"
-                                        border.width: actRow.isKeySel ? 1 : 0
-                                        border.color: modelData.tone === "error" ? Theme.error : Theme.primary
-                                        Accessible.role: Accessible.MenuItem
-                                        Accessible.name: actRow.modelData.label
-
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 8
-                                            anchors.rightMargin: 8
-                                            spacing: 8
-
-                                            M3Icon {
-                                                icon: actRow.modelData.icon
-                                                size: Theme.sf(14)
-                                                color: actRow.modelData.tone === "default" ? Theme.on_surface_variant : actRow.actTone
-                                            }
-
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: actRow.modelData.label
-                                                elide: Text.ElideRight
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.fontSizeSmall
-                                                color: (actRow.modelData.tone === "error" && (actMouse.containsMouse || actRow.isKeySel))
-                                                    ? Theme.error
-                                                    : Theme.foreground
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: actMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onEntered: root.selectedKey = "act:" + group.item.id + ":" + actRow.index
-                                            onClicked: root.runAction(actRow.modelData.id)
-                                        }
+                                        icon: actRow.modelData.icon
+                                        label: actRow.modelData.label
+                                        selected: actRow.isKeySel
+                                        danger: actRow.isError
+                                        onHoveredChanged: if (hovered) root.selectedKey = "act:" + group.item.id + ":" + actRow.index
+                                        onClicked: root.runAction(actRow.modelData.id)
                                     }
                                 }
                             }
@@ -447,29 +361,27 @@ PopupBase {
                 }
 
                 // Active CUPS print queue jobs (shown only when jobs exist)
-                Rectangle {
+                BaseCard {
                     visible: root.printJobs.length > 0
                     Layout.fillWidth: true
-                    implicitHeight: printCol.implicitHeight + 12
-                    color: Theme.surfaceContainerLow
-                    border.width: 1
-                    border.color: Theme.outline_variant
+                    padding: 6
+                    spacing: Theme.spaceXS
+                    variant: "filled"
+                    color: Theme.bg2
+                    border.color: Theme.stroke2
 
                     ColumnLayout {
                         id: printCol
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.margins: 6
-                        spacing: 4
+                        Layout.fillWidth: true
+                        spacing: Theme.spaceXS
 
                         Text {
                             text: "PRINT QUEUE (" + root.printJobs.length + ")"
-                            font.family: Theme.fontFamily
+                            font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.sf(8)
                             font.bold: true
                             font.letterSpacing: 0.8
-                            color: Theme.on_surface_variant
+                            color: Theme.fg3
                         }
 
                         Repeater {
@@ -478,40 +390,26 @@ PopupBase {
                                 id: pjRow
                                 required property var modelData
                                 Layout.fillWidth: true
-                                spacing: 6
+                                spacing: Theme.spaceSNudge
 
                                 Text {
                                     Layout.fillWidth: true
                                     text: pjRow.modelData.id
                                     elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.monoFontFamily
                                     font.pixelSize: Theme.sf(10)
-                                    color: Theme.foreground
+                                    color: Theme.fg1
                                 }
 
-                                Rectangle {
-                                    Layout.preferredWidth: 44
-                                    Layout.preferredHeight: 20
-                                    color: canJobM.containsMouse ? Theme.alpha(Theme.error, 0.2) : "transparent"
-                                    border.width: 1
-                                    border.color: canJobM.containsMouse ? Theme.error : Theme.outline_variant
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "Cancel"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.sf(8)
-                                        color: canJobM.containsMouse ? Theme.error : Theme.on_surface_variant
-                                    }
-                                    MouseArea {
-                                        id: canJobM
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            Quickshell.execDetached(["cancel", pjRow.modelData.id]);
-                                            Notify.status("Cancelled print job " + pjRow.modelData.id);
-                                            if (!printProc.running) printProc.running = true;
-                                        }
+                                BaseButton {
+                                    variant: "subtle"
+                                    size: "xs"
+                                    label: "Cancel"
+                                    accessibleName: "Cancel print job " + pjRow.modelData.id
+                                    onClicked: {
+                                        Quickshell.execDetached(["cancel", pjRow.modelData.id]);
+                                        Notify.status("Cancelled print job " + pjRow.modelData.id);
+                                        if (!printProc.running) printProc.running = true;
                                     }
                                 }
                             }

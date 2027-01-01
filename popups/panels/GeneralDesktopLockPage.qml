@@ -37,7 +37,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            SectionLabel {
+            BaseSectionLabel {
                 title: "HIDDEN TRAY APPS"
                 detail: String(Array.isArray(Config.trayHiddenApps) ? Config.trayHiddenApps.length : 0)
             }
@@ -52,7 +52,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 8
 
-                        Divider { subtle: true; visible: index > 0 }
+                        BaseDivider { subtle: true; visible: index > 0 }
 
                         RowLayout {
                             Layout.fillWidth: true
@@ -113,7 +113,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            SectionLabel { title: "DESKTOP" }
+            BaseSectionLabel { title: "DESKTOP" }
 
             SectionCard {
                 SettingRow {
@@ -123,7 +123,7 @@ ColumnLayout {
                     onChangedTo: (v) => Config.set("desktopWidgetsEnabled", v)
                 }
 
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
 
                 SettingRow {
                     label: "Snap widgets to grid"
@@ -133,7 +133,7 @@ ColumnLayout {
                     onChangedTo: (v) => Config.set("desktopGridSnap", v)
                 }
 
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
 
                 SettingRow {
                     label: "Auto-color folder names"
@@ -149,7 +149,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            SectionLabel { title: "OVERLAYS" }
+            BaseSectionLabel { title: "OVERLAYS" }
 
             SectionCard {
                 SettingRow {
@@ -160,7 +160,7 @@ ColumnLayout {
                     onChangedTo: (v) => Config.set("nativeOsdEnabled", v)
                 }
 
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
 
                 SettingRow {
                     label: "Suppress OSD in fullscreen"
@@ -170,7 +170,7 @@ ColumnLayout {
                     onChangedTo: (v) => Config.set("osdSuppressFullscreen", v)
                 }
 
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
 
                 SettingRow {
                     label: "Window snap overlays"
@@ -190,7 +190,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel { title: "LOCK SCREEN" }
+        BaseSectionLabel { title: "LOCK SCREEN" }
 
         SectionCard {
             SettingRow {
@@ -201,7 +201,7 @@ ColumnLayout {
                 onChangedTo: (v) => Config.set("lockScreenPrivacy", v)
             }
 
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
 
             SettingRow {
                 label: "Allow power actions"
@@ -210,7 +210,7 @@ ColumnLayout {
                 onChangedTo: (v) => Config.set("lockScreenAllowPowerActions", v)
             }
 
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
 
             SettingRow {
                 label: "Lock grace period"

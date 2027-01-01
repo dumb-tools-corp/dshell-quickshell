@@ -94,7 +94,7 @@ ColumnLayout {
                         x: 0; y: 0
                         width: Math.floor((parent.width - 3) * 0.5)
                         height: parent.height
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: root.normalizedDefaultLayout === "dwindle" ? Theme.alpha(Theme.primary, 0.32) : Theme.surfaceContainerHigh
                         border.width: 1
                         border.color: root.normalizedDefaultLayout === "dwindle" ? Theme.primary : Theme.outline_variant
@@ -103,7 +103,7 @@ ColumnLayout {
                         x: Math.floor((parent.width - 3) * 0.5) + 3; y: 0
                         width: parent.width - x
                         height: Math.floor((parent.height - 3) * 0.5)
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: Theme.surfaceContainerHigh
                         border.width: 1
                         border.color: root.normalizedDefaultLayout === "dwindle" ? Theme.alpha(Theme.primary, 0.6) : Theme.outline_variant
@@ -113,7 +113,7 @@ ColumnLayout {
                         y: Math.floor((parent.height - 3) * 0.5) + 3
                         width: parent.width - x
                         height: parent.height - y
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: Theme.surfaceContainerHigh
                         border.width: 1
                         border.color: root.normalizedDefaultLayout === "dwindle" ? Theme.alpha(Theme.primary, 0.6) : Theme.outline_variant
@@ -140,7 +140,7 @@ ColumnLayout {
                         x: 0; y: 0
                         width: Math.floor((parent.width - 3) * 0.60)
                         height: parent.height
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: root.normalizedDefaultLayout === "master" ? Theme.alpha(Theme.primary, 0.32) : Theme.surfaceContainerHigh
                         border.width: 1
                         border.color: root.normalizedDefaultLayout === "master" ? Theme.primary : Theme.outline_variant
@@ -155,7 +155,7 @@ ColumnLayout {
                             Rectangle {
                                 width: parent.width
                                 height: Math.floor((parent.height - 4) / 3)
-                                radius: 0
+                                radius: Theme.windowRounding
                                 color: Theme.surfaceContainerHigh
                                 border.width: 1
                                 border.color: root.normalizedDefaultLayout === "master" ? Theme.alpha(Theme.primary, 0.6) : Theme.outline_variant
@@ -187,7 +187,7 @@ ColumnLayout {
                         Rectangle {
                             width: Math.floor(parent.width * 0.44)
                             height: parent.height
-                            radius: 0
+                            radius: Theme.windowRounding
                             color: root.normalizedDefaultLayout === "scrolling" ? Theme.alpha(Theme.primary, 0.32) : Theme.surfaceContainerHigh
                             border.width: 1
                             border.color: root.normalizedDefaultLayout === "scrolling" ? Theme.primary : Theme.outline_variant
@@ -195,7 +195,7 @@ ColumnLayout {
                         Rectangle {
                             width: Math.floor(parent.width * 0.44)
                             height: parent.height
-                            radius: 0
+                            radius: Theme.windowRounding
                             color: Theme.surfaceContainerHigh
                             border.width: 1
                             border.color: root.normalizedDefaultLayout === "scrolling" ? Theme.alpha(Theme.primary, 0.6) : Theme.outline_variant
@@ -203,7 +203,7 @@ ColumnLayout {
                         Rectangle {
                             width: Math.floor(parent.width * 0.35)
                             height: parent.height
-                            radius: 0
+                            radius: Theme.windowRounding
                             color: Theme.alpha(Theme.surfaceContainerHigh, 0.6)
                             border.width: 1
                             border.color: Theme.outline_variant
@@ -231,7 +231,7 @@ ColumnLayout {
                         x: 2; y: 2
                         width: Math.floor(parent.width * 0.62)
                         height: Math.floor(parent.height * 0.72)
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: Theme.surfaceContainerHigh
                         border.width: 1
                         border.color: root.normalizedDefaultLayout === "lua:floating" ? Theme.alpha(Theme.primary, 0.6) : Theme.outline_variant
@@ -241,7 +241,7 @@ ColumnLayout {
                         y: Math.floor(parent.height * 0.24)
                         width: Math.floor(parent.width * 0.66)
                         height: Math.floor(parent.height * 0.72)
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: root.normalizedDefaultLayout === "lua:floating" ? Theme.alpha(Theme.primary, 0.30) : Theme.surfaceContainerHighest
                         border.width: 1
                         border.color: root.normalizedDefaultLayout === "lua:floating" ? Theme.primary : Theme.outline_variant
@@ -281,8 +281,8 @@ ColumnLayout {
 
                 RowLayout {
                     spacing: 6
-                    M3IconButton {
-                        icon: "remove"
+                    BaseIconButton {
+                        icon: "minus"
                         variant: "tonal"
                         buttonSize: 28
                         iconSize: Theme.sf(13)
@@ -306,8 +306,8 @@ ColumnLayout {
                             font.bold: true
                         }
                     }
-                    M3IconButton {
-                        icon: "add"
+                    BaseIconButton {
+                        icon: "plus"
                         variant: "tonal"
                         buttonSize: 28
                         iconSize: Theme.sf(13)
@@ -326,7 +326,7 @@ ColumnLayout {
                 desc: "Remove outer gaps and borders when only one tiled window is open"
                 highlighted: root.highlightedItemId === "solo_window_no_borders"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: Config.soloWindowNoBorders
                     onToggled: HyprSettings.setConfig("soloWindowNoBorders", !Config.soloWindowNoBorders, "Borderless Solo Windows")
                 }
@@ -340,7 +340,7 @@ ColumnLayout {
                 desc: "Drag window borders and split dividers with the pointer to resize"
                 highlighted: root.highlightedItemId === "resize_on_border"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.resizeOnBorder
                     onToggled: HyprSettings.setHypr("general.resize_on_border", !HyprSettings.resizeOnBorder, "Resize on Border")
                 }
@@ -366,7 +366,7 @@ ColumnLayout {
 
         // ---- 3A. DWINDLE SETTINGS ----
         LayoutSectionHeader {
-            icon: "view_quilt"
+            icon: "layout-dashboard"
             title: "Dwindle"
             subtitle: "Binary split orientation, smart split, and split ratio"
             expanded: root.activeLayoutTab === "dwindle"
@@ -389,7 +389,7 @@ ColumnLayout {
                 desc: "Keep split orientation fixed when windows open or close"
                 highlighted: root.highlightedItemId === "dwindle_preserve_split"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.dwindlePreserveSplit
                     onToggled: HyprSettings.setHypr("dwindle.preserve_split", !HyprSettings.dwindlePreserveSplit, "Dwindle Preserve Split")
                 }
@@ -402,7 +402,7 @@ ColumnLayout {
                 desc: "Where newly opened windows are placed in the split"
                 highlighted: root.highlightedItemId === "dwindle_force_split"
 
-                M3ConnectedButtonGroup {
+                BaseConnectedButtonGroup {
                     buttonHeight: 28
                     horizontalPadding: 9
                     showCheckIcon: false
@@ -423,7 +423,7 @@ ColumnLayout {
                 desc: "Choose split direction from cursor position inside the active pane"
                 highlighted: root.highlightedItemId === "dwindle_smart_split"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.dwindleSmartSplit
                     onToggled: HyprSettings.setHypr("dwindle.smart_split", !HyprSettings.dwindleSmartSplit, "Dwindle Smart Split")
                 }
@@ -436,7 +436,7 @@ ColumnLayout {
                 desc: "Determine resize direction from pointer quadrant on the window"
                 highlighted: root.highlightedItemId === "dwindle_smart_resizing"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.dwindleSmartResizing
                     onToggled: HyprSettings.setHypr("dwindle.smart_resizing", !HyprSettings.dwindleSmartResizing, "Dwindle Smart Resizing")
                 }
@@ -468,7 +468,7 @@ ColumnLayout {
                 desc: "Split the focused window instead of the window under the pointer"
                 highlighted: root.highlightedItemId === "dwindle_use_active"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.dwindleUseActiveForSplits
                     onToggled: HyprSettings.setHypr("dwindle.use_active_for_splits", !HyprSettings.dwindleUseActiveForSplits, "Dwindle Active Splits")
                 }
@@ -501,7 +501,7 @@ ColumnLayout {
                 desc: "Drop dragged tiled windows based on exact pointer quadrant"
                 highlighted: root.highlightedItemId === "dwindle_precise_move"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.dwindlePreciseMouseMove
                     onToggled: HyprSettings.setHypr("dwindle.precise_mouse_move", !HyprSettings.dwindlePreciseMouseMove, "Dwindle Precise Mouse Move")
                 }
@@ -510,7 +510,7 @@ ColumnLayout {
 
         // ---- 3B. MASTER SETTINGS ----
         LayoutSectionHeader {
-            icon: "dashboard"
+            icon: "layout-dashboard"
             title: "Master"
             subtitle: "Master placement, size ratio, and stack behavior"
             expanded: root.activeLayoutTab === "master"
@@ -533,7 +533,7 @@ ColumnLayout {
                 desc: "Side of the screen reserved for the master area"
                 highlighted: root.highlightedItemId === "master_orientation"
 
-                M3Dropdown {
+                BaseDropdown {
                     Layout.preferredWidth: Math.round(138 * Config.fontScale)
                     controlHeight: 28
                     currentValue: String(HyprSettings.masterOrientation || "left")
@@ -574,7 +574,7 @@ ColumnLayout {
                 desc: "Whether new windows join the stack, replace master, or inherit focus"
                 highlighted: root.highlightedItemId === "master_new_status"
 
-                M3ConnectedButtonGroup {
+                BaseConnectedButtonGroup {
                     buttonHeight: 28
                     horizontalPadding: 10
                     showCheckIcon: false
@@ -595,7 +595,7 @@ ColumnLayout {
                 desc: "Insert newly opened stack windows at the top instead of bottom"
                 highlighted: root.highlightedItemId === "master_new_on_top"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.masterNewOnTop
                     onToggled: HyprSettings.setHypr("master.new_on_top", !HyprSettings.masterNewOnTop, "Master New on Top")
                 }
@@ -608,7 +608,7 @@ ColumnLayout {
                 desc: "Return focus to the master window whenever a window closes"
                 highlighted: root.highlightedItemId === "master_focus_on_close"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.masterFocusMasterOnClose
                     onToggled: HyprSettings.setHypr("master.focus_master_on_close", !HyprSettings.masterFocusMasterOnClose, "Focus Master on Close")
                 }
@@ -622,7 +622,7 @@ ColumnLayout {
                 desc: "Choose resize edge based on cursor position within the window"
                 highlighted: root.highlightedItemId === "master_smart_resizing"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.masterSmartResizing
                     onToggled: HyprSettings.setHypr("master.smart_resizing", !HyprSettings.masterSmartResizing, "Master Smart Resizing")
                 }
@@ -636,7 +636,7 @@ ColumnLayout {
                 desc: "Hold master in its configured position even when the stack is empty"
                 highlighted: root.highlightedItemId === "master_keep_pos"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.masterAlwaysKeepPosition
                     onToggled: HyprSettings.setHypr("master.always_keep_position", !HyprSettings.masterAlwaysKeepPosition, "Keep Master Position")
                 }
@@ -650,7 +650,7 @@ ColumnLayout {
                 desc: "Split additional master windows horizontally inside the master area"
                 highlighted: root.highlightedItemId === "master_small_split"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.masterAllowSmallSplit
                     onToggled: HyprSettings.setHypr("master.allow_small_split", !HyprSettings.masterAllowSmallSplit, "Allow Small Master Split")
                 }
@@ -679,7 +679,7 @@ ColumnLayout {
 
         // ---- 3C. SCROLLING SETTINGS ----
         LayoutSectionHeader {
-            icon: "view_carousel"
+            icon: "gallery-horizontal"
             title: "Scrolling"
             subtitle: "Column width, scroll direction, focus fit, and wrapping"
             expanded: root.activeLayoutTab === "scrolling"
@@ -720,7 +720,7 @@ ColumnLayout {
                 desc: "Direction in which new columns append and the strip scrolls"
                 highlighted: root.highlightedItemId === "scrolling_direction"
 
-                M3ConnectedButtonGroup {
+                BaseConnectedButtonGroup {
                     buttonHeight: 28
                     horizontalPadding: 10
                     showCheckIcon: false
@@ -742,7 +742,7 @@ ColumnLayout {
                 desc: "Stretch a lone column to span the full monitor width"
                 highlighted: root.highlightedItemId === "scrolling_fullscreen_single"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.scrollingFullscreenOnOneColumn
                     onToggled: HyprSettings.setHypr("scrolling.fullscreen_on_one_column", !HyprSettings.scrollingFullscreenOnOneColumn, "Expand Single Column")
                 }
@@ -755,7 +755,7 @@ ColumnLayout {
                 desc: "How the strip scrolls to bring a focused column into view"
                 highlighted: root.highlightedItemId === "scrolling_focus_fit"
 
-                M3ConnectedButtonGroup {
+                BaseConnectedButtonGroup {
                     buttonHeight: 28
                     horizontalPadding: 12
                     showCheckIcon: false
@@ -775,7 +775,7 @@ ColumnLayout {
                 desc: "When focusing a column automatically scrolls the tape"
                 highlighted: root.highlightedItemId === "scrolling_follow_focus"
 
-                M3ConnectedButtonGroup {
+                BaseConnectedButtonGroup {
                     buttonHeight: 28
                     horizontalPadding: 9
                     showCheckIcon: false
@@ -796,7 +796,7 @@ ColumnLayout {
                 desc: "Cycle from the last column back to the first when navigating"
                 highlighted: root.highlightedItemId === "scrolling_wrap_focus"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.scrollingWrapFocus
                     onToggled: HyprSettings.setHypr("scrolling.wrap_focus", !HyprSettings.scrollingWrapFocus, "Scrolling Wrap Focus")
                 }
@@ -810,7 +810,7 @@ ColumnLayout {
                 desc: "Allow moving columns past the end of the strip to wrap around"
                 highlighted: root.highlightedItemId === "scrolling_wrap_swap"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: HyprSettings.scrollingWrapSwapcol
                     onToggled: HyprSettings.setHypr("scrolling.wrap_swapcol", !HyprSettings.scrollingWrapSwapcol, "Scrolling Wrap Swap")
                 }
@@ -843,7 +843,7 @@ ColumnLayout {
                 desc: "Comma-separated widths cycled by colresize +conf / -conf"
                 highlighted: root.highlightedItemId === "scrolling_explicit_widths"
 
-                M3TextField {
+                BaseTextField {
                     Layout.fillWidth: false
                     Layout.preferredWidth: 168
                     fieldHeight: 30
@@ -868,7 +868,7 @@ ColumnLayout {
 
         // ---- 3D. FLOATING SETTINGS (Windows 11 floating + Dwindle split behavior) ----
         LayoutSectionHeader {
-            icon: "window"
+            icon: "app-window"
             title: "Floating"
             subtitle: "Edge snapping, snap layouts, and split zones"
             expanded: root.activeLayoutTab === "lua:floating"
@@ -903,7 +903,7 @@ ColumnLayout {
                         Rectangle {
                             width: (parent.width - 4) * 0.5
                             height: parent.height
-                            radius: 0
+                            radius: Theme.windowRounding
                             color: Config.floatSnapEnabled ? Theme.alpha(Theme.primary, 0.25) : Theme.surfaceContainerHigh
                             border.width: 1
                             border.color: Config.floatSnapEnabled ? Theme.primary : Theme.outline_variant
@@ -911,7 +911,7 @@ ColumnLayout {
                         Rectangle {
                             width: (parent.width - 4) * 0.5
                             height: parent.height
-                            radius: 0
+                            radius: Theme.windowRounding
                             color: Theme.alpha(Theme.surfaceContainerHighest, 0.65)
                             border.width: 1
                             border.color: Config.floatSnapEnabled ? Theme.alpha(Theme.primary, 0.55) : Theme.outline_variant
@@ -982,7 +982,7 @@ ColumnLayout {
 
                         Item { Layout.fillWidth: true }
 
-                        M3ConnectedButtonGroup {
+                        BaseConnectedButtonGroup {
                             buttonHeight: 28
                             horizontalPadding: 10
                             showCheckIcon: false
@@ -1000,25 +1000,25 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 6
 
-                        M3Chip {
+                        BaseChip {
                             objectName: "setting-item:float_snap_topbar"
                             variant: "filter"
-                            icon: "view_quilt"
+                            icon: "layout-dashboard"
                             label: "Top Snap Bar"
                             selected: Config.floatSnapTopBar
                             onClicked: HyprSettings.setConfig("floatSnapTopBar", !Config.floatSnapTopBar, "Top-Edge Snap Bar")
                         }
 
-                        M3Chip {
+                        BaseChip {
                             objectName: "setting-item:float_snap_assist"
                             variant: "filter"
-                            icon: "window"
+                            icon: "app-window"
                             label: "Snap Assist"
                             selected: Config.floatSnapAssist
                             onClicked: HyprSettings.setConfig("floatSnapAssist", !Config.floatSnapAssist, "Snap Assist Picker")
                         }
 
-                        M3Chip {
+                        BaseChip {
                             objectName: "setting-item:float_snap_unsnap"
                             variant: "filter"
                             icon: "undo"
@@ -1027,11 +1027,11 @@ ColumnLayout {
                             onClicked: HyprSettings.setConfig("floatSnapUnsnapOnDrag", !Config.floatSnapUnsnapOnDrag, "Unsnap on Drag")
                         }
 
-                        M3Chip {
+                        BaseChip {
                             visible: root.showAdvanced || root.highlightedItemId === "float_snap_directional"
                             objectName: "setting-item:float_snap_directional"
                             variant: "filter"
-                            icon: "grid_view"
+                            icon: "grid-2x2"
                             label: "Corner Quarters"
                             selected: Config.floatSnapDirectional
                             onClicked: HyprSettings.setConfig("floatSnapDirectional", !Config.floatSnapDirectional, "Corner Snap Zones")
@@ -1225,7 +1225,7 @@ ColumnLayout {
                         required property int index
                         width: Math.max(8, (parent.width - (st.ratios.length - 1) * 3) * modelData)
                         height: parent.height
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: index === 0
                             ? (st.selected ? Theme.alpha(Theme.primary, 0.45) : Theme.surfaceContainerHighest)
                             : Theme.alpha(Theme.surfaceContainerHigh, 0.85)

@@ -21,29 +21,22 @@ ColumnLayout {
     signal dismissRequested()
     signal ejectDriveRequested(var drive)
 
-    spacing: 12
+    spacing: Theme.spaceM
 
     // Quick Sliders Deck: Output Volume (+ Audio detail) & Brightness (+ Display detail)
-    Rectangle {
+    BaseCard {
         Layout.fillWidth: true
-        implicitHeight: slidersCol.implicitHeight + 16
-        radius: Theme.cardRadius
-        color: Theme.surfaceContainerHigh
-        border.width: 1
-        border.color: Theme.outline_variant
+        padding: Theme.spaceMNudge
+        spacing: Theme.spaceSNudge
 
         ColumnLayout {
             id: slidersCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 10
-            anchors.rightMargin: 6
-            spacing: 6
+            Layout.fillWidth: true
+            spacing: Theme.spaceSNudge
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: Theme.spaceXS
 
                 QsSlider {
                     id: outputSlider
@@ -59,9 +52,9 @@ ColumnLayout {
                     KeyNavigation.down: brightnessSlider.visible ? brightnessSlider : slidersRoot.downTarget
                 }
 
-                M3IconButton {
+                BaseIconButton {
                     id: audioDetailBtn
-                    icon: "chevron_right"
+                    icon: "chevron-right"
                     variant: "standard"
                     buttonSize: 28
                     iconSize: Theme.sf(15)
@@ -77,24 +70,23 @@ ColumnLayout {
                 }
             }
 
-            Rectangle {
+            BaseDivider {
                 visible: Brightness.available
                 Layout.fillWidth: true
-                Layout.rightMargin: 4
-                Layout.preferredHeight: 1
-                color: Theme.alpha(Theme.outline_variant, 0.7)
+                Layout.rightMargin: Theme.spaceXS
+                subtle: true
             }
 
             RowLayout {
                 visible: Brightness.available
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: Theme.spaceXS
 
                 QsSlider {
                     id: brightnessSlider
                     showFocusRing: slidersRoot.keyboardNavActive
                     accessibleName: "Display brightness"
-                    glyph: Brightness.percent <= 30 ? "󰃞" : (Brightness.percent <= 70 ? "󰃟" : "󰃠")
+                    glyph: Brightness.percent <= 30 ? "sun-dim" : (Brightness.percent <= 70 ? "sun-medium" : "sun")
                     value: Brightness.percent / 100.0
                     onGlyphClicked: Brightness.set(Brightness.percent <= 25 ? 80 : 25)
                     onMoved: (v) => Brightness.set(Math.max(1, Math.round(v * 100)))
@@ -102,9 +94,9 @@ ColumnLayout {
                     KeyNavigation.down: slidersRoot.downTarget
                 }
 
-                M3IconButton {
+                BaseIconButton {
                     id: dispDetailBtn
-                    icon: "chevron_right"
+                    icon: "chevron-right"
                     variant: "standard"
                     buttonSize: 28
                     iconSize: Theme.sf(15)
@@ -126,7 +118,7 @@ ColumnLayout {
     ColumnLayout {
         visible: slidersRoot.usbDrives.length > 0
         Layout.fillWidth: true
-        spacing: 6
+        spacing: Theme.spaceSNudge
 
         Divider {}
         SectionLabel { title: "REMOVABLE DRIVES" }
@@ -137,19 +129,19 @@ ColumnLayout {
 
             Repeater {
                 model: slidersRoot.usbDrives
-                delegate: M3ListItem {
+                delegate: BaseListItem {
                     id: uRow
                     required property var modelData
                     required property int index
                     readonly property int n: slidersRoot.usbDrives.length
                     position: n <= 1 ? "single" : (index === 0 ? "first" : (index === n - 1 ? "last" : "middle"))
-                    padX: 12
-                    padY: 8
+                    padX: Theme.spaceM
+                    padY: Theme.spaceS
                     leadingIcon: "usb"
                     headline: uRow.modelData.label
                     supportingText: uRow.modelData.size
 
-                    M3Button {
+                    BaseButton {
                         variant: "tonal"
                         size: "xs"
                         label: "Open"
@@ -161,7 +153,7 @@ ColumnLayout {
                         }
                     }
 
-                    M3Button {
+                    BaseButton {
                         variant: "danger"
                         size: "xs"
                         label: "Eject"

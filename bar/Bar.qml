@@ -122,7 +122,7 @@ PanelWindow {
 
     property bool lightModeUseLightInk: false
     property real dynamicBgAlpha: 0.0
-    Behavior on dynamicBgAlpha { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+    Behavior on dynamicBgAlpha { NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
     readonly property real effectiveBgAlpha: dynamicOpacityActive ? dynamicBgAlpha : baseBgAlpha
 
     property var _lastRegionMetrics: ({})
@@ -149,7 +149,7 @@ PanelWindow {
     function modFg(key) { return barWindow.lightModeUseLightInk ? "#f8f8fc" : Theme.foreground; }
     function modMuted(key) { return barWindow.lightModeUseLightInk ? "#d4d4de" : Theme.color7; }
     function modWsMuted(key) { return barWindow.lightModeUseLightInk ? "#e4e4ee" : Theme.color15; }
-    function modHover(key) { return barWindow.lightModeUseLightInk ? Qt.rgba(1, 1, 1, 0.14) : Theme.alpha(Theme.foreground, 0.08); }
+    function modHover(key) { return barWindow.lightModeUseLightInk ? Qt.rgba(1, 1, 1, 0.14) : Theme.subtleBgHover; }
     function modDividerColor(key) { return barWindow.lightModeUseLightInk ? Qt.rgba(1, 1, 1, 0.32) : Theme.outline; }
 
     property var loadedModules: ({})
@@ -335,11 +335,11 @@ PanelWindow {
         // Minimal edge-to-edge Bar Surface
         Rectangle {
             anchors.fill: parent
-            radius: Theme.barMargin > 0 ? Theme.barRadius : 0
+            radius: Theme.barRadius
             color: Theme.alpha(Theme.surface, barWindow.effectiveBgAlpha)
             border.width: 0
             border.color: Theme.popupBorderColor
-            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+            Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
         }
 
         BarModuleHost {
@@ -347,6 +347,7 @@ PanelWindow {
             parentBarWindow: barWindow
         }
 
+        // Popup anchor item at the top-right bar edge (corner click/hover is handled by CornerHotspotsOverlay).
         Item {
             id: settingsCornerHotspot
             anchors.top: parent.top
@@ -354,20 +355,6 @@ PanelWindow {
             width: 2
             height: parent.height
             z: 25
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onClicked: (mouse) => {
-                    if (mouse.button === Qt.RightButton) {
-                        ShellHealth.pendingSettingsView = "general";
-                        if (barWindow.activePopup === "settings") barWindow.activePopup = "";
-                        Qt.callLater(() => { barWindow.activePopup = "settings"; });
-                    } else {
-                        ShellHealth.pendingSettingsView = "";
-                        barWindow.activePopup = (barWindow.activePopup === "settings" ? "" : "settings");
-                    }
-                }
-            }
         }
     }
 

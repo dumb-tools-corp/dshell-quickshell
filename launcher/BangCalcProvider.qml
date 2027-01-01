@@ -141,7 +141,7 @@ Item {
             section: "Calculator",
             title: txt,
             subtitle: body + " =",
-            glyph: "󰃬",
+            glyph: "calculator",
             badge: "Result",
             hits: [],
             actions: actions
@@ -156,7 +156,7 @@ Item {
             section: "Base Conversion",
             title: conv.title,
             subtitle: conv.subtitle,
-            glyph: "󰘧",
+            glyph: "binary",
             badge: "Base",
             hits: [],
             actions: [
@@ -207,7 +207,7 @@ Item {
             section: "Conversion",
             title: conv.title,
             subtitle: "Unit conversion",
-            glyph: "󰓡",
+            glyph: "scale",
             badge: "Result",
             hits: [],
             actions: [{
@@ -247,7 +247,7 @@ Item {
             section: "Run",
             title: cmd,
             subtitle: "Run shell command",
-            glyph: "󰆍",
+            glyph: "terminal",
             badge: "Command",
             hits: [],
             actions: [
@@ -281,7 +281,7 @@ Item {
                     section: "Available !bangs",
                     title: "!" + b.bang + (b.label ? " · " + b.label : ""),
                     subtitle: sub,
-                    glyph: isDsearch ? "󰍉" : ((isCmd || isSh) ? "󰆍" : "󰖟"),
+                    glyph: isDsearch ? "search" : ((isCmd || isSh) ? "terminal" : "globe"),
                     badge: isDsearch ? "dsearch" : ((isCmd || isSh) ? "Command" : "Bang"),
                     hits: [],
                     score: boost,
@@ -303,7 +303,7 @@ Item {
                 section: "Bangs",
                 title: "Unknown bang: !" + name,
                 subtitle: "Edit ~/.config/quickshell/bangs.json or data/bangs.json to add it. Try !docs, !notes, !ocr, !web, !sh or !yt.",
-                glyph: "󰋔",
+                glyph: "circle-question-mark",
                 badge: "Help",
                 hits: [],
                 actions: [
@@ -331,7 +331,7 @@ Item {
                         : (body ? ("No matches in " + (bang.label || name) + " for “" + body + "”")
                                 : ("!" + name + " <query>")),
                     subtitle: bang.description || ("Filter: " + filter),
-                    glyph: name === "cal" ? "󰃭" : (name === "web" ? "󰖟" : "󰋩"),
+                    glyph: name === "cal" ? "calendar" : (name === "web" ? "globe" : "image"),
                     badge: bang.label || "dsearch",
                     hits: [],
                     actions: [{ label: "Open in dsearch Web UI", run: () => Quickshell.execDetached([ctx.dsearchBin, "--frontend"]) }]
@@ -350,7 +350,7 @@ Item {
                     section: bang.label || name,
                     title: "!" + name + " <args>",
                     subtitle: bang.description || ("Runs: " + rawCmd),
-                    glyph: "󰆍",
+                    glyph: "terminal",
                     badge: "Command",
                     hits: [],
                     actions: [{ label: "Type arguments", keepOpen: true, run: () => {} }]
@@ -367,7 +367,7 @@ Item {
                 section: label,
                 title: label + (body && !hasPlaceholder ? " (" + body + ")" : ""),
                 subtitle: "$ " + shownCmd,
-                glyph: "󰆍",
+                glyph: "terminal",
                 badge: "Command",
                 hits: [],
                 actions: [
@@ -385,7 +385,7 @@ Item {
                     section: bang.label || "Shell Command",
                     title: "!" + name + " <command>",
                     subtitle: "Type a shell command to execute",
-                    glyph: "󰆍",
+                    glyph: "terminal",
                     badge: "Command",
                     hits: [],
                     actions: [{ label: "Type a command", keepOpen: true, run: () => {} }]
@@ -396,7 +396,7 @@ Item {
                 section: bang.label || "Shell Command",
                 title: body,
                 subtitle: "Run shell command",
-                glyph: "󰆍",
+                glyph: "terminal",
                 badge: "Command",
                 hits: [],
                 actions: [
@@ -415,7 +415,7 @@ Item {
                     section: bang.label || name,
                     title: emptyUrl ? ("Open " + (bang.label || name)) : ("!" + name + " <query>"),
                     subtitle: emptyUrl ? emptyUrl : "Type a search term after the bang",
-                    glyph: "󰖟",
+                    glyph: "globe",
                     badge: bang.label || name,
                     hits: [],
                     actions: [emptyUrl ? { label: "Open " + (bang.label || name), run: () => ctx.openUrl(emptyUrl) } : { label: "Type a query", keepOpen: true, run: () => {} }]
@@ -428,7 +428,7 @@ Item {
                 section: bang.label || name,
                 title: "Search " + (bang.label || name) + " for “" + body + "”",
                 subtitle: url,
-                glyph: "󰖟",
+                glyph: "globe",
                 badge: bang.label || name,
                 hits: [],
                 actions: [{ label: "Search " + (bang.label || name), run: () => ctx.openUrl(url) }]

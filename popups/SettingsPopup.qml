@@ -46,9 +46,8 @@ PopupBase {
         property: "viewAnim"
         from: 0.0
         to: 1.0
-        duration: Theme.motionDefaultSpatialDuration
-        easing.type: Theme.motionSpatialEasing
-        easing.overshoot: Theme.motionDefaultOvershoot * 0.45
+        duration: Theme.durationNormal
+        easing.type: Theme.easingDecelerate
     }
 
     readonly property var notifDaemon: parentBar ? parentBar.notifications : null
@@ -97,6 +96,18 @@ PopupBase {
             root.notifDaemon.announce("Do Not Disturb", root.notifDaemon.dnd ? "On" : "Off");
         } else {
             Quickshell.execDetached(["quickshell", "ipc", "call", "notifications", "toggleDnd"]);
+        }
+    }
+
+    function triggerCaptureAction(mode) {
+        const m = String(mode || "smart");
+        root.dismiss();
+        if (m === "stop") {
+            Quickshell.execDetached(["quickshell", "ipc", "call", "capture", "stop"]);
+        } else if (m === "record") {
+            Quickshell.execDetached(["sh", "-c", "sleep 0.14; quickshell ipc call capture record"]);
+        } else {
+            Quickshell.execDetached(["sh", "-c", "sleep 0.14; quickshell ipc call capture open smart"]);
         }
     }
 
@@ -203,7 +214,7 @@ PopupBase {
     Shortcut { sequence: "5"; enabled: root.visible && root.activeView === "main"; onActivated: Caffeine.toggle() }
     Shortcut { sequence: "6"; enabled: root.visible && root.activeView === "main"; onActivated: Theme.toggleMode() }
     Shortcut { sequence: "7"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("battery") }
-    Shortcut { sequence: "8"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("display") }
+    Shortcut { sequence: "8"; enabled: root.visible && root.activeView === "main"; onActivated: root.triggerCaptureAction(ShellState.recording ? "stop" : "smart") }
     Shortcut { sequence: "P"; enabled: root.visible && root.activeView === "main"; onActivated: root.openView("power") }
 
     function applyOpenState() {
@@ -290,7 +301,7 @@ PopupBase {
                     id: mainCol
                     width: viewStage.width
                     visible: root.activeView === "main"
-                    spacing: 12
+                    spacing: Theme.spaceM
 
                     // Header: User session & system status pill + Power submenu button
                     SettingsMainHeader {
@@ -316,10 +327,7 @@ PopupBase {
                         downTarget: root.hasMedia ? mediaCard.playBtnItem : slidersSection.outputSliderItem
                         onOpenViewRequested: (name) => root.openView(name)
                         onToggleDndRequested: root.toggleDndAction()
-                        onOpenNotifCenterRequested: {
-                            root.dismiss();
-                            if (root.notifDaemon) root.notifDaemon.openCenter();
-                        }
+                        onCaptureRequested: (mode) => root.triggerCaptureAction(mode)
                     }
 
                     // Compact Now Playing card (auto-hides when no media player is active)
@@ -343,7 +351,7 @@ PopupBase {
                         keyboardNavActive: root.keyboardNavActive
                         usbDrives: root.usbDrives
                         upSliderTarget: root.hasMedia ? mediaCard.playBtnItem : quickGrid.tilePowerItem
-                        upAudioDetailTarget: root.hasMedia ? mediaCard.nextBtnItem : quickGrid.tileDisplayItem
+                        upAudioDetailTarget: root.hasMedia ? mediaCard.nextBtnItem : quickGrid.tileCaptureItem
                         downTarget: mainHeader.userPillItem
                         onOpenViewRequested: (name) => root.openView(name)
                         onClearKeyboardNavRequested: root.keyboardNavActive = false
@@ -362,6 +370,7 @@ PopupBase {
                     popupOpen: root.open
                     popupVisible: root.visible
                     activeView: root.activeView
+                    notifDaemon: root.notifDaemon
                     onBackToMainRequested: root.openView("main")
                     onDismissRequested: root.dismiss()
                     onResetScrollRequested: viewScroll.contentY = 0

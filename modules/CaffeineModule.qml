@@ -2,7 +2,7 @@ import QtQuick
 import ".."
 
 BarIconModule {
-    glyph: Caffeine.active ? "󰅶" : "󰛊"
+    glyph: "coffee"
     glyphColor: Caffeine.active ? fgColor : mutedColor
     onIsHoveredChanged: if (isHovered) Caffeine.refresh()
     onClicked: {

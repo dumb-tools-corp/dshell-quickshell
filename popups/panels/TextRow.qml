@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../.."
 import ".."
 
-// Material 3 Expressive labeled text-field preference row (wraps M3TextField).
+// Base UI labeled text-field preference row (wraps BaseTextField).
 ColumnLayout {
     id: tr
 
@@ -46,7 +46,7 @@ ColumnLayout {
         color: Theme.on_surface_variant
     }
 
-    M3TextField {
+    BaseTextField {
         id: tf
         Layout.fillWidth: true
         fieldHeight: Theme.sf(34)

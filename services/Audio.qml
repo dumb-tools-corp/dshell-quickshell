@@ -10,7 +10,50 @@ import ".."
 Singleton {
     id: root
 
-    readonly property var sink: Pipewire.defaultAudioSink
+    function _nodeName(node) {
+        if (!node) return "";
+        const p = node.properties || ({});
+        return String(p["node.name"] || node.name || "");
+    }
+
+    function _isEasyEffectsSink(node) {
+        if (!node) return false;
+        const nm = _nodeName(node).toLowerCase();
+        return nm === "easyeffects_sink" || nm.indexOf("easyeffects_sink") === 0;
+    }
+
+    // When EasyEffects is active, Pipewire.defaultAudioSink points to the virtual
+    // `easyeffects_sink` filter whose volume does not control hardware output.
+    // Resolve through PipeWire links (ee_soe_* -> physical sink) so volume keys,
+    // OSD, and mute always control the actual active hardware sink.
+    readonly property var sink: {
+        const def = Pipewire.defaultAudioSink;
+        if (!def || !_isEasyEffectsSink(def)) return def;
+
+        const lgs = allLinkGroups;
+        for (let i = 0; i < lgs.length; i++) {
+            const lg = lgs[i];
+            if (!lg || !lg.source || !lg.target) continue;
+            const srcName = _nodeName(lg.source).toLowerCase();
+            if (srcName.indexOf("ee_soe_") === 0 || srcName.indexOf("easyeffects") >= 0) {
+                const tgt = lg.target;
+                if (tgt.isSink && !tgt.isStream && tgt.audio && !_isEasyEffectsSink(tgt)) {
+                    return tgt;
+                }
+            }
+        }
+
+        const outs = _categorizedNodes.outputs;
+        let fallback = null;
+        for (let j = 0; j < outs.length; j++) {
+            const n = outs[j];
+            if (!n || !n.audio || _isEasyEffectsSink(n)) continue;
+            const nm = _nodeName(n).toLowerCase();
+            if (nm.indexOf("bluez_output") === 0) return n;
+            if (!fallback) fallback = n;
+        }
+        return fallback || def;
+    }
     readonly property var source: Pipewire.defaultAudioSource
     readonly property var allNodes: (Pipewire.nodes && Pipewire.nodes.values) ? Pipewire.nodes.values : []
     readonly property var allLinkGroups: (Pipewire.linkGroups && Pipewire.linkGroups.values) ? Pipewire.linkGroups.values : []
@@ -277,7 +320,7 @@ Singleton {
     // Top bar ALWAYS uses JetBrainsMono Nerd Font glyphs.
     readonly property string barVolumeIcon: sinkMuted ? "" : (sinkVolume <= 0.01 ? "" : (sinkVolume < 0.5 ? "" : ""))
 
-    readonly property string micIcon: sourceMuted ? "󰍭" : "󰍬"
+    readonly property string micIcon: sourceMuted ? "mic-off" : "mic"
 
     property bool overAmplification: Config.audioOverAmplification
     readonly property real maxVolume: overAmplification ? 1.5 : 1.0

@@ -38,7 +38,7 @@ ColumnLayout {
     readonly property var pageMeta: ({
         "":        { title: "Appearance",          glyph: "palette",     subtitle: "" },
         presets:   { title: "Theme Presets",       glyph: "palette",     subtitle: "APPEARANCE" },
-        style:     { title: "Typography & Motion", glyph: "text_fields", subtitle: "APPEARANCE" },
+        style:     { title: "Typography & Motion", glyph: "type", subtitle: "APPEARANCE" },
         window:    { title: "Window & Compositor", glyph: "layers",      subtitle: "HYPRLAND" },
         wallpaper: { title: "Wallpaper & Schedule", glyph: "wallpaper",  subtitle: "APPEARANCE" }
     })
@@ -108,7 +108,7 @@ ColumnLayout {
 
         IconButton {
             visible: root.page === ""
-            glyph: "refresh"
+            glyph: "refresh-cw"
             accessibleName: "Reapply wallpaper palette"
             onClicked: {
                 Theme.reapply();
@@ -117,7 +117,7 @@ ColumnLayout {
         }
     }
 
-    Divider {}
+    BaseDivider {}
 
     // =========================================================================
     // HUB VIEW
@@ -128,21 +128,21 @@ ColumnLayout {
         spacing: 12
 
         // Mode selector: Light | Dark | Auto + optional hourly schedule pickers
-        M3Card {
+        BaseCard {
             variant: "elevated"
             padding: 14
             spacing: 12
 
-            M3ConnectedButtonGroup {
+            BaseConnectedButtonGroup {
                 Layout.fillWidth: true
                 fillWidth: true
                 buttonHeight: 36
                 showCheckIcon: false
                 currentValue: root.modeValue
                 options: [
-                    { id: "light", label: "Light", icon: "light_mode" },
-                    { id: "dark",  label: "Dark",  icon: "dark_mode" },
-                    { id: "auto",  label: "Auto",  icon: "schedule" }
+                    { id: "light", label: "Light", icon: "sun" },
+                    { id: "dark",  label: "Dark",  icon: "moon" },
+                    { id: "auto",  label: "Auto",  icon: "clock" }
                 ]
                 onSelected: (v) => {
                     const s = String(v);
@@ -167,7 +167,7 @@ ColumnLayout {
                     Text {
                         Layout.fillWidth: true
                         text: "Day / Night"
-                        color: Theme.foreground
+                        color: Theme.fg1
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         font.weight: Font.Medium
@@ -176,14 +176,14 @@ ColumnLayout {
                     Text {
                         Layout.fillWidth: true
                         text: Config.dayThemeHour + ":00 light · " + Config.nightThemeHour + ":00 dark"
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(10)
                         wrapMode: Text.WordWrap
                     }
                 }
 
-                M3ScrollField {
+                BaseScrollField {
                     label: "Day theme hour"
                     fieldWidth: 64
                     fieldHeight: 68
@@ -192,7 +192,7 @@ ColumnLayout {
                     onValueSelected: (h) => HyprSettings.setConfig("dayThemeHour", Number(h), "Day theme hour")
                 }
 
-                M3ScrollField {
+                BaseScrollField {
                     label: "Night theme hour"
                     fieldWidth: 64
                     fieldHeight: 68
@@ -208,7 +208,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.listGap
 
-            M3ListItem {
+            BaseListItem {
                 position: "first"
                 showDivider: true
                 interactive: true
@@ -218,31 +218,31 @@ ColumnLayout {
                 supportingText: Theme.inspiration + (Config.themeMatchWallpaper ? " · Match wallpaper" : " · Keep wallpaper")
                 onClicked: root.navigate("presets")
 
-                M3Icon {
-                    icon: "chevron_right"
+                BaseIcon {
+                    icon: "chevron-right"
                     size: Theme.sf(16)
-                    color: Theme.outline
+                    color: Theme.fg3
                 }
             }
 
-            M3ListItem {
+            BaseListItem {
                 position: "middle"
                 showDivider: true
                 interactive: true
-                leadingIcon: "text_fields"
+                leadingIcon: "type"
                 leadingIconBadge: true
                 headline: "Typography & Motion"
                 supportingText: Math.round(Number(Config.fontScale || 1.0) * 100) + "% font scale" + (HyprSettings.animationsEnabled ? " · Animations on" : " · Animations off")
                 onClicked: root.navigate("style")
 
-                M3Icon {
-                    icon: "chevron_right"
+                BaseIcon {
+                    icon: "chevron-right"
                     size: Theme.sf(16)
-                    color: Theme.outline
+                    color: Theme.fg3
                 }
             }
 
-            M3ListItem {
+            BaseListItem {
                 position: "middle"
                 showDivider: true
                 interactive: true
@@ -254,14 +254,14 @@ ColumnLayout {
                     + " · Gaps " + HyprSettings.gapsIn + "/" + HyprSettings.gapsOut
                 onClicked: root.navigate("window")
 
-                M3Icon {
-                    icon: "chevron_right"
+                BaseIcon {
+                    icon: "chevron-right"
                     size: Theme.sf(16)
-                    color: Theme.outline
+                    color: Theme.fg3
                 }
             }
 
-            M3ListItem {
+            BaseListItem {
                 position: "last"
                 interactive: true
                 leadingIcon: "wallpaper"
@@ -271,10 +271,10 @@ ColumnLayout {
                     + (Config.autoThemeSchedule ? (" · Auto " + Config.dayThemeHour + "h/" + Config.nightThemeHour + "h") : "")
                 onClicked: root.navigate("wallpaper")
 
-                M3Icon {
-                    icon: "chevron_right"
+                BaseIcon {
+                    icon: "chevron-right"
                     size: Theme.sf(16)
-                    color: Theme.outline
+                    color: Theme.fg3
                 }
             }
         }

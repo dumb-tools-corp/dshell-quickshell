@@ -50,7 +50,6 @@ Item {
         if (id === "bat") return compBat;
         if (id === "appearance") return compAppearance;
         if (id === "settings") return compSettings;
-        if (id === "privacy") return compPrivacy;
         if (id === "appmenu") return compAppMenu;
         if (id === "osk") return compOsk;
         if (id === "sep") return compSep;
@@ -76,7 +75,6 @@ Item {
     Component { id: compBat; BatteryModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("bat"); hoverColor: host.parentBarWindow.modHover("bat") } }
     Component { id: compAppearance; AppearanceModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("appearance"); hoverColor: host.parentBarWindow.modHover("appearance") } }
     Component { id: compSettings; SettingsModule { parentBar: host.parentBarWindow; visible: true; fgColor: host.parentBarWindow.modFg("settings"); hoverColor: host.parentBarWindow.modHover("settings") } }
-    Component { id: compPrivacy; PrivacyModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("privacy"); hoverColor: host.parentBarWindow.modHover("privacy") } }
     Component { id: compAppMenu; AppMenuModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("appmenu"); hoverColor: host.parentBarWindow.modHover("appmenu") } }
     Component { id: compOsk; OskModule { parentBar: host.parentBarWindow; fgColor: host.parentBarWindow.modFg("osk"); hoverColor: host.parentBarWindow.modHover("osk") } }
     Component {
@@ -90,7 +88,7 @@ Item {
                 width: 1
                 height: 14
                 color: host.parentBarWindow.modDividerColor(parent.contrastKey)
-                Behavior on color { ColorAnimation { duration: 200 } }
+                Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
             }
         }
     }

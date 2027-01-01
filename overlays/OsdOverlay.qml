@@ -1,4 +1,3 @@
-// NEVER FUCKING EDIT THIS FILE HERE, I LOVE MY OSD  THE WAY IT LOOKS RIGHT NOW !
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -42,7 +41,7 @@ Scope {
             if (!root.shown) root.windowLoaded = false;
         }
     }
-    property string osdIcon: "󰕾"
+    property string osdIcon: "volume-2"
     property string osdLabel: ""
     property int osdPercent: -1       // -1 = status-only pill (no progress bar)
     property color osdAccent: Theme.primary
@@ -94,9 +93,9 @@ Scope {
             const mode = root._pendingLockCheck;
             root._pendingLockCheck = "";
             if (mode === "caps" && !ShellState.screenLocked) {
-                root.present("󰪛", caps ? "Caps Lock On" : "Caps Lock Off", -1, caps ? Theme.warning : Theme.on_surface_variant, true);
+                root.present("arrow-big-up-dash", caps ? "Caps Lock On" : "Caps Lock Off", -1, caps ? Theme.warning : Theme.on_surface_variant, true);
             } else if (mode === "num" && !ShellState.screenLocked) {
-                root.present("󰎠", num ? "Num Lock On" : "Num Lock Off", -1, num ? Theme.primary : Theme.on_surface_variant, true);
+                root.present("hash", num ? "Num Lock On" : "Num Lock Off", -1, num ? Theme.primary : Theme.on_surface_variant, true);
             }
         }
         function onActiveWindowFullscreenChanged() {
@@ -126,7 +125,7 @@ Scope {
     function present(icon, label, pct, accentColor, critical) {
         if (!Config.nativeOsdEnabled || ShellState.screenLocked) return;
         if (Config.osdSuppressFullscreen && root.activeFullscreen && !critical) return;
-        root.osdIcon = String(icon || "󰕾");
+        root.osdIcon = String(icon || "volume-2");
         root.osdLabel = String(label || "");
         root.osdPercent = (pct === undefined || pct === null) ? -1 : Math.round(Number(pct));
         root.osdAccent = accentColor || Theme.primary;
@@ -157,7 +156,7 @@ Scope {
         }
         root._lastSrcMuted = Audio.sourceMuted;
         root.present(
-            Audio.sourceMuted ? "󰍭" : "󰍬",
+            Audio.sourceMuted ? "mic-off" : "mic",
             Audio.sourceMuted ? "Microphone Muted" : "Microphone Live",
             -1,
             Audio.sourceMuted ? Theme.error : Theme.success,
@@ -172,7 +171,7 @@ Scope {
         }
         root._lastBright = Brightness.percent;
         const pct = Math.max(0, Math.min(100, Brightness.percent));
-        const ic = pct < 35 ? "󰃞" : (pct < 70 ? "󰃟" : "󰃠");
+        const ic = pct < 35 ? "sun-dim" : (pct < 70 ? "sun-medium" : "sun");
         root.present(ic, "Brightness " + pct + "%", pct, Theme.warning);
     }
 
@@ -239,7 +238,7 @@ Scope {
             const p = String(Battery.powerProfile || "");
             if (!root.armed || !p || p === root._lastProfile) return;
             root._lastProfile = p;
-            const ic = p === "performance" ? "󰓅" : (p === "power-saver" ? "󰌪" : "󰾅");
+            const ic = p === "performance" ? "gauge" : (p === "power-saver" ? "leaf" : "scale");
             const col = p === "performance" ? Theme.error : (p === "power-saver" ? Theme.success : Theme.primary);
             root.present(ic, "Power: " + Battery.powerProfileLabel, -1, col);
         }
@@ -251,7 +250,7 @@ Scope {
             if (!root.armed || NightLight.enabled === root._lastNightLight) return;
             root._lastNightLight = NightLight.enabled;
             root.present(
-                NightLight.enabled ? "󰖔" : "󰖙",
+                NightLight.enabled ? "moon" : "sun",
                 NightLight.enabled ? ("Night Light On (" + NightLight.temp + ")") : "Night Light Off",
                 -1,
                 NightLight.enabled ? Theme.warning : Theme.on_surface_variant
@@ -298,18 +297,18 @@ Scope {
         function caps(enabled: bool): void {
             ShellState.capsLockOn = enabled;
             if (!ShellState.screenLocked)
-                root.present("󰪛", enabled ? "Caps Lock On" : "Caps Lock Off", -1, enabled ? Theme.warning : Theme.on_surface_variant, true);
+                root.present("arrow-big-up-dash", enabled ? "Caps Lock On" : "Caps Lock Off", -1, enabled ? Theme.warning : Theme.on_surface_variant, true);
         }
         function num(enabled: bool): void {
             ShellState.numLockOn = enabled;
             if (!ShellState.screenLocked)
-                root.present("󰎠", enabled ? "Num Lock On" : "Num Lock Off", -1, enabled ? Theme.primary : Theme.on_surface_variant, true);
+                root.present("hash", enabled ? "Num Lock On" : "Num Lock Off", -1, enabled ? Theme.primary : Theme.on_surface_variant, true);
         }
         function touchpad(enabled: bool): void {
             ShellState.touchpadDisabled = !enabled;
             if (!ShellState.screenLocked)
                 root.present(
-                    enabled ? "touchpad_mouse" : "touchpad_mouse_off",
+                    enabled ? "touchpad" : "touchpad-off",
                     enabled ? "Touchpad Enabled" : "Touchpad Disabled",
                     -1,
                     enabled ? Theme.success : Theme.warning,
@@ -329,10 +328,10 @@ Scope {
                 : ((raw === "floating" || raw === "lua:floating") ? "lua:floating" : "dwindle");
             ShellState.activeLayout = k;
             const meta = {
-                "dwindle":     { icon: "view_quilt",    label: "Layout: Dwindle",   col: Theme.primary },
-                "master":      { icon: "dashboard",     label: "Layout: Master",    col: Theme.success },
-                "scrolling":   { icon: "view_carousel", label: "Layout: Scrolling", col: Theme.warning },
-                "lua:floating": { icon: "window",       label: "Layout: Floating",  col: Theme.secondary }
+                "dwindle":      { icon: "layout-grid",        label: "Layout: Dwindle",   col: Theme.primary },
+                "master":       { icon: "layout-dashboard",   label: "Layout: Master",    col: Theme.success },
+                "scrolling":    { icon: "gallery-horizontal", label: "Layout: Scrolling", col: Theme.warning },
+                "lua:floating": { icon: "app-window",         label: "Layout: Floating",  col: Theme.secondary }
             };
             const m = meta[k] || meta.dwindle;
             root.present(m.icon, m.label, -1, m.col);
@@ -365,14 +364,14 @@ Scope {
 
             Rectangle {
                 anchors.fill: parent
-                radius: 0
-                color: Theme.surfaceContainerHigh
+                radius: Theme.osdRadius
+                color: Theme.cardBg
                 border.width: Theme.popupBorderWidth
                 border.color: Theme.popupBorderColor
                 opacity: osdWin.entered ? 1.0 : 0.0
                 scale: osdWin.entered ? 1.0 : 0.94
-                Behavior on opacity { NumberAnimation { duration: Theme.motionDefaultEffectsDuration; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easingDecelerate } }
+                Behavior on scale { NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -387,7 +386,7 @@ Scope {
                         Layout.fillWidth: true
                         spacing: 10
 
-                        M3Icon {
+                        BaseIcon {
                             icon: root.osdIcon
                             filled: true
                             color: root.osdAccent
@@ -398,14 +397,14 @@ Scope {
                             Layout.fillWidth: true
                             text: root.osdLabel
                             elide: Text.ElideRight
-                            color: Theme.foreground
+                            color: Theme.fg1
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             font.bold: true
                         }
                     }
 
-                    M3ProgressBar {
+                    BaseProgressBar {
                         visible: root.osdPercent >= 0
                         Layout.fillWidth: true
                         value: Math.max(0, Math.min(1, root.osdPercent / 100.0))

@@ -6,7 +6,7 @@ import ".."
 
 // Standalone, tilable, closable Settings application window (xdg-toplevel via FloatingWindow).
 // Styled after GNOME Settings (AdwNavigationSplitView + AdwPreferencesPage + AdwPreferencesGroup),
-// themed with Quickshell's brutalist/M3 tokens, backed live by HyprSettings, Config, Theme & NightLight.
+// themed with Quickshell's Base UI tokens, backed live by HyprSettings, Config, Theme & NightLight.
 FloatingWindow {
     id: win
 
@@ -87,7 +87,7 @@ FloatingWindow {
         const t = String(tab || "").trim().toLowerCase();
         if (!t) return;
         if (cat === "layout" && (t === "layout" || t === "rules")) contentPane.layoutSubTab = t;
-        else if (cat === "mouse" && (t === "mouse" || t === "touchpad" || t === "gestures")) contentPane.pointerSubTab = t;
+        else if (cat === "mouse" && (t === "mouse" || t === "touchpad" || t === "gestures" || t === "corners")) contentPane.pointerSubTab = t;
         else if (cat === "privacy" && (t === "privacy" || t === "security" || t === "users")) contentPane.privacySubTab = t;
         else if (cat === "apps" && (t === "installed" || t === "startup" || t === "services")) contentPane.appsSubTab = t;
     }
@@ -121,7 +121,7 @@ FloatingWindow {
     }
 
     function selectPointerSubTab(tab) {
-        const order = ["mouse", "touchpad", "gestures"];
+        const order = ["mouse", "touchpad", "gestures", "corners"];
         const nextTab = order.indexOf(String(tab || "")) >= 0 ? String(tab) : "mouse";
         if (nextTab === contentPane.pointerSubTab) return;
         const hist = (win.navHistory || []).slice(-23);
@@ -472,8 +472,8 @@ FloatingWindow {
             anchors.fill: parent
             spacing: 0
 
-            // ---- ADAPTIVE M3 NAVIGATION RAIL (medium desktop width 640..860px) ----
-            M3NavigationBar {
+            // ---- ADAPTIVE BASE UI NAVIGATION RAIL (medium desktop width 640..860px) ----
+            BaseNavigationBar {
                 id: navRail
                 visible: win.railMode
                 orientation: "vertical"
@@ -514,11 +514,9 @@ FloatingWindow {
                 }
             }
 
-            Rectangle {
+            BaseDivider {
                 visible: sidebar.visible || navRail.visible
-                Layout.preferredWidth: 1
-                Layout.fillHeight: true
-                color: Theme.outline_variant
+                vertical: true
             }
 
             // ---- RIGHT CONTENT PANE ----
@@ -565,14 +563,14 @@ FloatingWindow {
             }
         }
 
-        M3Menu {
+        BaseMenu {
             visible: win.menuOpen
             z: 10
             x: Math.max(8, (sidebar.visible ? sidebar.width : 248) - width - 8)
             y: 48
             width: 232
 
-            M3MenuItem {
+            BaseMenuItem {
                 icon: "undo"
                 label: win.historyCount > 0 ? ("Undo Last Change (" + win.historyCount + ")") : "Undo Last Change"
                 shortcut: "Ctrl+Z"
@@ -583,8 +581,8 @@ FloatingWindow {
                 }
             }
 
-            M3MenuItem {
-                icon: "refresh"
+            BaseMenuItem {
+                icon: "refresh-cw"
                 label: "Reload Compositor"
                 shortcut: "Ctrl+R"
                 onClicked: {
@@ -593,16 +591,14 @@ FloatingWindow {
                 }
             }
 
-            Rectangle {
+            BaseDivider {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 1
                 Layout.topMargin: 3
                 Layout.bottomMargin: 3
-                color: Theme.outline_variant
             }
 
-            M3MenuItem {
-                icon: "restart_alt"
+            BaseMenuItem {
+                icon: "rotate-ccw"
                 label: win.confirmReset
                     ? "Confirm Reset Overrides?"
                     : (win.overrideCount > 0 ? ("Reset Overrides (" + win.overrideCount + ")") : "Reset Overrides")

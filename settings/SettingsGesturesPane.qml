@@ -6,7 +6,7 @@ import "../popups"
 import ".."
 import "../services"
 
-// Material 3 Expressive Gesture Editor pane for Settings.
+// Base UI Gesture Editor pane for Settings.
 // Features a live real-time touchpad preview (driven by real physical touchpad
 // gestures via Hyprland's dshell-gestures.lua IPC during recording, direct pad
 // dragging, or hover previews), action assignment, and instant persistence.
@@ -72,18 +72,18 @@ ColumnLayout {
     ]
 
     readonly property var directionMeta: ({
-        left:     { label: "Swipe Left",  shortLabel: "Left",      icon: "arrow_back" },
-        right:    { label: "Swipe Right", shortLabel: "Right",     icon: "arrow_forward" },
-        up:       { label: "Swipe Up",    shortLabel: "Up",        icon: "arrow_upward" },
-        down:     { label: "Swipe Down",  shortLabel: "Down",      icon: "arrow_downward" },
-        pinchin:  { label: "Pinch In",    shortLabel: "Pinch In",  icon: "close" },
-        pinchout: { label: "Pinch Out",   shortLabel: "Pinch Out", icon: "add" }
+        left:     { label: "Swipe Left",  shortLabel: "Left",      icon: "arrow-left" },
+        right:    { label: "Swipe Right", shortLabel: "Right",     icon: "arrow-right" },
+        up:       { label: "Swipe Up",    shortLabel: "Up",        icon: "arrow-up" },
+        down:     { label: "Swipe Down",  shortLabel: "Down",      icon: "arrow-down" },
+        pinchin:  { label: "Pinch In",    shortLabel: "Pinch In",  icon: "x" },
+        pinchout: { label: "Pinch Out",   shortLabel: "Pinch Out", icon: "plus" }
     })
 
     readonly property var gesturesList: Array.isArray(Config.customGestures) ? Config.customGestures : root.defaultGestures
 
     function dirInfo(dir) {
-        return root.directionMeta[String(dir || "up")] || { label: String(dir || ""), shortLabel: String(dir || ""), icon: "touch_app" };
+        return root.directionMeta[String(dir || "up")] || { label: String(dir || ""), shortLabel: String(dir || ""), icon: "hand" };
     }
 
     function actionLabel(act, customCmd) {
@@ -418,7 +418,7 @@ ColumnLayout {
     }
 
     // =========================================================================
-    // 1. LIVE INTERACTIVE TOUCHPAD PREVIEW & RECORDER (M3 Expressive Card)
+    // 1. LIVE INTERACTIVE TOUCHPAD PREVIEW & RECORDER (Base UI Card)
     // =========================================================================
     ColumnLayout {
         Layout.fillWidth: true
@@ -438,10 +438,10 @@ ColumnLayout {
                 font.bold: true
             }
 
-            M3Button {
+            BaseButton {
                 variant: root.recording ? "tonal" : "filled"
                 size: "sm"
-                icon: root.recording ? "close" : "radio_button_checked"
+                icon: root.recording ? "x" : "circle-dot"
                 label: root.recording ? "Stop Recording" : "Record Gesture"
                 onClicked: {
                     if (root.recording) root.stopRecording();
@@ -450,7 +450,7 @@ ColumnLayout {
             }
         }
 
-        M3Card {
+        BaseCard {
             variant: "elevated"
             padding: 18
             spacing: 14
@@ -607,7 +607,7 @@ ColumnLayout {
                     }
 
                     // Direction arrow icon at center-front of gesture
-                    M3Icon {
+                    BaseIcon {
                         anchors.centerIn: parent
                         anchors.horizontalCenterOffset: gestureStage.isPinch ? 0 : Math.round(gestureStage.travelX * 0.92)
                         anchors.verticalCenterOffset: gestureStage.isPinch ? 0 : Math.round(gestureStage.travelY * 0.92)
@@ -734,7 +734,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                M3ConnectedButtonGroup {
+                BaseConnectedButtonGroup {
                     buttonHeight: 30
                     horizontalPadding: 12
                     showCheckIcon: false
@@ -757,7 +757,7 @@ ColumnLayout {
 
                     Repeater {
                         model: ["left", "right", "up", "down", "pinchin", "pinchout"]
-                        delegate: M3Chip {
+                        delegate: BaseChip {
                             required property string modelData
                             readonly property var info: root.dirInfo(modelData)
                             label: info.shortLabel
@@ -775,9 +775,9 @@ ColumnLayout {
     }
 
     // =========================================================================
-    // 2. ASSIGN ACTION TO RECORDED / SELECTED GESTURE (M3 Expressive Card)
+    // 2. ASSIGN ACTION TO RECORDED / SELECTED GESTURE (Base UI Card)
     // =========================================================================
-    M3Card {
+    BaseCard {
         visible: root.hasRecorded
         variant: "outlined"
         padding: 16
@@ -795,7 +795,7 @@ ColumnLayout {
                 border.width: 1
                 border.color: Theme.primary
 
-                M3Icon {
+                BaseIcon {
                     anchors.centerIn: parent
                     icon: root.dirInfo(root.recordedDirection).icon
                     size: Theme.sf(18)
@@ -831,17 +831,26 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 10
 
-            M3Dropdown {
+            BaseListItem {
                 Layout.fillWidth: true
-                fillWidth: true
-                controlHeight: 36
-                options: root.actionCatalog
-                currentValue: root.selectedAction
-                placeholder: "Choose an action…"
-                onSelected: (v) => root.selectedAction = String(v)
+                position: "single"
+                interactive: true
+                headline: root.actionLabel(root.selectedAction, root.customCommand)
+                supportingText: "Click to choose action"
+                onClicked: gestureActionDialog.openForNew(
+                    root.recordedFingers + "-Finger " + root.dirInfo(root.recordedDirection).label,
+                    root.selectedAction,
+                    root.customCommand
+                )
+
+                BaseIcon {
+                    icon: "chevron-right"
+                    size: Theme.sf(14)
+                    color: Theme.fg3
+                }
             }
 
-            M3Button {
+            BaseButton {
                 variant: "filled"
                 size: "sm"
                 icon: "check"
@@ -849,7 +858,7 @@ ColumnLayout {
                 onClicked: root.saveRecordedBinding()
             }
 
-            M3Button {
+            BaseButton {
                 variant: "outlined"
                 size: "sm"
                 label: "Cancel"
@@ -860,7 +869,7 @@ ColumnLayout {
             }
         }
 
-        M3TextField {
+        BaseTextField {
             visible: root.selectedAction === "custom"
             Layout.fillWidth: true
             placeholder: "Shell command (e.g. ghostty, firefox, quickshell ipc call launcher toggle all)"
@@ -870,7 +879,7 @@ ColumnLayout {
     }
 
     // =========================================================================
-    // 3. CONFIGURED GESTURES LIST (M3 Expressive Segmented List)
+    // 3. CONFIGURED GESTURES LIST (Base UI Segmented List)
     // =========================================================================
     ColumnLayout {
         Layout.fillWidth: true
@@ -890,16 +899,16 @@ ColumnLayout {
                 font.bold: true
             }
 
-            M3Button {
+            BaseButton {
                 variant: "tonal"
                 size: "xs"
-                icon: "refresh"
+                icon: "refresh-cw"
                 label: "Reset Defaults"
                 onClicked: root.resetDefaults()
             }
         }
 
-        M3Card {
+        BaseCard {
             visible: root.gesturesList.length === 0
             variant: "outlined"
             padding: 18
@@ -920,7 +929,7 @@ ColumnLayout {
 
             Repeater {
                 model: root.gesturesList
-                delegate: M3ListItem {
+                delegate: BaseListItem {
                     id: gRow
                     required property var modelData
                     required property int index
@@ -930,10 +939,12 @@ ColumnLayout {
                     position: totalCount <= 1 ? "single"
                         : (index === 0 ? "first" : (index === totalCount - 1 ? "last" : "middle"))
                     showDivider: index < totalCount - 1
+                    interactive: true
                     headline: modelData.fingers + "-Finger " + dInfo.label
                     supportingText: root.actionLabel(modelData.action, modelData.customCmd)
                     leadingIcon: dInfo.icon
                     leadingIconBadge: true
+                    onClicked: gestureActionDialog.openFor(gRow.index, gRow.headline, gRow.modelData)
 
                     onHoveredChanged: {
                         if (hovered && !root.recording) {
@@ -949,37 +960,149 @@ ColumnLayout {
                         }
                     }
 
-                    M3Dropdown {
-                        Layout.preferredWidth: Math.min(185, Math.max(128, Math.round(gRow.width * 0.34)))
-                        controlHeight: 30
-                        options: root.actionCatalog
-                        currentValue: String(gRow.modelData.action || "none")
-                        onSelected: (v) => {
-                            const act = String(v);
-                            if (act === "custom") {
-                                root.selectRecordedGesture(gRow.modelData.fingers, gRow.modelData.direction);
-                                root.selectedAction = "custom";
-                            } else {
-                                root.updateGestureAt(gRow.index, { action: act });
-                                Notify.status(gRow.headline + " → " + root.actionLabel(act, ""));
-                            }
-                        }
-                    }
-
-                    ToggleSwitch {
+                    BaseSwitch {
                         checked: gRow.modelData.enabled !== false
                         onToggled: root.updateGestureAt(gRow.index, { enabled: !(gRow.modelData.enabled !== false) })
                     }
 
-                    M3IconButton {
-                        icon: "delete"
-                        buttonSize: 30
+                    BaseIconButton {
+                        icon: "trash-2"
+                        variant: "standard"
+                        buttonSize: 28
+                        iconSize: Theme.sf(14)
                         danger: true
                         accessibleName: "Remove gesture"
                         onClicked: root.removeGestureAt(gRow.index)
                     }
+
+                    BaseIcon {
+                        icon: "chevron-right"
+                        size: Theme.sf(14)
+                        color: Theme.fg3
+                    }
                 }
             }
+        }
+    }
+
+    // OS Radio List Dialog for changing a gesture's action (existing or newly recorded)
+    BaseDialog {
+        id: gestureActionDialog
+        property int editIndex: -1
+        property bool forNewGesture: false
+        property string editTitle: ""
+        property string pendingAction: "none"
+        property string pendingCustomCmd: ""
+
+        function openFor(idx, titleText, item) {
+            forNewGesture = false;
+            editIndex = idx;
+            editTitle = titleText;
+            pendingAction = String((item && item.action) || "none");
+            pendingCustomCmd = String((item && item.customCmd) || "");
+        }
+
+        function openForNew(titleText, currentAct, currentCmd) {
+            editIndex = -1;
+            forNewGesture = true;
+            editTitle = titleText;
+            pendingAction = String(currentAct || "overview");
+            pendingCustomCmd = String(currentCmd || "");
+        }
+
+        open: editIndex >= 0 || forNewGesture
+        title: editTitle
+        supportingText: "Select the action triggered by this touchpad gesture."
+        confirmLabel: forNewGesture ? "Select" : "Save"
+        cancelLabel: "Cancel"
+        dialogWidth: 420
+        onAccepted: {
+            if (forNewGesture) {
+                root.selectedAction = pendingAction;
+                if (pendingAction === "custom") root.customCommand = pendingCustomCmd.trim();
+            } else if (editIndex >= 0) {
+                const patch = { action: pendingAction };
+                if (pendingAction === "custom") patch.customCmd = pendingCustomCmd.trim();
+                root.updateGestureAt(editIndex, patch);
+                Notify.status(editTitle + " → " + root.actionLabel(pendingAction, patch.customCmd || ""));
+            }
+            editIndex = -1;
+            forNewGesture = false;
+        }
+        onRejected: {
+            editIndex = -1;
+            forNewGesture = false;
+        }
+
+        Flickable {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(320, gRadioCol.implicitHeight)
+            contentWidth: width
+            contentHeight: gRadioCol.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            ColumnLayout {
+                id: gRadioCol
+                width: parent.width
+                spacing: 2
+
+                Repeater {
+                    model: root.actionCatalog
+
+                    delegate: Rectangle {
+                        id: gOptRow
+                        required property var modelData
+                        readonly property string optVal: String(modelData.value !== undefined ? modelData.value : (modelData.id || ""))
+                        readonly property bool isSel: gestureActionDialog.pendingAction === optVal
+                        Layout.fillWidth: true
+                        implicitHeight: 36
+                        radius: Theme.controlRadius
+                        color: gOptM.pressed
+                            ? Theme.subtleBgPressed
+                            : (isSel ? Theme.subtleBgSelected : (gOptM.containsMouse ? Theme.subtleBgHover : "transparent"))
+                        Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 6
+                            anchors.rightMargin: 10
+                            spacing: 8
+
+                            BaseRadioButton {
+                                checked: gOptRow.isSel
+                                onClicked: gestureActionDialog.pendingAction = gOptRow.optVal
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: String(gOptRow.modelData.label || gOptRow.optVal)
+                                elide: Text.ElideRight
+                                color: gOptRow.isSel ? Theme.fg1 : Theme.fg2
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.weight: gOptRow.isSel ? Font.DemiBold : Font.Normal
+                            }
+                        }
+
+                        MouseArea {
+                            id: gOptM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: gestureActionDialog.pendingAction = gOptRow.optVal
+                        }
+                    }
+                }
+            }
+        }
+
+        BaseTextField {
+            visible: gestureActionDialog.pendingAction === "custom"
+            Layout.fillWidth: true
+            placeholder: "Shell command (e.g. ghostty, firefox, quickshell ipc call launcher toggle all)"
+            text: gestureActionDialog.pendingCustomCmd
+            onEdited: (v) => gestureActionDialog.pendingCustomCmd = v
         }
     }
 }

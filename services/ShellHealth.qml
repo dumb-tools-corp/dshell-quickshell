@@ -54,7 +54,7 @@ Singleton {
     property string passwordPromptSubtitle: ""
     property string passwordPromptMessage: ""
     property string passwordPromptActionLabel: "Authenticate"
-    property string passwordPromptGlyph: "󰌾"
+    property string passwordPromptGlyph: "lock"
     property string passwordPromptError: ""
     property bool passwordPromptBusy: false
     property int passwordPromptShakeNonce: 0
@@ -122,7 +122,7 @@ Singleton {
         }
 
         const total = root.totalUpdates;
-        root.passwordPromptGlyph = "󰚰";
+        root.passwordPromptGlyph = "download";
         root.passwordPromptTitle = "Install System Updates";
         root.passwordPromptSubtitle = "System Upgrade";
         root.passwordPromptMessage = "Enter your password to install "
@@ -207,13 +207,13 @@ Singleton {
             if (ev.rc === 0) {
                 root.updatesLastError = "";
                 Notify.send("System Updated", ev.msg || "All updates installed successfully.", {
-                    glyph: "󰚰",
+                    glyph: "download",
                     key: "dshell-updates"
                 });
             } else {
                 root.updatesLastError = ev.msg || ("Upgrade failed (exit " + ev.rc + ")");
                 Notify.send("Update Failed", root.updatesLastError, {
-                    glyph: "󰅙",
+                    glyph: "circle-alert",
                     urgency: "critical",
                     key: "dshell-updates"
                 });

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../.."
 
-// Material 3 Expressive Quick Wi-Fi Tools row (equal-width pills), shown while no Wi-Fi network is
+// Base UI Quick Wi-Fi Tools row (equal-width pills), shown while no Wi-Fi network is
 // connected. When connected, the same tools live as icon buttons in WifiConnectedCard's action row.
 RowLayout {
     id: toolsRow
@@ -23,7 +23,7 @@ RowLayout {
     spacing: 8
 
     // ---- Full-width labelled pills (disconnected state) ----
-    M3Button {
+    BaseButton {
         fillWidth: true
         Layout.preferredWidth: 0
         Layout.minimumWidth: 0
@@ -31,26 +31,26 @@ RowLayout {
         size: "sm"
         checkable: true
         checked: toolsRow.root.hiddenOpen
-        icon: "wifi_find"
+        icon: "wifi"
         label: "Hidden Network"
         accessibleName: "Join hidden Wi-Fi network"
         onClicked: toolsRow.toggleHiddenRequested()
     }
 
-    M3Button {
+    BaseButton {
         visible: toolsRow.showPortal
         fillWidth: true
         Layout.preferredWidth: 0
         Layout.minimumWidth: 0
         variant: "filled"
         size: "sm"
-        icon: "captive_portal"
+        icon: "globe"
         label: "Open Captive Portal"
         accessibleName: "Open Captive Portal"
         onClicked: WifiState.openCaptivePortal()
     }
 
-    M3Button {
+    BaseButton {
         visible: toolsRow.showExtend
         fillWidth: true
         Layout.preferredWidth: 0
@@ -58,13 +58,13 @@ RowLayout {
         variant: "tonal"
         size: "sm"
         enabled: !WifiState.hotspotBusy
-        icon: "wifi_tethering"
+        icon: "radio"
         label: WifiState.hotspotBusy ? "Extending…" : "Extend Wi-Fi"
         accessibleName: "Extend current Wi-Fi range"
         onClicked: toolsRow.extendWifiRequested()
     }
 
-    M3Button {
+    BaseButton {
         visible: toolsRow.showHotspot
         fillWidth: true
         Layout.preferredWidth: 0

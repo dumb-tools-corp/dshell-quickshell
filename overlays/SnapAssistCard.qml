@@ -39,7 +39,7 @@ Rectangle {
         return "";
     }
 
-    radius: Config.cornerRadius
+    radius: Theme.windowRounding
     color: Theme.alpha(Theme.surface, 0.94)
     border.width: 2
     border.color: Theme.primary
@@ -61,9 +61,9 @@ Rectangle {
             spacing: 8
 
             Text {
-                text: Theme.icon("󰯌")
+                text: Theme.icon("grid-2x2")
                 color: Theme.primary
-                font.family: Theme.iconFontFor("󰯌")
+                font.family: Theme.iconFontFor("grid-2x2")
                 font.pixelSize: Theme.fontSizeLarge
             }
             ColumnLayout {
@@ -90,15 +90,15 @@ Rectangle {
                 implicitHeight: 24
                 Layout.preferredWidth: 24
                 Layout.preferredHeight: 24
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 color: closeAssistM.containsMouse ? Theme.error : Theme.surface_variant
                 border.width: 1
                 border.color: Theme.outline_variant
                 Text {
                     anchors.centerIn: parent
-                    text: "✕"
+                    text: Theme.icon("x")
                     color: closeAssistM.containsMouse ? Theme.on_error : Theme.foreground
-                    font.family: Theme.fontFamily
+                    font.family: Theme.iconFontFor("x")
                     font.pixelSize: Theme.fontSizeSmall
                     font.bold: true
                 }
@@ -133,7 +133,7 @@ Rectangle {
                 readonly property bool isSel: winRowM.containsMouse || assistCard.assistIndex === index
                 width: ListView.view ? ListView.view.width : 200
                 height: 46
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 color: isSel ? Theme.alpha(Theme.primary, 0.20) : Theme.alpha(Theme.surface_variant, 0.65)
                 border.width: 1
                 border.color: isSel ? Theme.primary : Theme.outline_variant
@@ -149,7 +149,7 @@ Rectangle {
                         implicitHeight: 26
                         Layout.preferredWidth: 26
                         Layout.preferredHeight: 26
-                        radius: Config.cornerRadius
+                        radius: Theme.windowRounding
                         color: assistAppIcon.visible ? "transparent" : Theme.alpha(Theme.primary, 0.16)
                         border.width: assistAppIcon.visible ? 0 : 1
                         border.color: Theme.alpha(Theme.primary, 0.4)

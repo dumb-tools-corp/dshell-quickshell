@@ -5,7 +5,7 @@ import "../.."
 import ".."
 
 // Wired / Ethernet active connection card (always shown when connected, even if Wi-Fi is off).
-M3Card {
+BaseCard {
     id: root
 
     property int fontSizeMicro: Math.max(9, Math.round(9 * Config.fontScale))
@@ -26,9 +26,9 @@ M3Card {
             radius: Theme.radiusPill
             color: Theme.primaryContainer
 
-            M3Icon {
+            BaseIcon {
                 anchors.centerIn: parent
-                icon: "devices"
+                icon: "network"
                 size: Theme.sf(18)
                 filled: true
                 color: Theme.on_primary_container
@@ -65,10 +65,10 @@ M3Card {
             }
         }
 
-        M3Button {
+        BaseButton {
             variant: "outlined"
             size: "xs"
-            icon: "link_off"
+            icon: "unlink"
             label: "Disconnect"
             accessibleName: "Disconnect wired Ethernet"
             onClicked: {

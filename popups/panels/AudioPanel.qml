@@ -55,10 +55,10 @@ ColumnLayout {
         onBackClicked: root.goBack()
     }
 
-    Divider { visible: !root.embeddedInSettings }
+    BaseDivider { visible: !root.embeddedInSettings }
 
     // =========================================================================
-    // MERGED SETTINGS VIEW (all audio settings inline in M3 Expressive sections)
+    // MERGED SETTINGS VIEW (all audio settings inline in Base UI sections)
     // =========================================================================
     ColumnLayout {
         visible: root.embeddedInSettings
@@ -84,7 +84,7 @@ ColumnLayout {
                     font.bold: true
                 }
 
-                M3Chip {
+                BaseChip {
                     variant: "filter"
                     chipHeight: 26
                     icon: "megaphone"
@@ -94,7 +94,7 @@ ColumnLayout {
                 }
             }
 
-            M3Card {
+            BaseCard {
                 variant: "elevated"
                 padding: 14
                 spacing: 10
@@ -103,7 +103,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    M3Icon {
+                    BaseIcon {
                         icon: Audio.outputDeviceIcon
                         size: Theme.sf(15)
                         filled: !Audio.sinkMuted
@@ -139,7 +139,7 @@ ColumnLayout {
 
                 Repeater {
                     model: Audio.outputDevices
-                    delegate: M3ListItem {
+                    delegate: BaseListItem {
                         required property var modelData
                         required property int index
                         readonly property int n: Audio.outputDevices.length
@@ -154,7 +154,7 @@ ColumnLayout {
                         headline: Audio.nodeLabel(modelData, "Output")
                         onClicked: Audio.setDefaultOutput(modelData)
 
-                        M3RadioButton {
+                        BaseRadioButton {
                             checked: isSel
                             onClicked: Audio.setDefaultOutput(modelData)
                         }
@@ -202,7 +202,7 @@ ColumnLayout {
                 }
             }
 
-            M3Card {
+            BaseCard {
                 visible: !!Audio.source
                 variant: "elevated"
                 padding: 14
@@ -212,7 +212,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    M3Icon {
+                    BaseIcon {
                         icon: "mic"
                         size: Theme.sf(15)
                         filled: !Audio.sourceMuted
@@ -247,7 +247,7 @@ ColumnLayout {
 
                 Repeater {
                     model: Audio.inputDevices
-                    delegate: M3ListItem {
+                    delegate: BaseListItem {
                         required property var modelData
                         required property int index
                         readonly property int n: Audio.inputDevices.length
@@ -262,7 +262,7 @@ ColumnLayout {
                         headline: Audio.nodeLabel(modelData, "Input")
                         onClicked: Audio.setDefaultInput(modelData)
 
-                        M3RadioButton {
+                        BaseRadioButton {
                             checked: isSel
                             onClicked: Audio.setDefaultInput(modelData)
                         }
@@ -285,7 +285,7 @@ ColumnLayout {
                 font.bold: true
             }
 
-            M3Card {
+            BaseCard {
                 variant: "elevated"
                 padding: 14
                 spacing: 12
@@ -294,11 +294,11 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 10
 
-                    M3Icon {
+                    BaseIcon {
                         icon: "mic"
                         size: Theme.sf(16)
                         filled: Audio.voiceIsolationEnabled
-                        color: Audio.voiceIsolationEnabled ? Theme.primary : Theme.on_surface_variant
+                        color: Audio.voiceIsolationEnabled ? Theme.primary : Theme.fg3
                     }
 
                     ColumnLayout {
@@ -307,7 +307,7 @@ ColumnLayout {
 
                         Text {
                             text: "Voice Isolation (Mic)"
-                            color: Theme.foreground
+                            color: Theme.fg1
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             font.weight: Font.Medium
@@ -316,20 +316,20 @@ ColumnLayout {
                             Layout.fillWidth: true
                             text: Audio.voiceIsolationStatus
                             elide: Text.ElideRight
-                            color: Theme.on_surface_variant
+                            color: Theme.fg3
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.sf(10)
                         }
                     }
 
-                    ToggleSwitch {
+                    BaseSwitch {
                         checked: Audio.voiceIsolationEnabled
                         Accessible.name: "Toggle microphone voice isolation"
                         onToggled: Audio.toggleVoiceIsolation()
                     }
                 }
 
-                Divider {}
+                BaseDivider {}
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -339,8 +339,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 8
 
-                        M3Icon {
-                            icon: "tune"
+                        BaseIcon {
+                            icon: "sliders-horizontal"
                             size: Theme.sf(15)
                             color: Theme.primary
                         }
@@ -348,7 +348,7 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             text: "Equalizer Preset"
-                            color: Theme.foreground
+                            color: Theme.fg1
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             font.weight: Font.Medium
@@ -357,13 +357,13 @@ ColumnLayout {
                         Text {
                             text: Audio.eqStatus
                             elide: Text.ElideRight
-                            color: Theme.on_surface_variant
+                            color: Theme.fg3
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.sf(9)
                         }
                     }
 
-                    M3ConnectedButtonGroup {
+                    BaseConnectedButtonGroup {
                         Layout.fillWidth: true
                         fillWidth: true
                         buttonHeight: 28
@@ -397,8 +397,8 @@ ColumnLayout {
                     font.bold: true
                 }
 
-                M3IconButton {
-                    icon: "refresh"
+                BaseIconButton {
+                    icon: "refresh-cw"
                     variant: "standard"
                     buttonSize: 28
                     iconSize: Theme.sf(14)
@@ -409,7 +409,7 @@ ColumnLayout {
 
             Repeater {
                 model: root.cardsList
-                delegate: M3Card {
+                delegate: BaseCard {
                     id: embCardBox
                     required property var modelData
                     variant: "filled"
@@ -423,7 +423,7 @@ ColumnLayout {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         font.weight: Font.Medium
-                        color: Theme.foreground
+                        color: Theme.fg1
                     }
 
                     Flow {
@@ -436,7 +436,7 @@ ColumnLayout {
                                 const act = String(embCardBox.modelData.activeProfile || "");
                                 return raw.filter(p => p && (p.available !== false || p.name === act));
                             }
-                            delegate: M3Chip {
+                            delegate: BaseChip {
                                 id: embProfChip
                                 required property var modelData
                                 variant: "filter"
@@ -465,7 +465,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 10
 
-        M3Card {
+        BaseCard {
             variant: "filled"
             padding: 10
             spacing: 7
@@ -477,7 +477,7 @@ ColumnLayout {
                 font.family: Theme.fontFamily
                 font.pixelSize: root.fontSizeMicro
                 font.bold: true
-                color: Theme.foreground
+                color: Theme.fg1
             }
 
             QsSlider {
@@ -491,7 +491,7 @@ ColumnLayout {
             }
         }
 
-        M3Card {
+        BaseCard {
             visible: !!Audio.source
             variant: "filled"
             padding: 10
@@ -504,7 +504,7 @@ ColumnLayout {
                 font.family: Theme.fontFamily
                 font.pixelSize: root.fontSizeMicro
                 font.bold: true
-                color: Theme.foreground
+                color: Theme.fg1
             }
 
             QsSlider {
@@ -517,31 +517,31 @@ ColumnLayout {
             }
         }
 
-        M3ListItem {
+        BaseListItem {
             position: "first"
             showDivider: true
             leadingIcon: "mic"
             headline: "Voice Isolation (Mic)"
             supportingText: Audio.voiceIsolationStatus
-            ToggleSwitch {
+            BaseSwitch {
                 checked: Audio.voiceIsolationEnabled
                 Accessible.name: "Toggle microphone voice isolation"
                 onToggled: Audio.toggleVoiceIsolation()
             }
         }
 
-        M3ListItem {
+        BaseListItem {
             position: "last"
             leadingIcon: "megaphone"
             headline: "Overamplification (150%)"
             supportingText: "Allow output volume above 100%"
-            ToggleSwitch {
+            BaseSwitch {
                 checked: !!Audio.overAmplification
                 onToggled: Config.set("audioOverAmplification", !Audio.overAmplification)
             }
         }
 
-        M3Card {
+        BaseCard {
             variant: "filled"
             padding: 10
             spacing: 7
@@ -566,11 +566,11 @@ ColumnLayout {
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sf(9)
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                 }
             }
 
-            M3ConnectedButtonGroup {
+            BaseConnectedButtonGroup {
                 Layout.fillWidth: true
                 fillWidth: true
                 buttonHeight: 26

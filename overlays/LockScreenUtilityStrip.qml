@@ -248,9 +248,9 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: Theme.icon("power_settings_new")
-                font.family: Theme.iconFontFor("power_settings_new")
-                font.pixelSize: Theme.iconPx("power_settings_new", Theme.fontSizeLarge + 1)
+                text: Theme.icon("power")
+                font.family: Theme.iconFontFor("power")
+                font.pixelSize: Theme.iconPx("power", Theme.fontSizeLarge + 1)
                 color: "#ffffff"
             }
 

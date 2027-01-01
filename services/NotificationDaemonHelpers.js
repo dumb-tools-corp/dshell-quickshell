@@ -360,54 +360,54 @@ function statusGlyph(root, env, n) {
     const body = (n.body || "").toLowerCase();
     const text = summary + " " + body;
 
-    if (text.includes("airplane") || text.includes("flight mode")) return "󰀝";
-    if (text.includes("caffeine") || text.includes("keep awake")) return "󰅶";
+    if (text.includes("airplane") || text.includes("flight mode")) return "plane";
+    if (text.includes("caffeine") || text.includes("keep awake")) return "coffee";
 
     // Volume OSD: select the speaker glyph from the actual mute state or
     // percentage, rather than assigning the mute glyph to every volume toast.
     if (summary.includes("volume")) {
-        if (body.includes("muted")) return "";
+        if (body.includes("muted")) return "volume-x";
         const match = body.match(/(\d+)\s*%/);
         const rawHint = n.hints ? n.hints["value"] : undefined;
         const level = match ? Number(match[1]) : (rawHint !== undefined ? Number(rawHint) : NaN);
         if (Number.isFinite(level)) {
-            if (level <= 0) return "";
-            if (level <= 30) return "";
-            if (level <= 70) return "";
-            return "";
+            if (level <= 0) return "volume-x";
+            if (level <= 30) return "volume-1";
+            if (level <= 70) return "volume-2";
+            return "volume-2";
         }
-        return "";
+        return "volume-2";
     }
 
-    // Brightness OSD: crisp Nerd Font sun glyph matching the current level.
+    // Brightness OSD: choose a Lucide sun icon matching the current level.
     if (summary.includes("brightness") || summary.includes("backlight")) {
         const match = body.match(/(\d+)\s*%/);
         const rawHint = n.hints ? n.hints["value"] : undefined;
         const level = match ? Number(match[1]) : (rawHint !== undefined ? Number(rawHint) : NaN);
         if (Number.isFinite(level)) {
-            if (level <= 30) return "󰃞";
-            if (level <= 70) return "󰃟";
-            return "󰃠";
+            if (level <= 30) return "sun-dim";
+            if (level <= 70) return "sun-medium";
+            return "sun";
         }
-        return "󰃠";
+        return "sun";
     }
 
     if (summary.includes("microphone") || summary === "mic") {
-        return body.includes("muted") ? "󰍭" : "󰍬";
+        return body.includes("muted") ? "mic-off" : "mic";
     }
 
-    if (text.includes("mute")) return "";
-    if (text.includes("caps lock") || text.includes("capslock")) return "󰪛";
-    if (text.includes("mouse") || text.includes("touchpad") || text.includes("pointer")) return "󰍽";
-    if (text.includes("inotify")) return "󰀦";
-    if (text.includes("ocr")) return "󰋩";
-    if (text.includes("browser page indexed") || text.includes("conversation captured")) return "󰖟";
+    if (text.includes("mute")) return "volume-x";
+    if (text.includes("caps lock") || text.includes("capslock")) return "lock";
+    if (text.includes("mouse") || text.includes("touchpad") || text.includes("pointer")) return "mouse";
+    if (text.includes("inotify")) return "bell";
+    if (text.includes("ocr")) return "scan-text";
+    if (text.includes("browser page indexed") || text.includes("conversation captured")) return "globe";
     if (text.includes("battery") || text.includes("charger")) {
         if (text.includes("critical") || text.includes("sleeping")) return "battery-warning";
         if (text.includes("charger") || text.includes("charging")) return "battery-charging";
         return "battery-low";
     }
-    if ((n.appName || "").toLowerCase() === "dsearch") return "󰍉";
+    if ((n.appName || "").toLowerCase() === "dsearch") return "search";
     return "";
 }
 

@@ -5,7 +5,7 @@ import Quickshell.Io
 import "../popups"
 import ".."
 
-// GNOME / Material 3 Expressive Keyboard preferences pane.
+// GNOME / Base UI Keyboard preferences pane.
 // Features visual schematic keyboard layout cards (selectable like Scroll Direction),
 // plus Key Repeat sliders and NumLock startup toggle. XKB Key Remapping lives in Keyboard Shortcuts.
 ColumnLayout {
@@ -122,7 +122,7 @@ ColumnLayout {
             font.bold: true
         }
 
-        M3Card {
+        BaseCard {
             variant: "outlined"
             padding: 16
             spacing: 14
@@ -170,7 +170,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.appListGap
 
-            M3ListItem {
+            BaseListItem {
                 objectName: "setting-item:repeat_rate"
                 position: "first"
                 showDivider: true
@@ -181,7 +181,7 @@ ColumnLayout {
                 RowLayout {
                     spacing: 8
 
-                    M3Slider {
+                    BaseSlider {
                         Layout.preferredWidth: 148
                         minValue: 10
                         maxValue: 80
@@ -196,7 +196,7 @@ ColumnLayout {
                     Rectangle {
                         Layout.preferredWidth: 46
                         Layout.preferredHeight: 26
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: Theme.surfaceContainerHigh
                         border.width: 1
                         border.color: Theme.outline_variant
@@ -212,7 +212,7 @@ ColumnLayout {
                 }
             }
 
-            M3ListItem {
+            BaseListItem {
                 objectName: "setting-item:repeat_delay"
                 position: "last"
                 showDivider: false
@@ -223,7 +223,7 @@ ColumnLayout {
                 RowLayout {
                     spacing: 8
 
-                    M3Slider {
+                    BaseSlider {
                         Layout.preferredWidth: 148
                         minValue: 150
                         maxValue: 1000
@@ -238,7 +238,7 @@ ColumnLayout {
                     Rectangle {
                         Layout.preferredWidth: 54
                         Layout.preferredHeight: 26
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: Theme.surfaceContainerHigh
                         border.width: 1
                         border.color: Theme.outline_variant
@@ -272,14 +272,14 @@ ColumnLayout {
             font.bold: true
         }
 
-        M3ListItem {
+        BaseListItem {
             objectName: "setting-item:numlock"
             position: "single"
             headline: "NumLock on Startup"
             supportingText: "Enable NumLock automatically at session start"
             selected: root.highlightedItemId === "numlock"
 
-            ToggleSwitch {
+            BaseSwitch {
                 checked: HyprSettings.numlockByDefault
                 onToggled: HyprSettings.setHypr("input.numlock_by_default", !HyprSettings.numlockByDefault, "NumLock on Startup")
             }
@@ -306,11 +306,11 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.appListGap
 
-            M3ListItem {
+            BaseListItem {
                 objectName: "setting-item:ime_status"
                 position: "first"
                 showDivider: true
-                leadingIcon: "translate"
+                leadingIcon: "languages"
                 leadingIconBadge: true
                 headline: "Input Method Framework (Fcitx5 / IBus)"
                 supportingText: root.imeSupportingText
@@ -342,10 +342,10 @@ ColumnLayout {
                         }
                     }
 
-                    M3Button {
+                    BaseButton {
                         variant: "outlined"
                         size: "xs"
-                        icon: "refresh"
+                        icon: "refresh-cw"
                         label: "Refresh"
                         enabled: !imeProbeProc.running
                         accessibleName: "Refresh input method status"
@@ -354,7 +354,7 @@ ColumnLayout {
                 }
             }
 
-            M3ListItem {
+            BaseListItem {
                 objectName: "setting-item:osk_tool"
                 position: "middle"
                 showDivider: true
@@ -364,7 +364,7 @@ ColumnLayout {
                 supportingText: "Virtual keyboard overlay for touch or pointer input · IPC: quickshell ipc call osk toggle"
                 selected: root.highlightedItemId === "osk_tool"
 
-                M3Button {
+                BaseButton {
                     variant: "tonal"
                     size: "xs"
                     icon: "keyboard"
@@ -374,20 +374,20 @@ ColumnLayout {
                 }
             }
 
-            M3ListItem {
+            BaseListItem {
                 objectName: "setting-item:accent_picker"
                 position: "last"
                 showDivider: false
-                leadingIcon: "language"
+                leadingIcon: "globe"
                 leadingIconBadge: true
                 headline: "Accent & Special Character Picker"
                 supportingText: "Pick diacritics, currency, and typographic symbols · IPC: quickshell ipc call accent toggle"
                 selected: root.highlightedItemId === "accent_picker"
 
-                M3Button {
+                BaseButton {
                     variant: "tonal"
                     size: "xs"
-                    icon: "language"
+                    icon: "globe"
                     label: "Open Picker"
                     accessibleName: "Open accent and special character picker"
                     onClicked: Quickshell.execDetached(["quickshell", "ipc", "call", "accent", "toggle"])
@@ -539,7 +539,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            M3RadioButton {
+            BaseRadioButton {
                 checked: kbCard.selected
                 onClicked: kbCard.clicked()
             }

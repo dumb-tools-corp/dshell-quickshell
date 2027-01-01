@@ -3,7 +3,7 @@
   "name": "Pomodoro Timer",
   "version": "1.0.0",
   "category": "Productivity",
-  "icon": "󰔟",
+  "icon": "hourglass",
   "description": "Focus & break timer (25/5/15m) with progress bar, session count & desktop alerts.",
   "entry": "Widget.qml",
   "settingsView": "Settings.qml",

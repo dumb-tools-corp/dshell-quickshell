@@ -80,7 +80,7 @@ ColumnLayout {
                 }
             }
 
-            ToggleSwitch {
+            BaseSwitch {
                 checked: root.hotspotKeepWifi
                 Accessible.role: Accessible.CheckBox
                 Accessible.name: "Keep Wi-Fi connected while hotspot runs"
@@ -163,7 +163,7 @@ ColumnLayout {
         IconButton {
             id: hsEditEyeBtn
             implicitWidth: 30; implicitHeight: 30
-            glyph: active ? "󰈉" : "󰈈"
+            glyph: active ? "eye-off" : "eye"
             Accessible.role: Accessible.Button
             Accessible.name: active ? "Hide password" : "Show password"
             onClicked: active = !active

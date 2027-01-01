@@ -6,55 +6,33 @@ import Quickshell.Io
 import ".."
 import "../popups"
 
-// Date, Time & Region preferences pane (#19):
-// Live clock & date hero card (1s timer active only while visible), Automatic
-// Time (NTP) toggle, searchable Timezone picker (timedatectl), Clock Format
-// selector, Calendar First Day of Week, Measurement Units, and System Locale.
+// Date, Time & Region preferences pane with instant cached hydration and animated live clock bar.
 ColumnLayout {
     id: root
 
     property string highlightedItemId: ""
-
-    // Live clock state
     property date currentNow: new Date()
 
-    // timedatectl state
     property bool loadingStatus: false
     property bool busyTimedate: false
     property string currentTimezone: ""
     property string currentTimezoneDetail: ""
-    property bool ntpEnabled: false
-    property bool clockSynced: false
+    property bool ntpEnabled: true
+    property bool clockSynced: true
     property bool rtcInLocalTz: false
 
-    // Timezone list & picker state
     property var allTimezones: []
     property bool loadingTimezones: false
+    property bool tzPickerOpen: false
     property string tzSearch: ""
     property string selectedTimezone: ""
 
-    // localectl state
     property string systemLocale: ""
     property string vcKeymap: ""
     property string x11Layout: ""
 
-    // Defensive local fallbacks for upcoming Config keys
-    property int localFirstDayOfWeek: 1 // 1 = Monday, 0 = Sunday
-    property string localMeasurementUnits: "metric" // "metric" | "imperial"
-
-    // Google Calendar sync state
-    property bool calBusy: false
-    property string calStatus: ""
-    property bool calStatusError: false
-
-    readonly property var connectedGoogleCalendars: (CalendarService.accounts || []).filter(function (a) {
-        return a && String(a.type || "") !== "local";
-    })
-
-    readonly property int firstDayOfWeek: typeof Config["calendarFirstDayOfWeek"] !== "undefined"
-        ? Number(Config["calendarFirstDayOfWeek"]) : root.localFirstDayOfWeek
-    readonly property string measurementUnits: typeof Config["measurementUnits"] !== "undefined"
-        ? String(Config["measurementUnits"]) : root.localMeasurementUnits
+    readonly property int firstDayOfWeek: Number(Config.calendarFirstDayOfWeek) === 0 ? 0 : 1
+    readonly property string measurementUnits: String(Config.measurementUnits || "metric")
 
     readonly property var filteredTimezones: {
         const q = root.tzSearch.trim().toLowerCase();
@@ -71,8 +49,40 @@ ColumnLayout {
 
     readonly property string heroTimeText: Qt.formatDateTime(root.currentNow, "HH:mm:ss")
     readonly property string heroDateText: Qt.formatDateTime(root.currentNow, "dddd, d MMMM yyyy")
+    readonly property real secondsProgress: Math.max(0.02, Math.min(1.0, (root.currentNow.getSeconds() + 1) / 60.0))
 
-    spacing: 16
+    spacing: 20
+
+    function hydrateFromCache() {
+        const c = SettingsCache.get("datetime", null);
+        if (!c || typeof c !== "object") return;
+        if (c.currentTimezone) root.currentTimezone = String(c.currentTimezone);
+        if (c.currentTimezoneDetail) root.currentTimezoneDetail = String(c.currentTimezoneDetail);
+        if (typeof c.ntpEnabled === "boolean") root.ntpEnabled = c.ntpEnabled;
+        if (typeof c.clockSynced === "boolean") root.clockSynced = c.clockSynced;
+        if (typeof c.rtcInLocalTz === "boolean") root.rtcInLocalTz = c.rtcInLocalTz;
+        if (c.systemLocale) root.systemLocale = String(c.systemLocale);
+        if (c.vcKeymap) root.vcKeymap = String(c.vcKeymap);
+        if (c.x11Layout) root.x11Layout = String(c.x11Layout);
+        if (Array.isArray(c.allTimezones) && c.allTimezones.length > 0) root.allTimezones = c.allTimezones;
+        if (root.selectedTimezone.length === 0 && root.currentTimezone.length > 0) {
+            root.selectedTimezone = root.currentTimezone;
+        }
+    }
+
+    function persistCache() {
+        SettingsCache.set("datetime", {
+            currentTimezone: root.currentTimezone,
+            currentTimezoneDetail: root.currentTimezoneDetail,
+            ntpEnabled: root.ntpEnabled,
+            clockSynced: root.clockSynced,
+            rtcInLocalTz: root.rtcInLocalTz,
+            systemLocale: root.systemLocale,
+            vcKeymap: root.vcKeymap,
+            x11Layout: root.x11Layout,
+            allTimezones: root.allTimezones
+        });
+    }
 
     function refreshAll() {
         if (!timedateStatusProc.running) {
@@ -111,6 +121,7 @@ ColumnLayout {
                 root.rtcInLocalTz = (val.toLowerCase() === "yes");
             }
         }
+        root.persistCache();
     }
 
     function parseLocaleStatus(text) {
@@ -125,6 +136,7 @@ ColumnLayout {
             else if (key === "vc keymap") root.vcKeymap = val;
             else if (key === "x11 layout") root.x11Layout = val;
         }
+        root.persistCache();
     }
 
     function toggleNtp() {
@@ -145,97 +157,6 @@ ColumnLayout {
         timedateActionProc.running = true;
     }
 
-    function setFirstDayOfWeek(dayNum) {
-        const val = Number(dayNum) === 0 ? 0 : 1;
-        if (typeof Config["calendarFirstDayOfWeek"] !== "undefined") {
-            Config.set("calendarFirstDayOfWeek", val);
-        } else {
-            root.localFirstDayOfWeek = val;
-            Notify.status("Calendar first day updated (persists once Config key is wired)");
-        }
-    }
-
-    function setMeasurementUnits(unit) {
-        const val = String(unit || "metric") === "imperial" ? "imperial" : "metric";
-        if (typeof Config["measurementUnits"] !== "undefined") {
-            Config.set("measurementUnits", val);
-        } else {
-            root.localMeasurementUnits = val;
-            Notify.status("Measurement units updated (persists once Config key is wired)");
-        }
-    }
-
-    function fmtCalSyncTime(ms) {
-        return Qt.formatDateTime(new Date(ms), "HH:mm");
-    }
-
-    function _setCalStatus(ok, message) {
-        root.calBusy = false;
-        root.calStatusError = !ok;
-        root.calStatus = String(message || "");
-    }
-
-    function testGoogleCalendar() {
-        const url = googleCalUrlField.text.trim();
-        if (url.length === 0) {
-            root._setCalStatus(false, "Enter a Google Calendar Secret iCal URL first");
-            return;
-        }
-        root.calBusy = true;
-        root.calStatus = "Testing connection…";
-        root.calStatusError = false;
-        CalendarService.testAccount({
-            name: googleCalNameField.text.trim() || "Google Calendar",
-            type: "ics",
-            url: url,
-            username: "",
-            password: ""
-        }, function (res) {
-            if (res && res.ok) {
-                root._setCalStatus(true, String(res.message || "Connected"));
-            } else {
-                root._setCalStatus(false, String((res && (res.message || res.error)) || "Connection failed"));
-            }
-        });
-    }
-
-    function saveGoogleCalendar() {
-        const url = googleCalUrlField.text.trim();
-        if (url.length === 0) {
-            root._setCalStatus(false, "Enter a Google Calendar Secret iCal URL first");
-            return;
-        }
-        root.calBusy = true;
-        root.calStatus = "Saving…";
-        root.calStatusError = false;
-        CalendarService.addAccount({
-            name: googleCalNameField.text.trim() || "Google Calendar",
-            type: "ics",
-            url: url,
-            username: "",
-            password: ""
-        }, function (res) {
-            if (res && res.ok) {
-                root._setCalStatus(true, "Saved — syncing Google Calendar…");
-                googleCalUrlField.text = "";
-                CalendarService.syncNow();
-            } else {
-                root._setCalStatus(false, String((res && (res.error || res.message)) || "Could not save calendar"));
-            }
-        });
-    }
-
-    function removeGoogleCalendar(id, name) {
-        root.calBusy = true;
-        CalendarService.removeAccount(id, function (res) {
-            if (res && res.ok) {
-                root._setCalStatus(true, "Removed " + String(name || "calendar"));
-            } else {
-                root._setCalStatus(false, String((res && (res.error || res.message)) || "Could not remove calendar"));
-            }
-        });
-    }
-
     component SectionHeader: Text {
         property string labelText: ""
         Layout.leftMargin: 4
@@ -244,7 +165,6 @@ ColumnLayout {
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
         font.bold: true
-        font.letterSpacing: 0.6
     }
 
     Timer {
@@ -275,6 +195,7 @@ ColumnLayout {
                     if (t.length > 0) list.push(t);
                 }
                 root.allTimezones = list;
+                root.persistCache();
             }
         }
     }
@@ -295,7 +216,10 @@ ColumnLayout {
             root.busyTimedate = false;
             if (exitCode === 0) {
                 if (actionKind === "ntp") Notify.status("Automatic time sync updated");
-                else if (actionKind.indexOf("tz:") === 0) Notify.status("Timezone set to " + actionKind.slice(3));
+                else if (actionKind.indexOf("tz:") === 0) {
+                    root.tzPickerOpen = false;
+                    Notify.status("Timezone set to " + actionKind.slice(3));
+                }
             } else {
                 Notify.status("Date & time update cancelled or failed");
             }
@@ -304,710 +228,419 @@ ColumnLayout {
         }
     }
 
+    Connections {
+        target: SettingsCache
+        function onLoadedChanged() {
+            if (SettingsCache.loaded) root.hydrateFromCache();
+        }
+    }
+
     Component.onCompleted: {
         root.currentNow = new Date();
+        root.hydrateFromCache();
         root.refreshAll();
-        CalendarService.loadAccounts();
-    }
-
-    onVisibleChanged: {
-        if (root.visible) CalendarService.loadAccounts();
     }
 
     // =========================================================================
-    // LIVE CLOCK & DATE HERO CARD
+    // 1. LIVE CLOCK HERO CARD (cached instantly + animated minute sweep bar)
     // =========================================================================
-    M3Card {
+    Rectangle {
         objectName: "setting-item:datetime_hero"
-        variant: "elevated"
-        padding: 20
-        spacing: 8
+        Layout.fillWidth: true
+        implicitHeight: heroCol.implicitHeight + 30
+        radius: Theme.appCardRadius
+        color: Theme.surfaceContainer
+        border.width: 1
+        border.color: Theme.outline_variant
+        clip: true
 
-        RowLayout {
-            Layout.fillWidth: true
+        ColumnLayout {
+            id: heroCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: 20
+            anchors.rightMargin: 18
+            anchors.topMargin: 18
             spacing: 12
 
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: 16
 
-                Text {
-                    text: root.heroTimeText
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(32)
-                    font.bold: true
-                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 3
 
-                Text {
-                    text: root.heroDateText
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
-                }
-
-                RowLayout {
-                    spacing: 8
-                    Layout.topMargin: 4
-
-                    Rectangle {
-                        Layout.preferredHeight: 22
-                        Layout.preferredWidth: tzHeroLbl.implicitWidth + 14
-                        radius: 0
-                        color: Theme.primaryContainer
-                        border.width: 1
-                        border.color: Theme.primary
-
-                        Text {
-                            id: tzHeroLbl
-                            anchors.centerIn: parent
-                            text: root.currentTimezoneDetail.length > 0 ? root.currentTimezoneDetail : "Detecting timezone…"
-                            color: Theme.on_primary_container
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
-                        }
+                    Text {
+                        text: root.heroTimeText
+                        color: Theme.fg1
+                        font.family: Theme.monoFontFamily
+                        font.pixelSize: Theme.sf(30)
+                        font.bold: true
                     }
 
-                    Rectangle {
-                        Layout.preferredHeight: 22
-                        Layout.preferredWidth: syncHeroLbl.implicitWidth + 14
-                        radius: 0
-                        color: root.clockSynced ? Theme.alpha(Theme.success, 0.20) : Theme.surfaceContainerHigh
-                        border.width: 1
-                        border.color: root.clockSynced ? Theme.success : Theme.outline_variant
+                    Text {
+                        text: root.heroDateText
+                        color: Theme.fg3
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                    }
+                }
 
-                        Text {
-                            id: syncHeroLbl
-                            anchors.centerIn: parent
-                            text: root.clockSynced ? "NTP Synced" : "Manual Clock"
-                            color: root.clockSynced ? Theme.success : Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
+                ColumnLayout {
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.alignment: Qt.AlignRight
+                        spacing: 6
+
+                        Rectangle {
+                            Layout.preferredHeight: 22
+                            Layout.preferredWidth: tzPillTxt.implicitWidth + 14
+                            radius: Theme.appControlRadius
+                            color: Theme.alpha(Theme.primary, 0.14)
+
+                            Text {
+                                id: tzPillTxt
+                                anchors.centerIn: parent
+                                text: root.currentTimezoneDetail.length > 0 ? root.currentTimezoneDetail : "Local time"
+                                color: Theme.primary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(10)
+                                font.weight: Font.DemiBold
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.preferredHeight: 22
+                            Layout.preferredWidth: ntpPillTxt.implicitWidth + 14
+                            radius: Theme.appControlRadius
+                            color: root.clockSynced ? Theme.alpha(Theme.success, 0.16) : Theme.surfaceContainerHigh
+
+                            Text {
+                                id: ntpPillTxt
+                                anchors.centerIn: parent
+                                text: root.clockSynced ? "NTP Synced" : "Manual"
+                                color: root.clockSynced ? Theme.success : Theme.fg3
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(10)
+                                font.weight: Font.DemiBold
+                            }
+                        }
+
+                        BaseIconButton {
+                            icon: "refresh-cw"
+                            variant: "subtle"
+                            buttonSize: 28
+                            iconSize: Theme.sf(14)
+                            enabled: !root.loadingStatus && !root.busyTimedate
+                            accessibleName: "Refresh date and time"
+                            onClicked: root.refreshAll()
                         }
                     }
                 }
             }
+        }
 
-            M3IconButton {
-                icon: "refresh"
-                variant: "outlined"
-                buttonSize: 32
-                iconSize: Theme.sf(15)
-                enabled: !root.loadingStatus && !root.busyTimedate
-                accessibleName: "Refresh date and time status"
-                onClicked: root.refreshAll()
+        // Animated 60-second sweep bar along bottom edge
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 2
+            color: Theme.alpha(Theme.outline_variant, 0.45)
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: Math.max(4, parent.width * root.secondsProgress)
+                color: Theme.primary
+                Behavior on width {
+                    enabled: !Config.reducedMotion
+                    NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
+                }
             }
         }
     }
 
     // =========================================================================
-    // AUTOMATIC TIME & TIMEZONE
+    // 2. TIME & TIMEZONE
     // =========================================================================
     ColumnLayout {
+        objectName: "setting-item:datetime_ntp"
         Layout.fillWidth: true
         spacing: 8
 
-        SectionHeader { labelText: "TIME & TIMEZONE" }
+        SectionHeader { labelText: "Time & Timezone" }
 
-        M3Card {
-            objectName: "setting-item:datetime_ntp"
-            variant: "outlined"
-            padding: 16
-            spacing: 12
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.appListGap
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
+            BaseListItem {
+                position: "first"
+                showDivider: true
+                leadingIcon: "refresh-cw"
+                headline: "Automatic Date & Time (NTP)"
+                supportingText: root.rtcInLocalTz
+                    ? "Synced via systemd-timesyncd · Hardware RTC is in local timezone"
+                    : "Keep system clock synchronized over the network via systemd-timesyncd"
+                interactive: !root.busyTimedate
+                onClicked: root.toggleNtp()
 
-                M3Icon {
-                    icon: "sync"
-                    size: Theme.sf(16)
-                    color: root.ntpEnabled ? Theme.primary : Theme.on_surface_variant
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 1
-
-                    Text {
-                        text: "Automatic Date & Time (NTP)"
-                        color: Theme.foreground
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.Medium
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Keep the system clock synchronized over the network via systemd-timesyncd (requires administrator approval)."
-                        color: Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        wrapMode: Text.WordWrap
-                    }
-                }
-
-                ToggleSwitch {
+                BaseSwitch {
                     checked: root.ntpEnabled
                     interactive: !root.busyTimedate
                     onToggled: root.toggleNtp()
                 }
             }
 
-            RowLayout {
-                visible: root.rtcInLocalTz
-                Layout.fillWidth: true
-                spacing: 8
-
-                M3Icon {
-                    icon: "warning"
-                    size: Theme.sf(14)
-                    color: Theme.warning
+            BaseListItem {
+                position: root.tzPickerOpen ? "middle" : "last"
+                showDivider: root.tzPickerOpen
+                leadingIcon: "globe"
+                headline: "Timezone"
+                supportingText: root.currentTimezoneDetail.length > 0 ? root.currentTimezoneDetail : "Select your region"
+                interactive: true
+                onClicked: {
+                    root.tzPickerOpen = !root.tzPickerOpen;
+                    if (root.tzPickerOpen && root.allTimezones.length === 0 && !tzListProc.running) {
+                        root.loadingTimezones = true;
+                        tzListProc.running = true;
+                    }
                 }
 
-                Text {
-                    Layout.fillWidth: true
-                    text: "Hardware RTC is currently configured in local timezone rather than UTC."
-                    color: Theme.warning
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    wrapMode: Text.WordWrap
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                height: 1
-                color: Theme.outline_variant
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                M3Icon {
-                    icon: "public"
-                    size: Theme.sf(16)
-                    color: Theme.primary
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: "Timezone"
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
-                }
-
-                M3Button {
-                    variant: "filled"
+                BaseButton {
+                    variant: root.tzPickerOpen ? "outlined" : "tonal"
                     size: "xs"
-                    icon: "check"
-                    label: root.busyTimedate ? "Applying…" : "Apply"
-                    enabled: !root.busyTimedate
-                        && root.selectedTimezone.length > 0
-                        && root.selectedTimezone !== root.currentTimezone
-                    onClicked: root.applyTimezone(root.selectedTimezone)
+                    icon: root.tzPickerOpen ? "chevron-up" : "chevron-down"
+                    label: root.tzPickerOpen ? "Close" : "Change"
+                    onClicked: {
+                        root.tzPickerOpen = !root.tzPickerOpen;
+                        if (root.tzPickerOpen && root.allTimezones.length === 0 && !tzListProc.running) {
+                            root.loadingTimezones = true;
+                            tzListProc.running = true;
+                        }
+                    }
                 }
             }
 
-            M3TextField {
-                placeholder: "Search timezones (e.g. Africa/Gaborone, UTC, Europe/London)…"
-                leadingIcon: "search"
-                text: root.tzSearch
-                onEdited: (v) => root.tzSearch = v
-
-                M3IconButton {
-                    visible: root.tzSearch.length > 0
-                    icon: "close"
-                    buttonSize: 24
-                    iconSize: Theme.sf(13)
-                    accessibleName: "Clear timezone filter"
-                    onClicked: root.tzSearch = ""
-                }
-            }
-
+            // Expandable inline timezone search & picker
             Rectangle {
+                visible: root.tzPickerOpen
                 Layout.fillWidth: true
-                Layout.preferredHeight: 176
-                radius: 0
-                color: Theme.surfaceContainerLowest
+                implicitHeight: tzDrawerCol.implicitHeight + 24
+                radius: Theme.windowRounding
+                color: Theme.surfaceContainer
                 border.width: 1
                 border.color: Theme.outline_variant
                 clip: true
 
-                ListView {
-                    id: tzList
-                    anchors.fill: parent
-                    anchors.margins: 4
-                    spacing: 2
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: root.filteredTimezones
-                    ScrollBar.vertical: M3ScrollBar {}
+                ColumnLayout {
+                    id: tzDrawerCol
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 12
+                    spacing: 10
 
-                    delegate: Rectangle {
-                        required property var modelData
-                        readonly property bool isSelected: String(modelData) === root.selectedTimezone
-                        readonly property bool isCurrent: String(modelData) === root.currentTimezone
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
 
-                        width: tzList.width
-                        height: 30
-                        radius: 0
-                        color: isSelected
-                            ? Theme.primaryContainer
-                            : (tzRowMouse.containsMouse ? Theme.surfaceContainerHigh : "transparent")
-                        border.width: isSelected ? 1 : 0
-                        border.color: Theme.primary
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 8
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: String(modelData)
-                                color: isSelected ? Theme.on_primary_container : Theme.foreground
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.weight: isSelected ? Font.DemiBold : Font.Normal
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                visible: isCurrent
-                                text: "CURRENT"
-                                color: Theme.primary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(9)
-                                font.bold: true
-                            }
-
-                            M3Icon {
-                                visible: isSelected
-                                icon: "check"
-                                size: Theme.sf(13)
-                                color: Theme.primary
-                            }
+                        BaseSearchBar {
+                            Layout.fillWidth: true
+                            barHeight: 32
+                            placeholder: "Search timezones (e.g. Africa/Gaborone, UTC, Europe/London)…"
+                            onEdited: (v) => root.tzSearch = v
                         }
 
-                        MouseArea {
-                            id: tzRowMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.selectedTimezone = String(modelData)
+                        BaseButton {
+                            variant: "primary"
+                            size: "xs"
+                            icon: "check"
+                            label: root.busyTimedate ? "Applying…" : "Apply"
+                            enabled: !root.busyTimedate
+                                && root.selectedTimezone.length > 0
+                                && root.selectedTimezone !== root.currentTimezone
+                            onClicked: root.applyTimezone(root.selectedTimezone)
                         }
                     }
-                }
 
-                Text {
-                    visible: !root.loadingTimezones && root.filteredTimezones.length === 0
-                    anchors.centerIn: parent
-                    text: "No matching timezones."
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    ListView {
+                        id: tzList
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(184, Math.max(40, root.filteredTimezones.length * 32))
+                        spacing: 2
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: root.filteredTimezones
+                        ScrollBar.vertical: BaseScrollBar {}
+
+                        delegate: Rectangle {
+                            id: tzRow
+                            required property var modelData
+                            readonly property bool isSelected: String(modelData) === root.selectedTimezone
+                            readonly property bool isCurrent: String(modelData) === root.currentTimezone
+
+                            width: tzList.width
+                            height: 30
+                            radius: Theme.controlRadius
+                            color: tzRow.isSelected
+                                ? Theme.alpha(Theme.primary, 0.16)
+                                : (tzM.containsMouse ? Theme.surfaceContainerHigh : "transparent")
+                            Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 8
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: String(tzRow.modelData)
+                                    color: tzRow.isSelected ? Theme.primary : Theme.fg1
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    font.weight: tzRow.isSelected ? Font.DemiBold : Font.Normal
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    visible: tzRow.isCurrent
+                                    text: "Current"
+                                    color: Theme.primary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.sf(9)
+                                    font.weight: Font.DemiBold
+                                }
+
+                                BaseIcon {
+                                    visible: tzRow.isSelected
+                                    icon: "check"
+                                    size: Theme.sf(13)
+                                    color: Theme.primary
+                                }
+                            }
+
+                            MouseArea {
+                                id: tzM
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.selectedTimezone = String(tzRow.modelData)
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: !root.loadingTimezones && root.filteredTimezones.length === 0
+                        Layout.alignment: Qt.AlignHCenter
+                        text: "No matching timezones"
+                        color: Theme.fg3
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                    }
                 }
             }
         }
     }
 
     // =========================================================================
-    // CLOCK FORMAT, CALENDAR & REGIONAL FORMATS
+    // 3. FORMATS & REGIONAL PREFERENCES
     // =========================================================================
     ColumnLayout {
+        objectName: "setting-item:datetime_formats"
         Layout.fillWidth: true
         spacing: 8
 
-        SectionHeader { labelText: "CLOCK, CALENDAR & UNITS" }
+        SectionHeader { labelText: "Clock & Regional Formats" }
 
-        M3Card {
-            objectName: "setting-item:datetime_formats"
-            variant: "outlined"
-            padding: 16
-            spacing: 12
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.appListGap
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 6
+            BaseListItem {
+                position: "first"
+                showDivider: true
+                leadingIcon: "clock"
+                headline: "Top Bar Clock Format"
+                supportingText: "How date and time are displayed in the top bar"
 
-                Text {
-                    text: "Top Bar Clock Format"
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.weight: Font.Medium
-                }
-
-                M3ConnectedButtonGroup {
-                    Layout.fillWidth: true
-                    fillWidth: true
-                    options: [
-                        { value: "time", label: "Time Only" },
-                        { value: "weekday", label: "Weekday" },
-                        { value: "short", label: "Short Date" },
-                        { value: "long", label: "Long Date" }
-                    ]
+                BaseConnectedButtonGroup {
+                    buttonHeight: 28
+                    horizontalPadding: 9
+                    showCheckIcon: false
                     currentValue: Config.clockFormat
+                    options: [
+                        { id: "time",    label: "Time" },
+                        { id: "weekday", label: "Weekday" },
+                        { id: "short",   label: "Short" },
+                        { id: "long",    label: "Long" }
+                    ]
                     onSelected: (v) => Config.set("clockFormat", String(v))
                 }
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                height: 1
-                color: Theme.outline_variant
-            }
+            BaseListItem {
+                position: "middle"
+                showDivider: true
+                leadingIcon: "calendar"
+                headline: "First Day of Week"
+                supportingText: "Starting day for calendar grids and schedules"
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 1
-
-                    Text {
-                        text: "Calendar First Day of Week"
-                        color: Theme.foreground
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.Medium
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Chooses whether calendar grids begin on Monday or Sunday."
-                        color: Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        wrapMode: Text.WordWrap
-                    }
-                }
-
-                M3ConnectedButtonGroup {
-                    options: [
-                        { value: 1, label: "Monday" },
-                        { value: 0, label: "Sunday" }
-                    ]
+                BaseConnectedButtonGroup {
+                    buttonHeight: 28
+                    horizontalPadding: 10
+                    showCheckIcon: false
                     currentValue: root.firstDayOfWeek
-                    onSelected: (v) => root.setFirstDayOfWeek(v)
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                height: 1
-                color: Theme.outline_variant
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 1
-
-                    Text {
-                        text: "Measurement Units"
-                        color: Theme.foreground
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.Medium
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Preferred unit system for weather, temperatures, and shell readouts."
-                        color: Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        wrapMode: Text.WordWrap
-                    }
-                }
-
-                M3ConnectedButtonGroup {
                     options: [
-                        { value: "metric", label: "Metric (°C, km)" },
-                        { value: "imperial", label: "Imperial (°F, mi)" }
+                        { id: 1, label: "Monday" },
+                        { id: 0, label: "Sunday" }
                     ]
+                    onSelected: (v) => Config.set("calendarFirstDayOfWeek", Number(v) === 0 ? 0 : 1)
+                }
+            }
+
+            BaseListItem {
+                position: "middle"
+                showDivider: true
+                leadingIcon: "sliders-horizontal"
+                headline: "Measurement Units"
+                supportingText: "Used across weather widgets, temperatures, and readouts"
+
+                BaseConnectedButtonGroup {
+                    buttonHeight: 28
+                    horizontalPadding: 10
+                    showCheckIcon: false
                     currentValue: root.measurementUnits
-                    onSelected: (v) => root.setMeasurementUnits(v)
-                }
-            }
-        }
-    }
-
-    // =========================================================================
-    // GOOGLE CALENDAR
-    // =========================================================================
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 8
-
-        SectionHeader { labelText: "GOOGLE CALENDAR" }
-
-        M3Card {
-            objectName: "setting-item:datetime_calendar"
-            variant: "outlined"
-            padding: 16
-            spacing: 12
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                M3Icon {
-                    icon: "calendar_month"
-                    size: Theme.sf(16)
-                    color: Theme.primary
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 1
-
-                    Text {
-                        text: "Google Calendar"
-                        color: Theme.foreground
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.Medium
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: CalendarService.syncing ? "Syncing…"
-                              : (CalendarService.lastSyncError.length > 0 ? CalendarService.lastSyncError
-                                 : (CalendarService.lastSyncMs > 0 ? "Synced " + root.fmtCalSyncTime(CalendarService.lastSyncMs)
-                                                                   : "Connect via Google Calendar Secret iCal URL"))
-                        color: CalendarService.lastSyncError.length > 0 ? Theme.error : Theme.on_surface_variant
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        elide: Text.ElideRight
-                    }
-                }
-
-                M3Button {
-                    variant: "tonal"
-                    size: "xs"
-                    icon: "sync"
-                    label: CalendarService.syncing ? "Syncing…" : "Sync Now"
-                    enabled: !CalendarService.syncing
-                    onClicked: CalendarService.syncNow()
+                    options: [
+                        { id: "metric",   label: "Metric (°C, km)" },
+                        { id: "imperial", label: "Imperial (°F, mi)" }
+                    ]
+                    onSelected: (v) => Config.set("measurementUnits", String(v) === "imperial" ? "imperial" : "metric")
                 }
             }
 
-            Text {
-                Layout.fillWidth: true
-                text: "In Google Calendar, open Settings → your calendar → Integrate calendar → Secret address in iCal format."
-                wrapMode: Text.WordWrap
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(10)
-                color: Theme.on_surface_variant
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                M3TextField {
-                    id: googleCalNameField
-                    Layout.preferredWidth: 190
-                    fieldHeight: 32
-                    text: "Google Calendar"
-                    placeholder: "Calendar name"
-                    leadingIcon: "badge"
-                }
-
-                M3TextField {
-                    id: googleCalUrlField
-                    Layout.fillWidth: true
-                    fieldHeight: 32
-                    placeholder: "Google Calendar Secret iCal URL (.ics)"
-                    leadingIcon: "link"
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                M3Button {
-                    variant: "outlined"
-                    size: "xs"
-                    icon: "sync"
-                    label: "Test Connection"
-                    enabled: !root.calBusy
-                    onClicked: root.testGoogleCalendar()
-                }
-
-                M3Button {
-                    variant: "filled"
-                    size: "xs"
-                    icon: "save"
-                    label: "Save & Sync"
-                    enabled: !root.calBusy
-                    onClicked: root.saveGoogleCalendar()
-                }
+            BaseListItem {
+                objectName: "setting-item:datetime_locale"
+                position: "last"
+                leadingIcon: "globe"
+                headline: "System Locale"
+                supportingText: (root.vcKeymap.length > 0 || root.x11Layout.length > 0)
+                    ? ("Console: " + (root.vcKeymap || "—") + " · X11: " + (root.x11Layout || "—"))
+                    : "Configured via systemd localectl"
 
                 Text {
-                    Layout.fillWidth: true
-                    visible: root.calStatus.length > 0
-                    text: root.calStatus
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    color: root.calStatusError ? Theme.error : Theme.primary
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                height: 1
-                color: Theme.outline_variant
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: root.connectedGoogleCalendars.length === 0
-                text: "No Google Calendar connected yet."
-                wrapMode: Text.WordWrap
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(10)
-                color: Theme.outline
-            }
-
-            Repeater {
-                model: root.connectedGoogleCalendars
-                delegate: Rectangle {
-                    id: calAcctRow
-                    required property var modelData
-                    Layout.fillWidth: true
-                    implicitHeight: 44
-                    radius: 0
-                    color: Theme.surfaceContainerLowest
-                    border.width: 1
-                    border.color: Theme.outline_variant
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 8
-                        spacing: 8
-
-                        M3Icon {
-                            icon: "cloud"
-                            size: Theme.sf(16)
-                            color: Theme.primary
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: String(calAcctRow.modelData.name || "Google Calendar")
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.bold: true
-                                color: Theme.foreground
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: String(calAcctRow.modelData.url || "")
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(10)
-                                color: Theme.on_surface_variant
-                            }
-                        }
-
-                        M3IconButton {
-                            icon: "delete"
-                            variant: "standard"
-                            buttonSize: 28
-                            iconSize: Theme.sf(14)
-                            enabled: !root.calBusy
-                            accessibleName: "Remove " + String(calAcctRow.modelData.name || "calendar")
-                            onClicked: root.removeGoogleCalendar(calAcctRow.modelData.id, calAcctRow.modelData.name)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // =========================================================================
-    // SYSTEM LOCALE (localectl)
-    // =========================================================================
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 8
-
-        SectionHeader { labelText: "SYSTEM LOCALE" }
-
-        M3Card {
-            objectName: "setting-item:datetime_locale"
-            variant: "outlined"
-            padding: 16
-            spacing: 8
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                M3Icon {
-                    icon: "language"
-                    size: Theme.sf(16)
-                    color: Theme.primary
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: "System Locale"
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
+                    text: root.systemLocale.length > 0 ? root.systemLocale : "—"
+                    color: Theme.fg2
+                    font.family: Theme.monoFontFamily
                     font.pixelSize: Theme.fontSizeSmall
-                }
-
-                Text {
-                    text: root.systemLocale.length > 0 ? root.systemLocale : "Unknown"
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Text {
-                    Layout.fillWidth: true
-                    text: "Console Keymap / X11 Layout"
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                }
-
-                Text {
-                    text: (root.vcKeymap.length > 0 ? root.vcKeymap : "—")
-                        + " / " + (root.x11Layout.length > 0 ? root.x11Layout : "—")
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
+                    font.weight: Font.Medium
                 }
             }
         }

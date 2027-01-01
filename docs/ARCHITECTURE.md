@@ -40,8 +40,8 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 
 1. **Single source of truth for hardware & system state**: No UI component spawns its own `powerprofilesctl`, `nmcli`, `PwObjectTracker`, or `$XDG_RUNTIME_DIR/dshell_caffeine_on` watcher. All state lives in singletons registered in `qmldir` (`Config`, `Theme`, and `services/*.qml`).
 2. **One Panel, Two Hosts (Drill-In Hubs)**: Every system submenu (`Battery`, `Wi-Fi`, `Bluetooth`, `Audio`, `Appearance`, `Bar & Shell`, `Launcher`) is authored **once** in `popups/panels/`. Direct bar popups (`BatteryPopup`, `WifiPopup`, `BluetoothPopup`, `VolumePopup`, `AppearancePopup`, `PowerPopup`, `ActivityMenuPopup`) are thin window wrappers (`PopupBase` + `PopupSurface`), and `SettingsPopup` (Control Center, pinned to the top-right `cornerHotspot` so bar layout edits never shift it) embeds the exact same panel components inline with `showBack: true` and drill-in sub-pages via `NavRow`.
-3. **Shared UI primitives & modular file sizing**: Popups and panels compose `PopupSurface`, `PanelHeader`, `NavRow`, `SectionLabel`, `SectionCard`, `EmptyState`, `Divider`, `ToggleSwitch`, `IconButton`, `QuickTile`, `QsSlider`, `FooterButton`, `SettingRow`, and `M3Icon`. Every `.qml` file is strictly `<= 502` lines.
-4. **Theme-token only**: Components bind exclusively to `Theme.*` (sharp Brutalist geometry, opaque OSD and notification surfaces) — never hardcode palette hex colors. **Top bar modules (`modules/*.qml`) ALWAYS use JetBrainsMono Nerd Font Propo (`Theme.barIcon(...)` / `Theme.barIconFont`) — never Lucide**; popups, Settings, launcher, notifications, overlays, lock screen, and SDDM use **Lucide v1.96.0** (`Theme.icon(...)` / `M3Icon`).
+3. **Shared UI primitives & modular file sizing**: Shell controls use the shared `ui/Base*.qml` primitives; feature-specific popup and panel pieces compose these with shared layout components such as `PopupSurface`, `PanelHeader`, `NavRow`, and `SectionCard`. Every `.qml` file is strictly `<= 502` lines.
+4. **Theme-token only**: Components bind exclusively to `Theme.*` (sharp geometry, opaque OSD and notification surfaces) — never hardcode palette hex colors. **Top bar modules (`modules/*.qml`) ALWAYS use JetBrainsMono Nerd Font Propo (`Theme.barIcon(...)` / `Theme.barIconFont`) — never Lucide**; popups, Settings, launcher, notifications, overlays, lock screen, and SDDM use **Lucide v1.96.0** (`Theme.icon(...)` / `BaseIcon`).
 5. **Atomic split persistence**: Core shell settings (`settings.json`) are written atomically via temp-file + `rename` (`dctl atomic-write`), desktop widget packages/permissions/KV live in SQLite (`~/.local/share/quickshell/widgets.db` via `dctl widget`), and transient runtime state lives in `RuntimeState`.
 
 ---
@@ -56,9 +56,9 @@ System Services (UPower, PipeWire, NetworkManager, BlueZ, Hyprland, awww, dsearc
 ├── Config.qml                  # Core persisted settings (settings.json) & separated widget-data.json persistence
 ├── BarLayoutConfig.js          # Bar zone module catalog, defaults & reorder helpers
 ├── DesktopLayoutConfig.js      # Per-monitor desktop widget layout maps, presets & geometry helpers
-├── Theme.qml                   # Live theme palette (palette.json + state/mode), M3 Expressive shape/motion/container tokens
-├── M3Icon.qml                  # Material Symbols Rounded icon component for popups/launcher/overlays/widgets
-├── IconMap.js                  # Nerd Font -> Material Symbols Rounded codepoint map
+├── Theme.qml                   # Live theme palette (palette.json + state/mode) and Base UI design tokens
+├── ui/                         # Shared Base UI controls, surfaces, navigation, and icon primitives
+├── IconMap.js                  # Lucide icon map and separate top-bar Nerd Font mapping
 ├── Makefile                    # Builds/installs native dctl, runs `make check`, syncs SDDM theme, delegates optional dtheme
 ├── settings.json               # Persisted user preferences, bar layout & widget geometry (git-ignored, atomic)
 ├── palette.json                # Generated live theme palette (written by dtheme, git-ignored)

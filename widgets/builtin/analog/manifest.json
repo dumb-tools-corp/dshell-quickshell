@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Quickshell Built-in",
   "category": "Time",
-  "icon": "󱑆",
+  "icon": "clock",
   "description": "Minimalist Swiss/Braun Canvas analog clock with customizable seconds hand & ticks.",
   "entry": "Widget.qml",
   "defaultSize": { "cw": 224, "ch": 228, "ew": 300, "eh": 304 },

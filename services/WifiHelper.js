@@ -60,10 +60,10 @@ var DETAILS_PROBE_SCRIPT =
 
 function signalGlyph(strength) {
     var s = Number(strength || 0);
-    if (s >= 0.75) return "󰤨";
-    if (s >= 0.50) return "󰤥";
+    if (s >= 0.75) return "wifi-high";
+    if (s >= 0.50) return "wifi";
     // Two bars minimum: the one-bar glyph reads like a stray bullet at UI sizes.
-    return "󰤢";
+    return "wifi-low";
 }
 
 function formatChannelInfo(channel, band) {

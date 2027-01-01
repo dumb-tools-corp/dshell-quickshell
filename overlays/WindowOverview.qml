@@ -10,7 +10,7 @@ import "../services"
 // - Active desktop centered with adjacent desktops peeking left & right + "+" new desktop button.
 // - Pure, borderless live window previews (no colored borders or permanent titlebars;
 //   minimal floating close/caption only on hover).
-// - Drag-and-drop windows between desktops; M3Dialog confirmation for Close All.
+// - Drag-and-drop windows between desktops; BaseDialog confirmation for Close All.
 Scope {
     id: root
 
@@ -22,7 +22,7 @@ Scope {
     property int activeWsIndex: 0
     property int extraMaxWs: 0
 
-    // Close-all M3Dialog state
+    // Close-all BaseDialog state
     property int pendingCloseAllWsId: -1
     property int pendingCloseAllCount: 0
 
@@ -366,7 +366,7 @@ Scope {
                         visible: root.appFilter.length > 0
                         width: exposeRow.implicitWidth + 16
                         height: 28
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: Theme.primaryContainer
                         border.width: 1
                         border.color: Theme.primary
@@ -376,9 +376,9 @@ Scope {
                             anchors.centerIn: parent
                             spacing: 6
 
-                            M3Icon {
+                            BaseIcon {
                                 anchors.verticalCenter: parent.verticalCenter
-                                icon: "filter_alt"
+                                icon: "filter"
                                 size: Theme.sf(13)
                                 color: Theme.on_primary_container
                             }
@@ -396,7 +396,7 @@ Scope {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: showAllLbl.implicitWidth + 12
                                 height: 20
-                                radius: 0
+                                radius: Theme.windowRounding
                                 color: showAllM.containsMouse ? Theme.primary : Theme.surfaceContainerHigh
                                 border.width: 1
                                 border.color: Theme.primary
@@ -432,7 +432,7 @@ Scope {
 
                             width: Math.max(30, chipLbl.implicitWidth + 18)
                             height: 28
-                            radius: 0
+                            radius: Theme.windowRounding
                             color: isCur
                                 ? Theme.secondaryContainer
                                 : (chipM.containsMouse ? Theme.surfaceContainerHigh : Theme.alpha(Theme.surfaceContainer, 0.78))
@@ -573,9 +573,9 @@ Scope {
                                                 font.weight: Font.Medium
                                             }
 
-                                            M3Icon {
+                                            BaseIcon {
                                                 visible: wsPanel.isActive
-                                                icon: wsPanel.menuOpen ? "expand_less" : "expand_more"
+                                                icon: wsPanel.menuOpen ? "chevron-up" : "chevron-down"
                                                 size: Theme.sf(14)
                                                 color: Theme.on_surface_variant
                                             }
@@ -613,9 +613,9 @@ Scope {
 
                                     Item { Layout.fillWidth: true }
 
-                                    M3IconButton {
+                                    BaseIconButton {
                                         visible: wsPanel.isActive && wsPanel.winCount > 0
-                                        icon: "close"
+                                        icon: "x"
                                         variant: "tonal"
                                         buttonSize: 30
                                         iconSize: Theme.sf(14)
@@ -639,9 +639,9 @@ Scope {
                                         anchors.centerIn: parent
                                         spacing: 8
 
-                                        M3Icon {
+                                        BaseIcon {
                                             anchors.horizontalCenter: parent.horizontalCenter
-                                            icon: "desktop_windows"
+                                            icon: "monitor"
                                             size: Theme.sf(32)
                                             color: Theme.alpha(Theme.on_surface_variant, 0.45)
                                         }
@@ -828,9 +828,9 @@ Scope {
                                                     Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration } }
                                                     Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
 
-                                                    M3Icon {
+                                                    BaseIcon {
                                                         anchors.centerIn: parent
-                                                        icon: "close"
+                                                        icon: "x"
                                                         size: Theme.sf(14)
                                                         color: winClsM.containsMouse ? Theme.on_error : Theme.foreground
                                                     }
@@ -885,7 +885,7 @@ Scope {
                                     }
                                 }
 
-                                // ---- M3 Popout Menu under Desktop pill ----
+                                // ---- Popout menu under desktop pill ----
                                 Rectangle {
                                     visible: wsPanel.menuOpen && wsPanel.isActive
                                     x: 18
@@ -904,20 +904,20 @@ Scope {
                                         anchors.margins: 6
                                         spacing: 2
 
-                                        M3MenuItem {
+                                        BaseMenuItem {
                                             Layout.fillWidth: true
-                                            icon: "open_in_new"
+                                            icon: "external-link"
                                             label: "Switch to " + wsPanel.modelData.label
                                             onClicked: {
                                                 wsPanel.menuOpen = false;
                                                 root.focusWorkspace(wsPanel.modelData.id);
                                             }
                                         }
-                                        M3MenuItem {
+                                        BaseMenuItem {
                                             Layout.fillWidth: true
                                             enabled: wsPanel.winCount > 0
                                             danger: true
-                                            icon: "close"
+                                            icon: "x"
                                             label: "Close all windows"
                                             onClicked: {
                                                 wsPanel.menuOpen = false;
@@ -966,9 +966,9 @@ Scope {
                                 anchors.centerIn: parent
                                 spacing: 4
 
-                                M3Icon {
+                                BaseIcon {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    icon: "add"
+                                    icon: "plus"
                                     size: Theme.sf(22)
                                     color: addWsBtn.isDropAdd ? Theme.on_primary_container : Theme.foreground
                                 }
@@ -1011,8 +1011,8 @@ Scope {
                         anchors.margins: 14
                         spacing: 10
 
-                        M3Icon {
-                            icon: "drag_indicator"
+                        BaseIcon {
+                            icon: "grip-vertical"
                             size: Theme.sf(18)
                             color: Theme.foreground
                         }
@@ -1041,10 +1041,10 @@ Scope {
                     }
                 }
 
-                // ---- Material 3 Dialog: Confirm Close All Windows ----
-                M3Dialog {
+                // ---- Confirm Close All Windows ----
+                BaseDialog {
                     open: root.pendingCloseAllWsId > 0
-                    icon: "close"
+                    icon: "x"
                     title: "Close all windows in Desktop " + root.pendingCloseAllWsId + "?"
                     supportingText: "This will close " + root.pendingCloseAllCount + (root.pendingCloseAllCount === 1 ? " open window" : " open windows") + " on Desktop " + root.pendingCloseAllWsId + "."
                     confirmLabel: "Close all"

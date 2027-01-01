@@ -76,16 +76,16 @@ Rectangle {
     }
     readonly property string headerIcon: {
         switch (fileKind) {
-            case "pdf": return "picture_as_pdf";
+            case "pdf": return "file-text";
             case "image": return "image";
-            case "video": return "movie";
-            case "audio": return "music_note";
-            case "archive": return "folder_zip";
-            case "document": return "description";
+            case "video": return "film";
+            case "audio": return "music";
+            case "archive": return "folder-archive";
+            case "document": return "file-text";
             case "code": return "code";
-            case "text": return "article";
-            case "app": return "apps";
-            default: return "description";
+            case "text": return "file-text";
+            case "app": return "layout-grid";
+            default: return "file-text";
         }
     }
     readonly property string prettyDir: {
@@ -373,8 +373,8 @@ Rectangle {
     visible: menu.isOpen || menu.animProgress > 0.001
     enabled: menu.isOpen
     z: 60
-    width: 248
-    height: menuCol.implicitHeight + 16
+    width: 232
+    height: menuCol.implicitHeight + 8
     x: menu._clampedPos.x
     y: menu._clampedPos.y
     opacity: menu.animProgress
@@ -403,8 +403,8 @@ Rectangle {
     Column {
         id: menuCol
         anchors.fill: parent
-        anchors.margins: 8
-        spacing: 2
+        anchors.margins: 4
+        spacing: 1
 
         // Native file header: thumbnail/type icon + filename + type badge + directory
         Item {
@@ -439,7 +439,7 @@ Rectangle {
                         sourceSize: Qt.size(64, 64)
                     }
 
-                    M3Icon {
+                    BaseIcon {
                         anchors.centerIn: parent
                         visible: !hdrThumb.visible
                         icon: menu.headerIcon
@@ -507,20 +507,20 @@ Rectangle {
         // ---- PDF-native actions ----
         FMenuRow {
             visible: menu.fileKind === "pdf"
-            icon: "picture_as_pdf"
+            icon: "file-text"
             label: "Open PDF"
             accent: true
             onClicked: menu.openPdf()
         }
         FMenuRow {
             visible: menu.fileKind === "pdf"
-            icon: "open_in_new"
+            icon: "external-link"
             label: "Open in Browser"
             onClicked: menu.openInBrowser()
         }
         FMenuRow {
             visible: menu.fileKind === "pdf"
-            icon: "content_copy"
+            icon: "copy"
             label: "Copy PDF Text"
             onClicked: menu.copyPdfText()
         }
@@ -535,7 +535,7 @@ Rectangle {
         }
         FMenuRow {
             visible: menu.fileKind === "image"
-            icon: "content_copy"
+            icon: "copy"
             label: "Copy Image"
             onClicked: menu.copyImage()
         }
@@ -547,13 +547,13 @@ Rectangle {
         }
         FMenuRow {
             visible: menu.fileKind === "image"
-            icon: "document_scanner"
+            icon: "scan-text"
             label: "Extract Text (OCR)"
             onClicked: menu.ocrImage(false)
         }
         FMenuRow {
             visible: menu.fileKind === "image"
-            icon: "auto_awesome"
+            icon: "sparkles"
             label: "Recognise Formula (LaTeX)"
             onClicked: menu.ocrImage(true)
         }
@@ -568,19 +568,19 @@ Rectangle {
         }
         FMenuRow {
             visible: menu.fileKind === "code" || menu.fileKind === "text"
-            icon: "open_in_new"
+            icon: "external-link"
             label: "Open Default"
             onClicked: menu.openDefault()
         }
         FMenuRow {
             visible: (menu.fileKind === "code" || menu.fileKind === "text") && menu.isRunnableScript
-            icon: "play_arrow"
+            icon: "play"
             label: "Run in Terminal"
             onClicked: menu.runScriptInTerminal()
         }
         FMenuRow {
             visible: menu.fileKind === "code" || menu.fileKind === "text"
-            icon: "content_copy"
+            icon: "copy"
             label: "Copy File Contents"
             onClicked: menu.copyFileContents()
         }
@@ -588,7 +588,7 @@ Rectangle {
         // ---- Video-native actions ----
         FMenuRow {
             visible: menu.fileKind === "video"
-            icon: "play_arrow"
+            icon: "play"
             label: "Play Video"
             accent: true
             onClicked: menu.openDefault()
@@ -597,7 +597,7 @@ Rectangle {
         // ---- Audio-native actions ----
         FMenuRow {
             visible: menu.fileKind === "audio"
-            icon: "music_note"
+            icon: "music"
             label: "Play Audio"
             accent: true
             onClicked: menu.openDefault()
@@ -606,7 +606,7 @@ Rectangle {
         // ---- Archive-native actions ----
         FMenuRow {
             visible: menu.fileKind === "archive"
-            icon: "folder_zip"
+            icon: "folder-archive"
             label: "Open Archive"
             accent: true
             onClicked: menu.openDefault()
@@ -621,7 +621,7 @@ Rectangle {
         // ---- Document-native actions ----
         FMenuRow {
             visible: menu.fileKind === "document"
-            icon: "description"
+            icon: "file-text"
             label: "Open Document"
             accent: true
             onClicked: menu.openDefault()
@@ -630,7 +630,7 @@ Rectangle {
         // ---- AppImage / .desktop Entry actions ----
         FMenuRow {
             visible: menu.fileKind === "app"
-            icon: (menu.desktopEntry && menu.desktopEntry.type === "Link") ? "open_in_new" : "play_arrow"
+            icon: (menu.desktopEntry && menu.desktopEntry.type === "Link") ? "external-link" : "play"
             label: (menu.desktopEntry && menu.desktopEntry.type === "Link")
                 ? "Open Link"
                 : (menu.desktopEntry && menu.desktopEntry.name ? ("Launch " + menu.desktopEntry.name) : "Launch")
@@ -641,7 +641,7 @@ Rectangle {
             model: menu.desktopActions
             delegate: FMenuRow {
                 required property var modelData
-                icon: "chevron_right"
+                icon: "chevron-right"
                 label: String(modelData.name || modelData.id || "Action")
                 onClicked: {
                     menu.closeMenu();
@@ -661,7 +661,7 @@ Rectangle {
         // ---- Generic file action ----
         FMenuRow {
             visible: menu.fileKind === "file"
-            icon: "open_in_new"
+            icon: "external-link"
             label: "Open"
             accent: true
             onClicked: menu.openDefault()
@@ -675,7 +675,7 @@ Rectangle {
 
         // ---- Common file actions ----
         FMenuRow {
-            icon: "folder_open"
+            icon: "folder-open"
             label: "Show in Folder"
             onClicked: menu.showInFolder()
         }
@@ -690,7 +690,7 @@ Rectangle {
             onClicked: menu.copyPath()
         }
         FMenuRow {
-            icon: "push_pin"
+            icon: "pin"
             label: menu.isPinnedToDock ? "Unpin from Dock" : "Pin to Dock"
             onClicked: menu.toggleDockPin()
         }
@@ -702,7 +702,7 @@ Rectangle {
         }
 
         FMenuRow {
-            icon: "delete"
+            icon: "trash-2"
             label: "Remove from Desktop"
             toneColor: Theme.error
             onClicked: {
@@ -723,27 +723,25 @@ Rectangle {
         readonly property bool isHovered: menu.hoveredRow === fRow
 
         width: menuCol.width
-        height: 32
+        height: 28
         radius: Theme.controlRadius
-        color: fRow.isHovered
-            ? (fRow.accent ? Theme.primaryContainer : Theme.surfaceContainerHigh)
-            : "transparent"
-        Behavior on color { ColorAnimation { duration: 75; easing.type: Easing.OutCubic } }
+        color: rowMa.pressed ? Theme.subtleBgPressed : (fRow.isHovered ? Theme.subtleBgHover : "transparent")
+        Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
         Accessible.role: Accessible.MenuItem
         Accessible.name: fRow.label
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 10
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            spacing: 8
 
-            M3Icon {
-                Layout.preferredWidth: 18
+            BaseIcon {
+                Layout.preferredWidth: 16
                 icon: fRow.icon
-                size: Theme.sf(15)
+                size: Theme.sf(14)
                 color: fRow.toneColor.a > 0 ? fRow.toneColor
-                     : (fRow.accent ? Theme.primary : Theme.foreground)
+                     : (fRow.isHovered ? Theme.fg1 : Theme.fg2)
             }
 
             Text {
@@ -751,14 +749,15 @@ Rectangle {
                 text: fRow.label
                 elide: Text.ElideRight
                 color: fRow.toneColor.a > 0 ? fRow.toneColor
-                     : (fRow.accent ? Theme.primary : Theme.foreground)
+                     : (fRow.isHovered ? Theme.fg1 : Theme.fg2)
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                font.bold: fRow.accent || fRow.toneColor.a > 0
+                font.weight: fRow.accent ? Font.DemiBold : Font.Normal
             }
         }
 
         MouseArea {
+            id: rowMa
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor

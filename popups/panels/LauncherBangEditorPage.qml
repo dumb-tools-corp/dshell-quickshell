@@ -236,7 +236,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        M3TextField {
+        BaseTextField {
             id: bangSearchField
             Layout.fillWidth: true
             fieldHeight: 32
@@ -245,9 +245,9 @@ ColumnLayout {
             text: editor.searchQuery
             onEdited: (v) => editor.searchQuery = v
 
-            M3IconButton {
+            BaseIconButton {
                 visible: editor.searchQuery.length > 0
-                icon: "close"
+                icon: "x"
                 buttonSize: 22
                 iconSize: Theme.sf(12)
                 accessibleName: "Clear bang filter"
@@ -255,26 +255,26 @@ ColumnLayout {
             }
         }
 
-        M3Button {
+        BaseButton {
             visible: editor.hasOverrides
             variant: editor.confirmRestore ? "danger" : "outlined"
             size: "xs"
-            icon: "restart_alt"
+            icon: "rotate-ccw"
             label: editor.confirmRestore ? "Confirm Reset" : "Restore Defaults"
             onClicked: editor.restoreDefaults()
         }
 
-        M3Button {
+        BaseButton {
             variant: "filled"
             size: "xs"
-            icon: "add"
+            icon: "plus"
             label: "New Bang"
             onClicked: editor.openNew()
         }
     }
 
     // ---- Inline Add / Edit Form Card ----
-    M3Card {
+    BaseCard {
         visible: editor.editorOpen
         variant: "elevated"
         padding: 14
@@ -284,8 +284,8 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            M3Icon {
-                icon: "bolt"
+            BaseIcon {
+                icon: "zap"
                 size: Theme.sf(15)
                 color: Theme.primary
             }
@@ -295,14 +295,14 @@ ColumnLayout {
                 text: editor.editingOriginalKey.length > 0
                     ? ("Edit !" + editor.editingOriginalKey)
                     : "Add New Bang"
-                color: Theme.foreground
+                color: Theme.fg1
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
             }
 
-            M3IconButton {
-                icon: "close"
+            BaseIconButton {
+                icon: "x"
                 variant: "standard"
                 buttonSize: 26
                 iconSize: Theme.sf(13)
@@ -313,66 +313,150 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: 10
 
-            M3TextField {
-                id: bangKeyField
+            ColumnLayout {
                 Layout.preferredWidth: 160
-                fieldHeight: 32
-                placeholder: "Trigger (e.g. gh)"
-                leadingIcon: "bolt"
+                spacing: 4
+
+                Text {
+                    text: "TRIGGER"
+                    color: Theme.fg3
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(9)
+                    font.bold: true
+                    font.letterSpacing: 0.8
+                }
+
+                BaseTextField {
+                    id: bangKeyField
+                    Layout.fillWidth: true
+                    fieldHeight: 32
+                    placeholder: "e.g. gh"
+                    leadingIcon: "zap"
+                }
             }
 
-            M3TextField {
-                id: bangLabelField
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+
+                Text {
+                    text: "LABEL"
+                    color: Theme.fg3
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sf(9)
+                    font.bold: true
+                    font.letterSpacing: 0.8
+                }
+
+                BaseTextField {
+                    id: bangLabelField
+                    Layout.fillWidth: true
+                    fieldHeight: 32
+                    placeholder: "e.g. GitHub"
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+
+            Text {
+                text: "ACTION TYPE"
+                color: Theme.fg3
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
+                font.letterSpacing: 0.8
+            }
+
+            BaseConnectedButtonGroup {
+                Layout.fillWidth: true
+                fillWidth: true
+                buttonHeight: 28
+                showCheckIcon: false
+                currentValue: editor.draftType
+                options: [
+                    { id: "url",            label: "Web URL" },
+                    { id: "cmd",            label: "Command" },
+                    { id: "sh",             label: "Shell" },
+                    { id: "dsearch-filter", label: "dsearch" }
+                ]
+                onSelected: (v) => {
+                    editor.draftType = String(v);
+                    editor.editorError = "";
+                }
+            }
+        }
+
+        ColumnLayout {
+            visible: editor.draftType === "url"
+            Layout.fillWidth: true
+            spacing: 4
+
+            Text {
+                text: "URL TEMPLATE"
+                color: Theme.on_surface_variant
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
+                font.letterSpacing: 0.8
+            }
+
+            BaseTextField {
+                id: bangTemplateField
                 Layout.fillWidth: true
                 fieldHeight: 32
-                placeholder: "Label (e.g. GitHub)"
+                placeholder: "e.g. https://github.com/search?q={query}"
+                leadingIcon: "globe"
             }
         }
 
-        M3ConnectedButtonGroup {
+        ColumnLayout {
+            visible: editor.draftType === "url"
             Layout.fillWidth: true
-            fillWidth: true
-            buttonHeight: 28
-            showCheckIcon: false
-            currentValue: editor.draftType
-            options: [
-                { id: "url",            label: "Web URL" },
-                { id: "cmd",            label: "Command" },
-                { id: "sh",             label: "Shell" },
-                { id: "dsearch-filter", label: "dsearch" }
-            ]
-            onSelected: (v) => {
-                editor.draftType = String(v);
-                editor.editorError = "";
+            spacing: 4
+
+            Text {
+                text: "EMPTY QUERY URL (OPTIONAL)"
+                color: Theme.fg3
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
+                font.letterSpacing: 0.8
+            }
+
+            BaseTextField {
+                id: bangEmptyUrlField
+                Layout.fillWidth: true
+                fieldHeight: 32
+                placeholder: "Opened when no search text is entered"
             }
         }
 
-        M3TextField {
-            id: bangTemplateField
-            visible: editor.draftType === "url"
-            Layout.fillWidth: true
-            fieldHeight: 32
-            placeholder: "URL template, e.g. https://github.com/search?q={query}"
-            leadingIcon: "language"
-        }
-
-        M3TextField {
-            id: bangEmptyUrlField
-            visible: editor.draftType === "url"
-            Layout.fillWidth: true
-            fieldHeight: 32
-            placeholder: "URL when query is empty (optional)"
-        }
-
-        M3TextField {
-            id: bangCmdField
+        ColumnLayout {
             visible: editor.draftType === "cmd"
             Layout.fillWidth: true
-            fieldHeight: 32
-            placeholder: "Command, e.g. systemctl suspend or app {query}"
-            leadingIcon: "terminal"
+            spacing: 4
+
+            Text {
+                text: "COMMAND"
+                color: Theme.fg3
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
+                font.letterSpacing: 0.8
+            }
+
+            BaseTextField {
+                id: bangCmdField
+                Layout.fillWidth: true
+                fieldHeight: 32
+                placeholder: "e.g. systemctl suspend or app {query}"
+                leadingIcon: "terminal"
+            }
         }
 
         RowLayout {
@@ -383,48 +467,90 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 text: "Require confirmation before running"
-                color: Theme.foreground
+                color: Theme.fg1
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
             }
 
-            ToggleSwitch {
+            BaseSwitch {
                 checked: editor.draftConfirm
                 onToggled: editor.draftConfirm = !editor.draftConfirm
             }
         }
 
-        M3TextField {
-            id: bangFilterField
+        ColumnLayout {
             visible: editor.draftType === "dsearch-filter"
             Layout.fillWidth: true
-            fieldHeight: 32
-            placeholder: "dsearch filter, e.g. type:doc or source:web"
-            leadingIcon: "search"
+            spacing: 4
+
+            Text {
+                text: "DSEARCH FILTER"
+                color: Theme.fg3
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
+                font.letterSpacing: 0.8
+            }
+
+            BaseTextField {
+                id: bangFilterField
+                Layout.fillWidth: true
+                fieldHeight: 32
+                placeholder: "e.g. type:doc or source:web"
+                leadingIcon: "search"
+            }
         }
 
         Text {
             visible: editor.draftType === "sh"
             Layout.fillWidth: true
             text: "Runs whatever shell command is typed after the bang trigger."
-            color: Theme.on_surface_variant
+            color: Theme.fg3
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sf(10)
             wrapMode: Text.WordWrap
         }
 
-        M3TextField {
-            id: bangAliasesField
+        ColumnLayout {
             Layout.fillWidth: true
-            fieldHeight: 32
-            placeholder: "Aliases (comma-separated, optional)"
+            spacing: 4
+
+            Text {
+                text: "ALIASES (OPTIONAL)"
+                color: Theme.fg3
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
+                font.letterSpacing: 0.8
+            }
+
+            BaseTextField {
+                id: bangAliasesField
+                Layout.fillWidth: true
+                fieldHeight: 32
+                placeholder: "Comma-separated triggers (e.g. doc, pdf)"
+            }
         }
 
-        M3TextField {
-            id: bangDescField
+        ColumnLayout {
             Layout.fillWidth: true
-            fieldHeight: 32
-            placeholder: "Description (optional)"
+            spacing: 4
+
+            Text {
+                text: "DESCRIPTION (OPTIONAL)"
+                color: Theme.fg3
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sf(9)
+                font.bold: true
+                font.letterSpacing: 0.8
+            }
+
+            BaseTextField {
+                id: bangDescField
+                Layout.fillWidth: true
+                fieldHeight: 32
+                placeholder: "Short hint shown in the launcher"
+            }
         }
 
         Text {
@@ -443,14 +569,14 @@ ColumnLayout {
 
             Item { Layout.fillWidth: true }
 
-            M3Button {
+            BaseButton {
                 variant: "outlined"
                 size: "xs"
                 label: "Cancel"
                 onClicked: editor.closeEditor()
             }
 
-            M3Button {
+            BaseButton {
                 variant: "filled"
                 size: "xs"
                 icon: "save"
@@ -465,7 +591,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "AVAILABLE BANGS"
             detail: editor.filteredBangs.length + " of " + editor.activeCount
         }
@@ -497,7 +623,7 @@ ColumnLayout {
 
                 Layout.fillWidth: true
                 implicitHeight: rowLayout.implicitHeight + 16
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 color: Theme.surface_variant
                 border.width: 1
                 border.color: confirmingDelete ? Theme.alpha(Theme.error, 0.7) : Theme.outline_variant
@@ -521,7 +647,7 @@ ColumnLayout {
                             Text {
                                 text: "!" + bangRow.bangKey
                                 color: Theme.primary
-                                font.family: Theme.fontFamily
+                                font.family: Theme.monoFontFamily
                                 font.pixelSize: Theme.fontSizeSmall
                                 font.bold: true
                             }
@@ -538,7 +664,7 @@ ColumnLayout {
                             Rectangle {
                                 implicitWidth: typeLbl.implicitWidth + 10
                                 implicitHeight: 16
-                                radius: 0
+                                radius: Theme.windowRounding
                                 color: Theme.primaryContainer
                                 border.width: 1
                                 border.color: Theme.alpha(Theme.primary, 0.35)
@@ -558,7 +684,7 @@ ColumnLayout {
                                 visible: bangRow.origin !== "bundled"
                                 implicitWidth: origLbl.implicitWidth + 8
                                 implicitHeight: 16
-                                radius: 0
+                                radius: Theme.windowRounding
                                 color: Theme.surface
                                 border.width: 1
                                 border.color: Theme.outline_variant
@@ -585,13 +711,13 @@ ColumnLayout {
                             }
                             elide: Text.ElideRight
                             color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
+                            font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.sf(10)
                         }
                     }
 
-                    M3IconButton {
-                        icon: "edit"
+                    BaseIconButton {
+                        icon: "pencil"
                         variant: "standard"
                         buttonSize: 28
                         iconSize: Theme.sf(13)
@@ -599,7 +725,7 @@ ColumnLayout {
                         onClicked: editor.openEdit(bangRow.modelData)
                     }
 
-                    M3Button {
+                    BaseButton {
                         visible: bangRow.confirmingDelete
                         variant: "danger"
                         size: "xs"
@@ -607,9 +733,9 @@ ColumnLayout {
                         onClicked: editor.deleteBang(bangRow.bangKey)
                     }
 
-                    M3IconButton {
+                    BaseIconButton {
                         visible: bangRow.confirmingDelete
-                        icon: "close"
+                        icon: "x"
                         variant: "standard"
                         buttonSize: 26
                         iconSize: Theme.sf(12)
@@ -617,9 +743,9 @@ ColumnLayout {
                         onClicked: editor.confirmDeleteKey = ""
                     }
 
-                    M3IconButton {
+                    BaseIconButton {
                         visible: !bangRow.confirmingDelete
-                        icon: "delete"
+                        icon: "trash-2"
                         variant: "standard"
                         buttonSize: 28
                         iconSize: Theme.sf(13)

@@ -10,7 +10,9 @@ Item {
     property bool isFile: false
     property color accentColor: "#4A90E2"
     property color glyphOnFolder: "#FFFFFF"
-    property string folderIcon: "󰉋"
+    property string folderIcon: "folder"
+    readonly property string resolvedFolderIcon: Theme.icon(folderIcon)
+    readonly property bool folderIconUsesLucideFont: resolvedFolderIcon !== String(folderIcon || "").trim()
     property string thumbnailUrl: ""
     property string appIconUrl: ""
 
@@ -51,7 +53,7 @@ Item {
             y: 11
             width: 46
             height: 4
-            radius: 0
+            radius: Theme.windowRounding
             color: Qt.rgba(silhouette.glyphOnFolder.r, silhouette.glyphOnFolder.g, silhouette.glyphOnFolder.b, 0.45)
         }
 
@@ -73,16 +75,16 @@ Item {
                 anchors.right: parent.right
                 anchors.margins: 1
                 height: 2
-                radius: 0
+                radius: Theme.windowRounding
                 color: Qt.rgba(silhouette.glyphOnFolder.r, silhouette.glyphOnFolder.g, silhouette.glyphOnFolder.b, 0.25)
             }
 
             // Customizable icon glyph embedded on the folder face
             Text {
                 anchors.centerIn: parent
-                text: silhouette.folderIcon
+                text: silhouette.resolvedFolderIcon
                 color: silhouette.glyphOnFolder
-                font.family: Theme.fontFamily
+                font.family: silhouette.folderIconUsesLucideFont ? Theme.iconFontFor(silhouette.folderIcon) : Theme.fontFamily
                 font.pixelSize: Theme.sf(20)
             }
 
@@ -93,16 +95,14 @@ Item {
                 anchors.margins: 2
                 width: 12
                 height: 12
-                radius: 0
+                radius: Theme.windowRounding
                 color: Qt.rgba(0, 0, 0, 0.35)
 
-                Text {
+                BaseIcon {
                     anchors.centerIn: parent
-                    text: "↗"
+                    icon: "arrow-up-right"
+                    size: Theme.sf(8)
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(8)
-                    font.bold: true
                 }
             }
         }
@@ -133,16 +133,14 @@ Item {
             anchors.bottom: appIconImg.bottom
             width: 12
             height: 12
-            radius: 0
+            radius: Theme.windowRounding
             color: Qt.rgba(0, 0, 0, 0.55)
 
-            Text {
+            BaseIcon {
                 anchors.centerIn: parent
-                text: "↗"
+                icon: "arrow-up-right"
+                size: Theme.sf(8)
                 color: "#FFFFFF"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(8)
-                font.bold: true
             }
         }
     }
@@ -186,16 +184,14 @@ Item {
                 anchors.margins: 2
                 width: 12
                 height: 12
-                radius: 0
+                radius: Theme.windowRounding
                 color: Qt.rgba(0, 0, 0, 0.55)
 
-                Text {
+                BaseIcon {
                     anchors.centerIn: parent
-                    text: "↗"
+                    icon: "arrow-up-right"
+                    size: Theme.sf(8)
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(8)
-                    font.bold: true
                 }
             }
         }
@@ -222,7 +218,7 @@ Item {
                 anchors.right: parent.right
                 width: 11
                 height: 11
-                radius: 0
+                radius: Theme.windowRounding
                 color: Qt.darker(silhouette.accentColor, 1.32)
             }
 
@@ -234,16 +230,16 @@ Item {
                 anchors.margins: 1
                 anchors.rightMargin: 12
                 height: 2
-                radius: 0
+                radius: Theme.windowRounding
                 color: Qt.rgba(silhouette.glyphOnFolder.r, silhouette.glyphOnFolder.g, silhouette.glyphOnFolder.b, 0.28)
             }
 
             // File glyph
             Text {
                 anchors.centerIn: parent
-                text: silhouette.folderIcon
+                text: silhouette.resolvedFolderIcon
                 color: silhouette.glyphOnFolder
-                font.family: Theme.fontFamily
+                font.family: silhouette.folderIconUsesLucideFont ? Theme.iconFontFor(silhouette.folderIcon) : Theme.fontFamily
                 font.pixelSize: Theme.sf(21)
             }
 
@@ -254,16 +250,14 @@ Item {
                 anchors.margins: 2
                 width: 12
                 height: 12
-                radius: 0
+                radius: Theme.windowRounding
                 color: Qt.rgba(0, 0, 0, 0.35)
 
-                Text {
+                BaseIcon {
                     anchors.centerIn: parent
-                    text: "↗"
+                    icon: "arrow-up-right"
+                    size: Theme.sf(8)
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(8)
-                    font.bold: true
                 }
             }
         }

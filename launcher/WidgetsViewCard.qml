@@ -1,9 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import "../popups"
 import ".."
 
-// Single desktop widget card delegate in WidgetsView's 2-column grid.
+// Single Base UI desktop widget card delegate in WidgetsView's 2-column grid.
 Rectangle {
     id: wCard
 
@@ -25,20 +24,23 @@ Rectangle {
     signal expandToggled(string widgetId, bool nextExpanded)
 
     Layout.fillWidth: true
+    Layout.fillHeight: true
     Layout.preferredWidth: 1
     implicitHeight: wCol.implicitHeight + 20
-    radius: Config.cornerRadius
-    color: isSel
-           ? Theme.alpha(Theme.primary, 0.14)
-           : (isOn
-              ? Theme.alpha(Theme.surface_variant, wCardMouse.containsMouse ? 0.85 : 0.68)
-              : Theme.alpha(Theme.surface_variant, wCardMouse.containsMouse ? 0.50 : 0.28))
-    border.width: isSel ? 2 : 1
-    border.color: isSel ? Theme.primary : (isOn ? Theme.alpha(Theme.primary, 0.40) : Theme.outline_variant)
+    radius: Theme.launcherCardRadius
+    color: {
+        if (wCardMouse.pressed) return Theme.cardBgPressed;
+        if (isSel) return Theme.cardBgSelected;
+        if (isOn) return wCardMouse.containsMouse ? Theme.cardBgHover : Theme.cardBg;
+        return wCardMouse.containsMouse ? Theme.bg2Hover : Theme.bg2;
+    }
+    border.width: isSel ? Theme.strokeThick : Theme.strokeThin
+    border.color: isSel ? Theme.compoundBrandStroke : (isOn ? Theme.alpha(Theme.compoundBrandStroke, 0.45) : Theme.stroke2)
     Accessible.role: Accessible.CheckBox
     Accessible.name: wCard.modelData.name + (wCard.isOn ? " (Enabled)" : " (Disabled)")
 
-    Behavior on border.color { ColorAnimation { duration: 100 } }
+    Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+    Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
 
     // Clicking the card body toggles the widget; right-click opens options menu
     MouseArea {
@@ -59,27 +61,26 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 10
+        anchors.margins: Theme.spaceMNudge
         spacing: 7
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: Theme.spaceMNudge
 
             Rectangle {
                 Layout.preferredWidth: 32
                 Layout.preferredHeight: 32
-                radius: Config.cornerRadius
-                color: wCard.isOn
-                       ? Theme.alpha(Theme.primary, 0.16)
-                       : Theme.alpha(Theme.foreground, 0.05)
+                radius: Theme.launcherControlRadius
+                color: wCard.isOn ? Theme.brandBg2 : Theme.bg1
+                border.width: Theme.strokeThin
+                border.color: wCard.isOn ? Theme.alpha(Theme.compoundBrandStroke, 0.30) : Theme.stroke2
 
-                Text {
+                BaseIcon {
                     anchors.centerIn: parent
-                    text: Theme.icon(wCard.modelData.icon)
-                    color: wCard.isOn ? Theme.primary : Theme.on_surface_variant
-                    font.family: Theme.iconFontFor(wCard.modelData.icon)
-                    font.pixelSize: Theme.iconPx(wCard.modelData.icon, Math.max(13, Math.round(16 * Config.fontScale)))
+                    icon: wCard.modelData.icon || "layout-grid"
+                    color: wCard.isOn ? Theme.compoundBrandFg : Theme.fg3
+                    size: Theme.sf(16)
                 }
             }
 
@@ -90,10 +91,10 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     text: wCard.modelData.name
-                    color: Theme.foreground
+                    color: Theme.fg1
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
+                    font.pixelSize: Theme.fontSizeCaption1
+                    font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
 
@@ -105,113 +106,83 @@ Rectangle {
                         if (wCard.isOn) parts.push(wCard.isExp ? "Expanded" : "Compact");
                         return parts.join(" · ");
                     }
-                    color: wCard.isOn ? Theme.primary : (wCard.modelData.source !== "builtin" ? Theme.warning : Theme.outline)
+                    color: wCard.isOn ? Theme.compoundBrandFg : (wCard.modelData.source !== "builtin" ? Theme.warning : Theme.fg3)
                     font.family: Theme.fontFamily
-                    font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
+                    font.pixelSize: Theme.fontSizeCaption2
                     elide: Text.ElideRight
                 }
             }
 
-            // Direct 2-click Uninstall button for external widgets
-            Rectangle {
-                id: uninstCardBtn
-                visible: wCard.modelData.source !== "builtin"
-                readonly property bool armed: wCard.confirmCardUninstallId === wCard.modelData.id
-                width: armed ? 60 : 24
-                height: 24
-                radius: Config.cornerRadius
-                color: armed ? Theme.error
-                     : (uninstCardM.containsMouse ? Theme.alpha(Theme.error, 0.18) : "transparent")
-                border.width: (armed || uninstCardM.containsMouse) ? 1 : 0
-                border.color: Theme.error
-                Accessible.role: Accessible.Button
-                Accessible.name: armed ? ("Confirm uninstall " + wCard.modelData.name) : ("Uninstall " + wCard.modelData.name)
+            Row {
+                Layout.alignment: Qt.AlignVCenter
+                spacing: Theme.spaceXS
 
-                Text {
-                    anchors.centerIn: parent
-                    text: uninstCardBtn.armed ? "Uninstall" : Theme.icon("󰆴")
-                    color: uninstCardBtn.armed ? Theme.on_error : (uninstCardM.containsMouse ? Theme.error : Theme.outline)
-                    font.family: uninstCardBtn.armed ? Theme.fontFamily : Theme.iconFontFor("󰆴")
-                    font.pixelSize: uninstCardBtn.armed ? 9 : Theme.iconPx("󰆴", Math.max(10, Math.round(12 * Config.fontScale)))
-                    font.bold: uninstCardBtn.armed
-                }
-
-                MouseArea {
-                    id: uninstCardM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                // Direct 2-click Uninstall button for external widgets
+                BaseButton {
+                    visible: wCard.modelData.source !== "builtin" && wCard.confirmCardUninstallId === wCard.modelData.id
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "danger"
+                    size: "xs"
+                    label: "Uninstall"
+                    accessibleName: "Confirm uninstall " + wCard.modelData.name
                     onClicked: wCard.uninstallClicked(String(wCard.modelData.id))
                 }
-            }
 
-            // Ghost settings button (only for configurable widgets)
-            Rectangle {
-                visible: wCard.configurable
-                width: 24
-                height: 24
-                radius: Config.cornerRadius
-                color: penM.containsMouse ? Theme.alpha(Theme.primary, 0.20) : "transparent"
-                Accessible.role: Accessible.Button
-                Accessible.name: "Configure " + wCard.modelData.name
-
-                Text {
-                    anchors.centerIn: parent
-                    text: Theme.icon("󰏫")
-                    color: penM.containsMouse ? Theme.primary : Theme.on_surface_variant
-                    font.family: Theme.iconFontFor("󰏫")
-                    font.pixelSize: Math.max(10, Math.round(12 * Config.fontScale))
+                BaseIconButton {
+                    visible: wCard.modelData.source !== "builtin" && wCard.confirmCardUninstallId !== wCard.modelData.id
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "trash-2"
+                    variant: "standard"
+                    danger: true
+                    buttonSize: 24
+                    iconSize: Theme.sf(12)
+                    accessibleName: "Uninstall " + wCard.modelData.name
+                    onClicked: wCard.uninstallClicked(String(wCard.modelData.id))
                 }
 
-                MouseArea {
-                    id: penM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                // Settings button (only for configurable widgets)
+                BaseIconButton {
+                    visible: wCard.configurable
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "pencil"
+                    variant: "standard"
+                    buttonSize: 24
+                    iconSize: Theme.sf(12)
+                    accessibleName: "Configure " + wCard.modelData.name
                     onClicked: wCard.configureClicked(wCard.modelData.id)
                 }
-            }
 
-            // Ghost compact/expand button (only when enabled)
-            Rectangle {
-                visible: wCard.isOn
-                width: 24
-                height: 24
-                radius: Config.cornerRadius
-                color: expM.containsMouse ? Theme.alpha(Theme.foreground, 0.10) : "transparent"
-
-                Text {
-                    anchors.centerIn: parent
-                    text: Theme.icon(wCard.isExp ? "󰊔" : "󰊓")
-                    color: expM.containsMouse ? Theme.foreground : Theme.on_surface_variant
-                    font.family: Theme.iconFontFor(wCard.isExp ? "󰊔" : "󰊓")
-                    font.pixelSize: Theme.sf(12)
-                }
-
-                MouseArea {
-                    id: expM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                // Compact/expand toggle button (only when enabled)
+                BaseIconButton {
+                    visible: wCard.isOn
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: wCard.isExp ? "minimize-2" : "maximize-2"
+                    variant: "standard"
+                    buttonSize: 24
+                    iconSize: Theme.sf(12)
+                    accessibleName: wCard.isExp ? ("Switch " + wCard.modelData.name + " to compact") : ("Switch " + wCard.modelData.name + " to expanded")
                     onClicked: wCard.expandToggled(wCard.modelData.id, !wCard.isExp)
                 }
             }
 
-            ToggleSwitch {
+            BaseSwitch {
+                size: "small"
                 checked: wCard.isOn
                 onToggled: wCard.toggled(wCard.index, wCard.modelData.id)
             }
         }
 
         Text {
+            id: descText
             Layout.fillWidth: true
+            Layout.minimumHeight: Math.ceil(font.pixelSize * 1.38 * 2)
             text: wCard.modelData.desc
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight
-            color: Theme.alpha(Theme.on_surface_variant, 0.88)
+            color: Theme.fg3
             font.family: Theme.fontFamily
-            font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+            font.pixelSize: Theme.fontSizeCaption2
         }
     }
 }

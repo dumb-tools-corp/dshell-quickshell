@@ -6,7 +6,7 @@ BarIconModule {
     id: root
 
     popupName: "appearance"
-    glyph: "󰏘"
+    glyph: "palette"
     glyphColor: isActive ? Theme.primary : fgColor
     acceptedButtons: Qt.LeftButton | Qt.RightButton
 

@@ -21,10 +21,9 @@ ColumnLayout {
     property real percent: 0
     property color barColor: th.primary
     property int barHeight: 5
-    readonly property int radiusPill: {
-        const c = card.th.controlRadius !== undefined ? Number(card.th.controlRadius) : Number(card.th.cornerRadius || 0);
-        return c > 0 ? 999 : 0;
-    }
+    readonly property int radiusPill: (card.th.controlRadius !== undefined)
+        ? Number(card.th.controlRadius)
+        : Number(card.th.cornerRadius || 0)
 
     Layout.fillWidth: true
     spacing: 3
@@ -34,9 +33,9 @@ ColumnLayout {
         spacing: 6
 
         Text {
-            text: card.icon
+            text: card.widgetApi ? card.widgetApi.icon(card.icon) : ""
             color: card.iconColor
-            font.family: card.th.fontFamily
+            font.family: card.widgetApi ? card.widgetApi.iconFontFor(card.icon) : card.th.fontFamily
             font.pixelSize: card.widgetApi ? card.widgetApi.sf(14) : 14
         }
 

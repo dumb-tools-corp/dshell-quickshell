@@ -1,7 +1,8 @@
 import QtQuick
+import QtQuick.Controls
 import ".."
 
-// Integrated Agnostic Widget Data Inspector Pane with floating context menu (extracted from Launcher.qml).
+// Integrated Agnostic Widget Data Inspector Pane with Base UI floating context menu.
 Item {
     id: pane
     property bool active: false
@@ -14,8 +15,8 @@ Item {
 
     readonly property var actionLabels: (pane.ctxActions || []).map(a => String(a && a.label ? a.label : ""))
     readonly property real fittedWidth: Math.ceil(Math.max(
-        actionMetrics.widest + 20,
-        titleMetrics.widest + 20
+        actionMetrics.widest + 24,
+        titleMetrics.widest + 24
     ) + 12)
     readonly property real maxPanelWidth: pane.width > 0 ? Math.max(140, pane.width - 28) : 360
 
@@ -27,7 +28,7 @@ Item {
     ContextMenuMetrics {
         id: actionMetrics
         labels: pane.actionLabels
-        pixelSize: Theme.fontSize
+        pixelSize: Theme.fontSizeBody1
     }
 
     ContextMenuMetrics {
@@ -40,11 +41,12 @@ Item {
     Flickable {
         id: widgetDataFlick
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.margins: Theme.spaceM
         contentWidth: width
         contentHeight: widgetDataLoader.item ? widgetDataLoader.item.implicitHeight : 0
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        ScrollBar.vertical: BaseScrollBar {}
 
         Loader {
             id: widgetDataLoader
@@ -80,12 +82,12 @@ Item {
         anchors.bottom: parent.bottom
         anchors.rightMargin: 14
         anchors.bottomMargin: 10
-        width: Math.min(pane.maxPanelWidth, Math.max(140, pane.fittedWidth))
+        width: Math.min(pane.maxPanelWidth, Math.max(168, pane.fittedWidth))
         height: wdCtxCol.implicitHeight + 12
-        radius: Theme.popupRadius
-        color: Theme.surface_variant
-        border.width: 1
-        border.color: Theme.outline
+        radius: Theme.launcherCardRadius
+        color: Theme.bg1
+        border.width: Theme.popupBorderWidth
+        border.color: Theme.popupBorderColor
 
         Column {
             id: wdCtxCol
@@ -102,10 +104,10 @@ Item {
                 bottomPadding: 4
                 elide: Text.ElideRight
                 text: pane.ctxTitle.toUpperCase()
-                color: Theme.on_surface_variant
+                color: Theme.fg3
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(9)
-                font.bold: true
+                font.pixelSize: Theme.fontSizeCaption2
+                font.weight: Font.DemiBold
             }
 
             Repeater {
@@ -114,26 +116,43 @@ Item {
                     id: wdAct
                     required property var modelData
                     required property int index
-                    readonly property bool hi: index === pane.ctxIndex || wdActM.containsMouse
+                    readonly property bool isCur: index === pane.ctxIndex
                     width: wdCtxCol.width
-                    height: 30
-                    radius: Config.cornerRadius
-                    color: hi ? Theme.alpha(Theme.primary, 0.22) : "transparent"
-                    border.width: hi ? 1 : 0
-                    border.color: Theme.alpha(Theme.primary, 0.5)
+                    height: 32
+                    radius: Theme.launcherControlRadius
+                    color: {
+                        if (wdActM.pressed) return wdAct.modelData.danger ? Theme.alpha(Theme.error, 0.18) : Theme.subtleBgPressed;
+                        if (isCur) return wdAct.modelData.danger ? Theme.alpha(Theme.error, 0.14) : Theme.subtleBgSelected;
+                        if (wdActM.containsMouse) return wdAct.modelData.danger ? Theme.alpha(Theme.error, 0.10) : Theme.subtleBgHover;
+                        return Theme.subtleBg;
+                    }
+                    Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
                     Accessible.role: Accessible.MenuItem
                     Accessible.name: String(wdAct.modelData.label || "")
+
+                    Rectangle {
+                        visible: wdAct.isCur
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.spaceXXS
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Theme.strokeThicker
+                        height: 16
+                        radius: Theme.radiusCircular
+                        color: wdAct.modelData.danger ? Theme.error : Theme.compoundBrandBg
+                    }
+
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: Theme.spaceM
                         anchors.right: parent.right
-                        anchors.rightMargin: 10
+                        anchors.rightMargin: Theme.spaceM
                         elide: Text.ElideRight
                         text: wdAct.modelData.label
-                        color: wdAct.modelData.danger ? Theme.error : Theme.on_surface
+                        color: wdAct.modelData.danger ? Theme.error : (wdAct.isCur ? Theme.fg1 : Theme.fg2)
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
+                        font.pixelSize: Theme.fontSizeBody1
+                        font.weight: wdAct.isCur ? Font.DemiBold : Font.Normal
                     }
                     MouseArea {
                         id: wdActM

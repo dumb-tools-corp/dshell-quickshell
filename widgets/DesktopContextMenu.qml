@@ -53,7 +53,7 @@ Scope {
         }
     }
 
-    readonly property real menuIconWidth: Math.max(20, Math.ceil(Theme.sf(15) * 1.25))
+    readonly property real menuIconWidth: 16
     readonly property var rowLabels: {
         const out = [
             { text: "Add folder to Desktop…", bold: true },
@@ -120,10 +120,10 @@ Scope {
 
             Rectangle {
                 id: card
-                readonly property real fittedWidth: Math.ceil(menuMetrics.widest + menu.menuIconWidth + 46)
+                readonly property real fittedWidth: Math.ceil(menuMetrics.widest + menu.menuIconWidth + 40)
                 readonly property real maxMenuWidth: Math.max(160, menuWin.width - 24)
-                width: Math.min(maxMenuWidth, Math.max(180, fittedWidth))
-                height: menuColumn.implicitHeight + 16
+                width: Math.min(maxMenuWidth, Math.max(172, fittedWidth))
+                height: menuColumn.implicitHeight + 8
                 readonly property var _clamped: ShellGeometry.clampContextMenu(menu.anchorX, menu.anchorY, width, height, menuWin.width, menuWin.height)
                 x: _clamped.x
                 y: _clamped.y
@@ -147,42 +147,50 @@ Scope {
                 Column {
                     id: menuColumn
                     anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 2
+                    anchors.margins: 4
+                    spacing: 1
 
                     MenuRow {
-                        icon: "folder_open"
+                        icon: "folder-open"
                         label: "Add folder to Desktop…"
-                        accent: true
                         onClicked: menu.addFolderRequested()
                     }
 
                     MenuRow {
-                        icon: "widgets"
+                        icon: "layout-grid"
                         label: "Customize widgets…"
-                        accent: true
                         onClicked: menu.pickerRequested()
                     }
 
-                    Rectangle {
+                    Item {
                         width: parent.width
-                        height: 1
-                        color: Theme.alpha(Theme.outline_variant, 0.7)
+                        height: 9
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            height: 1
+                            color: Theme.alpha(Theme.fg1, Theme.isDark ? 0.09 : 0.08)
+                        }
                     }
 
                     MenuRow {
                         visible: menu.undoCount > 0
-                        icon: "undo"
+                        icon: "undo-2"
                         label: "Undo layout (" + menu.undoCount + ")"
                         toneColor: Theme.warning
                         onClicked: menu.undoRequested()
                     }
 
-                    Rectangle {
+                    Item {
                         visible: menu.undoCount > 0
                         width: parent.width
-                        height: 1
-                        color: Theme.alpha(Theme.outline_variant, 0.7)
+                        height: 9
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            height: 1
+                            color: Theme.alpha(Theme.fg1, Theme.isDark ? 0.09 : 0.08)
+                        }
                     }
 
                     MenuRow {
@@ -198,9 +206,8 @@ Scope {
                     }
 
                     MenuRow {
-                        icon: "edit"
+                        icon: "pencil"
                         label: "Edit config files in editor"
-                        muted: true
                         onClicked: menu.editConfigFilesRequested()
                     }
                 }
@@ -219,29 +226,26 @@ Scope {
 
         readonly property bool isHovered: menu.hoveredRow === mRow
 
-        width: parent ? parent.width : 200
-        height: 36
+        width: parent ? parent.width : 190
+        height: 28
         radius: Theme.controlRadius
-        color: mRow.isHovered
-            ? (mRow.accent ? Theme.primaryContainer : Theme.surfaceContainerHigh)
-            : "transparent"
-        Behavior on color { ColorAnimation { duration: 75; easing.type: Easing.OutCubic } }
+        color: rowMa.pressed ? Theme.subtleBgPressed : (mRow.isHovered ? Theme.subtleBgHover : "transparent")
+        Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
         Accessible.role: Accessible.MenuItem
         Accessible.name: mRow.label
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 10
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            spacing: 8
 
-            M3Icon {
+            BaseIcon {
                 Layout.preferredWidth: menu.menuIconWidth
                 icon: mRow.icon
-                size: Theme.sf(15)
+                size: Theme.sf(14)
                 color: mRow.toneColor.a > 0 ? mRow.toneColor
-                     : (mRow.accent ? Theme.primary
-                     : (mRow.muted ? Theme.on_surface_variant : Theme.foreground))
+                     : (mRow.isHovered ? Theme.fg1 : Theme.fg2)
             }
 
             Text {
@@ -249,11 +253,9 @@ Scope {
                 text: mRow.label
                 elide: Text.ElideRight
                 color: mRow.toneColor.a > 0 ? mRow.toneColor
-                     : (mRow.accent ? Theme.primary
-                     : (mRow.muted ? Theme.on_surface_variant : Theme.foreground))
+                     : (mRow.isHovered ? Theme.fg1 : Theme.fg2)
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                font.bold: mRow.accent || mRow.toneColor.a > 0
             }
         }
 

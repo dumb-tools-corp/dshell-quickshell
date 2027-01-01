@@ -8,7 +8,7 @@ Column {
     required property var daemon
     required property int ageTick
 
-    spacing: 9
+    spacing: Theme.spaceMNudge
 
     readonly property var snoozedAppsList: {
         const _t = hdrRoot.ageTick;
@@ -35,135 +35,72 @@ Column {
         Row {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            spacing: Theme.spaceS
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Notifications"
-                font.family: Theme.fontFamily
+                font.family: Theme.monoFontFamily
                 font.pixelSize: Theme.fontSizeLarge
                 font.bold: true
-                color: Theme.foreground
+                color: Theme.fg1
             }
 
-            Rectangle {
+            BaseBadge {
                 visible: !!hdrRoot.daemon && hdrRoot.daemon.history.count > 0
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(20, countLbl.implicitWidth + 10)
-                height: 18
-                radius: Theme.controlRadius
-                color: Theme.alpha(Theme.primary, 0.16)
-                border.width: 1
-                border.color: Theme.alpha(Theme.primary, 0.45)
-
-                Text {
-                    id: countLbl
-                    anchors.centerIn: parent
-                    text: String(hdrRoot.daemon ? hdrRoot.daemon.history.count : 0)
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(9)
-                    font.bold: true
-                    color: Theme.primary
-                }
+                text: String(hdrRoot.daemon ? hdrRoot.daemon.history.count : 0)
+                appearance: "tint"
+                tone: "brand"
+                compact: true
             }
         }
 
         Row {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
+            spacing: Theme.spaceSNudge
 
-            Rectangle {
+            BaseButton {
                 visible: !!hdrRoot.daemon && hdrRoot.daemon.history.count > 0
-                width: clearContent.implicitWidth + 14
-                height: 26
-                radius: Theme.notifRadius
-                color: clrM.containsMouse ? Theme.alpha(Theme.error, 0.14) : "transparent"
-                border.width: 0
-                Accessible.role: Accessible.Button
-                Accessible.name: "Clear notification history"
-
-                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-
-                Row {
-                    id: clearContent
-                    anchors.centerIn: parent
-                    spacing: 5
-
-                    M3Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        icon: "delete"
-                        size: Theme.sf(12)
-                        color: clrM.containsMouse ? Theme.error : Theme.on_surface_variant
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "Clear"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        color: clrM.containsMouse ? Theme.error : Theme.on_surface_variant
-                    }
-                }
-
-                MouseArea {
-                    id: clrM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: if (hdrRoot.daemon) hdrRoot.daemon.clearHistory()
-                }
+                variant: "subtle"
+                size: "xs"
+                icon: "trash-2"
+                label: "Clear"
+                accessibleName: "Clear notification history"
+                onClicked: if (hdrRoot.daemon) hdrRoot.daemon.clearHistory()
             }
         }
     }
 
-    Rectangle { width: parent.width; height: 1; color: Theme.outline_variant }
+    BaseDivider {}
 
     // Snoozed Apps strip (shown when any app is snoozed, 1-click unsnooze)
     Flow {
         visible: hdrRoot.snoozedAppsList.length > 0
         width: parent.width
-        spacing: 5
+        spacing: Theme.spaceXS
 
         Text {
             height: 22
             verticalAlignment: Text.AlignVCenter
             text: "Snoozed:"
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.sf(9)
             font.bold: true
-            color: Theme.primary
+            color: Theme.compoundBrandFg
         }
 
         Repeater {
             model: hdrRoot.snoozedAppsList
-            delegate: Rectangle {
+            delegate: BaseChip {
                 id: sChip
                 required property var modelData
-                width: sLbl.implicitWidth + 14
-                height: 22
-                radius: Theme.notifRadius
-                color: sChipM.containsMouse ? Theme.alpha(Theme.primary, 0.26) : Theme.alpha(Theme.primary, 0.12)
-                border.width: 1
-                border.color: Theme.alpha(Theme.primary, 0.5)
-
-                Text {
-                    id: sLbl
-                    anchors.centerIn: parent
-                    textFormat: Text.StyledText
-                    text: Theme.iconLabel("󰒲", sChip.modelData.appName + " (" + sChip.modelData.label + ") ×")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(9)
-                    font.bold: true
-                    color: Theme.primary
-                }
-
-                MouseArea {
-                    id: sChipM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: if (hdrRoot.daemon) hdrRoot.daemon.unsnoozeApp(sChip.modelData.appName)
-                }
+                variant: "filter"
+                icon: "alarm-clock-off"
+                label: sChip.modelData.appName + " (" + sChip.modelData.label + ") ×"
+                chipHeight: 22
+                onClicked: if (hdrRoot.daemon) hdrRoot.daemon.unsnoozeApp(sChip.modelData.appName)
             }
         }
     }

@@ -276,6 +276,42 @@ Item {
         sh(script, [file]);
     }
 
+    function syncFromShellState(shellState) {
+        if (!shellState) return false;
+        const clients = shellState.dockClients;
+        if (!Array.isArray(clients) || clients.length === 0) return false;
+        const list = [];
+        for (let i = 0; i < clients.length; i++) {
+            const c = clients[i];
+            if (!c || !c.address) continue;
+            list.push({
+                address: String(c.address),
+                title: String(c.title || c.className || "Window"),
+                className: String(c.className || ""),
+                initialClass: String(c.initialClass || ""),
+                wsId: Number(c.wsId) || 0,
+                wsName: String(c.wsName || ""),
+                minimized: !!c.minimized,
+                focusHistoryID: (c.focusHistoryID !== undefined && c.focusHistoryID !== null) ? Number(c.focusHistoryID) : 999
+            });
+        }
+        list.sort((a, b) => a.focusHistoryID - b.focusHistoryID);
+        sys.openWindows = list;
+        const activeAddr = String(shellState.activeWindowAddress || "");
+        let matched = null;
+        if (activeAddr) {
+            for (let i = 0; i < list.length; i++) {
+                if (list[i].address === activeAddr) { matched = list[i]; break; }
+            }
+        }
+        if (!matched && list.length > 0) matched = list[0];
+        if (matched) {
+            sys.previousWindowAddress = matched.address;
+            sys.previousWindowClass = matched.className || matched.initialClass || "";
+        }
+        return true;
+    }
+
     function captureActiveWindow() {
         const request = ++sys.presentGeneration;
         runCapture(["hyprctl", "-j", "activewindow"], function (raw, code) {

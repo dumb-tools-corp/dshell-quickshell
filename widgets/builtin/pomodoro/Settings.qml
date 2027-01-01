@@ -20,7 +20,7 @@ ColumnLayout {
         fontFamily: "monospace",
         fontSize: 12,
         fontSizeSmall: 11,
-        cornerRadius: 4
+        cornerRadius: 0
     })
 
     property bool autoBreak: false
@@ -227,7 +227,7 @@ ColumnLayout {
         Rectangle {
             Layout.preferredWidth: 38
             Layout.preferredHeight: 20
-            radius: 0
+            radius: root.th.cornerRadius
             color: root.autoBreak ? root.th.primary : root.th.surface_variant
             border.width: 1
             border.color: root.autoBreak ? root.th.primary : root.th.outline_variant
@@ -236,7 +236,7 @@ ColumnLayout {
             Rectangle {
                 width: 14
                 height: 14
-                radius: 0
+                radius: root.th.cornerRadius
                 anchors.verticalCenter: parent.verticalCenter
                 x: root.autoBreak ? (parent.width - width - 3) : 3
                 color: root.autoBreak ? root.th.on_primary : root.th.on_surface_variant
@@ -280,7 +280,7 @@ ColumnLayout {
         Rectangle {
             Layout.preferredWidth: 38
             Layout.preferredHeight: 20
-            radius: 0
+            radius: root.th.cornerRadius
             color: root.autoFocus ? root.th.primary : root.th.surface_variant
             border.width: 1
             border.color: root.autoFocus ? root.th.primary : root.th.outline_variant
@@ -289,7 +289,7 @@ ColumnLayout {
             Rectangle {
                 width: 14
                 height: 14
-                radius: 0
+                radius: root.th.cornerRadius
                 anchors.verticalCenter: parent.verticalCenter
                 x: root.autoFocus ? (parent.width - width - 3) : 3
                 color: root.autoFocus ? root.th.on_primary : root.th.on_surface_variant

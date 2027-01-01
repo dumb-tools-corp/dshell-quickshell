@@ -60,9 +60,9 @@ Rectangle {
             Text {
                 anchors.centerIn: parent
                 visible: artImg.status !== Image.Ready
-                text: Theme.icon("music_note")
-                font.family: Theme.iconFontFor("music_note")
-                font.pixelSize: Theme.iconPx("music_note", Math.round(18 * Config.fontScale))
+                text: Theme.icon("music")
+                font.family: Theme.iconFontFor("music")
+                font.pixelSize: Theme.iconPx("music", Math.round(18 * Config.fontScale))
                 color: Theme.primary
             }
         }
@@ -102,9 +102,9 @@ Rectangle {
                 Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                 Text {
                     anchors.centerIn: parent
-                    text: Theme.icon("skip_previous")
-                    font.family: Theme.iconFontFor("skip_previous")
-                    font.pixelSize: Theme.iconPx("skip_previous", Theme.fontSize)
+                    text: Theme.icon("skip-back")
+                    font.family: Theme.iconFontFor("skip-back")
+                    font.pixelSize: Theme.iconPx("skip-back", Theme.fontSize)
                     color: mediaControlsRow.canPrev ? Theme.foreground : Theme.outline
                 }
                 MouseArea { id: cpM; anchors.fill: parent; enabled: mediaControlsRow.canPrev; hoverEnabled: true; cursorShape: mediaControlsRow.canPrev ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (card.player && card.player.canGoPrevious) card.player.previous() }
@@ -118,7 +118,7 @@ Rectangle {
                 Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                 Text {
                     anchors.centerIn: parent
-                    readonly property string glyph: (card.player && card.player.isPlaying) ? "pause" : "play_arrow"
+                    readonly property string glyph: (card.player && card.player.isPlaying) ? "pause" : "play"
                     text: Theme.icon(glyph)
                     font.family: Theme.iconFontFor(glyph)
                     font.pixelSize: Theme.iconPx(glyph, Theme.fontSize)
@@ -135,9 +135,9 @@ Rectangle {
                 Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
                 Text {
                     anchors.centerIn: parent
-                    text: Theme.icon("skip_next")
-                    font.family: Theme.iconFontFor("skip_next")
-                    font.pixelSize: Theme.iconPx("skip_next", Theme.fontSize)
+                    text: Theme.icon("skip-forward")
+                    font.family: Theme.iconFontFor("skip-forward")
+                    font.pixelSize: Theme.iconPx("skip-forward", Theme.fontSize)
                     color: mediaControlsRow.canNext ? Theme.foreground : Theme.outline
                 }
                 MouseArea { id: cnM; anchors.fill: parent; enabled: mediaControlsRow.canNext; hoverEnabled: true; cursorShape: mediaControlsRow.canNext ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (card.player && card.player.canGoNext) card.player.next() }

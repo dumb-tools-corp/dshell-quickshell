@@ -28,7 +28,7 @@ LazyLoader {
             if (!cls) return base;
             const exposeEntry = {
                 label: "Show All Windows (Exposé)",
-                icon: "view_carousel",
+                icon: "gallery-horizontal",
                 badge: String(wins.length),
                 run: () => Quickshell.execDetached(["quickshell", "ipc", "call", "overview", "app", cls])
             };
@@ -50,7 +50,7 @@ LazyLoader {
         readonly property string headerTitle: dw ? dw.contextMenuTitle : ""
         readonly property string headerSubtitle: dw ? dw.contextMenuSubtitle : ""
         readonly property string headerIconPath: dw ? dw.contextMenuIconPath : ""
-        readonly property string headerGlyph: dw ? dw.contextMenuGlyph : "dock_to_bottom"
+        readonly property string headerGlyph: dw ? dw.contextMenuGlyph : "panel-bottom"
         readonly property bool hasHeader: headerTitle.length > 0
 
         screen: dw ? dw.screen : null
@@ -87,26 +87,51 @@ LazyLoader {
             ? (dw.windowOffset + dw.dockThickness + 10)
             : 0
 
-        readonly property real menuIconWidth: Math.max(20, Math.ceil(Theme.sf(14) * 1.25))
+        readonly property real menuIconWidth: 16
         readonly property real fittedWidth: Math.ceil(
-            Math.max(menuMetrics.widest + menuIconWidth + 56, headerTitle.length * 7.2 + 56)
+            Math.max(menuMetrics.widest + menuIconWidth + 44, headerTitle.length * 7.0 + 48)
         )
-        readonly property real maxMenuWidth: screen ? Math.max(180, Math.min(300, screen.width - 16)) : 280
-        implicitWidth: Math.min(maxMenuWidth, Math.max(176, fittedWidth))
+        readonly property real maxMenuWidth: screen ? Math.max(176, Math.min(280, screen.width - 16)) : 260
+        implicitWidth: Math.min(maxMenuWidth, Math.max(168, fittedWidth))
 
-        readonly property int rowHeight: 34
+        readonly property int rowHeight: 28
         readonly property int dividerHeight: 9
-        readonly property int headerHeight: hasHeader ? 42 : 0
+        readonly property int headerHeight: hasHeader ? 33 : 0
         readonly property int contentHeight: {
             let h = headerHeight;
             for (let i = 0; i < entries.length; i++) {
                 const e = entries[i];
                 h += (e && e.kind === "divider") ? dividerHeight : rowHeight;
-                if (i + 1 < entries.length) h += 2;
+                if (i + 1 < entries.length) h += 1;
             }
             return h;
         }
-        implicitHeight: Math.min(screen ? Math.max(140, screen.height - 96) : 460, contentHeight + 16)
+        implicitHeight: Math.min(screen ? Math.max(120, screen.height - 96) : 440, contentHeight + 8)
+        property int selectedIndex: -1
+
+        function moveSelection(delta) {
+            const list = contextMenuWin.entries || [];
+            const n = list.length;
+            if (n === 0) return;
+            let idx = contextMenuWin.selectedIndex;
+            for (let step = 0; step < n; step++) {
+                idx = (idx < 0) ? (delta > 0 ? 0 : n - 1) : ((idx + delta + n) % n);
+                if (list[idx] && list[idx].kind !== "divider") {
+                    contextMenuWin.selectedIndex = idx;
+                    return;
+                }
+            }
+        }
+
+        function triggerSelected() {
+            const list = contextMenuWin.entries || [];
+            const idx = contextMenuWin.selectedIndex;
+            if (idx < 0 || idx >= list.length) return;
+            const act = list[idx];
+            if (!act || act.kind === "divider") return;
+            if (contextMenuWin.dw) contextMenuWin.dw.closeContextMenu();
+            if (act.run) act.run();
+        }
 
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
@@ -133,6 +158,10 @@ LazyLoader {
                 ev.accepted = true;
                 if (contextMenuWin.dw) contextMenuWin.dw.closeContextMenu();
             }
+            Keys.onDownPressed: (ev) => { ev.accepted = true; contextMenuWin.moveSelection(1); }
+            Keys.onUpPressed: (ev) => { ev.accepted = true; contextMenuWin.moveSelection(-1); }
+            Keys.onReturnPressed: (ev) => { ev.accepted = true; contextMenuWin.triggerSelected(); }
+            Keys.onEnterPressed: (ev) => { ev.accepted = true; contextMenuWin.triggerSelected(); }
 
             ContextMenuMetrics {
                 id: menuMetrics
@@ -144,7 +173,7 @@ LazyLoader {
                 id: menuCard
                 property bool entered: false
                 anchors.fill: parent
-                radius: 0
+                radius: Theme.dockPopupRadius
                 color: Theme.surfaceContainer
                 border.width: Theme.popupBorderWidth
                 border.color: Theme.popupBorderColor
@@ -176,14 +205,14 @@ LazyLoader {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 2
+                    anchors.margins: 4
+                    spacing: 1
 
-                    // Menu header (app / file / dock title)
+                    // Compact OS menu header (app / file / dock title)
                     Item {
                         visible: contextMenuWin.hasHeader
                         Layout.fillWidth: true
-                        Layout.preferredHeight: contextMenuWin.hasHeader ? 36 : 0
+                        Layout.preferredHeight: contextMenuWin.hasHeader ? 28 : 0
 
                         RowLayout {
                             anchors.fill: parent
@@ -192,26 +221,26 @@ LazyLoader {
                             spacing: 8
 
                             Item {
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 20
+                                Layout.preferredWidth: 16
+                                Layout.preferredHeight: 16
 
                                 Image {
                                     id: hdrImg
                                     visible: status === Image.Ready && contextMenuWin.headerIconPath.length > 0
                                     anchors.fill: parent
                                     source: contextMenuWin.headerIconPath
-                                    sourceSize: Qt.size(40, 40)
+                                    sourceSize: Qt.size(32, 32)
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true
                                     asynchronous: true
                                 }
 
-                                M3Icon {
+                                BaseIcon {
                                     visible: hdrImg.status !== Image.Ready || contextMenuWin.headerIconPath.length === 0
                                     anchors.centerIn: parent
                                     icon: contextMenuWin.headerGlyph
-                                    size: Theme.sf(15)
-                                    color: Theme.primary
+                                    size: Theme.sf(14)
+                                    color: Theme.fg2
                                 }
                             }
 
@@ -221,25 +250,25 @@ LazyLoader {
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeSmall
-                                font.bold: true
-                                color: Theme.foreground
+                                font.weight: Font.DemiBold
+                                color: Theme.fg1
                             }
 
                             Rectangle {
                                 visible: contextMenuWin.headerSubtitle.length > 0
-                                implicitWidth: hdrSub.implicitWidth + 10
-                                implicitHeight: 18
-                                radius: Theme.radiusPill
-                                color: Theme.surfaceContainerHighest
+                                implicitWidth: hdrSub.implicitWidth + 8
+                                implicitHeight: 16
+                                radius: Theme.dockPillRadius
+                                color: Theme.alpha(Theme.fg1, Theme.isDark ? 0.08 : 0.06)
 
                                 Text {
                                     id: hdrSub
                                     anchors.centerIn: parent
                                     text: contextMenuWin.headerSubtitle
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.sf(8)
-                                    font.weight: Font.DemiBold
-                                    color: Theme.on_surface_variant
+                                    font.pixelSize: Theme.sf(9)
+                                    font.weight: Font.Medium
+                                    color: Theme.fg3
                                 }
                             }
                         }
@@ -249,10 +278,9 @@ LazyLoader {
                         visible: contextMenuWin.hasHeader
                         Layout.fillWidth: true
                         Layout.preferredHeight: 1
-                        Layout.leftMargin: 6
-                        Layout.rightMargin: 6
-                        Layout.bottomMargin: 3
-                        color: Theme.alpha(Theme.outline_variant, 0.7)
+                        Layout.topMargin: 2
+                        Layout.bottomMargin: 2
+                        color: Theme.alpha(Theme.fg1, Theme.isDark ? 0.09 : 0.08)
                     }
 
                     ListView {
@@ -260,71 +288,69 @@ LazyLoader {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
-                        spacing: 2
+                        spacing: 1
                         boundsBehavior: Flickable.StopAtBounds
                         model: contextMenuWin.entries
 
                         delegate: Item {
                             id: entryWrap
                             required property var modelData
+                            required property int index
                             readonly property bool isDiv: !modelData || modelData.kind === "divider"
                             readonly property bool isDanger: !isDiv && !!modelData.danger
                             readonly property bool isChecked: !isDiv && !!modelData.checked
+                            readonly property bool isHighlighted: !isDiv && (rowMouse.containsMouse || contextMenuWin.selectedIndex === index)
                             readonly property string badgeText: (!isDiv && modelData.badge) ? String(modelData.badge) : ""
 
                             width: menuList.width
                             height: isDiv ? contextMenuWin.dividerHeight : contextMenuWin.rowHeight
 
-                            // Divider entry
+                            // Hairline separator
                             Rectangle {
                                 visible: entryWrap.isDiv
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left
                                 anchors.right: parent.right
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
                                 height: 1
-                                color: Theme.alpha(Theme.outline_variant, 0.65)
+                                color: Theme.alpha(Theme.fg1, Theme.isDark ? 0.09 : 0.08)
                             }
 
                             // Action row entry
                             Rectangle {
                                 visible: !entryWrap.isDiv
                                 anchors.fill: parent
-                                radius: rowMouse.pressed ? Theme.pressMorphRadius : Theme.controlRadius
+                                radius: Theme.dockControlRadius
                                 color: {
-                                    if (rowMouse.containsMouse) {
-                                        if (entryWrap.isDanger) return Theme.alpha(Theme.error, Theme.isDark ? 0.20 : 0.14);
-                                        return Theme.primaryContainer;
+                                    if (rowMouse.pressed) {
+                                        return entryWrap.isDanger
+                                            ? Theme.alpha(Theme.error, Theme.isDark ? 0.22 : 0.16)
+                                            : Theme.subtleBgPressed;
                                     }
-                                    return entryWrap.isChecked
-                                        ? Theme.alpha(Theme.primaryContainer, 0.45)
-                                        : "transparent";
+                                    if (entryWrap.isHighlighted) {
+                                        return entryWrap.isDanger
+                                            ? Theme.alpha(Theme.error, Theme.isDark ? 0.14 : 0.10)
+                                            : Theme.subtleBgHover;
+                                    }
+                                    return "transparent";
                                 }
 
-                                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-                                Behavior on radius {
-                                    NumberAnimation {
-                                        duration: Theme.motionFastSpatialDuration
-                                        easing.type: Theme.motionSpatialEasing
-                                        easing.overshoot: Theme.motionFastOvershoot * 0.4
-                                    }
-                                }
+                                Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
+                                    anchors.leftMargin: 8
+                                    anchors.rightMargin: 8
                                     spacing: 8
 
-                                    M3Icon {
+                                    BaseIcon {
                                         Layout.preferredWidth: contextMenuWin.menuIconWidth
-                                        icon: (entryWrap.modelData && entryWrap.modelData.icon) ? String(entryWrap.modelData.icon) : "open_in_new"
+                                        icon: (entryWrap.modelData && entryWrap.modelData.icon) ? String(entryWrap.modelData.icon) : "external-link"
                                         size: Theme.sf(14)
-                                        filled: entryWrap.isChecked
                                         color: entryWrap.isDanger
                                             ? Theme.error
-                                            : (rowMouse.containsMouse || entryWrap.isChecked ? Theme.primary : Theme.on_surface_variant)
+                                            : (entryWrap.isChecked
+                                                ? Theme.compoundBrandFg
+                                                : (entryWrap.isHighlighted ? Theme.fg1 : Theme.fg2))
                                     }
 
                                     Text {
@@ -333,7 +359,7 @@ LazyLoader {
                                         elide: Text.ElideRight
                                         color: entryWrap.isDanger
                                             ? Theme.error
-                                            : (rowMouse.containsMouse ? Theme.on_primary_container : Theme.foreground)
+                                            : (entryWrap.isHighlighted || entryWrap.isChecked ? Theme.fg1 : Theme.fg2)
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSizeSmall
                                         font.weight: entryWrap.isChecked ? Font.DemiBold : Font.Normal
@@ -343,25 +369,25 @@ LazyLoader {
                                         visible: entryWrap.badgeText.length > 0
                                         implicitWidth: badgeLbl.implicitWidth + 8
                                         implicitHeight: 16
-                                        radius: Theme.shapeExtraSmall
-                                        color: entryWrap.isChecked ? Theme.primary : Theme.surfaceContainerHighest
+                                        radius: Theme.dockControlRadius
+                                        color: entryWrap.isChecked ? Theme.brandBg : Theme.alpha(Theme.fg1, Theme.isDark ? 0.08 : 0.06)
 
                                         Text {
                                             id: badgeLbl
                                             anchors.centerIn: parent
                                             text: entryWrap.badgeText
                                             font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.sf(8)
-                                            font.bold: true
-                                            color: entryWrap.isChecked ? Theme.on_primary : Theme.on_surface_variant
+                                            font.pixelSize: Theme.sf(9)
+                                            font.weight: Font.Medium
+                                            color: entryWrap.isChecked ? Theme.fgOnBrand : Theme.fg3
                                         }
                                     }
 
-                                    M3Icon {
+                                    BaseIcon {
                                         visible: entryWrap.isChecked && entryWrap.badgeText.length === 0
                                         icon: "check"
                                         size: Theme.sf(13)
-                                        color: Theme.primary
+                                        color: Theme.compoundBrandFg
                                     }
                                 }
 
@@ -370,6 +396,8 @@ LazyLoader {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
+                                    onEntered: contextMenuWin.selectedIndex = entryWrap.index
+                                    onExited: if (contextMenuWin.selectedIndex === entryWrap.index) contextMenuWin.selectedIndex = -1
                                     onClicked: {
                                         const act = entryWrap.modelData;
                                         if (contextMenuWin.dw) contextMenuWin.dw.closeContextMenu();

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Windows 11 / GNOME style quick-setting tile: filled with the accent colour when on.
+// Base UI quick-setting tile: filled with the brand colour when on.
 // The body toggles; the optional chevron on the right opens the detailed popup.
 // Keyboard-accessible via Tab/arrows, Enter/Space (toggle), and Right (detail submenu).
 Rectangle {
@@ -24,20 +24,17 @@ Rectangle {
     Layout.fillWidth: true
     Layout.preferredWidth: 1            // equal column widths
     implicitHeight: 52
-    radius: 0
-    color: active ? (bodyMouse.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary)
-                  : ((bodyMouse.containsMouse || focusHighlighted) ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
+    radius: Theme.cardRadius
+    color: root.active
+        ? (bodyMouse.containsMouse ? Theme.brandBgHover : Theme.brandBg)
+        : (bodyMouse.containsMouse ? Theme.cardBgHover : Theme.cardBg)
     border.color: focusHighlighted
-        ? (active ? Theme.foreground : Theme.primary)
-        : (active
-            ? Theme.alpha(Theme.primary, 0.9)
-            : (bodyMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.28) : Theme.outline_variant))
-    border.width: focusHighlighted ? 2 : 1
-    scale: bodyMouse.pressed ? 0.985 : 1.0
+        ? Theme.strokeFocus
+        : (root.active ? Theme.compoundBrandStroke : (bodyMouse.containsMouse ? Theme.stroke1Hover : Theme.stroke2))
+    border.width: focusHighlighted ? Theme.strokeThick : Theme.strokeThin
 
-    Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-    Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+    Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+    Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
 
     Keys.onReturnPressed: (ev) => { ev.accepted = true; root.clicked(); }
     Keys.onEnterPressed: (ev) => { ev.accepted = true; root.clicked(); }
@@ -59,38 +56,39 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: root.hasDetail ? 4 : 10
-        spacing: 10
+        anchors.leftMargin: Theme.spaceM
+        anchors.rightMargin: root.hasDetail ? Theme.spaceXS : Theme.spaceMNudge
+        spacing: Theme.spaceMNudge
 
-        M3Icon {
+        BaseIcon {
             Layout.preferredWidth: 20
+            Layout.alignment: Qt.AlignVCenter
             icon: root.glyph
             size: Theme.sf(17)
-            color: root.active ? Theme.on_primary : Theme.foreground
+            color: root.active ? Theme.fgOnBrand : Theme.compoundBrandFg
         }
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 1
+            spacing: Theme.spaceXXS
 
             Text {
                 Layout.fillWidth: true
                 text: root.title
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
+                font.family: Theme.monoFontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
-                color: root.active ? Theme.on_primary : Theme.foreground
+                color: root.active ? Theme.fgOnBrand : Theme.fg1
             }
             Text {
                 Layout.fillWidth: true
                 visible: root.subtitle.length > 0
                 text: root.subtitle
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
+                font.family: Theme.monoFontFamily
                 font.pixelSize: Theme.sf(10)
-                color: root.active ? Theme.alpha(Theme.on_primary, 0.8) : Theme.on_surface_variant
+                color: root.active ? Theme.alpha(Theme.fgOnBrand, 0.8) : Theme.fg3
             }
         }
 
@@ -99,33 +97,13 @@ Rectangle {
             Layout.preferredWidth: 28
             Layout.fillHeight: true
 
-            // Split-button vertical divider
-            Rectangle {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 1
-                height: parent.height - 16
-                color: root.active ? Theme.alpha(Theme.on_primary, 0.28) : Theme.outline_variant
-            }
-
-            Rectangle {
+            BaseIconButton {
                 anchors.centerIn: parent
-                width: 24
-                height: 30
-                radius: 0
-                color: detailMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.15) : "transparent"
-            }
-            M3Icon {
-                anchors.centerIn: parent
-                icon: "chevron_right"
-                size: Theme.sf(15)
-                color: root.active ? Theme.on_primary : Theme.on_surface_variant
-            }
-            MouseArea {
-                id: detailMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+                buttonSize: 24
+                iconSize: Theme.sf(15)
+                icon: "chevron-right"
+                variant: "transparent"
+                opacity: root.active ? 0.9 : 1.0
                 onClicked: root.detailClicked()
             }
         }

@@ -11,7 +11,7 @@ Rectangle {
 
     property var parentBar: null
     property color fgColor: Theme.foreground
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
+    property color hoverColor: Theme.subtleBgHover
 
     readonly property var modeMeta: ShellState.activeMode.length > 0 ? FocusModes.getMeta(ShellState.activeMode) : null
     readonly property var entries: ActivityHelper.collect({
@@ -38,7 +38,7 @@ Rectangle {
         alertIssues: ShellHealth.issues,
         activeMode: ShellState.activeMode,
         modeLabel: modeMeta ? modeMeta.label : "",
-        modeGlyph: modeMeta ? modeMeta.icon : "󰔟",
+        modeGlyph: modeMeta ? modeMeta.icon : "timer",
         timerRunning: ShellState.timerRunning,
         timerLabel: ShellState.timerLabel,
         timerSource: ShellState.timerSource,
@@ -82,7 +82,7 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.name: primaryEntry ? (primaryEntry.title + (entries.length > 1 ? (" (+" + (entries.length - 1) + " more)") : "")) : "Activity status"
 
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
 
     Rectangle {
         visible: root.isActive && !Config.barTransparent
@@ -102,15 +102,15 @@ Rectangle {
         color: root.stateColor
         style: Text.Normal
 
-        Behavior on color { ColorAnimation { duration: 180 } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
 
         SequentialAnimation on opacity {
             // Avoid 60 FPS bar repaints on the CPU software backend
             running: root.visible && !ShellState.screenLocked && GraphicsInfo.api !== GraphicsInfo.Software && !!(root.primaryEntry && root.primaryEntry.pulse)
             loops: Animation.Infinite
             alwaysRunToEnd: false
-            NumberAnimation { to: 0.35; duration: 550; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1.0; duration: 550; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.35; duration: Theme.durationSlow; easing.type: Theme.easingEasyEase }
+            NumberAnimation { to: 1.0; duration: Theme.durationSlow; easing.type: Theme.easingEasyEase }
             onRunningChanged: if (!running) stateGlyph.opacity = 1.0
         }
     }
@@ -124,7 +124,7 @@ Rectangle {
         anchors.rightMargin: 4
         width: 5
         height: 5
-        radius: 0
+        radius: Theme.windowRounding
         color: root.stateColor
         border.width: 1
         border.color: Theme.surface

@@ -66,6 +66,15 @@ PanelWindow {
         edCanvas.requestPaint();
     }
 
+    function closeEditor() {
+        if (edWin.saving) return;
+        if (edWin.ops.length > 0) {
+            edWin.saveAndFinish(false);
+        } else {
+            edWin.dismissed();
+        }
+    }
+
     function saveAndFinish(alsoPin) {
         if (edWin.saving) return;
         if (ops.length === 0) {
@@ -119,7 +128,7 @@ PanelWindow {
             const alt = (ev.modifiers & Qt.AltModifier) !== 0;
 
             if (ev.key === Qt.Key_Escape) {
-                if (!edWin.saving) edWin.dismissed();
+                edWin.closeEditor();
                 ev.accepted = true;
             } else if (ctrl && ((ev.key === Qt.Key_Z && shift) || ev.key === Qt.Key_Y)) {
                 edWin.redo();
@@ -171,7 +180,7 @@ PanelWindow {
             onUndoRequested: edWin.undo()
             onRedoRequested: edWin.redo()
             onSaveRequested: (alsoPin) => edWin.saveAndFinish(alsoPin)
-            onCloseRequested: edWin.dismissed()
+            onCloseRequested: edWin.closeEditor()
         }
 
         // Centered Image + Annotation Canvas (clamped within screen bounds)
@@ -335,7 +344,7 @@ PanelWindow {
                 visible: edWin.textPromptOpen
                 x: Math.max(8, Math.min(parent.width - width - 8, edWin.textNormX * parent.width))
                 y: Math.max(8, Math.min(parent.height - height - 8, edWin.textNormY * parent.height))
-                width: 220; height: 32; radius: Config.cornerRadius
+                width: 220; height: 32; radius: Theme.windowRounding
                 color: Theme.surface
                 border.width: 1; border.color: Theme.primary
                 z: 30

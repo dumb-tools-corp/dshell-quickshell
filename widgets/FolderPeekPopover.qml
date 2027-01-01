@@ -41,9 +41,9 @@ Rectangle {
             spacing: 6
 
             Text {
-                text: peekPop.folder.folderIcon
+                text: peekPop.folder.resolvedFolderIcon
                 color: peekPop.folder.accentColor
-                font.family: Theme.fontFamily
+                font.family: peekPop.folder.folderIconUsesLucideFont ? Theme.iconFontFor(peekPop.folder.folderIcon) : Theme.fontFamily
                 font.pixelSize: Theme.sf(14)
             }
             ColumnLayout {
@@ -68,15 +68,15 @@ Rectangle {
                 }
             }
             Rectangle {
-                width: 22; height: 22; radius: Config.cornerRadius
+                width: 22; height: 22; radius: Theme.windowRounding
                 color: peekRefM.containsMouse ? Theme.surface_variant : "transparent"
-                Text { anchors.centerIn: parent; text: Theme.icon("󰑐"); color: Theme.on_surface_variant; font.family: Theme.iconFontFor("󰑐"); font.pixelSize: Theme.sf(12) }
+                BaseIcon { anchors.centerIn: parent; icon: "refresh-cw"; size: Theme.sf(12); color: Theme.on_surface_variant }
                 MouseArea { id: peekRefM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: peekPop.folder.refreshQuickPeek() }
             }
             Rectangle {
-                width: 22; height: 22; radius: Config.cornerRadius
+                width: 22; height: 22; radius: Theme.windowRounding
                 color: peekCloseM.containsMouse ? Theme.surface_variant : "transparent"
-                Text { anchors.centerIn: parent; text: Theme.icon("󰅖"); color: Theme.on_surface_variant; font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall }
+                BaseIcon { anchors.centerIn: parent; icon: "x"; size: Theme.fontSizeSmall; color: Theme.on_surface_variant }
                 MouseArea { id: peekCloseM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: peekPop.folder.peekOpen = false }
             }
         }
@@ -109,7 +109,7 @@ Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 30
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     color: pRowM.containsMouse ? Theme.alpha(peekPop.folder.accentColor, 0.14) : "transparent"
 
                     MouseArea {
@@ -126,11 +126,10 @@ Rectangle {
                         anchors.rightMargin: 4
                         spacing: 7
 
-                        Text {
-                            text: peekPop.folder.peekGlyph(pRow.modelData)
+                        BaseIcon {
+                            icon: peekPop.folder.peekGlyph(pRow.modelData)
+                            size: Theme.fontSize
                             color: pRow.modelData.isDir ? peekPop.folder.accentColor : Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize
                         }
 
                         ColumnLayout {
@@ -159,14 +158,13 @@ Rectangle {
                         Rectangle {
                             width: 22
                             height: 22
-                            radius: Config.cornerRadius
+                            radius: Theme.windowRounding
                             color: cpPathM.containsMouse ? Theme.surface_variant : "transparent"
-                            Text {
+                            BaseIcon {
                                 anchors.centerIn: parent
-                                text: Theme.icon("󰆏")
+                                icon: "copy"
+                                size: Theme.fontSizeSmall
                                 color: cpPathM.containsMouse ? Theme.primary : Theme.outline
-                                font.family: Theme.iconFontFor("󰆏")
-                                font.pixelSize: Theme.fontSizeSmall
                             }
                             MouseArea {
                                 id: cpPathM
@@ -190,17 +188,21 @@ Rectangle {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 24
-                radius: Config.cornerRadius
+                Layout.preferredHeight: Theme.controlHeightXs
+                radius: Theme.windowRounding
                 color: peekOpenM.containsMouse ? Theme.alpha(peekPop.folder.accentColor, 0.22) : Theme.surface_variant
-                Text {
+                Row {
                     anchors.centerIn: parent
-                    textFormat: Text.StyledText
-                    text: Theme.iconLabel("folder-open", "Open in Files")
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    font.bold: true
+                    spacing: Theme.spaceXS
+                    BaseIcon { anchors.verticalCenter: parent.verticalCenter; icon: "folder-open"; size: Theme.sf(11); color: Theme.foreground }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Open in Files"
+                        color: Theme.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeCaption2
+                        font.weight: Font.DemiBold
+                    }
                 }
                 MouseArea {
                     id: peekOpenM
@@ -213,18 +215,22 @@ Rectangle {
 
             Rectangle {
                 Layout.preferredWidth: 74
-                Layout.preferredHeight: 24
-                radius: Config.cornerRadius
+                Layout.preferredHeight: Theme.controlHeightXs
+                radius: Theme.windowRounding
                 color: peekCopyM.containsMouse ? Theme.surface_variant : "transparent"
                 border.width: 1
                 border.color: Theme.outline_variant
-                Text {
+                Row {
                     anchors.centerIn: parent
-                    textFormat: Text.StyledText
-                    text: Theme.iconLabel("copy", "Path")
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
+                    spacing: Theme.spaceXS
+                    BaseIcon { anchors.verticalCenter: parent.verticalCenter; icon: "copy"; size: Theme.sf(11); color: Theme.on_surface_variant }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Path"
+                        color: Theme.on_surface_variant
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeCaption2
+                    }
                 }
                 MouseArea {
                     id: peekCopyM

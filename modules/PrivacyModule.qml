@@ -7,7 +7,7 @@ Item {
 
     property var parentBar: null
     property color fgColor: Theme.foreground
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.1)
+    property color hoverColor: Theme.subtleBgHover
     property bool hovered: false
 
     readonly property bool active: !!parentBar && parentBar.activePopup === "privacy"
@@ -25,7 +25,7 @@ Item {
         anchors.fill: parent
         radius: Theme.moduleRadius
         color: (root.hovered || root.active) ? root.hoverColor : "transparent"
-        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
     }
 
     Row {
@@ -38,7 +38,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 8
             height: 8
-            radius: 4
+            radius: Theme.moduleRadius
             color: Theme.warning
         }
 
@@ -47,7 +47,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 8
             height: 8
-            radius: 4
+            radius: Theme.moduleRadius
             color: Theme.success
         }
 
@@ -56,8 +56,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 8
             height: 8
-            radius: 4
-            color: "#c586ff"
+            radius: Theme.moduleRadius
+            color: Theme.primary
         }
     }
 

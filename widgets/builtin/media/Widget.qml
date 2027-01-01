@@ -25,7 +25,7 @@ Item {
         fontFamily: "monospace",
         fontSize: 12,
         fontSizeSmall: 11,
-        cornerRadius: 4
+        cornerRadius: 0
     })
 
     readonly property var m: widgetApi ? widgetApi.media : null
@@ -56,12 +56,12 @@ Item {
     readonly property int radiusControl: th.controlRadius !== undefined
         ? Number(th.controlRadius)
         : root.radiusCard
-    readonly property int radiusPill: root.radiusControl > 0 ? 999 : 0
+    readonly property int radiusPill: root.radiusControl
 
     // Header badge & multi-player cycle button consumed by ExternalWidgetHost.qml
     readonly property string headerBadgeText: hasPlayer ? (isPlaying ? "●" : "○") : ""
     readonly property color headerBadgeColor: isPlaying ? th.success : th.outline
-    readonly property string headerActionText: playerCount > 1 ? ("󰓡 " + playerCount) : ""
+    readonly property string headerActionText: playerCount > 1 ? ("Switch player (" + playerCount + ")") : ""
     function onHeaderAction() {
         if (m) m.cyclePlayer();
     }
@@ -75,6 +75,12 @@ Item {
     onWidgetApiChanged: syncHydration()
     onHasPlayerChanged: syncHydration()
     onTrackTitleChanged: syncHydration()
+
+    function artFallbackIcon() {
+        const id = root.playerIdentity.toLowerCase();
+        if (id.indexOf("firefox") !== -1 || id.indexOf("chromium") !== -1 || id.indexOf("brave") !== -1) return "globe";
+        return "music";
+    }
 
     function formatTime(secs) {
         const s = Math.max(0, Math.floor(Number(secs) || 0));
@@ -90,13 +96,21 @@ Item {
         anchors.margins: 12
         spacing: 8
 
-        Text {
-            textFormat: Text.StyledText
-            text: root.widgetApi ? root.widgetApi.iconLabel("lock", "Media permission disabled") : "Media permission disabled"
-            color: root.th.warning
-            font.family: root.th.fontFamily
-            font.pixelSize: root.th.fontSizeSmall
-            font.bold: true
+        RowLayout {
+            spacing: 4
+            Text {
+                text: root.widgetApi ? root.widgetApi.icon("lock") : ""
+                color: root.th.warning
+                font.family: root.widgetApi ? root.widgetApi.iconFontFor("lock") : root.th.fontFamily
+                font.pixelSize: root.th.fontSizeSmall
+            }
+            Text {
+                text: "Media permission disabled"
+                color: root.th.warning
+                font.family: root.th.fontFamily
+                font.pixelSize: root.th.fontSizeSmall
+                font.bold: true
+            }
         }
         Text {
             Layout.fillWidth: true
@@ -190,7 +204,7 @@ Item {
                         : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    cache: false
+                    cache: true
                     sourceSize.width: 240
                     sourceSize.height: 240
                     visible: status === Image.Ready
@@ -241,14 +255,9 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    text: {
-                        const id = root.playerIdentity.toLowerCase();
-                        if (id.indexOf("spotify") !== -1) return "";
-                        if (id.indexOf("firefox") !== -1 || id.indexOf("chromium") !== -1 || id.indexOf("brave") !== -1) return "󰖟";
-                        return "󰝚";
-                    }
+                    text: root.widgetApi ? root.widgetApi.icon(root.artFallbackIcon()) : ""
                     color: root.th.primary
-                    font.family: root.th.fontFamily
+                    font.family: root.widgetApi ? root.widgetApi.iconFontFor(root.artFallbackIcon()) : root.th.fontFamily
                     font.pixelSize: Math.max(20, Math.round(root.artSize * 0.44))
                     visible: artImg.status !== Image.Ready
                 }
@@ -304,53 +313,77 @@ Item {
 
                 Item { Layout.fillHeight: true }
 
-                RowLayout {
+                // Compact unified equal-height recessed transport strip
+                Rectangle {
                     visible: !root.showExpandedDetails
-                    spacing: 10
+                    implicitWidth: compactTransportRow.implicitWidth + 4
+                    implicitHeight: 32
+                    radius: root.radiusControl
+                    color: Qt.rgba(root.th.foreground.r, root.th.foreground.g, root.th.foreground.b, 0.06)
 
-                    Rectangle {
-                        width: 24; height: 24; radius: root.radiusControl
-                        color: cPrevMouse.containsMouse ? root.th.surface_variant : "transparent"
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.widgetApi ? root.widgetApi.icon("skip-back") : "<<"
-                            font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-back") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
-                            color: root.canGoPrevious ? root.th.foreground : root.th.outline
-                        }
-                        MouseArea {
-                            id: cPrevMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.m) root.m.previous()
-                        }
-                    }
+                    Row {
+                        id: compactTransportRow
+                        anchors.centerIn: parent
+                        spacing: 2
 
-                    Rectangle {
-                        width: 28; height: 28; radius: root.radiusPill
-                        color: cPlayMouse.containsMouse ? root.th.primary : root.th.surface_variant
-                        border.width: 1; border.color: root.th.outline
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.widgetApi ? root.widgetApi.icon(root.isPlaying ? "pause" : "play") : (root.isPlaying ? "||" : ">")
-                            font.family: root.widgetApi ? root.widgetApi.iconFontFor(root.isPlaying ? "pause" : "play") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
-                            color: cPlayMouse.containsMouse ? root.th.on_primary : root.th.foreground
+                        Rectangle {
+                            width: 28; height: 28; radius: root.radiusControl
+                            opacity: root.canGoPrevious ? 1.0 : 0.34
+                            color: cPrevMouse.pressed
+                                ? Qt.rgba(root.th.foreground.r, root.th.foreground.g, root.th.foreground.b, 0.16)
+                                : (cPrevMouse.containsMouse ? Qt.rgba(root.th.foreground.r, root.th.foreground.g, root.th.foreground.b, 0.10) : "transparent")
+                            Behavior on color { ColorAnimation { duration: 75 } }
+                            Text {
+                                anchors.centerIn: parent
+                                text: root.widgetApi ? root.widgetApi.icon("skip-back") : "<<"
+                                font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-back") : root.th.fontFamily
+                                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
+                                color: cPrevMouse.containsMouse ? root.th.foreground : root.th.on_surface_variant
+                            }
+                            MouseArea {
+                                id: cPrevMouse; anchors.fill: parent; enabled: root.canGoPrevious; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: if (root.m) root.m.previous()
+                            }
                         }
-                        MouseArea {
-                            id: cPlayMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.m) root.m.togglePlaying()
-                        }
-                    }
 
-                    Rectangle {
-                        width: 24; height: 24; radius: root.radiusControl
-                        color: cNextMouse.containsMouse ? root.th.surface_variant : "transparent"
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.widgetApi ? root.widgetApi.icon("skip-forward") : ">>"
-                            font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-forward") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
-                            color: root.canGoNext ? root.th.foreground : root.th.outline
+                        Rectangle {
+                            width: 34; height: 28; radius: root.radiusControl
+                            color: cPlayMouse.pressed
+                                ? Qt.darker(root.th.primary, 1.15)
+                                : (cPlayMouse.containsMouse ? Qt.lighter(root.th.primary, 1.08) : root.th.primary)
+                            Behavior on color { ColorAnimation { duration: 75 } }
+                            Text {
+                                anchors.centerIn: parent
+                                anchors.horizontalCenterOffset: root.isPlaying ? 0 : 1
+                                text: root.widgetApi ? root.widgetApi.icon(root.isPlaying ? "pause" : "play") : (root.isPlaying ? "||" : ">")
+                                font.family: root.widgetApi ? root.widgetApi.iconFontFor(root.isPlaying ? "pause" : "play") : root.th.fontFamily
+                                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
+                                color: root.th.on_primary
+                            }
+                            MouseArea {
+                                id: cPlayMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: if (root.m) root.m.togglePlaying()
+                            }
                         }
-                        MouseArea {
-                            id: cNextMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.m) root.m.next()
+
+                        Rectangle {
+                            width: 28; height: 28; radius: root.radiusControl
+                            opacity: root.canGoNext ? 1.0 : 0.34
+                            color: cNextMouse.pressed
+                                ? Qt.rgba(root.th.foreground.r, root.th.foreground.g, root.th.foreground.b, 0.16)
+                                : (cNextMouse.containsMouse ? Qt.rgba(root.th.foreground.r, root.th.foreground.g, root.th.foreground.b, 0.10) : "transparent")
+                            Behavior on color { ColorAnimation { duration: 75 } }
+                            Text {
+                                anchors.centerIn: parent
+                                text: root.widgetApi ? root.widgetApi.icon("skip-forward") : ">>"
+                                font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-forward") : root.th.fontFamily
+                                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(14) : 14)
+                                color: cNextMouse.containsMouse ? root.th.foreground : root.th.on_surface_variant
+                            }
+                            MouseArea {
+                                id: cNextMouse; anchors.fill: parent; enabled: root.canGoNext; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: if (root.m) root.m.next()
+                            }
                         }
                     }
                 }
@@ -403,53 +436,77 @@ Item {
                 }
             }
 
-            RowLayout {
+            // Expanded unified equal-height recessed transport strip
+            Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 22
+                implicitWidth: expandedTransportRow.implicitWidth + 6
+                implicitHeight: 40
+                radius: root.radiusControl
+                color: Qt.rgba(root.th.foreground.r, root.th.foreground.g, root.th.foreground.b, 0.06)
 
-                Rectangle {
-                    width: 34; height: 34; radius: root.radiusControl
-                    color: ePrevMouse.containsMouse ? root.th.surface_variant : "transparent"
-                    Text {
-                        anchors.centerIn: parent
-                        text: root.widgetApi ? root.widgetApi.icon("skip-back") : "<<"
-                        font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-back") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(19) : 19)
-                        color: root.canGoPrevious ? root.th.foreground : root.th.outline
-                    }
-                    MouseArea {
-                        id: ePrevMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: if (root.m) root.m.previous()
-                    }
-                }
+                Row {
+                    id: expandedTransportRow
+                    anchors.centerIn: parent
+                    spacing: 2
 
-                Rectangle {
-                    width: 42; height: 42; radius: root.radiusPill
-                    color: ePlayMouse.containsMouse ? root.th.primary : root.th.surface_variant
-                    border.width: 1; border.color: root.th.primary
-                    Text {
-                        anchors.centerIn: parent
-                        text: root.widgetApi ? root.widgetApi.icon(root.isPlaying ? "pause" : "play") : (root.isPlaying ? "||" : ">")
-                        font.family: root.widgetApi ? root.widgetApi.iconFontFor(root.isPlaying ? "pause" : "play") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(20) : 20)
-                        color: ePlayMouse.containsMouse ? root.th.on_primary : root.th.foreground
+                    Rectangle {
+                        width: 38; height: 34; radius: root.radiusControl
+                        opacity: root.canGoPrevious ? 1.0 : 0.34
+                        color: ePrevMouse.pressed
+                            ? Qt.rgba(root.th.foreground.r, root.th.foreground.g, root.th.foreground.b, 0.16)
+                            : (ePrevMouse.containsMouse ? Qt.rgba(root.th.foreground.r, root.th.foreground.g, root.th.foreground.b, 0.10) : "transparent")
+                        Behavior on color { ColorAnimation { duration: 75 } }
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.widgetApi ? root.widgetApi.icon("skip-back") : "<<"
+                            font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-back") : root.th.fontFamily
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(16) : 16)
+                            color: ePrevMouse.containsMouse ? root.th.foreground : root.th.on_surface_variant
+                        }
+                        MouseArea {
+                            id: ePrevMouse; anchors.fill: parent; enabled: root.canGoPrevious; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: if (root.m) root.m.previous()
+                        }
                     }
-                    MouseArea {
-                        id: ePlayMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: if (root.m) root.m.togglePlaying()
-                    }
-                }
 
-                Rectangle {
-                    width: 34; height: 34; radius: root.radiusControl
-                    color: eNextMouse.containsMouse ? root.th.surface_variant : "transparent"
-                    Text {
-                        anchors.centerIn: parent
-                        text: root.widgetApi ? root.widgetApi.icon("skip-forward") : ">>"
-                        font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-forward") : root.th.fontFamily; font.pixelSize: (root.widgetApi ? root.widgetApi.sf(19) : 19)
-                        color: root.canGoNext ? root.th.foreground : root.th.outline
+                    Rectangle {
+                        width: 46; height: 34; radius: root.radiusControl
+                        color: ePlayMouse.pressed
+                            ? Qt.darker(root.th.primary, 1.15)
+                            : (ePlayMouse.containsMouse ? Qt.lighter(root.th.primary, 1.08) : root.th.primary)
+                        Behavior on color { ColorAnimation { duration: 75 } }
+                        Text {
+                            anchors.centerIn: parent
+                            anchors.horizontalCenterOffset: root.isPlaying ? 0 : 1
+                            text: root.widgetApi ? root.widgetApi.icon(root.isPlaying ? "pause" : "play") : (root.isPlaying ? "||" : ">")
+                            font.family: root.widgetApi ? root.widgetApi.iconFontFor(root.isPlaying ? "pause" : "play") : root.th.fontFamily
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(17) : 17)
+                            color: root.th.on_primary
+                        }
+                        MouseArea {
+                            id: ePlayMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: if (root.m) root.m.togglePlaying()
+                        }
                     }
-                    MouseArea {
-                        id: eNextMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: if (root.m) root.m.next()
+
+                    Rectangle {
+                        width: 38; height: 34; radius: root.radiusControl
+                        opacity: root.canGoNext ? 1.0 : 0.34
+                        color: eNextMouse.pressed
+                            ? Qt.rgba(root.th.foreground.r, root.th.foreground.g, root.th.foreground.b, 0.16)
+                            : (eNextMouse.containsMouse ? Qt.rgba(root.th.foreground.r, root.th.foreground.g, root.th.foreground.b, 0.10) : "transparent")
+                        Behavior on color { ColorAnimation { duration: 75 } }
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.widgetApi ? root.widgetApi.icon("skip-forward") : ">>"
+                            font.family: root.widgetApi ? root.widgetApi.iconFontFor("skip-forward") : root.th.fontFamily
+                            font.pixelSize: (root.widgetApi ? root.widgetApi.sf(16) : 16)
+                            color: eNextMouse.containsMouse ? root.th.foreground : root.th.on_surface_variant
+                        }
+                        MouseArea {
+                            id: eNextMouse; anchors.fill: parent; enabled: root.canGoNext; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: if (root.m) root.m.next()
+                        }
                     }
                 }
             }

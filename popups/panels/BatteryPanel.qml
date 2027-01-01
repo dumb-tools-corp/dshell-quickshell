@@ -4,13 +4,22 @@ import Quickshell
 import "../.."
 import ".."
 
-// Reusable Battery & Power panel shared by BatteryPopup (bar) and SettingsPopup (Control Center).
+// Reusable Battery & Power panel shared by BatteryPopup (bar), SettingsPopup (Control Center),
+// and the full Settings window. In popup mode, splits under Battery History into a 2-page
+// horizontal carousel with a WidgetFrame-style stack switcher.
 ColumnLayout {
     id: root
 
     property bool showBack: false
     property bool embeddedInSettings: false
     property bool active: true
+    property bool carouselMode: !embeddedInSettings
+    property int currentPage: 0
+    readonly property int pageCount: 2
+    readonly property int carouselGap: 16
+    readonly property bool useCarousel: root.carouselMode && Battery.hasBattery
+    property bool _animArmed: false
+    property double _lastWheelMs: 0
     signal backClicked()
 
     readonly property var dev: Battery.dev
@@ -20,26 +29,30 @@ ColumnLayout {
     readonly property real watts: Battery.powerWatts
     readonly property bool limit80Active: Battery.healthModeEnabled && !Battery.topUpOnce
     readonly property bool saverPolicyOn: Battery.healthModeEnabled || Battery.topUpOnce
-    readonly property bool topUpAlreadyFull: !Battery.topUpOnce && (Battery.full || Battery.percentage >= 99)
 
     property alias hoveredBarIdx: historyChart.hoveredBarIdx
 
-    readonly property var profiles: [
-        { id: "power-saver", label: "Power-saver", icon: "eco" },
-        { id: "balanced",    label: "Balanced",    icon: "balance" },
-        { id: "performance", label: "Performance", icon: "bolt" }
-    ]
-    readonly property var profileOptions: root.profiles.map(p => ({ v: p.id, l: p.label, icon: p.icon }))
-
-    readonly property var peripheralList: Array.isArray(Battery.peripheralBatteries) ? Battery.peripheralBatteries : []
-
     spacing: root.embeddedInSettings ? 20 : 14
+
+    function setPage(idx) {
+        const next = ((Number(idx) % root.pageCount) + root.pageCount) % root.pageCount;
+        if (next === root.currentPage) return;
+        root.currentPage = next;
+        if (next !== 0) root.hoveredBarIdx = -1;
+    }
+
+    function stepPage(delta) {
+        root.setPage(root.currentPage + (Number(delta) || 1));
+    }
 
     onActiveChanged: {
         if (active) {
+            root._animArmed = false;
+            root.currentPage = 0;
             root.hoveredBarIdx = -1;
             Battery.refreshPowerProfile();
             if (typeof Battery.refreshHistory === "function") Battery.refreshHistory(false);
+            Qt.callLater(() => { root._animArmed = true; });
         }
     }
     Component.onCompleted: {
@@ -47,6 +60,7 @@ ColumnLayout {
             Battery.refreshPowerProfile();
             if (typeof Battery.refreshHistory === "function") Battery.refreshHistory(false);
         }
+        Qt.callLater(() => { root._animArmed = true; });
     }
 
     function formatTime(seconds) {
@@ -90,7 +104,7 @@ ColumnLayout {
 
     readonly property string historyHoverText: historyChart.historyHoverText
 
-    // 1. Header (popup mode)
+    // 1. Header (popup mode, stays pinned above the 2-page carousel)
     PanelHeader {
         visible: !root.embeddedInSettings
         showBack: root.showBack
@@ -111,359 +125,378 @@ ColumnLayout {
         }
     }
 
-    // 2. Material 3 Expressive Status Hero Card
-    M3Card {
-        visible: Battery.hasBattery || root.embeddedInSettings
-        variant: "elevated"
-        padding: 14
-        spacing: 10
+    // 2. Split 2-page horizontal carousel in popup mode (split starts under Battery History),
+    // or full vertical stack in embedded Settings mode.
+    Item {
+        id: contentStage
+        Layout.fillWidth: true
+        implicitHeight: root.useCarousel
+            ? (root.currentPage === 0 ? pageOverview.implicitHeight : pageControls.implicitHeight)
+            : (pageOverview.implicitHeight + (pageOverview.implicitHeight > 0 ? root.spacing : 0) + pageControls.implicitHeight)
+        clip: root.useCarousel
 
-        RowLayout {
-            visible: root.embeddedInSettings
-            Layout.fillWidth: true
-            spacing: 12
+        WheelHandler {
+            enabled: root.useCarousel
+            orientation: Qt.Horizontal
+            onWheel: (event) => {
+                if (Math.abs(event.angleDelta.x) < 15) return;
+                const now = Date.now();
+                if (now - root._lastWheelMs < 240) return;
+                root._lastWheelMs = now;
+                if (event.angleDelta.x < 0) root.setPage(Math.min(root.pageCount - 1, root.currentPage + 1));
+                else root.setPage(Math.max(0, root.currentPage - 1));
+            }
+        }
 
-            Rectangle {
-                Layout.preferredWidth: 38
-                Layout.preferredHeight: 38
-                radius: Theme.radiusPill
-                color: Theme.primaryContainer
+        Item {
+            id: carouselTrack
+            width: root.useCarousel ? (contentStage.width * 2 + root.carouselGap) : contentStage.width
+            height: root.useCarousel ? Math.max(pageOverview.implicitHeight, pageControls.implicitHeight) : contentStage.height
+            x: root.useCarousel ? -(root.currentPage * (contentStage.width + root.carouselGap)) : 0
 
-                M3Icon {
-                    anchors.centerIn: parent
-                    icon: String(Battery.popupIcon || "battery-full")
-                    size: Theme.sf(18)
-                    filled: true
-                    color: (Battery.percent <= 20 && !Battery.plugged) ? Theme.error : Theme.on_primary_container
+            Behavior on x {
+                enabled: root.useCarousel && root._animArmed
+                NumberAnimation {
+                    duration: Theme.durationNormal
+                    easing.type: Theme.easingDecelerate
                 }
             }
 
+            // Half 1: Status Hero Card + Calibration Drift Notice + 24-Hour Battery History
             ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 2
+                id: pageOverview
+                x: 0
+                y: 0
+                width: contentStage.width
+                spacing: root.spacing
+                opacity: (!root.useCarousel || root.currentPage === 0) ? 1.0 : 0.35
+                enabled: !root.useCarousel || root.currentPage === 0
 
-                Text {
-                    Layout.fillWidth: true
-                    text: Battery.hasBattery ? "Battery Status" : "AC Power"
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
-                    font.weight: Font.Medium
-                    elide: Text.ElideRight
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: Battery.statusSubtitle
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    elide: Text.ElideRight
-                }
-            }
-
-            Text {
-                text: Battery.hasBattery ? (root.percentage + "%") : "AC"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(26)
-                font.bold: true
-                color: (Battery.percent <= 20 && !Battery.plugged) ? Theme.error : Theme.foreground
-            }
-        }
-
-        M3ProgressBar {
-            visible: Battery.hasBattery
-            Layout.fillWidth: true
-            value: Math.max(0, Math.min(1, Battery.percent / 100.0))
-            accentColor: Battery.barColor
-            trackHeight: 6
-            markerRatio: Battery.healthModeSupported ? (Battery.chargeLimitPercent / 100.0) : -1.0
-        }
-
-        GridLayout {
-            visible: Battery.hasBattery
-            Layout.fillWidth: true
-            columns: 2
-            columnSpacing: 24
-            rowSpacing: 8
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                Text { text: "Battery size"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
-                Item { Layout.fillWidth: true }
-                Text {
-                    text: {
-                        if (!Battery.detailsLoaded && Battery.energyFullWh <= 0) return "—";
-                        const fullR = Math.round(Battery.energyFullWh);
-                        const designR = Math.round(Battery.energyDesignWh);
-                        if (designR > 0 && fullR > 0 && Math.abs(designR - fullR) >= 1) {
-                            return fullR + "/" + designR + "Wh";
-                        }
-                        return fullR > 0 ? (fullR + "Wh") : (designR > 0 ? (designR + "Wh") : "—");
+                Behavior on opacity {
+                    enabled: root.useCarousel && root._animArmed
+                    NumberAnimation {
+                        duration: Theme.durationNormal
+                        easing.type: Theme.easingDecelerate
                     }
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground
                 }
-            }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                Text { text: root.rightTopLabel; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
-                Item { Layout.fillWidth: true }
-                Text { text: root.rightTopValue; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                Text { text: "Battery health"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
-                Item { Layout.fillWidth: true }
-                Text {
-                    text: {
-                        if (!Battery.detailsLoaded) return "—";
-                        return Battery.calibrationSuspected
-                            ? ("~" + Battery.healthPercent + "% (est.)")
-                            : (Battery.healthPercent + "%");
-                    }
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
-                    color: (Battery.detailsLoaded && Battery.calibrationSuspected && !Battery.calibrationNoticeDismissed)
-                        ? Theme.warning : Theme.foreground
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                Text { text: root.rightBotLabel; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
-                Item { Layout.fillWidth: true }
-                Text { text: root.rightBotValue; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: root.isCharging ? Theme.primary : Theme.foreground }
-            }
-        }
-    }
-
-    // Dismissible calibration drift note when EC may under-report energy_full under charge limiting
-    Rectangle {
-        visible: Battery.hasBattery && Battery.detailsLoaded && Battery.calibrationSuspected && !Battery.calibrationNoticeDismissed
-        Layout.fillWidth: true
-        implicitHeight: driftRow.implicitHeight + 12
-        radius: Theme.shapeMedium
-        color: Theme.alpha(Theme.warning, 0.10)
-        border.width: 1
-        border.color: Theme.alpha(Theme.warning, 0.35)
-
-        RowLayout {
-            id: driftRow
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 10
-            anchors.rightMargin: 8
-            spacing: 8
-
-            M3Icon {
-                Layout.alignment: Qt.AlignTop
-                icon: "warning"
-                size: Theme.fontSize
-                color: Theme.warning
-            }
-
-            Text {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: "EC estimate (" + Battery.cycleCount + " cycles) can drift under 80% limiting. A full drain (<15%) to 100% cycle recalibrates it."
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                color: Theme.on_surface_variant
-            }
-
-            M3IconButton {
-                icon: "close"
-                variant: "standard"
-                buttonSize: 26
-                iconSize: Theme.sf(13)
-                accessibleName: "Dismiss battery calibration notice"
-                onClicked: Battery.dismissCalibrationNotice()
-            }
-        }
-    }
-
-    // 3. 24-Hour Battery History Card
-    BatteryHistoryChart {
-        id: historyChart
-    }
-
-    // 4. Battery Saver (Hardware Charge Limit + One-Shot Top-Up)
-    ColumnLayout {
-        visible: Battery.healthModeSupported
-        Layout.fillWidth: true
-        spacing: 8
-
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: 4
-            text: "Battery Saver"
-            color: Theme.primary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.bold: true
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.listGap
-
-            M3ListItem {
-                position: "first"
-                showDivider: true
-                interactive: !Battery.limitBusy
-                leadingIcon: "battery_alert"
-                leadingIconBadge: true
-                selected: root.limit80Active
-                headline: "Charge to only " + Battery.chargeLimitPercent + "%"
-                onClicked: if (!Battery.limitBusy) Battery.setHealthMode(!root.limit80Active)
-
-                ToggleSwitch {
-                    checked: root.limit80Active
-                    interactive: !Battery.limitBusy
-                    Accessible.role: Accessible.CheckBox
-                    Accessible.name: "Charge limit"
-                    onToggled: Battery.setHealthMode(!root.limit80Active)
-                }
-            }
-
-            M3ListItem {
-                position: "last"
-                interactive: !Battery.limitBusy && !root.topUpAlreadyFull
-                leadingIcon: "battery-charging"
-                leadingIconBadge: true
-                selected: Battery.topUpOnce
-                headline: root.topUpAlreadyFull ? "Top up to 100% once (already full)" : "Top up to 100% once"
-                onClicked: if (!Battery.limitBusy && !root.topUpAlreadyFull) Battery.setTopUpOnce(!Battery.topUpOnce)
-
-                ToggleSwitch {
-                    checked: Battery.topUpOnce
-                    interactive: !Battery.limitBusy && !root.topUpAlreadyFull
-                    Accessible.role: Accessible.CheckBox
-                    Accessible.name: "Top up to 100% once"
-                    onToggled: Battery.setTopUpOnce(!Battery.topUpOnce)
-                }
-            }
-        }
-    }
-
-    // 5. Connected Peripheral Devices (mouse, keyboard, headset, controller)
-    ColumnLayout {
-        visible: root.peripheralList.length > 0
-        Layout.fillWidth: true
-        spacing: 8
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-
-            Text {
-                Layout.fillWidth: true
-                Layout.leftMargin: 4
-                text: "Connected Devices"
-                color: Theme.primary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.bold: true
-            }
-
-            Text {
-                text: String(root.peripheralList.length)
-                color: Theme.outline
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(10)
-            }
-        }
-
-        ScriptModel {
-            id: peripheralModel
-            values: root.peripheralList
-            objectProp: "name"
-        }
-
-        Repeater {
-            model: peripheralModel
-            delegate: M3Card {
-                id: periphCard
-                required property var modelData
-                readonly property int pct: Math.max(0, Math.min(100, Math.round(Number(modelData.percent !== undefined ? modelData.percent : modelData.percentage) || 0)))
-                readonly property bool isLow: pct <= 20 && !modelData.charging
-                variant: "filled"
-                padding: 12
-                spacing: 8
-
-                RowLayout {
-                    Layout.fillWidth: true
+                // Base UI Status Hero Card
+                BaseCard {
+                    visible: Battery.hasBattery || root.embeddedInSettings
+                    variant: "elevated"
+                    padding: 14
                     spacing: 10
 
-                    M3Icon {
-                        Layout.alignment: Qt.AlignVCenter
-                        icon: String(periphCard.modelData.icon || "devices")
-                        size: Theme.fontSizeLarge
-                        color: periphCard.isLow ? Theme.error : (periphCard.modelData.charging ? Theme.primary : Theme.on_surface_variant)
-                    }
-
-                    Text {
+                    RowLayout {
+                        visible: root.embeddedInSettings
                         Layout.fillWidth: true
-                        text: String(periphCard.modelData.name || "Device")
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.Medium
-                        color: Theme.foreground
+                        spacing: 12
+
+                        Rectangle {
+                            Layout.preferredWidth: 38
+                            Layout.preferredHeight: 38
+                            radius: Theme.radiusPill
+                            color: Theme.primaryContainer
+
+                            BaseIcon {
+                                anchors.centerIn: parent
+                                icon: String(Battery.popupIcon || "battery-full")
+                                size: Theme.sf(18)
+                                filled: true
+                                color: (Battery.percent <= 20 && !Battery.plugged) ? Theme.error : Theme.on_primary_container
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: Battery.hasBattery ? "Battery Status" : "AC Power"
+                                color: Theme.foreground
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize
+                                font.weight: Font.Medium
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: Battery.statusSubtitle
+                                color: Theme.on_surface_variant
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(10)
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        Text {
+                            text: Battery.hasBattery ? (root.percentage + "%") : "AC"
+                            font.family: Theme.monoFontFamily
+                            font.pixelSize: Theme.sf(26)
+                            font.bold: true
+                            color: (Battery.percent <= 20 && !Battery.plugged) ? Theme.error : Theme.foreground
+                        }
                     }
 
-                    Text {
-                        text: periphCard.modelData.charging ? ("Charging · " + periphCard.pct + "%") : (periphCard.pct + "%")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.bold: true
-                        color: periphCard.isLow ? Theme.error : (periphCard.modelData.charging ? Theme.primary : Theme.foreground)
+                    BaseProgressBar {
+                        visible: Battery.hasBattery
+                        Layout.fillWidth: true
+                        value: Math.max(0, Math.min(1, Battery.percent / 100.0))
+                        accentColor: Battery.barColor
+                        trackHeight: 6
+                        markerRatio: Battery.healthModeSupported ? (Battery.chargeLimitPercent / 100.0) : -1.0
+                    }
+
+                    GridLayout {
+                        visible: Battery.hasBattery
+                        Layout.fillWidth: true
+                        columns: 2
+                        columnSpacing: 24
+                        rowSpacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text { text: "Battery size"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
+                            Item { Layout.fillWidth: true }
+                            Text {
+                                text: {
+                                    if (!Battery.detailsLoaded && Battery.energyFullWh <= 0) return "—";
+                                    const fullR = Math.round(Battery.energyFullWh);
+                                    const designR = Math.round(Battery.energyDesignWh);
+                                    if (designR > 0 && fullR > 0 && Math.abs(designR - fullR) >= 1) {
+                                        return fullR + "/" + designR + "Wh";
+                                    }
+                                    return fullR > 0 ? (fullR + "Wh") : (designR > 0 ? (designR + "Wh") : "—");
+                                }
+                                font.family: Theme.monoFontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text { text: root.rightTopLabel; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
+                            Item { Layout.fillWidth: true }
+                            Text { text: root.rightTopValue; font.family: Theme.monoFontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: Theme.foreground }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text { text: "Battery health"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
+                            Item { Layout.fillWidth: true }
+                            Text {
+                                text: {
+                                    if (!Battery.detailsLoaded) return "—";
+                                    return Battery.calibrationSuspected
+                                        ? ("~" + Battery.healthPercent + "% (est.)")
+                                        : (Battery.healthPercent + "%");
+                                }
+                                font.family: Theme.monoFontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.bold: true
+                                color: (Battery.detailsLoaded && Battery.calibrationSuspected && !Battery.calibrationNoticeDismissed)
+                                    ? Theme.warning : Theme.foreground
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text { text: root.rightBotLabel; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; color: Theme.on_surface_variant }
+                            Item { Layout.fillWidth: true }
+                            Text { text: root.rightBotValue; font.family: Theme.monoFontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true; color: root.isCharging ? Theme.primary : Theme.foreground }
+                        }
                     }
                 }
 
-                M3ProgressBar {
+                // Dismissible calibration drift note when EC may under-report energy_full under charge limiting
+                Rectangle {
+                    visible: Battery.hasBattery && Battery.detailsLoaded && Battery.calibrationSuspected && !Battery.calibrationNoticeDismissed
                     Layout.fillWidth: true
-                    value: Math.max(0, Math.min(1, periphCard.pct / 100.0))
-                    accentColor: periphCard.isLow ? Theme.error : Theme.primary
-                    trackHeight: 4
+                    implicitHeight: driftRow.implicitHeight + 12
+                    radius: Theme.cardRadius
+                    color: Theme.alpha(Theme.warning, 0.10)
+                    border.width: 1
+                    border.color: Theme.alpha(Theme.warning, 0.35)
+
+                    RowLayout {
+                        id: driftRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 8
+                        spacing: 8
+
+                        BaseIcon {
+                            Layout.alignment: Qt.AlignTop
+                            icon: "triangle-alert"
+                            size: Theme.fontSize
+                            color: Theme.warning
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: "EC estimate (" + Battery.cycleCount + " cycles) can drift under 80% limiting. A full drain (<15%) to 100% cycle recalibrates it."
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                            color: Theme.fg3
+                        }
+
+                        BaseIconButton {
+                            icon: "x"
+                            variant: "standard"
+                            buttonSize: 26
+                            iconSize: Theme.sf(13)
+                            accessibleName: "Dismiss battery calibration notice"
+                            onClicked: Battery.dismissCalibrationNotice()
+                        }
+                    }
+                }
+
+                // 24-Hour Battery History Card
+                BatteryHistoryChart {
+                    id: historyChart
+                }
+            }
+
+            // Half 2: Battery Saver + Connected Devices + Power Profile
+            BatteryControlsSection {
+                id: pageControls
+                x: root.useCarousel ? (contentStage.width + root.carouselGap) : 0
+                y: root.useCarousel ? 0 : (pageOverview.implicitHeight + (pageOverview.implicitHeight > 0 ? root.spacing : 0))
+                width: contentStage.width
+                spacing: root.spacing
+                opacity: (!root.useCarousel || root.currentPage === 1) ? 1.0 : 0.35
+                enabled: !root.useCarousel || root.currentPage === 1
+
+                Behavior on opacity {
+                    enabled: root.useCarousel && root._animArmed
+                    NumberAnimation {
+                        duration: Theme.durationNormal
+                        easing.type: Theme.easingDecelerate
+                    }
                 }
             }
         }
     }
 
-    // 6. Power Profile Selector
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 8
+    // 3. Bottom-center stacked-widget carousel switcher (matches WidgetFrame stackDotBar)
+    Rectangle {
+        id: stackDotBar
+        visible: root.useCarousel
+        Layout.alignment: Qt.AlignHCenter
+        Layout.topMargin: -2
+        implicitWidth: stackDotsRow.implicitWidth + 12
+        implicitHeight: 16
+        radius: Theme.radiusPill
+        color: stackDotHover.hovered ? Theme.surfaceContainerHigh : Theme.alpha(Theme.surface, 0.92)
+        border.width: 1
+        border.color: (stackDotHover.hovered || activeFocus) ? Theme.primary : Theme.outline_variant
+        activeFocusOnTab: visible
+        Accessible.role: Accessible.PageTabList
+        Accessible.name: "Battery pages, page " + (root.currentPage + 1) + " of " + root.pageCount
 
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: 4
-            text: "Power Profile"
-            color: Theme.primary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.bold: true
+        Behavior on border.color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: 120 } }
+
+        Keys.onLeftPressed: root.stepPage(-1)
+        Keys.onRightPressed: root.stepPage(1)
+        Keys.onReturnPressed: root.stepPage(1)
+        Keys.onSpacePressed: root.stepPage(1)
+
+        HoverHandler {
+            id: stackDotHover
+            cursorShape: Qt.PointingHandCursor
         }
 
-        M3ConnectedButtonGroup {
-            Layout.fillWidth: true
-            fillWidth: true
-            buttonHeight: 36
-            horizontalPadding: 12
-            showCheckIcon: false
-            enabled: Battery.powerProfileLoaded
-            currentValue: Battery.powerProfileLoaded ? Battery.powerProfile : ""
-            options: root.profileOptions
-            onSelected: (v) => Battery.setPowerProfile(String(v))
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton
+            onClicked: root.stepPage(1)
+            onWheel: (wheel) => {
+                const now = Date.now();
+                if (now - root._lastWheelMs < 180) return;
+                const delta = wheel.angleDelta.x !== 0 ? wheel.angleDelta.x : wheel.angleDelta.y;
+                if (delta !== 0) {
+                    root._lastWheelMs = now;
+                    root.stepPage(delta < 0 ? 1 : -1);
+                }
+            }
+        }
+
+        Row {
+            id: stackDotsRow
+            anchors.centerIn: parent
+            spacing: 4
+
+            BaseIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "chevron-left"
+                size: Theme.sf(11)
+                color: prevPageMouse.containsMouse ? Theme.primary : Theme.on_surface_variant
+
+                MouseArea {
+                    id: prevPageMouse
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.stepPage(-1)
+                }
+            }
+
+            Repeater {
+                model: root.pageCount
+                delegate: Rectangle {
+                    id: pageDot
+                    required property int index
+                    readonly property bool isCur: index === root.currentPage
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: isCur ? 14 : 6
+                    height: 4
+                    radius: Theme.shapeFull
+                    color: isCur
+                        ? Theme.primary
+                        : (segMouse.containsMouse ? Theme.foreground : Theme.alpha(Theme.on_surface_variant, 0.45))
+
+                    Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 120 } }
+
+                    MouseArea {
+                        id: segMouse
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (pageDot.isCur) root.stepPage(1);
+                            else root.setPage(pageDot.index);
+                        }
+                    }
+                }
+            }
+
+            BaseIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "chevron-right"
+                size: Theme.sf(11)
+                color: nextPageMouse.containsMouse ? Theme.primary : Theme.on_surface_variant
+
+                MouseArea {
+                    id: nextPageMouse
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.stepPage(1)
+                }
+            }
         }
     }
 }

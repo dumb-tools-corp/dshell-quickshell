@@ -15,50 +15,50 @@ Singleton {
             || low.indexOf("did not") >= 0 || low.indexOf("could not") >= 0 || low.indexOf("couldn't") >= 0
             || low.indexOf("unable") >= 0 || low.indexOf("not supported") >= 0 || low.indexOf("unsupported") >= 0
             || low.indexOf("rejected") >= 0) {
-            return { glyph: "󰅙", tone: "error" };
+            return { glyph: "circle-alert", tone: "error" };
         }
         if (low.indexOf("power profile") >= 0 || low.indexOf("power saver") >= 0 || low.indexOf("performance") >= 0 || low.indexOf("balanced") >= 0) {
-            if (low.indexOf("performance") >= 0) return { glyph: "󰓅", tone: "error" };
-            if (low.indexOf("saver") >= 0) return { glyph: "󰌪", tone: "success" };
-            return { glyph: "󰾅", tone: "primary" };
+            if (low.indexOf("performance") >= 0) return { glyph: "zap", tone: "error" };
+            if (low.indexOf("saver") >= 0) return { glyph: "leaf", tone: "success" };
+            return { glyph: "battery", tone: "primary" };
         }
         if (low.indexOf("battery") >= 0 || low.indexOf("charge") >= 0 || low.indexOf("top-up") >= 0 || low.indexOf("topping") >= 0) {
-            return { glyph: "󰁹", tone: "success" };
+            return { glyph: "battery", tone: "success" };
         }
         if (low.indexOf("copied") >= 0 || low.indexOf("clipboard") >= 0) {
-            return { glyph: "󰅌", tone: "primary" };
+            return { glyph: "clipboard-check", tone: "primary" };
         }
         if (low.indexOf("output:") >= 0 || low.indexOf("volume") >= 0 || low.indexOf("audio") >= 0) {
-            return { glyph: "󰕾", tone: "primary" };
+            return { glyph: "volume-2", tone: "primary" };
         }
         if (low.indexOf("bluetooth") >= 0 || low.indexOf("pair") >= 0) {
-            return { glyph: "󰂯", tone: "primary" };
+            return { glyph: "bluetooth", tone: "primary" };
         }
         if (low.indexOf("wi-fi") >= 0 || low.indexOf("wifi") >= 0 || low.indexOf("vpn") >= 0 || low.indexOf("hotspot") >= 0) {
-            return { glyph: "󰤨", tone: "primary" };
+            return { glyph: "wifi-high", tone: "primary" };
         }
         if (low.indexOf("stack") >= 0) {
-            return { glyph: "󰓩", tone: "primary" };
+            return { glyph: "layers", tone: "primary" };
         }
         if (low.indexOf("undo") >= 0 || low.indexOf("redo") >= 0 || low.indexOf("revert") >= 0 || low.indexOf("reset") >= 0) {
-            return { glyph: "󰕌", tone: "warning" };
+            return { glyph: "undo-2", tone: "warning" };
         }
         if (low.indexOf("folder") >= 0 || low.indexOf("pinned") >= 0 || low.indexOf("unpin") >= 0) {
-            return { glyph: "󰉋", tone: "primary" };
+            return { glyph: "folder", tone: "primary" };
         }
         if (low.indexOf("focus") >= 0 || low.indexOf("timer") >= 0 || low.indexOf("pomodoro") >= 0) {
-            return { glyph: "󰔟", tone: "primary" };
+            return { glyph: "hourglass", tone: "primary" };
         }
         if (low.indexOf("night") >= 0 || low.indexOf("presentation") >= 0) {
-            return { glyph: "󰖔", tone: "warning" };
+            return { glyph: "moon", tone: "warning" };
         }
         if (low.indexOf("sync") >= 0 || low.indexOf("reload") >= 0 || low.indexOf("index") >= 0) {
-            return { glyph: "󰑐", tone: "primary" };
+            return { glyph: "refresh-cw", tone: "primary" };
         }
         if (low.indexOf("removed") >= 0 || low.indexOf("deleted") >= 0 || low.indexOf("cleared") >= 0) {
-            return { glyph: "󰆴", tone: "warning" };
+            return { glyph: "trash-2", tone: "warning" };
         }
-        return { glyph: "󰄬", tone: "primary" };
+        return { glyph: "check", tone: "primary" };
     }
 
     function status(message) {
@@ -113,7 +113,7 @@ Singleton {
                 summary: sum || b,
                 body: sum ? b : "",
                 icon: String(o.icon || ""),
-                glyph: String(o.glyph || inferred.glyph || "󰂚"),
+                glyph: String(o.glyph || inferred.glyph || "bell"),
                 urgency: urg,
                 value: -1,
                 timeout: (o.timeout !== undefined && o.timeout !== null) ? Number(o.timeout) : 6000,
@@ -139,9 +139,9 @@ Singleton {
             const sum = String(title || "dsearch");
             const b = String(body || "");
             const low = (sum + " " + b).toLowerCase();
-            const glyph = low.indexOf("inotify") >= 0 ? "󰀦"
-                        : (low.indexOf("browser") >= 0 || low.indexOf("conversation") >= 0) ? "󰖟"
-                        : "󰍉";
+            const glyph = low.indexOf("inotify") >= 0 ? "bell"
+                        : (low.indexOf("browser") >= 0 || low.indexOf("conversation") >= 0) ? "globe"
+                        : "search";
             nd.upsertLocal({
                 key: String(syncKey || ""),
                 appName: "dsearch",

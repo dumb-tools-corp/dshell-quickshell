@@ -4,8 +4,8 @@ import "../.."
 import "../../services"
 import ".."
 
-// Material 3 Expressive Wi-Fi password / 802.1X Enterprise auth prompt card.
-M3Card {
+// Base UI Wi-Fi password / 802.1X Enterprise auth prompt card.
+BaseCard {
     id: card
     required property var panel
     property alias identField: identInput.inputItem
@@ -32,7 +32,7 @@ M3Card {
     }
 
     // EAP method selector for WPA2/3-Enterprise (802.1X)
-    M3ConnectedButtonGroup {
+    BaseConnectedButtonGroup {
         visible: card.panel.promptIsEnterprise
         Layout.fillWidth: true
         fillWidth: true
@@ -48,17 +48,17 @@ M3Card {
         onSelected: (v) => card.panel.enterpriseEap = String(v)
     }
 
-    M3TextField {
+    BaseTextField {
         id: identInput
         visible: card.panel.promptIsEnterprise
         Layout.fillWidth: true
         fieldHeight: 34
-        leadingIcon: "person"
+        leadingIcon: "user"
         placeholder: "Identity (username)"
         onAccepted: (card.panel.enterpriseEap !== "pwd" ? anonIdentInput : pwInput).forceInputFocus()
     }
 
-    M3TextField {
+    BaseTextField {
         id: anonIdentInput
         visible: card.panel.promptIsEnterprise && card.panel.enterpriseEap !== "pwd"
         Layout.fillWidth: true
@@ -72,23 +72,23 @@ M3Card {
         Layout.fillWidth: true
         spacing: 6
 
-        M3TextField {
+        BaseTextField {
             id: pwInput
             Layout.fillWidth: true
-            fieldHeight: 34
+            fieldHeight: Theme.controlHeightSm
             leadingIcon: "lock"
             passwordMode: !eyeBtn.checked
             placeholder: "Enter password"
             onAccepted: card.panel.submitPassword()
         }
 
-        M3IconButton {
+        BaseIconButton {
             id: eyeBtn
-            icon: checked ? "visibility_off" : "visibility"
+            icon: checked ? "eye-off" : "eye"
             variant: "tonal"
             checkable: true
             checked: false
-            buttonSize: 34
+            size: "sm"
             iconSize: Theme.sf(15)
             accessibleName: checked ? "Hide password" : "Show password"
             onClicked: checked = !checked
@@ -101,7 +101,7 @@ M3Card {
 
         Item { Layout.fillWidth: true }
 
-        M3Button {
+        BaseButton {
             variant: "outlined"
             size: "xs"
             label: "Cancel"
@@ -109,7 +109,7 @@ M3Card {
             onClicked: card.panel.cancelPrompt()
         }
 
-        M3Button {
+        BaseButton {
             readonly property bool canSubmit: card.panel.promptIsEnterprise
                 ? (identInput.text.trim().length > 0 && pwInput.text.length > 0)
                 : (pwInput.text.length > 0)

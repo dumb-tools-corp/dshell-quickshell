@@ -7,7 +7,7 @@ import ".."
 BarIconModule {
     id: root
 
-    glyph: "󰌌"
+    glyph: "keyboard"
     glyphColor: fgColor
     Accessible.name: "On-Screen Keyboard — toggle virtual keyboard"
 

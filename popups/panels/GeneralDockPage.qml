@@ -60,6 +60,17 @@ ColumnLayout {
         return Quickshell.iconPath(raw, true) || "";
     }
 
+    property int dragPinFrom: -1
+    property int dragPinHover: -1
+
+    function reorderPinnedApp(fromIdx, toIdx) {
+        const cur = pg.pinnedApps.slice();
+        if (fromIdx < 0 || fromIdx >= cur.length || toIdx < 0 || toIdx >= cur.length || fromIdx === toIdx) return;
+        const moved = cur.splice(fromIdx, 1)[0];
+        cur.splice(toIdx, 0, moved);
+        HyprSettings.setConfig("dockPinnedApps", cur, "Reorder pinned dock apps");
+    }
+
     function movePinnedApp(idx, delta) {
         const cur = pg.pinnedApps.slice();
         const next = idx + delta;
@@ -100,549 +111,232 @@ ColumnLayout {
     }
 
     // =========================================================================
-    // 1. LIVE INTERACTIVE DOCK STAGE + PLACEMENT MATRIX
+    // 1. DOCK VISIBILITY & PLACEMENT (Clean OS SettingRows, zero fake preview)
     // =========================================================================
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
-        opacity: pg.dockActive ? 1.0 : 0.45
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "POSITION & BEHAVIOUR"
             detail: !pg.dockActive
-                ? "Disabled (Bar Only)"
+                ? "Disabled"
                 : (pg.position.toUpperCase() + " · " + (pg.panelMode ? "PANEL" : "FLOATING") + " · " + pg.dockVisibilityMode.toUpperCase())
         }
 
-        Rectangle {
-            objectName: "setting-item:dock_position"
-            Layout.fillWidth: true
-            implicitHeight: stageCol.implicitHeight + 24
-            radius: Theme.cardRadius
-            color: Theme.surfaceContainer
-            border.width: 1
-            border.color: Theme.outline_variant
+        SectionCard {
+            spacing: 0
 
-            ColumnLayout {
-                id: stageCol
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 12
-                spacing: 12
+            SettingRow {
+                objectName: "setting-item:dock_enabled"
+                label: "Show Dock"
+                hint: "Display the application dock along a screen edge"
+                type: "bool"
+                value: pg.dockActive
+                onChangedTo: (v) => HyprSettings.setConfig("showDock", !!v, v ? "Show dock" : "Hide dock")
+            }
 
-                // Interactive live desktop preview canvas (click Left / Bottom / Right edges directly)
-                Rectangle {
-                    id: stageCanvas
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 124
-                    radius: Theme.controlRadius
-                    color: Theme.background
-                    border.width: 1
-                    border.color: Theme.outline_variant
-                    clip: true
+            BaseDivider { subtle: true }
 
-                    readonly property real iconScale: Math.max(0.72, Math.min(1.25, (Number(Config.dockIconSize) || 40) / 40.0))
-                    readonly property int miniIcon: Math.round(11 * iconScale)
-                    readonly property int miniDockThick: miniIcon + 7
-                    readonly property int miniOffset: (!pg.panelMode && Config.dockOffset) ? 5 : 0
+            SettingRow {
+                objectName: "setting-item:dock_position"
+                label: "Position"
+                hint: "Screen edge where the dock is anchored"
+                type: "choice"
+                value: pg.position
+                enabled: pg.dockActive
+                choices: [
+                    { val: "left",   label: "Left" },
+                    { val: "bottom", label: "Bottom" },
+                    { val: "right",  label: "Right" }
+                ]
+                onChangedTo: (v) => HyprSettings.setConfig("dockPosition", String(v), "Dock position")
+            }
 
-                    // Top bar in preview
-                    Rectangle {
-                        id: miniTopBar
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        height: 12
-                        color: Theme.surfaceContainerHighest
-                        border.width: 0
+            BaseDivider { subtle: true }
 
-                        Row {
-                            anchors.left: parent.left
-                            anchors.leftMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 4
-                            Repeater {
-                                model: 4
-                                Rectangle {
-                                    width: index === 0 ? 12 : 6
-                                    height: 3
-                                    color: index === 0 ? Theme.primary : Theme.outline
-                                }
-                            }
-                        }
-                        Row {
-                            anchors.right: parent.right
-                            anchors.rightMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 4
-                            Rectangle { width: 8; height: 3; color: Theme.on_surface_variant }
-                            Rectangle { width: 14; height: 3; color: Theme.on_surface_variant }
-                        }
-                    }
+            SettingRow {
+                objectName: "setting-item:dock_style"
+                label: "Style"
+                hint: pg.panelMode ? "Full-length edge panel" : "Floating pill sized to its icons"
+                type: "choice"
+                value: pg.dockStyle
+                enabled: pg.dockActive
+                choices: [
+                    { val: "panel",    label: "Panel" },
+                    { val: "floating", label: "Floating" }
+                ]
+                onChangedTo: (v) => HyprSettings.setConfig("dockStyle", String(v), "Dock style")
+            }
 
-                    // Mock desktop workspace window
-                    Rectangle {
-                        anchors.top: miniTopBar.bottom
-                        anchors.bottom: parent.bottom
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.topMargin: 8
-                        anchors.bottomMargin: (pg.position === "bottom" && pg.dockVisibilityMode === "always") ? (stageCanvas.miniDockThick + stageCanvas.miniOffset + 8) : 10
-                        anchors.leftMargin: (pg.position === "left" && pg.dockVisibilityMode === "always") ? (stageCanvas.miniDockThick + stageCanvas.miniOffset + 8) : 18
-                        anchors.rightMargin: (pg.position === "right" && pg.dockVisibilityMode === "always") ? (stageCanvas.miniDockThick + stageCanvas.miniOffset + 8) : 18
-                        color: Theme.alpha(Theme.surfaceContainerHigh, 0.52)
-                        border.width: 1
-                        border.color: Theme.alpha(Theme.outline_variant, 0.7)
+            BaseDivider { subtle: true }
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Click Left, Bottom, or Right edge to place dock"
-                            color: Theme.alpha(Theme.on_surface_variant, 0.72)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                        }
-                    }
+            SettingRow {
+                objectName: "setting-item:dock_visibility"
+                label: "Visibility"
+                hint: pg.dockVisibilityMode === "always"
+                    ? "Always visible on screen"
+                    : (pg.dockVisibilityMode === "dodge" ? "Hides when windows overlap" : "Reveals when pointer hits screen edge")
+                type: "choice"
+                value: pg.dockVisibilityMode
+                enabled: pg.dockActive
+                choices: [
+                    { val: "always",   label: "Always" },
+                    { val: "dodge",    label: "Dodge" },
+                    { val: "autohide", label: "Auto-Hide" }
+                ]
+                onChangedTo: (v) => pg.setDockVisibilityMode(String(v))
+            }
 
-                    // Clickable Left edge hit zone
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.top: miniTopBar.bottom
-                        anchors.bottom: parent.bottom
-                        width: 28
-                        color: leftZoneM.containsMouse && pg.position !== "left"
-                            ? Theme.alpha(Theme.primary, 0.14)
-                            : "transparent"
-                        MouseArea {
-                            id: leftZoneM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            enabled: pg.dockActive
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: HyprSettings.setConfig("dockPosition", "left", "Dock position")
-                        }
-                    }
+            BaseDivider { subtle: true }
 
-                    // Clickable Right edge hit zone
-                    Rectangle {
-                        anchors.right: parent.right
-                        anchors.top: miniTopBar.bottom
-                        anchors.bottom: parent.bottom
-                        width: 28
-                        color: rightZoneM.containsMouse && pg.position !== "right"
-                            ? Theme.alpha(Theme.primary, 0.14)
-                            : "transparent"
-                        MouseArea {
-                            id: rightZoneM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            enabled: pg.dockActive
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: HyprSettings.setConfig("dockPosition", "right", "Dock position")
-                        }
-                    }
-
-                    // Clickable Bottom edge hit zone
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: 30
-                        anchors.rightMargin: 30
-                        anchors.bottom: parent.bottom
-                        height: 28
-                        color: bottomZoneM.containsMouse && pg.position !== "bottom"
-                            ? Theme.alpha(Theme.primary, 0.14)
-                            : "transparent"
-                        MouseArea {
-                            id: bottomZoneM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            enabled: pg.dockActive
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: HyprSettings.setConfig("dockPosition", "bottom", "Dock position")
-                        }
-                    }
-
-                    // Live miniature dock representation (Bottom)
-                    Rectangle {
-                        visible: !pg.verticalDock
-                        height: stageCanvas.miniDockThick
-                        width: pg.panelMode ? parent.width : (miniBottomIcons.implicitWidth + 14)
-                        y: parent.height - height - stageCanvas.miniOffset
-                        x: {
-                            if (pg.panelMode) return 0;
-                            if (pg.alignment === "left") return stageCanvas.miniOffset + 6;
-                            if (pg.alignment === "right") return parent.width - width - stageCanvas.miniOffset - 6;
-                            return Math.round((parent.width - width) / 2);
-                        }
-                        color: Config.dockTransparent ? "transparent" : Theme.alpha(Theme.surfaceContainerHighest, 0.96)
-                        border.width: Config.dockTransparent ? 1 : 1
-                        border.color: Config.dockTransparent ? Theme.alpha(Theme.primary, 0.45) : Theme.primary
-                        opacity: pg.dockVisibilityMode === "autohide" ? 0.55 : 1.0
-
-                        Row {
-                            id: miniBottomIcons
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: {
-                                if (!pg.panelMode) return Math.round((parent.width - implicitWidth) / 2);
-                                if (pg.alignment === "left") return 8;
-                                if (pg.alignment === "right") return parent.width - implicitWidth - 8;
-                                return Math.round((parent.width - implicitWidth) / 2);
-                            }
-                            spacing: 4
-                            Repeater {
-                                model: 5
-                                Rectangle {
-                                    width: stageCanvas.miniIcon
-                                    height: stageCanvas.miniIcon
-                                    color: (index === 1 && Config.dockShowActiveBox)
-                                        ? Theme.primary
-                                        : Theme.alpha(Theme.foreground, index < 3 ? 0.85 : 0.42)
-                                    Rectangle {
-                                        visible: index < 3
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        anchors.top: parent.bottom
-                                        anchors.topMargin: 1
-                                        width: index === 1 ? 6 : 3
-                                        height: 2
-                                        color: Theme.primary
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Live miniature dock representation (Left / Right)
-                    Rectangle {
-                        visible: pg.verticalDock
-                        width: stageCanvas.miniDockThick
-                        height: pg.panelMode ? (parent.height - miniTopBar.height) : (miniVertIcons.implicitHeight + 14)
-                        x: pg.position === "left"
-                            ? stageCanvas.miniOffset
-                            : (parent.width - width - stageCanvas.miniOffset)
-                        y: {
-                            const topY = miniTopBar.height;
-                            const avail = parent.height - topY;
-                            if (pg.panelMode) return topY;
-                            if (pg.alignment === "left") return topY + stageCanvas.miniOffset + 4;
-                            if (pg.alignment === "right") return parent.height - height - stageCanvas.miniOffset - 4;
-                            return topY + Math.round((avail - height) / 2);
-                        }
-                        color: Config.dockTransparent ? "transparent" : Theme.alpha(Theme.surfaceContainerHighest, 0.96)
-                        border.width: 1
-                        border.color: Config.dockTransparent ? Theme.alpha(Theme.primary, 0.45) : Theme.primary
-                        opacity: pg.dockVisibilityMode === "autohide" ? 0.55 : 1.0
-
-                        Column {
-                            id: miniVertIcons
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: {
-                                if (!pg.panelMode) return Math.round((parent.height - implicitHeight) / 2);
-                                if (pg.alignment === "left") return 6;
-                                if (pg.alignment === "right") return parent.height - implicitHeight - 6;
-                                return Math.round((parent.height - implicitHeight) / 2);
-                            }
-                            spacing: 4
-                            Repeater {
-                                model: 4
-                                Rectangle {
-                                    width: stageCanvas.miniIcon
-                                    height: stageCanvas.miniIcon
-                                    color: (index === 1 && Config.dockShowActiveBox)
-                                        ? Theme.primary
-                                        : Theme.alpha(Theme.foreground, index < 3 ? 0.85 : 0.42)
-                                    Rectangle {
-                                        visible: index < 3
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        anchors.right: parent.left
-                                        anchors.rightMargin: 1
-                                        width: 2
-                                        height: index === 1 ? 6 : 3
-                                        color: Theme.primary
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Balanced 2x2 segmented control grid (Position, Style, Visibility, Alignment)
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 2
-                    columnSpacing: 14
-                    rowSpacing: 10
-
-                    // Position
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text {
-                            text: "Position"
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
-                        }
-                        M3ConnectedButtonGroup {
-                            Layout.fillWidth: true
-                            fillWidth: true
-                            enabled: pg.dockActive
-                            buttonHeight: 30
-                            horizontalPadding: 8
-                            showCheckIcon: false
-                            currentValue: pg.position
-                            options: [
-                                { id: "left",   label: "Left" },
-                                { id: "bottom", label: "Bottom" },
-                                { id: "right",  label: "Right" }
-                            ]
-                            onSelected: (v) => {
-                                if (pg.dockActive) HyprSettings.setConfig("dockPosition", String(v), "Dock position");
-                            }
-                        }
-                    }
-
-                    // Style
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text {
-                            text: "Style"
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
-                        }
-                        M3ConnectedButtonGroup {
-                            objectName: "setting-item:dock_style"
-                            Layout.fillWidth: true
-                            fillWidth: true
-                            enabled: pg.dockActive
-                            buttonHeight: 30
-                            horizontalPadding: 8
-                            showCheckIcon: false
-                            currentValue: pg.dockStyle
-                            options: [
-                                { id: "panel",    label: "Panel" },
-                                { id: "floating", label: "Floating" }
-                            ]
-                            onSelected: (v) => {
-                                if (pg.dockActive) HyprSettings.setConfig("dockStyle", String(v), "Dock style");
-                            }
-                        }
-                    }
-
-                    // Visibility
-                    ColumnLayout {
-                        objectName: "setting-item:dock_visibility"
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text {
-                            text: "Visibility"
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
-                        }
-                        M3ConnectedButtonGroup {
-                            Layout.fillWidth: true
-                            fillWidth: true
-                            enabled: pg.dockActive
-                            buttonHeight: 30
-                            horizontalPadding: 8
-                            showCheckIcon: false
-                            currentValue: pg.dockVisibilityMode
-                            options: [
-                                { id: "always",   label: "Always" },
-                                { id: "dodge",    label: "Dodge" },
-                                { id: "autohide", label: "Auto-Hide" }
-                            ]
-                            onSelected: (v) => pg.setDockVisibilityMode(String(v))
-                        }
-                    }
-
-                    // Alignment
-                    ColumnLayout {
-                        objectName: "setting-item:dock_alignment"
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text {
-                            text: "Alignment"
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
-                        }
-                        M3ConnectedButtonGroup {
-                            Layout.fillWidth: true
-                            fillWidth: true
-                            enabled: pg.dockActive
-                            buttonHeight: 30
-                            horizontalPadding: 8
-                            showCheckIcon: false
-                            currentValue: pg.alignment
-                            options: [
-                                { id: "left",   label: pg.verticalDock ? "Top" : "Left" },
-                                { id: "center", label: "Center" },
-                                { id: "right",  label: pg.verticalDock ? "Bottom" : "Right" }
-                            ]
-                            onSelected: (v) => {
-                                if (pg.dockActive) HyprSettings.setConfig("dockAlignment", String(v), "Dock item alignment");
-                            }
-                        }
-                    }
-                }
+            SettingRow {
+                objectName: "setting-item:dock_alignment"
+                label: "Alignment"
+                hint: "Where icons align along the dock"
+                type: "choice"
+                value: pg.alignment
+                enabled: pg.dockActive
+                choices: [
+                    { val: "left",   label: pg.verticalDock ? "Top" : "Left" },
+                    { val: "center", label: "Center" },
+                    { val: "right",  label: pg.verticalDock ? "Bottom" : "Right" }
+                ]
+                onChangedTo: (v) => HyprSettings.setConfig("dockAlignment", String(v), "Dock item alignment")
             }
         }
     }
 
     // =========================================================================
-    // 2. SIZE & FEATURES (Slider + Clean 2x2 Feature Toggle Cards)
+    // 2. SIZE & FEATURES (Slider + Clean Working OS Toggle Rows)
     // =========================================================================
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
         opacity: pg.dockActive ? 1.0 : 0.45
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "APPEARANCE & FEATURES"
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: featCol.implicitHeight + 24
-            radius: Theme.cardRadius
-            color: Theme.surfaceContainer
-            border.width: 1
-            border.color: Theme.outline_variant
+        SectionCard {
+            spacing: 0
 
+            // Icon Size interactive slider row
             ColumnLayout {
-                id: featCol
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 12
-                spacing: 12
+                objectName: "setting-item:dock_icon_size"
+                Layout.fillWidth: true
+                Layout.topMargin: 2
+                Layout.bottomMargin: 6
+                spacing: 6
 
-                // Icon Size interactive slider row
-                ColumnLayout {
-                    objectName: "setting-item:dock_icon_size"
+                RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
-
-                    RowLayout {
+                    Text {
                         Layout.fillWidth: true
-                        Text {
-                            Layout.fillWidth: true
-                            text: "Icon size"
-                            color: Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: true
-                        }
-                        Rectangle {
-                            height: 22
-                            implicitWidth: szLbl.implicitWidth + 12
-                            radius: Theme.controlRadius
-                            color: Theme.alpha(Theme.primary, 0.14)
-                            border.width: 1
-                            border.color: Theme.alpha(Theme.primary, 0.45)
-                            Text {
-                                id: szLbl
-                                anchors.centerIn: parent
-                                text: Math.round(Number(Config.dockIconSize) || 40) + " px"
-                                color: Theme.primary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(10)
-                                font.bold: true
-                            }
-                        }
+                        text: "Icon size"
+                        color: Theme.fg1
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.weight: Font.Medium
                     }
-
-                    M3Slider {
-                        Layout.fillWidth: true
-                        implicitHeight: 26
-                        minValue: 28
-                        maxValue: 56
-                        stepSize: 2
-                        value: Math.max(28, Math.min(56, Number(Config.dockIconSize) || 40))
-                        interactive: pg.dockActive
-                        accessibleName: "Dock icon size"
-                        onMoved: (nextValue) => {
-                            if (pg.dockActive) {
-                                HyprSettings.setConfig("dockIconSize", Math.round(nextValue), "Dock icon size");
-                            }
-                        }
+                    Text {
+                        text: Math.round(Number(Config.dockIconSize) || 40) + " px"
+                        color: Theme.fg3
+                        font.family: Theme.monoFontFamily
+                        font.pixelSize: Theme.sf(11)
                     }
                 }
 
-                Divider { subtle: true }
-
-                // Clean 2x2 Feature Toggle Tiles
-                GridLayout {
+                BaseSlider {
                     Layout.fillWidth: true
-                    columns: 2
-                    columnSpacing: 8
-                    rowSpacing: 8
-
-                    DockFeatureTile {
-                        objectName: "setting-item:dock_previews"
-                        Layout.fillWidth: true
-                        icon: "window"
-                        title: "Hover Previews"
-                        subtitle: "Live window thumbnails"
-                        active: Config.dockShowPreviews
-                        enabled: pg.dockActive
-                        onToggled: HyprSettings.setConfig("dockShowPreviews", !Config.dockShowPreviews, "Dock window previews")
-                    }
-
-                    DockFeatureTile {
-                        objectName: "setting-item:dock_active_box"
-                        Layout.fillWidth: true
-                        icon: "crop_square"
-                        title: "Opened Item Square"
-                        subtitle: "Frame running apps"
-                        active: Config.dockShowActiveBox
-                        enabled: pg.dockActive
-                        onToggled: HyprSettings.setConfig("dockShowActiveBox", !Config.dockShowActiveBox, "Dock opened item square")
-                    }
-
-                    DockFeatureTile {
-                        objectName: "setting-item:dock_tooltips"
-                        Layout.fillWidth: true
-                        icon: "info"
-                        title: "Hover Tooltips"
-                        subtitle: "App name labels"
-                        active: Config.dockShowTooltips
-                        enabled: pg.dockActive
-                        onToggled: HyprSettings.setConfig("dockShowTooltips", !Config.dockShowTooltips, "Dock hover tooltips")
-                    }
-
-                    DockFeatureTile {
-                        objectName: "setting-item:dock_transparent"
-                        Layout.fillWidth: true
-                        icon: "contrast"
-                        title: "Transparent Surface"
-                        subtitle: "Clear dock backdrop"
-                        active: Config.dockTransparent
-                        enabled: pg.dockActive
-                        onToggled: HyprSettings.setConfig("dockTransparent", !Config.dockTransparent, "Transparent dock")
-                    }
-
-                    DockFeatureTile {
-                        objectName: "setting-item:dock_offset"
-                        visible: !pg.panelMode
-                        Layout.fillWidth: true
-                        Layout.columnSpan: 2
-                        icon: "dock_to_bottom"
-                        title: "Edge Gap Offset"
-                        subtitle: "Float slightly inset from screen edge"
-                        active: Config.dockOffset
-                        enabled: pg.dockActive && !pg.panelMode
-                        onToggled: HyprSettings.setConfig("dockOffset", !Config.dockOffset, "Offset dock")
+                    implicitHeight: 24
+                    minValue: 28
+                    maxValue: 56
+                    stepSize: 2
+                    value: Math.max(28, Math.min(56, Number(Config.dockIconSize) || 40))
+                    interactive: pg.dockActive
+                    accessibleName: "Dock icon size"
+                    onMoved: (nextValue) => {
+                        if (pg.dockActive) {
+                            HyprSettings.setConfig("dockIconSize", Math.round(nextValue), "Dock icon size");
+                        }
                     }
                 }
+            }
+
+            BaseDivider { subtle: true }
+
+            SettingRow {
+                objectName: "setting-item:dock_previews"
+                Layout.topMargin: 4
+                Layout.bottomMargin: 4
+                label: "Hover Previews"
+                hint: "Show live window thumbnails when hovering dock icons"
+                type: "bool"
+                value: Config.dockShowPreviews
+                enabled: pg.dockActive
+                onChangedTo: (v) => HyprSettings.setConfig("dockShowPreviews", !!v, "Dock window previews")
+            }
+
+            BaseDivider { subtle: true }
+
+            SettingRow {
+                objectName: "setting-item:dock_active_box"
+                Layout.topMargin: 4
+                Layout.bottomMargin: 4
+                label: "Opened Item Square"
+                hint: "Frame running applications in the dock"
+                type: "bool"
+                value: Config.dockShowActiveBox
+                enabled: pg.dockActive
+                onChangedTo: (v) => HyprSettings.setConfig("dockShowActiveBox", !!v, "Dock opened item square")
+            }
+
+            BaseDivider { subtle: true }
+
+            SettingRow {
+                objectName: "setting-item:dock_tooltips"
+                Layout.topMargin: 4
+                Layout.bottomMargin: 4
+                label: "Hover Tooltips"
+                hint: "Display app name labels on hover"
+                type: "bool"
+                value: Config.dockShowTooltips
+                enabled: pg.dockActive
+                onChangedTo: (v) => HyprSettings.setConfig("dockShowTooltips", !!v, "Dock hover tooltips")
+            }
+
+            BaseDivider { subtle: true }
+
+            SettingRow {
+                objectName: "setting-item:dock_transparent"
+                Layout.topMargin: 4
+                Layout.bottomMargin: 4
+                label: "Transparent Surface"
+                hint: "Use a clear dock backdrop over the wallpaper"
+                type: "bool"
+                value: Config.dockTransparent
+                enabled: pg.dockActive
+                onChangedTo: (v) => HyprSettings.setConfig("dockTransparent", !!v, "Transparent dock")
+            }
+
+            BaseDivider {
+                visible: !pg.panelMode
+                subtle: true
+            }
+
+            SettingRow {
+                objectName: "setting-item:dock_offset"
+                visible: !pg.panelMode
+                Layout.topMargin: 4
+                Layout.bottomMargin: 4
+                label: "Edge Gap Offset"
+                hint: "Float slightly inset from the screen edge"
+                type: "bool"
+                value: Config.dockOffset
+                enabled: pg.dockActive && !pg.panelMode
+                onChangedTo: (v) => HyprSettings.setConfig("dockOffset", !!v, "Offset dock")
             }
         }
     }
@@ -655,9 +349,9 @@ ColumnLayout {
         spacing: 8
         opacity: pg.dockActive ? 1.0 : 0.45
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "PINNED APPS"
-            detail: pg.pinnedApps.length + (pg.pinnedApps.length === 1 ? " app" : " apps")
+            detail: pg.pinnedApps.length + (pg.pinnedApps.length === 1 ? " app · Drag to reorder" : " apps · Drag to reorder")
         }
 
         Rectangle {
@@ -687,6 +381,7 @@ ColumnLayout {
                 }
 
                 GridLayout {
+                    id: pinsGrid
                     visible: pg.pinnedApps.length > 0
                     Layout.fillWidth: true
                     columns: 2
@@ -694,25 +389,78 @@ ColumnLayout {
                     rowSpacing: 8
 
                     Repeater {
+                        id: pinsRepeater
                         model: pg.pinnedApps
                         delegate: Rectangle {
                             id: pinCard
                             required property string modelData
                             required property int index
+                            readonly property bool isDragged: pg.dragPinFrom === pinCard.index
+                            readonly property bool isDropTarget: pg.dragPinFrom >= 0 && pg.dragPinFrom !== pinCard.index && pg.dragPinHover === pinCard.index
                             Layout.fillWidth: true
                             implicitHeight: 40
                             radius: Theme.controlRadius
-                            color: pinCardHov.hovered ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow
-                            border.width: 1
-                            border.color: pinCardHov.hovered ? Theme.alpha(Theme.primary, 0.55) : Theme.outline_variant
+                            opacity: isDragged ? 0.5 : 1.0
+                            color: isDropTarget
+                                ? Theme.alpha(Theme.primary, 0.16)
+                                : (pinCardHov.hovered ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
+                            border.width: isDropTarget ? 2 : 1
+                            border.color: isDropTarget || isDragged
+                                ? Theme.primary
+                                : (pinCardHov.hovered ? Theme.alpha(Theme.primary, 0.55) : Theme.outline_variant)
 
                             HoverHandler { id: pinCardHov }
+
+                            MouseArea {
+                                id: pinDragArea
+                                anchors.fill: parent
+                                anchors.rightMargin: 28
+                                enabled: pg.dockActive && pg.pinnedApps.length > 1
+                                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                preventStealing: true
+                                onPressed: {
+                                    pg.dragPinFrom = pinCard.index;
+                                    pg.dragPinHover = pinCard.index;
+                                }
+                                onPositionChanged: (mouse) => {
+                                    if (pg.dragPinFrom < 0) return;
+                                    const pt = pinCard.mapToItem(pinsGrid, mouse.x, mouse.y);
+                                    let hit = -1;
+                                    for (let i = 0; i < pinsRepeater.count; i++) {
+                                        const it = pinsRepeater.itemAt(i);
+                                        if (!it) continue;
+                                        if (pt.x >= it.x && pt.x <= it.x + it.width && pt.y >= it.y && pt.y <= it.y + it.height) {
+                                            hit = i;
+                                            break;
+                                        }
+                                    }
+                                    pg.dragPinHover = hit;
+                                }
+                                onReleased: {
+                                    if (pg.dragPinFrom >= 0 && pg.dragPinHover >= 0 && pg.dragPinHover !== pg.dragPinFrom) {
+                                        pg.reorderPinnedApp(pg.dragPinFrom, pg.dragPinHover);
+                                    }
+                                    pg.dragPinFrom = -1;
+                                    pg.dragPinHover = -1;
+                                }
+                                onCanceled: {
+                                    pg.dragPinFrom = -1;
+                                    pg.dragPinHover = -1;
+                                }
+                            }
 
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 8
                                 anchors.rightMargin: 6
                                 spacing: 8
+
+                                BaseIcon {
+                                    visible: pg.pinnedApps.length > 1
+                                    icon: "grip-vertical"
+                                    size: Theme.sf(13)
+                                    color: pinCard.isDragged || pinCardHov.hovered ? Theme.primary : Theme.fg3
+                                }
 
                                 Item {
                                     Layout.preferredWidth: 22
@@ -730,6 +478,7 @@ ColumnLayout {
                                     Rectangle {
                                         visible: pinAppImg.status !== Image.Ready
                                         anchors.fill: parent
+                                        radius: Theme.radiusSm
                                         color: Theme.secondaryContainer
                                         Text {
                                             anchors.centerIn: parent
@@ -751,41 +500,15 @@ ColumnLayout {
                                     color: Theme.foreground
                                 }
 
-                                Row {
-                                    spacing: 2
-
-                                    M3IconButton {
-                                        visible: pg.pinnedApps.length > 1
-                                        enabled: pg.dockActive && pinCard.index > 0
-                                        icon: "chevron_left"
-                                        variant: "standard"
-                                        buttonSize: 22
-                                        iconSize: Theme.sf(12)
-                                        accessibleName: "Move pinned app earlier"
-                                        onClicked: pg.movePinnedApp(pinCard.index, -1)
-                                    }
-
-                                    M3IconButton {
-                                        visible: pg.pinnedApps.length > 1
-                                        enabled: pg.dockActive && pinCard.index < pg.pinnedApps.length - 1
-                                        icon: "chevron_right"
-                                        variant: "standard"
-                                        buttonSize: 22
-                                        iconSize: Theme.sf(12)
-                                        accessibleName: "Move pinned app later"
-                                        onClicked: pg.movePinnedApp(pinCard.index, 1)
-                                    }
-
-                                    M3IconButton {
-                                        enabled: pg.dockActive
-                                        icon: "close"
-                                        variant: "standard"
-                                        danger: true
-                                        buttonSize: 22
-                                        iconSize: Theme.sf(12)
-                                        accessibleName: "Unpin app"
-                                        onClicked: pg.removePinnedApp(pinCard.index)
-                                    }
+                                BaseIconButton {
+                                    enabled: pg.dockActive
+                                    icon: "x"
+                                    variant: "standard"
+                                    danger: true
+                                    buttonSize: 22
+                                    iconSize: Theme.sf(12)
+                                    accessibleName: "Unpin app"
+                                    onClicked: pg.removePinnedApp(pinCard.index)
                                 }
                             }
                         }
@@ -806,7 +529,7 @@ ColumnLayout {
                         color: Theme.on_surface_variant
                     }
 
-                    M3Button {
+                    BaseButton {
                         variant: "outlined"
                         size: "xs"
                         label: "Clear Files"

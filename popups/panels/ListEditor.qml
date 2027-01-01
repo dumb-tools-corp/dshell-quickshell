@@ -109,8 +109,8 @@ ColumnLayout {
         }
     }
 
-    // Inline M3 Search Bar for expanded long lists
-    M3SearchBar {
+    // Inline Base UI Search Bar for expanded long lists
+    BaseSearchBar {
         id: filterBar
         visible: le.showFilter
         Layout.fillWidth: true
@@ -147,7 +147,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
 
-            Divider {
+            BaseDivider {
                 subtle: true
                 visible: rowWrap.index > 0
             }
@@ -164,11 +164,11 @@ ColumnLayout {
                     elide: le.shortenHome ? Text.ElideMiddle : Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.foreground
+                    color: Theme.fg1
                 }
 
-                M3IconButton {
-                    icon: "close"
+                BaseIconButton {
+                    icon: "x"
                     variant: "outlined"
                     danger: true
                     buttonSize: 24
@@ -222,25 +222,25 @@ ColumnLayout {
         }
     }
 
-    // Expand / collapse M3 Expressive button for lists longer than maxCollapsedItems
-    M3Button {
+    // Expand / collapse Base UI button for lists longer than maxCollapsedItems
+    BaseButton {
         visible: le.canExpand
         fillWidth: true
         variant: "outlined"
         size: "xs"
         enabled: le.enabled
-        icon: le.expanded ? "expand_less" : "expand_more"
+        icon: le.expanded ? "chevron-up" : "chevron-down"
         label: le.expanded ? "Show less" : ("Show all " + le.items.length + " items")
         accessibleName: le.expanded ? ("Collapse " + le.label) : ("Show all " + le.label)
         onClicked: le.expanded = !le.expanded
     }
 
-    // Add new item M3TextField + M3IconButton row
+    // Add new item BaseTextField + BaseIconButton row
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        M3TextField {
+        BaseTextField {
             id: addField
             Layout.fillWidth: true
             fieldHeight: Theme.sf(32)
@@ -250,9 +250,9 @@ ColumnLayout {
             onAccepted: le.submitInput()
         }
 
-        M3IconButton {
+        BaseIconButton {
             readonly property bool canAdd: le.enabled && addField.text.trim().length > 0
-            icon: "add"
+            icon: "plus"
             variant: canAdd ? "filled" : "tonal"
             buttonSize: Theme.sf(32)
             iconSize: Theme.sf(15)

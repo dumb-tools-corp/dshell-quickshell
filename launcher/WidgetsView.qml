@@ -1,7 +1,7 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import "../popups"
 import "../widgets/WidgetCatalog.js" as Catalog
 import ".."
 
@@ -29,7 +29,6 @@ Item {
     WidgetsPackageInstaller {
         id: packageInstaller
         onSchemaPathPicked: (skey, chosen) => view.updateSchemaField(skey, chosen, true)
-        onWidgetInstalled: () => { view.activeCategory = "External"; }
     }
 
     function uninstallExternalWidget(wid, purgeFiles) {
@@ -283,10 +282,6 @@ Item {
         return Config.getWidgetConfigForScreen(view.activeScreenName, id);
     }
 
-    function categoryLabel(cat) {
-        return toolbar.categoryLabel(cat);
-    }
-
     readonly property var filteredWidgets: {
         const _wrev = WidgetRegistry.revision;
         const q = searchQuery.trim().toLowerCase();
@@ -320,35 +315,12 @@ Item {
         anchors.margins: 12
         spacing: 10
 
-        WidgetsViewToolbar {
-            id: toolbar
-            visible: !view.isEditing
-            activeCategory: view.activeCategory
-            activeWidgetCount: view.activeWidgetCount
-            installing: packageInstaller.installing
-            onCategorySelected: (cat) => view.activeCategory = cat
-            onInstallRequested: view.openNativeFolderPicker(
-                "installWidget",
-                "Select Widget Package Folder (manifest.json)",
-                "Install",
-                true,
-                Config.homeDir + "/.local/share/quickshell/widgets"
-            )
-            onScanRequested: {
-                WidgetRegistry.scan();
-                Notify.status("Scanning external widgets…");
-            }
-        }
-
         WidgetsPendingBanner {
             visible: !view.isEditing && WidgetRegistry.pendingWidgets.length > 0
         }
 
-        Rectangle {
-            visible: !view.isEditing
-            Layout.fillWidth: true
-            height: 1
-            color: Theme.outline_variant
+        BaseDivider {
+            visible: !view.isEditing && WidgetRegistry.pendingWidgets.length > 0
         }
 
         Flickable {
@@ -360,6 +332,7 @@ Item {
             contentHeight: listCol.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             clip: true
+            ScrollBar.vertical: BaseScrollBar {}
 
             ColumnLayout {
                 id: listCol
@@ -404,29 +377,10 @@ Item {
                     }
                 }
 
-                Item {
+                BaseEmptyState {
                     visible: view.filteredWidgets.length === 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 160
-
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 6
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: Theme.icon("󰕮")
-                            color: Theme.outline
-                            font.family: Theme.iconFontFor("󰕮")
-                            font.pixelSize: Theme.sf(28)
-                        }
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: view.activeCategory === "Active" ? "No widgets enabled" : "No matching widgets"
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                        }
-                    }
+                    icon: "layout-grid"
+                    title: view.activeCategory === "Active" ? "No widgets enabled" : "No matching widgets"
                 }
             }
         }

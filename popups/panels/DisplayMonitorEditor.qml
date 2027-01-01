@@ -11,7 +11,6 @@ Rectangle {
 
     required property var panel
     required property var modelData
-    readonly property var root: monCard.panel
 
     readonly property bool isInt: Display.isInternal(modelData)
     readonly property var ddcInfo: Display.ddcMap[modelData.name] || null
@@ -26,8 +25,8 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: cardCol.implicitHeight + 20
-    radius: Config.cornerRadius
-    color: Theme.surface_variant
+    radius: Theme.cardRadius
+    color: Theme.surfaceContainer
     border.width: 1
     border.color: modelData.focused ? Theme.alpha(Theme.primary, 0.55) : Theme.outline_variant
 
@@ -44,10 +43,10 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 8
 
-            Text {
-                text: Theme.icon(monCard.isInt ? "󰌢" : "󰍹")
-                font.family: Theme.iconFontFor(monCard.isInt ? "󰌢" : "󰍹"); font.pixelSize: Theme.sf(16)
-                color: monCard.modelData.disabled ? Theme.outline : Theme.primary
+            BaseIcon {
+                icon: monCard.isInt ? "laptop" : "monitor"
+                size: Theme.sf(16)
+                color: monCard.modelData.disabled ? Theme.fg3 : Theme.primary
             }
 
             ColumnLayout {
@@ -70,12 +69,12 @@ Rectangle {
                              + (monCard.curCmNorm === "hdr" ? " HDR" : "")
                              + (monCard.modelData.mirrorOf !== "none" ? ("  ·  Mirror of " + monCard.modelData.mirrorOf) : ""))
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10)
+                    font.family: Theme.monoFontFamily; font.pixelSize: Theme.sf(10)
                     color: Theme.on_surface_variant
                 }
             }
 
-            ToggleSwitch {
+            BaseSwitch {
                 visible: Display.count >= 2
                 checked: !monCard.modelData.disabled
                 interactive: monCard.modelData.disabled || Display.enabledCount > 1
@@ -100,7 +99,7 @@ Rectangle {
                 spacing: 4
 
                 Repeater {
-                    model: monCard.root ? monCard.root.scaleChoices : []
+                    model: monCard.panel ? monCard.panel.scaleChoices : []
                     delegate: Rectangle {
                         id: scChip
                         required property real modelData
@@ -108,7 +107,7 @@ Rectangle {
 
                         Layout.fillWidth: true
                         implicitHeight: 24
-                        radius: Config.cornerRadius
+                        radius: Theme.radiusSm
                         color: active ? Theme.primary : (scM.containsMouse ? Theme.surface : "transparent")
                         border.width: 1
                         border.color: active ? Theme.primary : Theme.outline_variant
@@ -116,7 +115,7 @@ Rectangle {
                         Text {
                             anchors.centerIn: parent
                             text: scChip.modelData + "×"
-                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: scChip.active
+                            font.family: Theme.monoFontFamily; font.pixelSize: Theme.sf(10); font.bold: scChip.active
                             color: scChip.active ? Theme.on_primary : Theme.foreground
                         }
 
@@ -149,7 +148,7 @@ Rectangle {
                 spacing: 4
 
                 Repeater {
-                    model: monCard.root ? monCard.root.rotationChoices : []
+                    model: monCard.panel ? monCard.panel.rotationChoices : []
                     delegate: Rectangle {
                         id: rotChip
                         required property var modelData
@@ -157,7 +156,7 @@ Rectangle {
 
                         Layout.fillWidth: true
                         implicitHeight: 24
-                        radius: Config.cornerRadius
+                        radius: Theme.radiusSm
                         color: active ? Theme.primary : (rM.containsMouse ? Theme.surface : "transparent")
                         border.width: 1
                         border.color: active ? Theme.primary : Theme.outline_variant
@@ -165,7 +164,7 @@ Rectangle {
                         Text {
                             anchors.centerIn: parent
                             text: rotChip.modelData.label
-                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: rotChip.active
+                            font.family: Theme.monoFontFamily; font.pixelSize: Theme.sf(10); font.bold: rotChip.active
                             color: rotChip.active ? Theme.on_primary : Theme.foreground
                         }
 
@@ -224,7 +223,7 @@ Rectangle {
 
                         width: mLbl.implicitWidth + 14
                         height: 24
-                        radius: Config.cornerRadius
+                        radius: Theme.radiusSm
                         color: active ? Theme.primary : (mM.containsMouse ? Theme.surface : "transparent")
                         border.width: 1
                         border.color: active ? Theme.primary : Theme.outline_variant
@@ -233,7 +232,7 @@ Rectangle {
                             id: mLbl
                             anchors.centerIn: parent
                             text: mChip.modelData.replace(/\.00Hz$/, "Hz")
-                            font.family: Theme.fontFamily; font.pixelSize: Theme.sf(9); font.bold: mChip.active
+                            font.family: Theme.monoFontFamily; font.pixelSize: Theme.sf(9); font.bold: mChip.active
                             color: mChip.active ? Theme.on_primary : Theme.foreground
                         }
 
@@ -297,7 +296,7 @@ Rectangle {
                 spacing: 4
 
                 Repeater {
-                    model: monCard.root ? monCard.root.vrrChoices : []
+                    model: monCard.panel ? monCard.panel.vrrChoices : []
                     delegate: Rectangle {
                         id: vrrChip
                         required property var modelData
@@ -310,7 +309,7 @@ Rectangle {
 
                         Layout.fillWidth: true
                         implicitHeight: 24
-                        radius: Config.cornerRadius
+                        radius: Theme.radiusSm
                         opacity: allowed ? 1.0 : 0.42
                         color: active ? Theme.primary : (vrrM.containsMouse && allowed ? Theme.surface : "transparent")
                         border.width: 1
@@ -363,7 +362,7 @@ Rectangle {
                 spacing: 4
 
                 Repeater {
-                    model: monCard.root ? monCard.root.bitdepthChoices : []
+                    model: monCard.panel ? monCard.panel.bitdepthChoices : []
                     delegate: Rectangle {
                         id: bdChip
                         required property var modelData
@@ -371,7 +370,7 @@ Rectangle {
 
                         Layout.fillWidth: true
                         implicitHeight: 24
-                        radius: Config.cornerRadius
+                        radius: Theme.radiusSm
                         color: active ? Theme.primary : (bdM.containsMouse ? Theme.surface : "transparent")
                         border.width: 1
                         border.color: active ? Theme.primary : Theme.outline_variant
@@ -400,7 +399,7 @@ Rectangle {
                 }
 
                 Repeater {
-                    model: monCard.root ? monCard.root.cmChoices : []
+                    model: monCard.panel ? monCard.panel.cmChoices : []
                     delegate: Rectangle {
                         id: cmChip
                         required property var modelData
@@ -408,7 +407,7 @@ Rectangle {
 
                         Layout.fillWidth: true
                         implicitHeight: 24
-                        radius: Config.cornerRadius
+                        radius: Theme.radiusSm
                         color: active ? Theme.primary : (cmM.containsMouse ? Theme.surface : "transparent")
                         border.width: 1
                         border.color: active ? Theme.primary : Theme.outline_variant
@@ -435,7 +434,7 @@ Rectangle {
         // Internal backlight brightness slider
         QsSlider {
             visible: !monCard.modelData.disabled && monCard.isInt && Brightness.available
-            glyph: Brightness.percent <= 30 ? "󰃞" : (Brightness.percent <= 70 ? "󰃟" : "󰃠")
+            glyph: Brightness.percent <= 30 ? "sun-dim" : (Brightness.percent <= 70 ? "sun-medium" : "sun")
             value: Brightness.percent / 100.0
             onGlyphClicked: Brightness.set(Brightness.percent <= 25 ? 80 : 25)
             onMoved: (v) => Brightness.set(Math.max(1, Math.round(v * 100)))
@@ -444,7 +443,7 @@ Rectangle {
         // External monitor DDC/CI brightness slider (when ddcutil detects this display)
         QsSlider {
             visible: !monCard.modelData.disabled && !monCard.isInt && Display.ddcAvailable && monCard.ddcInfo !== null
-            glyph: "󰃠"
+            glyph: "sun"
             value: monCard.ddcInfo ? (monCard.ddcInfo.percent / 100.0) : 0.5
             onGlyphClicked: { if (monCard.ddcInfo) Display.setExternalBrightness(monCard.ddcInfo.bus, monCard.ddcInfo.percent <= 25 ? 80 : 25); }
             onMoved: (v) => { if (monCard.ddcInfo) Display.setExternalBrightness(monCard.ddcInfo.bus, Math.round(v * 100)); }

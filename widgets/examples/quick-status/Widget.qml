@@ -27,7 +27,7 @@ ColumnLayout {
         fontSize: 12,
         fontSizeSmall: 11,
         fontSizeLarge: 14,
-        cornerRadius: 4
+        cornerRadius: 0
     })
 
     readonly property int _rev: widgetApi ? widgetApi.revision : 0
@@ -226,9 +226,9 @@ ColumnLayout {
 
             Text {
                 anchors.centerIn: parent
-                text: "󰆏"
+                text: root.widgetApi ? root.widgetApi.icon("copy") : ""
                 color: root.th.foreground
-                font.family: root.th.fontFamily
+                font.family: root.widgetApi ? root.widgetApi.iconFontFor("copy") : root.th.fontFamily
                 font.pixelSize: 11
             }
             MouseArea {

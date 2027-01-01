@@ -40,7 +40,7 @@ ColumnLayout {
         visible: permSection.perms.length === 0
         Layout.fillWidth: true
         implicitHeight: 36
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.surface_variant
         border.width: 1
         border.color: Theme.outline_variant
@@ -80,7 +80,7 @@ ColumnLayout {
 
                     Layout.fillWidth: true
                     implicitHeight: pRowInner.implicitHeight + 14
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     color: isGranted
                         ? Theme.alpha(isRisky ? Theme.warning : Theme.primary, 0.10)
                         : Theme.surface_variant
@@ -99,8 +99,8 @@ ColumnLayout {
                         spacing: 8
 
                         Text {
-                            text: WidgetRegistry.permissionGlyph(pRow.modelData.id)
-                            font.family: Theme.fontFamily
+                            text: Theme.icon(WidgetRegistry.permissionGlyph(pRow.modelData.id))
+                            font.family: Theme.iconFontFor(WidgetRegistry.permissionGlyph(pRow.modelData.id))
                             font.pixelSize: Theme.fontSizeLarge
                             color: pRow.isRisky ? Theme.warning : (pRow.isGranted ? Theme.primary : Theme.on_surface_variant)
                         }
@@ -125,7 +125,7 @@ ColumnLayout {
                                     visible: pRow.modelData.state === "pending" && permSection.isNeedsReview
                                     implicitWidth: newTagLbl.implicitWidth + 8
                                     implicitHeight: 15
-                                    radius: Math.min(3, Config.cornerRadius)
+                                    radius: Theme.windowRounding
                                     color: Theme.warning
 
                                     Text {

@@ -9,6 +9,7 @@ Item {
     id: provider
 
     property var runCaptureFn: null
+    property var launcherStore: null
     property string dsearchBin: "dsearch"
     property var wallpaperData: []
     property string activeWallpaperPath: ""
@@ -151,15 +152,46 @@ Item {
         });
     }
 
+    function _isHidden(path) {
+        return !!(provider.launcherStore && typeof provider.launcherStore.isWallpaperHidden === "function"
+            && provider.launcherStore.isWallpaperHidden(path));
+    }
+
+    function hideWallpaper(wpPath, wpName) {
+        const p = String(wpPath || "");
+        if (!p) return;
+        if (provider.launcherStore && typeof provider.launcherStore.setWallpaperHidden === "function") {
+            provider.launcherStore.setWallpaperHidden(p, true);
+        }
+        provider.updated();
+        Notify.status("Hidden wallpaper: " + (wpName || p));
+    }
+
+    function deleteWallpaper(wpPath, wpName) {
+        const p = String(wpPath || "");
+        if (!p) return;
+        Quickshell.execDetached([
+            "sh", "-c",
+            "if command -v gio >/dev/null 2>&1; then gio trash -- \"$1\"; else rm -f -- \"$1\"; fi",
+            "_", p
+        ]);
+        provider.wallpaperData = (provider.wallpaperData || []).filter(w => w && w.path !== p);
+        provider.searchResults = (provider.searchResults || []).filter(h => h && h.path !== p);
+        if (provider.activeWallpaperPath === p) provider.activeWallpaperPath = "";
+        provider.updated();
+        Notify.status("Deleted wallpaper: " + (wpName || p));
+    }
+
     function applyRandom(currentMode, currentResults, closeAfter) {
-        const list = (currentMode === "wallpapers" && currentResults && currentResults.length > 0) ? currentResults : wallpaperData;
+        const rawList = (currentMode === "wallpapers" && currentResults && currentResults.length > 0) ? currentResults : wallpaperData;
+        const list = (rawList || []).filter(x => x && !provider._isHidden(x.wallPath || x.path));
         if (list.length > 0) {
             const idx = Math.floor(Math.random() * list.length);
             const target = list[idx];
             const path = target.wallPath || target.path;
             if (currentMode === "wallpapers") provider.selectIndexRequested(idx);
             provider.activeWallpaperPath = path;
-            Theme.applyWallpaper(path, provider.wallpaperTargetMonitor);
+            Theme.applyWallpaper(path, "");
             if (closeAfter) provider.dismissRequested();
             return;
         }
@@ -169,83 +201,77 @@ Item {
             const p = String(raw || "").trim();
             if (p.length > 0) {
                 provider.activeWallpaperPath = p;
-                Theme.applyWallpaper(p, provider.wallpaperTargetMonitor);
+                Theme.applyWallpaper(p, "");
             }
         });
     }
 
-    function _makeItem(w, screens, ssLabel, tildeFn) {
+    function _makeItem(w, screens, tildeFn) {
         const wpPath = w.path;
-        const curTarget = provider.wallpaperTargetMonitor || "";
         const actions = [
             {
-                label: curTarget ? ("Apply (" + curTarget + ")") : "Apply (All Monitors)",
+                label: "Apply",
                 keepOpen: true,
                 run: () => {
-                    if (!provider.wallpaperTargetMonitor) provider.activeWallpaperPath = wpPath;
-                    Theme.applyWallpaper(wpPath, provider.wallpaperTargetMonitor);
-                }
-            },
-            {
-                label: "Apply & Close",
-                run: () => {
-                    if (!provider.wallpaperTargetMonitor) provider.activeWallpaperPath = wpPath;
-                    Theme.applyWallpaper(wpPath, provider.wallpaperTargetMonitor);
-                }
-            },
-            {
-                label: (curTarget === "" ? "● " : "") + "Target: All Monitors",
-                keepOpen: true,
-                run: () => {
-                    provider.wallpaperTargetMonitor = "";
                     provider.activeWallpaperPath = wpPath;
                     Theme.applyWallpaper(wpPath, "");
-                    Notify.status("Wallpaper target: All monitors");
                 }
+            },
+            {
+                label: "Hide",
+                keepOpen: true,
+                run: () => provider.hideWallpaper(wpPath, w.name)
+            },
+            {
+                label: "Delete",
+                confirm: true,
+                keepOpen: true,
+                run: () => provider.deleteWallpaper(wpPath, w.name)
             }
         ];
+
+        const monitorItems = [];
         for (let s = 0; s < screens.length; s++) {
-            const monName = String(screens[s] && screens[s].name || "");
+            const sc = screens[s];
+            const monName = String(sc && sc.name || "");
             if (!monName) continue;
-            actions.push({
-                label: (curTarget === monName ? "● " : "") + "Target: " + monName,
+            const res = (sc.width > 0 && sc.height > 0) ? (" · " + sc.width + "×" + sc.height) : "";
+            monitorItems.push({
+                label: monName + res,
                 keepOpen: true,
                 run: () => {
-                    provider.wallpaperTargetMonitor = monName;
                     Theme.applyWallpaper(wpPath, monName);
-                    Notify.status("Applied to monitor " + monName);
+                    Notify.status("Applied to " + monName);
                 }
             });
         }
-        actions.push({
-            label: ssLabel,
-            keepOpen: true,
-            run: () => {
-                const steps = [0, 15, 30, 60, 180];
-                const cur = Number(Config.wallpaperSlideshowMinutes) || 0;
-                const idx = steps.indexOf(cur);
-                const next = steps[(idx + 1) % steps.length];
-                Config.set("wallpaperSlideshowMinutes", next);
-                provider.updated();
-                Notify.status(next > 0 ? ("Wallpaper slideshow: every " + (next >= 60 ? (next / 60 + "h") : (next + "m"))) : "Wallpaper slideshow: Off");
-            }
-        });
-        actions.push({
-            label: "Copy Path",
-            keepOpen: true,
-            run: () => { Quickshell.execDetached(["wl-copy", "--", wpPath]); Notify.status("Copied wallpaper path"); }
-        });
+        if (monitorItems.length > 1) {
+            actions.push({
+                label: "Monitors",
+                icon: "chevron-right",
+                submenu: monitorItems
+            });
+        }
+
         return {
             key: "wall:" + wpPath,
             section: "Wallpapers",
             title: w.name,
             subtitle: tildeFn ? tildeFn(wpPath) : wpPath,
-            glyph: "󰸉",
+            glyph: "wallpaper",
             isWallpaper: true,
             wallPath: wpPath,
             thumbPath: String(w.thumb || wpPath),
             isActive: provider.activeWallpaperPath.length > 0 && wpPath === provider.activeWallpaperPath,
             copyPath: wpPath,
+            applyAndCloseAction: {
+                label: "Apply",
+                keepOpen: false,
+                run: () => {
+                    provider.activeWallpaperPath = wpPath;
+                    Theme.applyWallpaper(wpPath, "");
+                }
+            },
             actions: actions
         };
     }
@@ -253,14 +279,11 @@ Item {
     function buildItems(terms, tildeFn) {
         const out = [];
         const screens = Quickshell.screens || [];
-        const ssMins = Number(Config.wallpaperSlideshowMinutes) || 0;
-        const ssLabel = ssMins > 0
-            ? ("Slideshow: Every " + (ssMins >= 60 ? (Math.round(ssMins / 60) + "h") : (ssMins + "m")))
-            : "Slideshow: Off";
 
         if (terms.length === 0) {
             for (let i = 0; i < wallpaperData.length; i++) {
-                out.push(_makeItem(wallpaperData[i], screens, ssLabel, tildeFn));
+                if (provider._isHidden(wallpaperData[i].path)) continue;
+                out.push(_makeItem(wallpaperData[i], screens, tildeFn));
             }
             return out;
         }
@@ -276,22 +299,22 @@ Item {
         for (let i = 0; i < searchResults.length; i++) {
             const h = searchResults[i];
             const p = String(h.path || "");
-            if (!p || seen[p]) continue;
+            if (!p || seen[p] || provider._isHidden(p)) continue;
             seen[p] = true;
             const local = byPath[p];
             if (local) {
-                out.push(_makeItem(local, screens, ssLabel, tildeFn));
+                out.push(_makeItem(local, screens, tildeFn));
             } else {
                 const slash = p.lastIndexOf("/");
                 const name = String(h.name || (slash >= 0 ? p.slice(slash + 1) : p));
-                out.push(_makeItem({ path: p, name: name, thumb: p }, screens, ssLabel, tildeFn));
+                out.push(_makeItem({ path: p, name: name, thumb: p }, screens, tildeFn));
             }
         }
 
         // 2. Instant local filename fallback (covers typing before debounce or unindexed files)
         for (let i = 0; i < wallpaperData.length; i++) {
             const w = wallpaperData[i];
-            if (seen[w.path]) continue;
+            if (seen[w.path] || provider._isHidden(w.path)) continue;
             const hay = String(w.name || "").toLowerCase();
             let ok = true;
             for (let t = 0; t < terms.length; t++) {
@@ -299,7 +322,7 @@ Item {
             }
             if (!ok) continue;
             seen[w.path] = true;
-            out.push(_makeItem(w, screens, ssLabel, tildeFn));
+            out.push(_makeItem(w, screens, tildeFn));
         }
 
         return out;

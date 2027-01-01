@@ -5,7 +5,7 @@ import "../.."
 import ".."
 
 // Sub-pages of AppearancePanel: Typography & Motion ("style"), Window & Compositor ("window"),
-// and Wallpaper & Slideshow ("wallpaper"), built with M3 Expressive list items and controls.
+// and Wallpaper & Slideshow ("wallpaper"), built with Base UI list items and controls.
 ColumnLayout {
     id: pgs
 
@@ -24,7 +24,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel { title: "TYPOGRAPHY & MOTION" }
+        BaseSectionLabel { title: "TYPOGRAPHY & MOTION" }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -63,7 +63,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            SectionLabel {
+            BaseSectionLabel {
                 title: "OPACITY & BLUR"
                 detail: "Hyprland"
             }
@@ -172,7 +172,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            SectionLabel { title: "GAPS & BORDERS" }
+            BaseSectionLabel { title: "GAPS & BORDERS" }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -224,7 +224,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            SectionLabel { title: "LAYOUT & FOCUS" }
+            BaseSectionLabel { title: "LAYOUT & FOCUS" }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -263,12 +263,12 @@ ColumnLayout {
             }
         }
 
-        M3Button {
+        BaseButton {
             visible: Object.keys(HyprSettings.overrides || {}).length > 0
             fillWidth: true
             variant: "outlined"
             size: "sm"
-            icon: "restart_alt"
+            icon: "rotate-ccw"
             label: "Reset Hyprland Overrides"
             accessibleName: "Reset Hyprland overrides"
             onClicked: HyprSettings.resetHyprOverrides()
@@ -287,11 +287,11 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            M3Button {
+            BaseButton {
                 fillWidth: true
                 variant: "filled"
                 size: "sm"
-                icon: "wallpaper"
+                icon: "image"
                 label: "Pick Wallpaper"
                 accessibleName: "Open wallpaper picker"
                 onClicked: {
@@ -300,7 +300,7 @@ ColumnLayout {
                 }
             }
 
-            M3Button {
+            BaseButton {
                 variant: "tonal"
                 size: "sm"
                 icon: "shuffle"
@@ -314,7 +314,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            SectionLabel {
+            BaseSectionLabel {
                 title: "SLIDESHOW & SCHEDULE"
                 detail: Number(Config.wallpaperSlideshowMinutes) > 0 ? ("Every " + Config.wallpaperSlideshowMinutes + "m") : "Static"
             }

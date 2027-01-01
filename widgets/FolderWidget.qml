@@ -19,7 +19,9 @@ Item {
     property string folderId: "folder-desktop"
     property string rootPath: Config.homeDir + "/Desktop"
     property string folderLabel: "Desktop"
-    property string folderIcon: "󰉋"
+    property string folderIcon: "folder"
+    readonly property string resolvedFolderIcon: Theme.icon(folderIcon)
+    readonly property bool folderIconUsesLucideFont: resolvedFolderIcon !== String(folderIcon || "").trim()
     property string folderColorKey: "#4A90E2"
     property bool isFile: false
     property string thumbnailUrl: ""
@@ -134,18 +136,18 @@ Item {
     }
 
     function peekGlyph(item) {
-        if (!item) return "󰈔";
-        if (item.isDir) return "󰉋";
+        if (!item) return "file-text";
+        if (item.isDir) return "folder";
         const name = String(item.name || "").toLowerCase();
         const dot = name.lastIndexOf(".");
         const ext = dot >= 0 ? name.slice(dot + 1) : "";
-        if (["png", "jpg", "jpeg", "webp", "gif", "svg", "avif"].indexOf(ext) !== -1) return "󰋩";
-        if (["mp4", "mkv", "webm", "mov", "avi"].indexOf(ext) !== -1) return "󰕧";
-        if (["mp3", "flac", "wav", "ogg", "m4a"].indexOf(ext) !== -1) return "󰝚";
-        if (ext === "pdf") return "󰈦";
-        if (["zip", "tar", "gz", "xz", "7z", "rar", "zst"].indexOf(ext) !== -1) return "󰗄";
-        if (["py", "js", "ts", "qml", "lua", "rs", "go", "c", "cpp", "h", "sh", "json", "toml", "yaml", "yml", "md"].indexOf(ext) !== -1) return "󰈮";
-        return "󰈔";
+        if (["png", "jpg", "jpeg", "webp", "gif", "svg", "avif"].indexOf(ext) !== -1) return "image";
+        if (["mp4", "mkv", "webm", "mov", "avi"].indexOf(ext) !== -1) return "film";
+        if (["mp3", "flac", "wav", "ogg", "m4a"].indexOf(ext) !== -1) return "music";
+        if (ext === "pdf") return "file-text";
+        if (["zip", "tar", "gz", "xz", "7z", "rar", "zst"].indexOf(ext) !== -1) return "folder-archive";
+        if (["py", "js", "ts", "qml", "lua", "rs", "go", "c", "cpp", "h", "sh", "json", "toml", "yaml", "yml", "md"].indexOf(ext) !== -1) return "code";
+        return "file-text";
     }
 
     function openPeekEntry(item) {
@@ -304,7 +306,7 @@ Item {
     Rectangle {
         id: tileBg
         anchors.fill: parent
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: root.selected ? Theme.alpha(Theme.primary, 0.16) : "transparent"
         border.width: root.selected ? 2 : ((iconHover.hovered || root.dragging || root.customizerOpen || root.fileMenuOpen || root.peekOpen) ? 1 : 0)
         border.color: root.selected ? Theme.primary
@@ -344,7 +346,7 @@ Item {
                     anchors.centerIn: parent
                     width: Math.min(parent.width, labelText.implicitWidth + 10)
                     height: parent.height
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     color: Theme.isDark ? Qt.rgba(0.05, 0.05, 0.08, 0.74) : Qt.rgba(0.97, 0.97, 0.99, 0.82)
                     border.width: 1
                     border.color: Theme.isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.14)
@@ -361,7 +363,7 @@ Item {
                     readonly property bool useDarkInk: parent.showScrim ? !Theme.isDark : root.adaptiveLightBg
                     color: parent.smartOn ? (useDarkInk ? "#101016" : "#f8f8fc") : Theme.foreground
                     style: Text.Normal
-                    font.family: Theme.fontFamily
+                    font.family: Theme.widgetFontFamily
                     font.pixelSize: Theme.fontSizeSmall
                     font.bold: true
                     Behavior on color { ColorAnimation { duration: 180 } }

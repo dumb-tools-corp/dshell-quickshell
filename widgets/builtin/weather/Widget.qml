@@ -23,7 +23,7 @@ Item {
         fontFamily: "monospace",
         fontSize: 12,
         fontSizeSmall: 11,
-        cornerRadius: 4
+        cornerRadius: 0
     })
 
     readonly property int _rev: widgetApi ? widgetApi.revision : 0
@@ -46,7 +46,7 @@ Item {
     readonly property string cacheSignature: city.toLowerCase() + "|" + units
 
     // Refresh button in WidgetFrame header
-    readonly property string headerActionText: hasNet ? "󰑐" : ""
+    readonly property string headerActionText: hasNet ? "Refresh" : ""
     function onHeaderAction() {
         fetchWeather();
     }
@@ -58,7 +58,7 @@ Item {
     property string tempText: "--"
     property string feelsLikeText: "--"
     property string conditionText: "Loading weather…"
-    property string glyph: "󰖐"
+    property string glyph: "cloud"
     property string humidityText: "--"
     property string windText: "--"
     property string uvText: "--"
@@ -80,15 +80,15 @@ Item {
 
     function weatherGlyph(code) {
         const c = Number(code) || 0;
-        if (c === 113) return "󰖙";
-        if (c === 116) return "󰖕";
-        if (c === 119 || c === 122) return "󰖐";
-        if (c === 143 || c === 248 || c === 260) return "󰖑";
-        if (c === 176 || c === 263 || c === 266 || c === 293 || c === 296 || c === 353) return "󰖗";
-        if (c === 299 || c === 302 || c === 305 || c === 308 || c === 356 || c === 359) return "󰖖";
-        if (c === 200 || c === 386 || c === 389 || c === 392 || c === 395) return "󰙾";
-        if (c === 179 || c === 227 || c === 230 || (c >= 320 && c <= 338) || c === 368 || c === 371) return "󰖘";
-        return "󰖐";
+        if (c === 113) return "sun";
+        if (c === 116) return "cloud-sun";
+        if (c === 119 || c === 122) return "cloud";
+        if (c === 143 || c === 248 || c === 260) return "cloud-fog";
+        if (c === 176 || c === 263 || c === 266 || c === 293 || c === 296 || c === 353) return "cloud-rain";
+        if (c === 299 || c === 302 || c === 305 || c === 308 || c === 356 || c === 359) return "cloud-rain";
+        if (c === 200 || c === 386 || c === 389 || c === 392 || c === 395) return "cloud-lightning";
+        if (c === 179 || c === 227 || c === 230 || (c >= 320 && c <= 338) || c === 368 || c === 371) return "snowflake";
+        return "cloud";
     }
 
     function shortDayName(isoDate, idx) {
@@ -104,7 +104,7 @@ Item {
         root.tempText = String(snap.tempText || "--");
         root.feelsLikeText = String(snap.feelsLikeText || "--");
         root.conditionText = String(snap.conditionText || "Clear");
-        root.glyph = String(snap.glyph || "󰖐");
+        root.glyph = String(snap.glyph || "cloud");
         root.humidityText = String(snap.humidityText || "--");
         root.windText = String(snap.windText || "--");
         root.uvText = String(snap.uvText || "--");
@@ -249,9 +249,9 @@ Item {
             spacing: 12
 
             Text {
-                text: root.glyph
+                text: root.widgetApi ? root.widgetApi.icon(root.glyph) : ""
                 color: root.th.primary
-                font.family: root.th.fontFamily
+                font.family: root.widgetApi ? root.widgetApi.iconFontFor(root.glyph) : root.th.fontFamily
                 font.pixelSize: root.isCompact ? 34 : 42
             }
 
@@ -288,15 +288,24 @@ Item {
                     font.pixelSize: root.th.fontSizeSmall
                 }
 
-                Text {
+                RowLayout {
                     visible: root.locationName.length > 0 && !root.errorDenied
                     Layout.fillWidth: true
-                    textFormat: Text.StyledText
-                    text: root.widgetApi ? root.widgetApi.iconLabel("map-pin", root.locationName) : root.locationName
-                    elide: Text.ElideRight
-                    color: root.th.outline
-                    font.family: root.th.fontFamily
-                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
+                    spacing: 4
+                    Text {
+                        text: root.widgetApi ? root.widgetApi.icon("map-pin") : ""
+                        color: root.th.outline
+                        font.family: root.widgetApi ? root.widgetApi.iconFontFor("map-pin") : root.th.fontFamily
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.locationName
+                        elide: Text.ElideRight
+                        color: root.th.outline
+                        font.family: root.th.fontFamily
+                        font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
+                    }
                 }
 
                 Rectangle {
@@ -331,9 +340,9 @@ Item {
 
             Repeater {
                 model: [
-                    { icon: "󰔏", val: root.feelsLikeText },
-                    { icon: "󰖎", val: root.humidityText },
-                    { icon: "󰖝", val: root.windText }
+                    { icon: "thermometer", val: root.feelsLikeText },
+                    { icon: "droplets", val: root.humidityText },
+                    { icon: "wind", val: root.windText }
                 ]
                 delegate: Rectangle {
                     required property var modelData
@@ -348,9 +357,9 @@ Item {
                         anchors.centerIn: parent
                         spacing: 4
                         Text {
-                            text: parent.parent.modelData.icon
+                            text: root.widgetApi ? root.widgetApi.icon(String(parent.parent.modelData.icon)) : ""
                             color: root.th.secondary
-                            font.family: root.th.fontFamily
+                            font.family: root.widgetApi ? root.widgetApi.iconFontFor(String(parent.parent.modelData.icon)) : root.th.fontFamily
                             font.pixelSize: (root.widgetApi ? root.widgetApi.sf(11) : 11)
                         }
                         Text {
@@ -420,13 +429,23 @@ Item {
                                 font.family: root.th.fontFamily
                                 font.pixelSize: (root.widgetApi ? root.widgetApi.sf(10) : 10)
                             }
-                            Text {
+                            RowLayout {
+                                id: rainRow
+                                readonly property var dayData: parent && parent.parent ? parent.parent.modelData : null
                                 Layout.alignment: Qt.AlignHCenter
-                                textFormat: Text.StyledText
-                                text: root.widgetApi ? root.widgetApi.iconLabel("droplets", String(parent.parent.modelData.rain || "0%")) : String(parent.parent.modelData.rain || "0%")
-                                color: root.th.outline
-                                font.family: root.th.fontFamily
-                                font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
+                                spacing: 3
+                                Text {
+                                    text: root.widgetApi ? root.widgetApi.icon("droplets") : ""
+                                    color: root.th.outline
+                                    font.family: root.widgetApi ? root.widgetApi.iconFontFor("droplets") : root.th.fontFamily
+                                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
+                                }
+                                Text {
+                                    text: String(rainRow.dayData ? (rainRow.dayData.rain || "0%") : "0%")
+                                    color: root.th.outline
+                                    font.family: root.th.fontFamily
+                                    font.pixelSize: (root.widgetApi ? root.widgetApi.sf(9) : 9)
+                                }
                             }
                         }
                     }

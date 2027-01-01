@@ -11,7 +11,7 @@ Row {
     property bool collapsible: Config.trayCollapsible
     property bool expanded: false
     property color fgColor: Theme.foreground
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
+    property color hoverColor: Theme.subtleBgHover
 
     readonly property int iconSize: 16
     readonly property int expanderWidth: 24
@@ -69,13 +69,13 @@ Row {
         width: (trayRoot && trayRoot.entriesShown && !hiddenByUser) ? Theme.moduleWidth : 0
         height: Theme.barHeight
         clip: true
-        color: (isHovered || isActive) ? (trayRoot ? trayRoot.hoverColor : Theme.alpha(Theme.foreground, 0.08)) : "transparent"
+        color: (isHovered || isActive) ? (trayRoot ? trayRoot.hoverColor : Theme.subtleBgHover) : "transparent"
         radius: Theme.moduleRadius
 
         Behavior on width {
-            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate }
         }
-        Behavior on color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
 
         function openMenu() {
             const bar = entry.trayRoot ? entry.trayRoot.parentBar : null;
@@ -90,7 +90,7 @@ Row {
             anchors.centerIn: parent
             visible: trayIcon.status !== Image.Ready
             text: entry.item && entry.item.title ? entry.item.title.charAt(0).toUpperCase() : "?"
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.fontSize
             font.bold: true
             color: entry.trayRoot ? entry.trayRoot.fgColor : Theme.foreground
@@ -129,7 +129,6 @@ Row {
     }
 
     // Optional collapsible tray toggle button (hidden when Config.trayCollapsible is false)
-    // Uses crisp filled sharp-cornered SVG icons for both collapsed and expanded states.
     Rectangle {
         id: expanderBtn
         visible: root.collapsible
@@ -142,50 +141,12 @@ Row {
         readonly property bool isHovered: root.parentBar ? (root.parentBar.hoveredItem === expanderBtn) : expanderMouse.containsMouse
         color: isHovered ? root.hoverColor : "transparent"
 
-        readonly property string collapsedIconUri: {
-            const col = String(root.fgColor || "#ededed");
-            const raw = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='"
-                + col + "'><path fill-rule='evenodd' d='M3 3h18v18H3V3zm4 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z'/></svg>";
-            return "data:image/svg+xml;utf8," + encodeURIComponent(raw);
-        }
-
-        readonly property string expandedIconUri: {
-            const col = String(root.fgColor || "#ededed");
-            const raw = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='"
-                + col + "'><path fill-rule='evenodd' d='M3 3h18v18H3V3zm7.1 4.4L8.6 8.9l3.1 3.1-3.1 3.1 1.5 1.5L14.7 12l-4.6-4.6z'/></svg>";
-            return "data:image/svg+xml;utf8," + encodeURIComponent(raw);
-        }
-
-        Image {
+        Text {
             anchors.centerIn: parent
-            width: 16
-            height: 16
-            sourceSize: Qt.size(32, 32)
-            source: root.collapsible ? expanderBtn.collapsedIconUri : ""
-            smooth: true
-            mipmap: true
-            opacity: root.expanded ? 0.0 : 1.0
-            scale: root.expanded ? 0.78 : 1.0
-            visible: opacity > 0.01
-
-            Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-        }
-
-        Image {
-            anchors.centerIn: parent
-            width: 16
-            height: 16
-            sourceSize: Qt.size(32, 32)
-            source: root.collapsible ? expanderBtn.expandedIconUri : ""
-            smooth: true
-            mipmap: true
-            opacity: root.expanded ? 1.0 : 0.0
-            scale: root.expanded ? 1.0 : 0.78
-            visible: opacity > 0.01
-
-            Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+            text: Theme.barIcon(root.expanded ? "chevron-up" : "chevron-down")
+            font.family: Theme.barIconFont
+            font.pixelSize: Theme.sf(14)
+            color: root.fgColor
         }
 
         MouseArea {

@@ -18,7 +18,7 @@ WidgetFrame {
 
     widgetId: liveMeta ? String(liveMeta.id || "") : ""
     title: liveMeta ? String(liveMeta.name || "WIDGET").toUpperCase() : "WIDGET"
-    icon: liveMeta ? String(liveMeta.icon || "󰕮") : "󰕮"
+    icon: liveMeta ? String(liveMeta.icon || "layout-grid") : "layout-grid"
     compactWidth: liveMeta ? Math.max(generalMinWidth, Number(liveMeta.cw || 280)) : 280
     compactHeight: liveMeta ? Math.max(generalMinHeight, Number(liveMeta.ch || 160)) : 160
     expandedWidth: liveMeta ? Math.max(generalExpandedWidth, Number(liveMeta.ew || 380)) : 380
@@ -122,18 +122,17 @@ WidgetFrame {
             Layout.fillWidth: true
             spacing: 6
 
-            Text {
-                text: Theme.icon("󰀪")
+            BaseIcon {
+                icon: "circle-alert"
+                size: Theme.sf(16)
                 color: Theme.warning
-                font.family: Theme.iconFontFor("󰀪")
-                font.pixelSize: Theme.sf(16)
             }
 
             Text {
                 Layout.fillWidth: true
                 text: host.blockedByAudit ? "Privileged QML blocked" : "Widget requires review"
                 color: Theme.warning
-                font.family: Theme.fontFamily
+                font.family: Theme.widgetFontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
             }
@@ -146,7 +145,7 @@ WidgetFrame {
                 ? "This widget uses direct Quickshell I/O APIs and cannot load until 'Privileged Direct QML I/O' is granted."
                 : "Permissions changed or approval is pending."
             color: Theme.on_surface_variant
-            font.family: Theme.fontFamily
+            font.family: Theme.widgetFontFamily
             font.pixelSize: Theme.sf(10)
         }
 
@@ -155,7 +154,7 @@ WidgetFrame {
         Rectangle {
             implicitWidth: mgLbl.implicitWidth + 18
             implicitHeight: 26
-            radius: Config.cornerRadius
+            radius: Theme.windowRounding
             color: mgM.containsMouse ? Qt.lighter(Theme.warning, 1.08) : Theme.warning
             Accessible.role: Accessible.Button
             Accessible.name: "Manage widget permissions"
@@ -165,7 +164,7 @@ WidgetFrame {
                 anchors.centerIn: parent
                 text: "Manage Permissions"
                 color: Theme.on_warning
-                font.family: Theme.fontFamily
+                font.family: Theme.widgetFontFamily
                 font.pixelSize: Theme.sf(10)
                 font.bold: true
             }
@@ -190,7 +189,7 @@ WidgetFrame {
         Text {
             text: "Failed to load widget QML"
             color: Theme.error
-            font.family: Theme.fontFamily
+            font.family: Theme.widgetFontFamily
             font.pixelSize: Theme.fontSizeSmall
             font.bold: true
         }
@@ -200,7 +199,7 @@ WidgetFrame {
             wrapMode: Text.WordWrap
             text: host.liveMeta ? Config.tildePath(host.liveMeta.path + "/" + host.liveMeta.file) : ""
             color: Theme.on_surface_variant
-            font.family: Theme.fontFamily
+            font.family: Theme.widgetFontFamily
             font.pixelSize: Theme.sf(10)
         }
     }

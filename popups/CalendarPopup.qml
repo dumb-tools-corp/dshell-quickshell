@@ -282,30 +282,28 @@ PopupBase {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 14
-            spacing: 8
+            spacing: Theme.spaceS
 
             // ---- live / imminent meeting banner ----
-            Rectangle {
+            BaseCard {
                 id: meetingBanner
                 Layout.fillWidth: true
                 visible: CalendarService.activeOrSoonMeeting !== null && !!CalendarService.activeOrSoonMeeting
-                implicitHeight: 40
+                padding: Theme.spaceMNudge
+                spacing: 0
+                variant: "filled"
                 radius: Theme.controlRadius
-                color: Theme.alpha(Theme.primaryContainer, 0.9)
-                border.width: 1
-                border.color: Theme.alpha(Theme.primary, 0.45)
+                color: Theme.brandBg2
+                border.color: Theme.alpha(Theme.compoundBrandStroke, 0.45)
 
                 RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 8
-                    spacing: 8
+                    Layout.fillWidth: true
+                    spacing: Theme.spaceS
 
-                    Text {
-                        text: Theme.icon("videocam")
-                        font.family: Theme.iconFontFor("videocam")
-                        font.pixelSize: Theme.iconPx("videocam", Theme.fontSizeLarge)
-                        color: Theme.primary
+                    BaseIcon {
+                        icon: "video"
+                        size: Theme.fontSizeLarge
+                        color: Theme.compoundBrandFg
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -315,10 +313,10 @@ PopupBase {
                             Layout.fillWidth: true
                             text: CalendarService.activeOrSoonMeeting ? String(CalendarService.activeOrSoonMeeting.title || "Meeting") : ""
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily
+                            font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             font.bold: true
-                            color: Theme.on_primary_container
+                            color: Theme.compoundBrandFg
                         }
                         Text {
                             Layout.fillWidth: true
@@ -331,15 +329,15 @@ PopupBase {
                                 return "Starts " + CalendarService.formatRelative(startMs - now) + " · " + root.fmtTime(new Date(startMs));
                             }
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily
+                            font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.sf(10)
-                            color: Theme.on_primary_container
+                            color: Theme.fg3
                         }
                     }
-                    M3Button {
-                        variant: "filled"
+                    BaseButton {
+                        variant: "primary"
                         size: "sm"
-                        icon: "videocam"
+                        icon: "video"
                         label: "Join"
                         accessibleName: "Join meeting"
                         onClicked: {
@@ -353,7 +351,7 @@ PopupBase {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 14
+                spacing: Theme.spaceM
 
                 // ---------------- LEFT: month grid ----------------
                 CalendarGrid {
@@ -383,12 +381,12 @@ PopupBase {
                 }
 
                 // vertical divider
-                Rectangle {
+                BaseDivider {
+                    vertical: true
+                    subtle: true
                     Layout.fillHeight: true
-                    Layout.preferredWidth: 1
-                    Layout.topMargin: 2
-                    Layout.bottomMargin: 2
-                    color: Theme.alpha(Theme.outline_variant, 0.85)
+                    Layout.topMargin: Theme.spaceXXS
+                    Layout.bottomMargin: Theme.spaceXXS
                 }
 
                 // ---------------- RIGHT: agenda ----------------

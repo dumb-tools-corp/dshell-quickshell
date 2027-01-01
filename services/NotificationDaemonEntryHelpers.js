@@ -206,7 +206,7 @@ function clearAll(root, env) {
 function announce(root, env, title, message) {
     if (env.Config.nativeOsdEnabled) {
         const lbl = message ? (String(title) + ": " + String(message)) : String(title);
-        const ic = root.dnd ? "󰂛" : "󰂚";
+        const ic = root.dnd ? "bell-off" : "bell";
         env.ShellState.osdRequested(ic, lbl, -1, root.dnd ? "warning" : "primary");
         return;
     }
@@ -215,7 +215,7 @@ function announce(root, env, title, message) {
         appName: "Quickshell",
         summary: String(title || "Do Not Disturb"),
         body: String(message || ""),
-        glyph: root.dnd ? "󰂛" : "󰂚",
+        glyph: root.dnd ? "bell-off" : "bell",
         urgency: env.Urgency.Low,
         timeout: 1500,
         bypassDnd: true,
@@ -251,7 +251,7 @@ function add(root, env, n) {
     // so there are never duplicate OSD cards.
     if (env.Config.nativeOsdEnabled && urgency !== env.Urgency.Critical
             && root.isNativeOsdInterceptKey(key, n.summary, value)) {
-        const glyph = root.statusGlyph(n) || "󰕾";
+        const glyph = root.statusGlyph(n) || "volume-2";
         const s = String(n.summary || "").trim();
         const b = String(n.body || "").trim();
         const label = (s && b && b !== (value + "%")) ? (s + " · " + b) : (s || b);

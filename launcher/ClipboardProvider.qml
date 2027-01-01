@@ -130,6 +130,28 @@ Item {
         Notify.status("Copied pinned clip");
     }
 
+    function editEntry(id, ext) {
+        const safeId = String(id || "").replace(/[^0-9a-zA-Z_-]/g, "");
+        if (!safeId) return;
+        const rawExt = String(ext || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+        _sh(
+            "if [ -n \"$XDG_RUNTIME_DIR\" ]; then d=\"$XDG_RUNTIME_DIR/qs-launcher\"; mkdir -p -m 700 -- \"$d\"; else d=$(mktemp -d); fi; " +
+            "raw=\"$d/clip-edit-$1-raw.$2\"; out=\"$d/clip-edit-$1.png\"; " +
+            "cliphist decode \"$1\" > \"$raw\" && [ -s \"$raw\" ] || exit 1; " +
+            "if [ \"$2\" = \"png\" ]; then mv -f -- \"$raw\" \"$out\"; " +
+            "elif command -v magick >/dev/null 2>&1; then magick \"$raw\"[0] \"PNG24:$out\" 2>/dev/null && rm -f -- \"$raw\" || mv -f -- \"$raw\" \"$out\"; " +
+            "elif command -v convert >/dev/null 2>&1; then convert \"$raw\"[0] \"PNG24:$out\" 2>/dev/null && rm -f -- \"$raw\" || mv -f -- \"$raw\" \"$out\"; " +
+            "else mv -f -- \"$raw\" \"$out\"; fi; " +
+            "exec quickshell ipc call capture edit \"$out\"",
+            [safeId, rawExt]
+        );
+    }
+
+    function editPinned(pin) {
+        if (!pin || !pin.isImage || !pin.imagePath) return;
+        Quickshell.execDetached(["quickshell", "ipc", "call", "capture", "edit", String(pin.imagePath)]);
+    }
+
     function _focusAndPasteScript(isTerm) {
         const keySeq = isTerm ? "wtype -M ctrl -M shift v -m shift -m ctrl" : "wtype -M ctrl v -m ctrl";
         return "if [ -n \"$2\" ]; then " +
@@ -441,7 +463,12 @@ Item {
                 actions.push({ label: "Open URL (Ctrl+↵)", run: () => openUrlFn(clipUrl) });
             }
             actions.push(
-                { label: "Copy to Clipboard", run: () => provider.copyPinned(pin) },
+                { label: "Copy to Clipboard", run: () => provider.copyPinned(pin) }
+            );
+            if (pin.isImage && pin.imagePath) {
+                actions.push({ label: "Edit Image", run: () => provider.editPinned(pin) });
+            }
+            actions.push(
                 {
                     label: "Unpin Clip (Alt+P)",
                     keepOpen: true,
@@ -457,7 +484,7 @@ Item {
                 section: "Pinned Clipboard",
                 title: title,
                 subtitle: swatchHex ? ("Color swatch · " + swatchHex) : (clipUrl ? "Paste (↵) · Open URL (Ctrl+↵)" : "Pinned · survives Clear History"),
-                glyph: pin.isImage ? "󰋩" : (clipUrl ? "󰌷" : "󰐃"),
+                glyph: pin.isImage ? "image" : (clipUrl ? "link" : "pin"),
                 swatchColor: swatchHex,
                 badge: pin.isImage ? "Image" : (swatchHex ? swatchHex : (clipUrl ? "URL" : "Pinned")),
                 hits: hits,
@@ -499,7 +526,12 @@ Item {
                 actions.push({ label: "Open URL (Ctrl+↵)", run: () => openUrlFn(clipUrl) });
             }
             actions.push(
-                { label: "Copy to Clipboard", run: () => provider.copyEntry(id) },
+                { label: "Copy to Clipboard", run: () => provider.copyEntry(id) }
+            );
+            if (img) {
+                actions.push({ label: "Edit Image", run: () => provider.editEntry(id, img[2]) });
+            }
+            actions.push(
                 {
                     label: "Pin Clip (Alt+P)",
                     keepOpen: true,
@@ -523,10 +555,10 @@ Item {
                 clipEntryMeta: clipMeta,
                 isPinnedClip: false,
                 pinned: false,
-                section: "Clipboard History",
+                section: "Clipboard",
                 title: title,
                 subtitle: swatchHex ? ("Color swatch · " + swatchHex) : (clipUrl ? "Paste (↵) · Open URL (Ctrl+↵)" : ""),
-                glyph: img ? "󰋩" : (clipUrl ? "󰌷" : "󰅌"),
+                glyph: img ? "image" : (clipUrl ? "link" : "clipboard-list"),
                 swatchColor: swatchHex,
                 badge: img ? "Image" : (swatchHex ? swatchHex : (clipUrl ? "URL" : "")),
                 hits: hits,

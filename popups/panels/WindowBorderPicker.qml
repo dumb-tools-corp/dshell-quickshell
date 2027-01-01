@@ -46,7 +46,7 @@ ColumnLayout {
         }
     }
 
-    M3ListItem {
+    BaseListItem {
         id: matchRow
         position: root.customVisible ? "first" : "single"
         showDivider: root.customVisible
@@ -54,11 +54,11 @@ ColumnLayout {
         supportingText: Config.borderMatchTheme
             ? "Active and inactive borders follow the current theme colors"
             : "Use a custom active window border color"
-        leadingIcon: "colorize"
+        leadingIcon: "pipette"
         interactive: true
         onClicked: HyprSettings.setConfig("borderMatchTheme", !Config.borderMatchTheme, "Match border color to theme")
 
-        ToggleSwitch {
+        BaseSwitch {
             checked: Config.borderMatchTheme
             Accessible.role: Accessible.CheckBox
             Accessible.name: "Match border color to theme"
@@ -68,7 +68,7 @@ ColumnLayout {
 
     readonly property bool customVisible: !Config.borderMatchTheme
 
-    M3Card {
+    BaseCard {
         visible: root.customVisible
         Layout.fillWidth: true
         variant: "outlined"
@@ -175,7 +175,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            M3TextField {
+            BaseTextField {
                 id: hexField
                 Layout.fillWidth: true
                 fieldHeight: 34
@@ -186,7 +186,7 @@ ColumnLayout {
                 onAccepted: root.applyHexColor(hexField.text)
             }
 
-            M3Button {
+            BaseButton {
                 variant: "tonal"
                 size: "sm"
                 label: "Apply"

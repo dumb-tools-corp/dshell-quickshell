@@ -20,7 +20,7 @@ ColumnLayout {
         fontFamily: "monospace",
         fontSize: 12,
         fontSizeSmall: 11,
-        cornerRadius: 4
+        cornerRadius: 0
     })
 
     spacing: 10

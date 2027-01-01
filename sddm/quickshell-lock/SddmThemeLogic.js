@@ -4,6 +4,34 @@
 // theme root plus the specific timers/panels/globals they need so that the
 // QML entry point stays small and the flow is testable in one place.
 
+var LUCIDE_CODEPOINTS = {
+    "arrow-big-up": 57828,
+    "arrow-right": 57417,
+    "case-upper": 58330,
+    "check": 57452,
+    "chevron-down": 57453,
+    "chevron-up": 57456,
+    "eye": 57530,
+    "eye-off": 57531,
+    "hash": 57583,
+    "hourglass": 58006,
+    "keyboard": 57988,
+    "monitor": 57629,
+    "moon": 57630,
+    "power": 57664,
+    "rotate-ccw": 57672,
+    "user-round": 58472
+};
+
+function iconGlyph(name) {
+    var key = String(name || "");
+    if (!Object.prototype.hasOwnProperty.call(LUCIDE_CODEPOINTS, key)) {
+        console.warn("SDDM theme: unknown Lucide icon:", key);
+        return "";
+    }
+    return String.fromCodePoint(LUCIDE_CODEPOINTS[key]);
+}
+
 function refreshKeyboardLeds(root, keyboard) {
     if (keyboard) {
         root.capsLockOn = !!keyboard.capsLock;

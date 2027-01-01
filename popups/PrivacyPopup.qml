@@ -34,15 +34,15 @@ PopupBase {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 14
-            spacing: 10
+            spacing: Theme.spaceMNudge
 
             PanelHeader {
-                glyph: "visibility"
+                glyph: "eye"
                 glyphColor: Theme.warning
                 title: "Privacy"
                 subtitle: PrivacyMonitor.anyActive ? "HARDWARE IN USE" : "NO ACCESS"
 
-                M3LoadingIndicator {
+                BaseLoadingIndicator {
                     visible: PrivacyMonitor.loading
                     running: PrivacyMonitor.loading
                     indicatorSize: 20
@@ -50,7 +50,7 @@ PopupBase {
 
                 IconButton {
                     visible: !PrivacyMonitor.loading
-                    glyph: "refresh"
+                    glyph: "refresh-cw"
                     accessibleName: "Refresh privacy status"
                     onClicked: PrivacyMonitor.refresh()
                 }
@@ -69,13 +69,13 @@ PopupBase {
                 ColumnLayout {
                     id: listsCol
                     width: parent.width
-                    spacing: 12
+                    spacing: Theme.spaceM
 
                     // ---- Microphone ----
                     ColumnLayout {
                         visible: PrivacyMonitor.micActive
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: Theme.spaceSNudge
 
                         SectionLabel {
                             title: "MICROPHONE"
@@ -85,33 +85,33 @@ PopupBase {
 
                         Repeater {
                             model: PrivacyMonitor.micApps
-                            delegate: M3Card {
+                            delegate: BaseCard {
                                 required property var modelData
                                 readonly property var entry: modelData || ({})
                                 readonly property bool hasPid: Number(entry.pid || 0) > 0
                                 Layout.fillWidth: true
                                 variant: "filled"
                                 padding: 10
-                                spacing: 8
+                                spacing: Theme.spaceS
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 8
+                                    spacing: Theme.spaceS
 
-                                    M3Icon {
+                                    BaseIcon {
                                         icon: "mic"
                                         size: Theme.sf(15)
                                         color: Theme.warning
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 1
+                                        spacing: Theme.spaceXXS
                                         Text {
                                             Layout.fillWidth: true
                                             text: String(entry.app || "Microphone")
                                             elide: Text.ElideRight
-                                            color: Theme.foreground
-                                            font.family: Theme.fontFamily
+                                            color: Theme.fg1
+                                            font.family: Theme.monoFontFamily
                                             font.pixelSize: Theme.fontSizeSmall
                                             font.bold: true
                                         }
@@ -119,8 +119,8 @@ PopupBase {
                                             Layout.fillWidth: true
                                             text: [String(entry.binary || ""), String(entry.mediaName || ""), hasPid ? ("PID " + entry.pid) : ""].filter(function (s) { return s.length > 0; }).join(" · ")
                                             elide: Text.ElideRight
-                                            color: Theme.on_surface_variant
-                                            font.family: Theme.fontFamily
+                                            color: Theme.fg3
+                                            font.family: Theme.monoFontFamily
                                             font.pixelSize: Theme.sf(9)
                                         }
                                     }
@@ -128,20 +128,20 @@ PopupBase {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 6
-                                    M3Button {
+                                    spacing: Theme.spaceSNudge
+                                    BaseButton {
                                         fillWidth: true
                                         variant: "tonal"
                                         size: "xs"
-                                        icon: "mic_off"
+                                        icon: "mic-off"
                                         label: "Mute Microphone"
                                         onClicked: PrivacyMonitor.muteDefaultMic()
                                     }
-                                    M3Button {
+                                    BaseButton {
                                         fillWidth: true
                                         variant: "outlined"
                                         size: "xs"
-                                        icon: "close"
+                                        icon: "x"
                                         label: "Stop Stream"
                                         enabled: hasPid
                                         onClicked: PrivacyMonitor.stopAppStream(entry.pid)
@@ -155,7 +155,7 @@ PopupBase {
                     ColumnLayout {
                         visible: PrivacyMonitor.cameraActive
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: Theme.spaceSNudge
 
                         SectionLabel {
                             title: "CAMERA"
@@ -165,33 +165,33 @@ PopupBase {
 
                         Repeater {
                             model: PrivacyMonitor.cameraApps
-                            delegate: M3Card {
+                            delegate: BaseCard {
                                 required property var modelData
                                 readonly property var entry: modelData || ({})
                                 readonly property bool hasPid: Number(entry.pid || 0) > 0
                                 Layout.fillWidth: true
                                 variant: "filled"
                                 padding: 10
-                                spacing: 8
+                                spacing: Theme.spaceS
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 8
+                                    spacing: Theme.spaceS
 
-                                    M3Icon {
-                                        icon: "videocam"
+                                    BaseIcon {
+                                        icon: "video"
                                         size: Theme.sf(15)
                                         color: Theme.success
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 1
+                                        spacing: Theme.spaceXXS
                                         Text {
                                             Layout.fillWidth: true
                                             text: String(entry.app || "Camera")
                                             elide: Text.ElideRight
-                                            color: Theme.foreground
-                                            font.family: Theme.fontFamily
+                                            color: Theme.fg1
+                                            font.family: Theme.monoFontFamily
                                             font.pixelSize: Theme.fontSizeSmall
                                             font.bold: true
                                         }
@@ -199,18 +199,18 @@ PopupBase {
                                             Layout.fillWidth: true
                                             text: [String(entry.binary || ""), String(entry.mediaName || ""), hasPid ? ("PID " + entry.pid) : ""].filter(function (s) { return s.length > 0; }).join(" · ")
                                             elide: Text.ElideRight
-                                            color: Theme.on_surface_variant
-                                            font.family: Theme.fontFamily
+                                            color: Theme.fg3
+                                            font.family: Theme.monoFontFamily
                                             font.pixelSize: Theme.sf(9)
                                         }
                                     }
                                 }
 
-                                M3Button {
+                                BaseButton {
                                     Layout.fillWidth: true
                                     variant: "outlined"
                                     size: "xs"
-                                    icon: "close"
+                                    icon: "x"
                                     label: "Stop Stream"
                                     enabled: hasPid
                                     onClicked: PrivacyMonitor.stopAppStream(entry.pid)
@@ -223,43 +223,43 @@ PopupBase {
                     ColumnLayout {
                         visible: PrivacyMonitor.screenActive
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: Theme.spaceSNudge
 
                         SectionLabel {
                             title: "SCREEN SHARING"
                             detail: String(PrivacyMonitor.screenApps.length)
-                            detailColor: "#c586ff"
+                            detailColor: Theme.compoundBrandFg
                         }
 
                         Repeater {
                             model: PrivacyMonitor.screenApps
-                            delegate: M3Card {
+                            delegate: BaseCard {
                                 required property var modelData
                                 readonly property var entry: modelData || ({})
                                 readonly property bool hasPid: Number(entry.pid || 0) > 0
                                 Layout.fillWidth: true
                                 variant: "filled"
                                 padding: 10
-                                spacing: 8
+                                spacing: Theme.spaceS
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 8
+                                    spacing: Theme.spaceS
 
-                                    M3Icon {
+                                    BaseIcon {
                                         icon: "monitor"
                                         size: Theme.sf(15)
-                                        color: "#c586ff"
+                                        color: Theme.compoundBrandFg
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 1
+                                        spacing: Theme.spaceXXS
                                         Text {
                                             Layout.fillWidth: true
                                             text: String(entry.app || "Screen Share")
                                             elide: Text.ElideRight
-                                            color: Theme.foreground
-                                            font.family: Theme.fontFamily
+                                            color: Theme.fg1
+                                            font.family: Theme.monoFontFamily
                                             font.pixelSize: Theme.fontSizeSmall
                                             font.bold: true
                                         }
@@ -267,18 +267,18 @@ PopupBase {
                                             Layout.fillWidth: true
                                             text: [String(entry.binary || ""), String(entry.mediaName || ""), hasPid ? ("PID " + entry.pid) : ""].filter(function (s) { return s.length > 0; }).join(" · ")
                                             elide: Text.ElideRight
-                                            color: Theme.on_surface_variant
-                                            font.family: Theme.fontFamily
+                                            color: Theme.fg3
+                                            font.family: Theme.monoFontFamily
                                             font.pixelSize: Theme.sf(9)
                                         }
                                     }
                                 }
 
-                                M3Button {
+                                BaseButton {
                                     Layout.fillWidth: true
                                     variant: "outlined"
                                     size: "xs"
-                                    icon: "close"
+                                    icon: "x"
                                     label: "Stop Stream"
                                     enabled: hasPid
                                     onClicked: PrivacyMonitor.stopAppStream(entry.pid)
@@ -289,16 +289,16 @@ PopupBase {
 
                     EmptyState {
                         visible: !PrivacyMonitor.anyActive
-                        glyph: "visibility_off"
+                        glyph: "eye-off"
                         title: PrivacyMonitor.loading ? "Checking hardware access…" : "No apps are using hardware"
                         subtitle: "Microphone, camera and screen sharing are idle"
                     }
                 }
             }
 
-            M3Button {
+            BaseButton {
                 Layout.fillWidth: true
-                variant: "filled"
+                variant: "primary"
                 size: "sm"
                 icon: "settings"
                 label: "Open Privacy & Security Settings"

@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import "../.."
 import ".."
 
-// M3 Expressive segmented list row: headline + trailing connected choice buttons.
-M3ListItem {
+// Base UI segmented list row: headline + trailing connected choice buttons.
+BaseListItem {
     id: root
 
     property string label: ""
@@ -16,7 +16,7 @@ M3ListItem {
 
     headline: root.label
 
-    M3ConnectedButtonGroup {
+    BaseConnectedButtonGroup {
         buttonHeight: 28
         horizontalPadding: root.choicePad
         showCheckIcon: false

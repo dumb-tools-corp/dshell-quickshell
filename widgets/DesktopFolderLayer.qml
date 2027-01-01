@@ -198,7 +198,7 @@ Repeater {
         folderId: fid
         folderLabel: String(modelData.label || "Folder")
         rootPath: String(modelData.path || (Config.homeDir + "/Desktop"))
-        folderIcon: String(modelData.icon || (modelData.isFile ? "󰈔" : "󰉋"))
+        folderIcon: String(modelData.icon || (modelData.isFile ? "file-text" : "folder"))
         folderColorKey: String(modelData.colorKey || "#4A90E2")
         isFile: !!modelData.isFile
         thumbnailUrl: {

@@ -3,12 +3,13 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import "../popups"
+import "../services"
 import ".."
 
 // Extended Wi-Fi & Network preferences for the standalone Settings app:
 // - DNS Provider presets (Automatic, Cloudflare, Quad9, Google, AdGuard) + custom IPv4 DNS
 // - Active Connection behavior (Connect Automatically, Metered Connection, MAC Address Privacy)
-// - Wi-Fi Range Extender (simultaneous STA + AP repeater when supported by adapter)
+// Cached via SettingsCache so initial paint renders immediately while nmcli reconciles live data.
 ColumnLayout {
     id: root
 
@@ -37,6 +38,18 @@ ColumnLayout {
         { id: "random",    label: "Random" }
     ]
 
+    function _hydrateFromCache() {
+        const cached = SettingsCache.get("wifiExtra");
+        if (!cached || typeof cached !== "object") return;
+        root.activeConn = String(cached.activeConn || "");
+        root.activeConnType = String(cached.activeConnType || "");
+        root.currentDns = String(cached.currentDns || "auto");
+        root.autoconnect = cached.autoconnect !== undefined ? !!cached.autoconnect : true;
+        root.metered = !!cached.metered;
+        root.macPrivacy = String(cached.macPrivacy || "default");
+        if (typeof cached.customDns === "string") customDnsField.text = cached.customDns;
+    }
+
     function refreshExtra() {
         if (!readProc.running) readProc.running = true;
     }
@@ -48,6 +61,7 @@ ColumnLayout {
             return;
         }
         const servers = (presetId === "auto") ? "" : String(customServers || "").trim();
+        root.currentDns = presetId;
         root.busy = true;
         modProc.command = [
             "sh", "-c",
@@ -112,6 +126,16 @@ ColumnLayout {
                 const mac = (lines[5] || "").trim().toLowerCase();
                 if (mac === "permanent" || mac === "stable" || mac === "random") root.macPrivacy = mac;
                 else root.macPrivacy = "default";
+
+                SettingsCache.put("wifiExtra", {
+                    activeConn: root.activeConn,
+                    activeConnType: root.activeConnType,
+                    currentDns: root.currentDns,
+                    customDns: dns,
+                    autoconnect: root.autoconnect,
+                    metered: root.metered,
+                    macPrivacy: root.macPrivacy
+                });
             }
         }
     }
@@ -132,7 +156,10 @@ ColumnLayout {
         function onWiredConnectedChanged() { root.refreshExtra(); }
     }
 
-    Component.onCompleted: refreshExtra()
+    Component.onCompleted: {
+        _hydrateFromCache();
+        refreshExtra();
+    }
 
     spacing: 20
 
@@ -143,36 +170,21 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: 4
-            text: "DNS Provider"
-            color: Theme.primary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.bold: true
+        BaseSectionLabel {
+            text: "DNS PROVIDER"
+            detail: root.activeConn.length > 0 ? root.activeConn : "NO ACTIVE PROFILE"
+            detailColor: root.activeConn.length > 0 ? Theme.primary : Theme.fg3
         }
 
-        M3Card {
+        BaseCard {
             variant: "elevated"
             padding: 14
-            spacing: 10
+            spacing: 12
 
-            Text {
-                Layout.fillWidth: true
-                text: root.activeConn.length > 0
-                    ? ("Active profile: " + root.activeConn)
-                    : "Connect to a network to configure DNS and privacy settings"
-                color: Theme.on_surface_variant
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                elide: Text.ElideRight
-            }
-
-            M3ConnectedButtonGroup {
+            BaseConnectedButtonGroup {
                 Layout.fillWidth: true
                 fillWidth: true
-                buttonHeight: 32
+                buttonHeight: 34
                 horizontalPadding: 10
                 showCheckIcon: false
                 enabled: !root.busy && root.activeConn.length > 0
@@ -193,17 +205,17 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                M3TextField {
+                BaseTextField {
                     id: customDnsField
                     Layout.fillWidth: true
                     fieldHeight: 36
                     variant: "outlined"
-                    leadingIcon: "dns"
+                    leadingIcon: "server"
                     placeholder: "Custom DNS servers (e.g. 1.1.1.1 9.9.9.9)…"
                     onAccepted: root.applyDns("custom", text)
                 }
 
-                M3Button {
+                BaseButton {
                     variant: "filled"
                     size: "sm"
                     enabled: !root.busy && root.activeConn.length > 0
@@ -215,35 +227,31 @@ ColumnLayout {
     }
 
     // =========================================================================
-    // 2. CONNECTION POLICY & PRIVACY (M3 Expressive Segmented List)
+    // 2. CONNECTION POLICY & PRIVACY (Inside Cohesive Bordered BaseCard)
     // =========================================================================
     ColumnLayout {
         visible: root.activeConn.length > 0
         Layout.fillWidth: true
         spacing: 8
 
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: 4
-            text: "Connection Policy & Privacy"
-            color: Theme.primary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.bold: true
+        BaseSectionLabel {
+            text: "CONNECTION POLICY & PRIVACY"
+            detail: root.isWireless ? "WI-FI" : "ETHERNET"
         }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.appListGap
+        BaseCard {
+            variant: "elevated"
+            padding: 0
+            spacing: 0
 
-            M3ListItem {
+            BaseListItem {
                 position: "first"
                 showDivider: true
                 leadingIcon: "link"
                 headline: "Connect Automatically"
                 supportingText: "Join " + root.activeConn + " automatically when in range"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: root.autoconnect
                     interactive: !root.busy
                     Accessible.role: Accessible.CheckBox
@@ -252,14 +260,14 @@ ColumnLayout {
                 }
             }
 
-            M3ListItem {
+            BaseListItem {
                 position: root.isWireless ? "middle" : "last"
                 showDivider: root.isWireless
-                leadingIcon: "speed"
+                leadingIcon: "gauge"
                 headline: "Metered Connection"
                 supportingText: "Limit background downloads and large updates on mobile hotspots"
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: root.metered
                     interactive: !root.busy
                     Accessible.role: Accessible.CheckBox
@@ -268,15 +276,15 @@ ColumnLayout {
                 }
             }
 
-            M3ListItem {
+            BaseListItem {
                 visible: root.isWireless
                 position: "last"
-                leadingIcon: "badge"
+                leadingIcon: "shield"
                 headline: "Randomized MAC Address"
                 supportingText: "Hardware MAC mode used when connecting to this Wi-Fi network"
 
-                M3ConnectedButtonGroup {
-                    buttonHeight: 28
+                BaseConnectedButtonGroup {
+                    buttonHeight: 30
                     horizontalPadding: 10
                     showCheckIcon: false
                     enabled: !root.busy
@@ -287,51 +295,6 @@ ColumnLayout {
                         String(v) === "default" ? "" : String(v),
                         true
                     )
-                }
-            }
-        }
-    }
-
-    // =========================================================================
-    // 3. WI-FI RANGE EXTENDER (simultaneous STA + AP repeater)
-    // =========================================================================
-    ColumnLayout {
-        visible: WifiState.isConnected
-        Layout.fillWidth: true
-        spacing: 8
-
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: 4
-            text: "Wi-Fi Range Extender"
-            color: Theme.primary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.bold: true
-        }
-
-        M3ListItem {
-            position: "single"
-            leadingIcon: "wifi_tethering"
-            leadingIconBadge: true
-            selected: WifiState.extendingWifi
-            headline: "Re-broadcast Current Wi-Fi"
-            supportingText: WifiState.extendingWifi
-                ? ("Extending " + WifiState.ssid + (WifiState.hotspotSsid ? (" as " + WifiState.hotspotSsid) : ""))
-                : (WifiState.hotspotSupportsConcurrent
-                    ? ("Share " + WifiState.ssid + " through a virtual access point")
-                    : "Adapter does not support simultaneous AP + STA")
-
-            M3Button {
-                variant: WifiState.extendingWifi ? "outlined" : "filled"
-                size: "sm"
-                icon: WifiState.extendingWifi ? "wifi_off" : "wifi_tethering"
-                label: WifiState.hotspotBusy ? "Working…" : (WifiState.extendingWifi ? "Stop" : "Extend Wi-Fi")
-                enabled: WifiState.hotspotSupportsConcurrent && !WifiState.hotspotBusy
-                accessibleName: WifiState.extendingWifi ? "Stop extending Wi-Fi" : "Extend Wi-Fi range"
-                onClicked: {
-                    if (WifiState.extendingWifi) WifiState.stopHotspot();
-                    else WifiState.extendWifi("", "");
                 }
             }
         }

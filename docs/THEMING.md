@@ -1,8 +1,8 @@
-# Theming & Design System Guide (`dtheme` + Material 3)
+# Theming & Design System Guide (`dtheme` + Base UI)
 
-This guide explains how **dtheme (`2.0.0-v`, written in V)** generates adaptive color palettes, matches wallpapers in **OKLab** color space, and drives Quickshell's four Material 3 shape levels (`Brutalist`, `M3`, `Expressive`, `Full`) across Hyprland, Quickshell, SDDM, GTK, Qt, Ghostty, and Firefox.
+This guide explains how **dtheme (`2.0.0-v`, written in V)** generates adaptive color palettes, matches wallpapers in **OKLab** color space, and drives Quickshell's visual modes (`Brutalist`, `M3`, `Expressive`, `Full`) across Hyprland, Quickshell, SDDM, GTK, Qt, Ghostty, and Firefox. Quickshell components use the shared Base UI system in `ui/`.
 
-**Contents:** [Presets & OKLab Matching](#1-design-system-inspiration-presets--oklab-wallpaper-adaptation) · [Quickshell Design Tokens](#2-quickshell-design-tokens-themeqml-configqml-m3iconqml) · [Templates & Live Reload](#3-template-engine--live-reload)
+**Contents:** [Presets & OKLab Matching](#1-design-system-inspiration-presets--oklab-wallpaper-adaptation) · [Quickshell Design Tokens](#2-quickshell-design-tokens-themeqml-configqml-and-ui-primitives) · [Templates & Live Reload](#3-template-engine--live-reload)
 
 > **Companion repository:** The V-native `dtheme` source and CLI live in `~/Projects/dtheme` (override with `make DTHEME_DIR=/path/to/dtheme install`). Runtime config and templates live in `~/.config/theme/`. For shell setup and screenshots, see [README.md](../README.md).
 
@@ -53,7 +53,7 @@ Every role blends in OKLab between the **wallpaper-derived value (`0.00`)** and 
 
 ---
 
-## 2. Quickshell Design Tokens (`Theme.qml`, `Config.qml`, `M3Icon.qml`)
+## 2. Quickshell Design Tokens (`Theme.qml`, `Config.qml`, `ui/`)
 
 ### 2.1 Brutalist Visual System
 
@@ -62,7 +62,8 @@ Quickshell uses a single **Brutalist** visual system with zero rounded corners (
 - **Typography (`Theme.fontFamily`)**: `Config.fontFamily` (`JetBrainsMono Nerd Font Propo` by default).
 - **Iconography**:
   - **Top Bar (`modules/*.qml`)**: ALWAYS uses **JetBrainsMono Nerd Font Propo** (`Theme.barIcon(...)` + `Theme.barIconFont` / `Theme.nerdIconFontFamily`, backed by `IconMap.resolveBarNerd(...)` / `BAR_NERD_BY_NAME`). Do **not** switch top-bar icons to Lucide.
-  - **Popups, Settings, Launcher, Notifications, Overlays, LockScreen & SDDM**: Uses **Lucide v1.96.0** (`~/.local/share/fonts/lucide.ttf` via `Theme.icon(...)` / `M3Icon`, backed by `IconMap.resolveLucide(...)`).
+  - **Popups, Settings, Launcher, Notifications, Overlays, LockScreen & SDDM**: Use **Lucide v1.96.0** (`~/.local/share/fonts/lucide.ttf` via `Theme.icon(...)` / `BaseIcon`, backed by `IconMap.resolveLucide(...)`).
+- **Shared primitives (`ui/Base*.qml`)**: Build shell controls on the Base UI components and `Theme.qml` tokens instead of defining parallel component variants in feature folders.
 - **Geometry**: All corner radius tokens (`cardRadius`, `popupRadius`, `dialogRadius`, `controlRadius`, `radiusPill`, `barRadius`, `notifRadius`, `osdRadius`, `Config.cornerRadius`, `listGap`) are locked to `0`, paired with crisp `1px` structural borders (`2px` in high-contrast mode).
 - **Motion**: Crisp `Easing.OutCubic` curves with `0` spring overshoot (`Config.reducedMotion` zeroes all motion durations).
 - **Surface Containers**: Palette-faithful steps (`background`, `surface`, `surface_variant`) from `dtheme`.

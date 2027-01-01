@@ -48,7 +48,7 @@ Item {
         y: Math.min(overlay.marqueeStartY, overlay.marqueeCurY)
         width: Math.abs(overlay.marqueeCurX - overlay.marqueeStartX)
         height: Math.abs(overlay.marqueeCurY - overlay.marqueeStartY)
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.alpha(Theme.primary, 0.14)
         border.width: 1
         border.color: Theme.primary
@@ -82,7 +82,7 @@ Item {
             y: overlay.snapBadgeY
             width: snapLbl.implicitWidth + 14
             height: 20
-            radius: Config.cornerRadius
+            radius: Theme.windowRounding
             color: Theme.alpha(Theme.surface, 0.94)
             border.width: 1
             border.color: Theme.primary
@@ -124,95 +124,74 @@ Item {
             spacing: 6
 
             // Selection count badge
-            Rectangle {
-                Layout.preferredWidth: cntLbl.implicitWidth + 12
-                Layout.preferredHeight: 24
-                radius: Config.cornerRadius
-                color: Theme.alpha(Theme.primary, 0.20)
-                border.width: 1; border.color: Theme.alpha(Theme.primary, 0.5)
-                Text {
-                    id: cntLbl; anchors.centerIn: parent
-                    text: overlay.selectedCount + " selected"
-                    color: Theme.primary
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
-                }
+            BaseBadge {
+                Layout.alignment: Qt.AlignVCenter
+                text: overlay.selectedCount + " selected"
+                appearance: "tint"
+                tone: "brand"
             }
 
             // One-click Stack Selected Widgets (shown when 2+ widgets are selected)
-            Rectangle {
+            BaseButton {
                 visible: overlay.selectedWidgetCount >= 2
-                Layout.preferredWidth: stkLbl.implicitWidth + 14
-                Layout.preferredHeight: 24
-                radius: Config.cornerRadius
-                color: stkM.containsMouse ? Theme.primary : Theme.alpha(Theme.primary, 0.16)
-                border.width: 1; border.color: Theme.primary
-                Text {
-                    id: stkLbl; anchors.centerIn: parent
-                    textFormat: Text.StyledText
-                    text: Theme.iconLabel("layers", "Stack")
-                    color: stkM.containsMouse ? Theme.on_primary : Theme.primary
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
-                }
-                MouseArea {
-                    id: stkM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: overlay.stackRequested()
-                }
+                variant: "outlined"
+                size: "xs"
+                icon: "layers"
+                label: "Stack"
+                accessibleName: "Stack selected widgets"
+                onClicked: overlay.stackRequested()
             }
 
             // One-click Equal Space Horizontal
-            Rectangle {
-                Layout.preferredWidth: spHLbl.implicitWidth + 14
-                Layout.preferredHeight: 24
-                radius: Config.cornerRadius
-                color: spHM.containsMouse ? Theme.primary : Theme.surface_variant
-                border.width: 1; border.color: spHM.containsMouse ? Theme.primary : Theme.outline_variant
-                Text {
-                    id: spHLbl; anchors.centerIn: parent
-                    textFormat: Text.StyledText
-                    text: Theme.iconLabel("align-horizontal-space-between", "Space H")
-                    color: spHM.containsMouse ? Theme.on_primary : Theme.foreground
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
-                }
-                MouseArea {
-                    id: spHM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: overlay.distributeRequested("h")
-                }
+            BaseButton {
+                variant: "outlined"
+                size: "xs"
+                icon: "align-horizontal-space-between"
+                label: "Space H"
+                accessibleName: "Distribute selected items evenly horizontally"
+                onClicked: overlay.distributeRequested("h")
             }
 
             // One-click Equal Space Vertical
-            Rectangle {
-                Layout.preferredWidth: spVLbl.implicitWidth + 14
-                Layout.preferredHeight: 24
-                radius: Config.cornerRadius
-                color: spVM.containsMouse ? Theme.primary : Theme.surface_variant
-                border.width: 1; border.color: spVM.containsMouse ? Theme.primary : Theme.outline_variant
-                Text {
-                    id: spVLbl; anchors.centerIn: parent
-                    textFormat: Text.StyledText
-                    text: Theme.iconLabel("align-vertical-space-between", "Space V")
-                    color: spVM.containsMouse ? Theme.on_primary : Theme.foreground
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
-                }
-                MouseArea {
-                    id: spVM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: overlay.distributeRequested("v")
-                }
+            BaseButton {
+                variant: "outlined"
+                size: "xs"
+                icon: "align-vertical-space-between"
+                label: "Space V"
+                accessibleName: "Distribute selected items evenly vertically"
+                onClicked: overlay.distributeRequested("v")
             }
 
             // Live Draggable Equal-Spacing Handle (press & drag horizontally to scrub exact equal gap)
             Rectangle {
-                Layout.preferredWidth: dragGapLbl.implicitWidth + 16
-                Layout.preferredHeight: 24
-                radius: Config.cornerRadius
+                id: dragGapControl
+                Layout.preferredWidth: dragGapRow.implicitWidth + 16
+                Layout.preferredHeight: Theme.controlHeightXs
+                radius: Theme.controlRadius
                 color: overlay.spacingDragging ? Theme.primary : (dragGapM.containsMouse ? Theme.alpha(Theme.primary, 0.25) : Theme.background)
                 border.width: 1
                 border.color: (overlay.spacingDragging || dragGapM.containsMouse) ? Theme.primary : Theme.outline
 
-                Text {
-                    id: dragGapLbl; anchors.centerIn: parent
-                    text: (overlay.activeSpacingAxis === "h" ? "↔" : "↕") + " Gap " + overlay.activeSpacingPx + "px"
-                    color: overlay.spacingDragging ? Theme.on_primary : Theme.foreground
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
+                Row {
+                    id: dragGapRow
+                    anchors.centerIn: parent
+                    spacing: Theme.spaceXS
+
+                    BaseIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: overlay.activeSpacingAxis === "h" ? "arrow-left-right" : "arrow-up-down"
+                        size: Theme.sf(12)
+                        color: overlay.spacingDragging ? Theme.on_primary : Theme.foreground
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Gap " + overlay.activeSpacingPx + "px"
+                        color: overlay.spacingDragging ? Theme.on_primary : Theme.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeCaption2
+                        font.weight: Font.DemiBold
+                    }
                 }
 
                 MouseArea {
@@ -240,30 +219,31 @@ Item {
             }
 
             // Tidy Grid
-            Rectangle {
-                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
-                color: grdM.containsMouse ? Theme.surface_variant : "transparent"
-                border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: Theme.icon("󰕰"); color: Theme.foreground; font.family: Theme.iconFontFor("󰕰"); font.pixelSize: Theme.sf(12) }
-                MouseArea { id: grdM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.alignRequested("grid") }
+            BaseIconButton {
+                size: "xs"
+                variant: "outlined"
+                icon: "layout-dashboard"
+                accessibleName: "Tidy selected items into a grid"
+                onClicked: overlay.alignRequested("grid")
             }
 
             // Remove selected items from desktop (Delete / Backspace)
-            Rectangle {
-                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
-                color: delSelM.containsMouse ? Theme.error : Theme.alpha(Theme.error, 0.14)
-                border.width: 1; border.color: delSelM.containsMouse ? Theme.error : Theme.alpha(Theme.error, 0.45)
-                Text { anchors.centerIn: parent; text: Theme.icon("󰆴"); color: delSelM.containsMouse ? Theme.on_primary : Theme.error; font.family: Theme.iconFontFor("󰆴"); font.pixelSize: Theme.sf(12) }
-                MouseArea { id: delSelM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.removeSelectedRequested() }
+            BaseIconButton {
+                size: "xs"
+                variant: "outlined"
+                icon: "trash-2"
+                danger: true
+                accessibleName: "Remove selected items from desktop"
+                onClicked: overlay.removeSelectedRequested()
             }
 
             // Clear selection
-            Rectangle {
-                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Config.cornerRadius
-                color: clrSelM.containsMouse ? Theme.surface_variant : "transparent"
-                border.width: 1; border.color: Theme.outline_variant
-                Text { anchors.centerIn: parent; text: "✕"; color: clrSelM.containsMouse ? Theme.foreground : Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10) }
-                MouseArea { id: clrSelM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: overlay.clearSelectionRequested() }
+            BaseIconButton {
+                size: "xs"
+                variant: "outlined"
+                icon: "x"
+                accessibleName: "Clear selection"
+                onClicked: overlay.clearSelectionRequested()
             }
         }
     }

@@ -224,6 +224,5 @@ Item {
         });
     }
 
-    Component.onCompleted: loadConfig()
     Component.onDestruction: abortAll()
 }

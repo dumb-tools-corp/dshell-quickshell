@@ -3,7 +3,7 @@
   "name": "Quick Endpoint Check",
   "version": "1.0.0",
   "category": "Dev",
-  "icon": "󰖟",
+  "icon": "globe",
   "description": "Reference manifest widget: checks an HTTPS endpoint or runs a sandboxed worker script via widgetApi.",
   "entry": "Widget.qml",
   "settingsView": "Settings.qml",

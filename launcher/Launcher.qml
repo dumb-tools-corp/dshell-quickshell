@@ -57,6 +57,7 @@ PanelWindow {
     property alias wallpaperProviderItem: wallpaperProvider
     property alias previewControllerItem: previewController
     property alias launcherBodyItem: launcherBody
+    property alias actionsSheetItem: actionsSheet
     property alias focusTimerItem: focusTimer
     property alias confirmTimerItem: confirmTimer
     property alias clipboardRefreshTimerItem: clipboardRefreshTimer
@@ -80,6 +81,7 @@ PanelWindow {
     property var targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     property int providerRevision: 0
     property real _openedAtMs: 0
+    property bool _everOpened: false
     property bool navExpanded: false
 
     // Ignore hover selection caused by the launcher appearing or scrolling under a
@@ -116,12 +118,16 @@ PanelWindow {
     // ------------------------------------------------------------------ providers & controllers
     DsearchProvider {
         id: dsearch
-        onSearchUpdated: root.providerRevision++
+        onSearchUpdated: {
+            if (root.open && (root.mode === "files" || (root.mode === "all" && (root.query.trim().length >= 2 || root.query.trim().charAt(0) === "!")))) {
+                root.providerRevision++;
+            }
+        }
     }
 
     ClipboardProvider {
         id: clipboardProvider
-        onUpdated: root.providerRevision++
+        onUpdated: if (root.open && root.mode === "clipboard") root.providerRevision++
         onCleared: {
             previewController.clear();
             root.selected = 0;
@@ -130,12 +136,12 @@ PanelWindow {
 
     EmojiSnippetProvider {
         id: emojiSnippet
-        onUpdated: root.providerRevision++
+        onUpdated: if (root.open && root.mode === "emoji") root.providerRevision++
     }
 
     BangCalcProvider {
         id: bangCalc
-        onUpdated: root.providerRevision++
+        onUpdated: if (root.open && root.mode === "all" && root.query.trim().charAt(0) === "!") root.providerRevision++
     }
 
     LauncherSystemActions {
@@ -146,14 +152,13 @@ PanelWindow {
         pdfViewerCmd: root.pdfViewerCmd
         editorCmd: root.editorCmd
         editorInTerminal: root.editorInTerminal
-        onWindowsUpdated: root.providerRevision++
+        onWindowsUpdated: if (root.open && root.mode === "all" && root.query.trim().length > 0) root.providerRevision++
     }
 
     LauncherStore {
         id: launcherStore
         stateDir: root.stateDir
-        onLoaded: dsearch.loadConfig()
-        onClipboardPinToggled: root.providerRevision++
+        onClipboardPinToggled: if (root.open && root.mode === "clipboard") root.providerRevision++
     }
 
     LauncherFileProvider {
@@ -164,9 +169,9 @@ PanelWindow {
         watchIndexRev: root.open && (root.mode === "files" || root.mode === "all")
         dsearch: dsearch
         runCaptureFn: sysActions.runCapture
-        onUpdated: root.providerRevision++
+        onUpdated: if (root.open && (root.mode === "files" || (root.mode === "all" && root.query.trim().length >= 2))) root.providerRevision++
         onQueryRefreshRequested: {
-            if ((root.mode === "files" || root.mode === "all") && root.query.trim().length >= 2) {
+            if (root.open && (root.mode === "files" || root.mode === "all") && root.query.trim().length >= 2) {
                 root.dispatchDsearchForQuery(root.query);
             }
         }
@@ -175,8 +180,9 @@ PanelWindow {
     LauncherWallpaperProvider {
         id: wallpaperProvider
         runCaptureFn: sysActions.runCapture
+        launcherStore: launcherStore
         dsearchBin: root.dsearchBin
-        onUpdated: root.providerRevision++
+        onUpdated: if (root.open && root.mode === "wallpapers") root.providerRevision++
         onSelectIndexRequested: (idx) => { root.selected = idx; }
         onDismissRequested: root.dismiss()
     }
@@ -220,12 +226,27 @@ PanelWindow {
     WlrLayershell.namespace: "quickshell-launcher"
     WlrLayershell.keyboardFocus: (open && !ShellState.nativePickerActive) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    // Defer heavy background warms (file cache, dsearch config, emoji catalog) until
+    // after the open animation finishes so Frame 0 stays completely unblocked.
+    Timer {
+        id: deferredWarmTimer
+        interval: 320
+        repeat: false
+        onTriggered: {
+            fileProvider.ensureFileCache();
+            dsearch.loadConfig();
+        }
+    }
+    Timer {
+        id: deferredEmojiWarmTimer
+        interval: 1200
+        repeat: false
+        onTriggered: emojiSnippet.loadEmoji()
+    }
+
     Component.onCompleted: {
-        launcherStore.load(sysActions.runCapture);
-        fileProvider.ensureFileCache();
-        // Warm the emoji catalog in the background so opening the emoji picker
-        // never flashes an empty/loading grid before painting.
-        emojiSnippet.loadEmoji();
+        deferredWarmTimer.start();
+        deferredEmojiWarmTimer.start();
     }
 
     onOpenChanged: {
@@ -360,39 +381,36 @@ PanelWindow {
     Rectangle {
         id: card
         anchors.fill: parent
-        radius: root.collapsed ? Theme.shapeLarge : Theme.dialogRadius
-        color: Theme.surface
-        border.width: 1
-        border.color: Theme.outline_variant
+        radius: Theme.launcherRadius
+        color: Theme.bg1
+        border.width: Theme.popupBorderWidth
+        border.color: Theme.popupBorderColor
         clip: true
 
         opacity: root.open ? 1 : 0
-        scale: root.open ? 1 : 0.94
+        scale: root.open ? 1 : 0.96
         transformOrigin: Item.Top
         transform: Translate {
             id: cardShift
-            y: root.open ? 0 : -10
+            y: root.open ? 0 : -8
             Behavior on y {
                 NumberAnimation {
-                    duration: Theme.motionDefaultSpatialDuration
-                    easing.type: Theme.motionSpatialEasing
-                    easing.overshoot: Theme.motionDefaultOvershoot * 0.35
+                    duration: Theme.durationNormal
+                    easing.type: Theme.easingDecelerate
                 }
             }
         }
         Behavior on radius {
             NumberAnimation {
-                duration: Theme.motionFastSpatialDuration
-                easing.type: Theme.motionSpatialEasing
-                easing.overshoot: Theme.motionFastOvershoot * 0.5
+                duration: Theme.durationFaster
+                easing.type: Theme.easingEasyEase
             }
         }
-        Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
         Behavior on scale {
             NumberAnimation {
-                duration: Theme.motionDefaultSpatialDuration
-                easing.type: Theme.motionSpatialEasing
-                easing.overshoot: Theme.motionDefaultOvershoot * 0.7
+                duration: Theme.durationNormal
+                easing.type: Theme.easingDecelerate
             }
         }
 
@@ -433,7 +451,7 @@ PanelWindow {
                 onWallpaperSearchToggled: (active) => { root.wallpaperSearchActive = active; }
             }
 
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outline_variant }
+            BaseDivider {}
 
             LauncherStatusBanners {
                 showDsearchError: dsearch.lastError.length > 0 && (
@@ -468,7 +486,12 @@ PanelWindow {
                 widgetDataCtxIndex: root.widgetDataCtxIndex
                 onItemHovered: (idx) => { if (root.hoverArmed) root.selected = idx; }
                 onItemActivated: (item, actIdx) => {
-                    if (item && item.actions && item.actions[actIdx]) root.runAction(item, item.actions[actIdx]);
+                    if (!item) return;
+                    if (item.isWallpaper && actIdx === 1 && item.applyAndCloseAction) {
+                        root.runAction(item, item.applyAndCloseAction);
+                        return;
+                    }
+                    if (item.actions && item.actions[actIdx]) root.runAction(item, item.actions[actIdx]);
                 }
                 onItemContextRequested: (idx) => { root.selected = idx; root.actionsOpen = true; root.actionIndex = 0; }
                 onGridColsChanged: (cols) => { root.gridCols = cols; }
@@ -486,10 +509,11 @@ PanelWindow {
                 }
             }
 
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outline_variant }
+            BaseDivider {}
         }
 
         LauncherActionsSheet {
+            id: actionsSheet
             open: root.actionsOpen && root.current !== null
             actions: root.current ? root.current.actions : []
             actionIndex: root.actionIndex

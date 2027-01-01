@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../.."
 import ".."
 
-// Material 3 Expressive Multi-monitor layout preset buttons and relative placement row
+// Base UI Multi-monitor layout preset buttons and relative placement row
 ColumnLayout {
     id: presetsSection
 
@@ -14,12 +14,12 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 8
 
-    SectionLabel {
+    BaseSectionLabel {
         title: "LAYOUT PRESET"
         detail: Display.count + " connected"
     }
 
-    M3ConnectedButtonGroup {
+    BaseConnectedButtonGroup {
         Layout.fillWidth: true
         fillWidth: true
         buttonHeight: 38
@@ -27,10 +27,10 @@ ColumnLayout {
         showCheckIcon: false
         currentValue: Display.activePreset
         options: [
-            { id: "extend",   icon: "󰍺", label: "Extend" },
-            { id: "mirror",   icon: "󰍹", label: "Mirror" },
-            { id: "external", icon: "󰔂", label: "External" },
-            { id: "internal", icon: "󰌢", label: "Built-in" }
+            { id: "extend",   icon: "monitor", label: "Extend" },
+            { id: "mirror",   icon: "monitor", label: "Mirror" },
+            { id: "external", icon: "tv",      label: "External" },
+            { id: "internal", icon: "laptop",  label: "Built-in" }
         ]
         onSelected: (v) => Display.setPreset(String(v))
     }
@@ -65,7 +65,7 @@ ColumnLayout {
             color: Theme.on_surface_variant
         }
 
-        M3ConnectedButtonGroup {
+        BaseConnectedButtonGroup {
             Layout.fillWidth: true
             fillWidth: true
             buttonHeight: 28

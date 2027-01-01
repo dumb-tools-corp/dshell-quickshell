@@ -17,7 +17,7 @@ Singleton {
 
     // Public reactive state
     property string state: "idle" // "idle" | "loading" | "listening" | "processing" | "done" | "error"
-    property string activeLang: Config.dictationLang || "en"
+    property string activeLang: "en"
     property string liveCommitted: ""
     property string livePartial: ""
     property string displayText: ""
@@ -102,14 +102,14 @@ Singleton {
         elapsedMs = 0;
         speechActive = false;
         bars = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-        activeLang = Config.dictationLang || "en";
+        activeLang = "en";
         state = "loading";
 
         if (Config.dictationPauseMedia) _maybePauseMedia();
 
         const cmd = Helper.buildStartCommand({
             model: Config.dictationModel,
-            lang: Config.dictationLang,
+            lang: "en",
             beam: 4,
             autoPara: Config.dictationAutoPara,
             cleanFillers: Config.dictationCleanFillers,
@@ -181,7 +181,7 @@ Singleton {
     function copyText(txt) {
         const s = String(txt || "");
         if (!s) return;
-        Quickshell.execDetached(["wl-copy", "--", s]);
+        Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | wl-copy --type 'text/plain;charset=utf-8'", "--", s]);
     }
 
     function pasteText(txt) {
@@ -385,6 +385,18 @@ Singleton {
                 return String(tl.lastIpcObject["class"]);
             }
         } catch (e) {}
+        try {
+            const addr = String(ShellState.activeWindowAddress || "").toLowerCase();
+            const clients = ShellState.hyprClients || [];
+            if (addr.length > 0 && Array.isArray(clients)) {
+                for (let i = 0; i < clients.length; i++) {
+                    const c = clients[i];
+                    if (c && String(c.address || "").toLowerCase() === addr) {
+                        return String(c.className || c.initialClass || "");
+                    }
+                }
+            }
+        } catch (e) {}
         return "";
     }
 
@@ -394,35 +406,40 @@ Singleton {
         const winClass = _activeWindowClass();
         const strategy = Helper.resolveInjectStrategy(mode, winClass);
         if (strategy === "copy") {
-            Quickshell.execDetached(["wl-copy", "--", s]);
+            Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | wl-copy --type 'text/plain;charset=utf-8'", "--", s]);
             return;
         }
         if (strategy === "type") {
             Quickshell.execDetached(["wtype", "--", s]);
             return;
         }
-        // Clipboard-preserving smart paste: works reliably across Wayland, XWayland,
-        // browsers, Electron, GTK, Qt, and terminals, and restores previous text clipboard.
-        const shortcut = (strategy === "paste_terminal") ? "CTRL SHIFT, V," : "CTRL, V,";
+        // Smart Wayland paste via wl-copy + wtype:
+        // Copies text to the Wayland clipboard (making it the #1 entry in clipboard/cliphist),
+        // then sends Ctrl+V (or Ctrl+Shift+V for terminals) to the focused background app.
+        const isTerminal = (strategy === "paste_terminal") ? "1" : "0";
         const preserve = Config.dictationPreserveClipboard ? "1" : "0";
         const script = [
             "set -u",
             "TEXT=\"$1\"",
-            "SHORTCUT=\"$2\"",
+            "IS_TERM=\"$2\"",
             "PRESERVE=\"$3\"",
             "OLD=\"\"",
             "HAD_OLD=0",
             "if [ \"$PRESERVE\" = \"1\" ]; then",
             "  if OLD=$(wl-paste --no-newline --type text/plain 2>/dev/null); then HAD_OLD=1; fi",
             "fi",
-            "printf '%s' \"$TEXT\" | wl-copy --",
-            "sleep 0.04",
-            "hyprctl dispatch sendshortcut \"$SHORTCUT\" >/dev/null 2>&1 || true",
+            "printf '%s' \"$TEXT\" | wl-copy --type 'text/plain;charset=utf-8'",
+            "sleep 0.08",
+            "if [ \"$IS_TERM\" = \"1\" ]; then",
+            "  wtype -M ctrl -M shift v -m shift -m ctrl >/dev/null 2>&1 || true",
+            "else",
+            "  wtype -M ctrl v -m ctrl >/dev/null 2>&1 || true",
+            "fi",
             "if [ \"$PRESERVE\" = \"1\" ] && [ \"$HAD_OLD\" = \"1\" ]; then",
-            "  (sleep 0.45 && printf '%s' \"$OLD\" | wl-copy --) >/dev/null 2>&1 &",
+            "  (sleep 0.50 && printf '%s' \"$OLD\" | wl-copy --type 'text/plain;charset=utf-8') >/dev/null 2>&1 &",
             "fi"
         ].join("\n");
-        Quickshell.execDetached(["sh", "-c", script, "--", s, shortcut, preserve]);
+        Quickshell.execDetached(["sh", "-c", script, "--", s, isTerminal, preserve]);
     }
 
     // ---- Media auto-pause ----

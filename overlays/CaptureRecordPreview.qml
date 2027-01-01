@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import "../m3"
 import ".."
 
 // Left column of CaptureRecordModal: live ScreencopyView screen preview
@@ -123,10 +122,10 @@ ColumnLayout {
         id: previewBox
         Layout.fillWidth: true
         Layout.fillHeight: true
-        radius: 0
+        radius: Theme.cardRadius
         color: Theme.background
         border.width: 1
-        border.color: Theme.popupBorderColor
+        border.color: Theme.alpha(Theme.outline_variant, 0.5)
         clip: true
 
         readonly property real innerW: Math.max(1, previewBox.width - 6)
@@ -187,7 +186,7 @@ ColumnLayout {
                     y: parent.ry
                     width: parent.rw
                     height: parent.rh
-                    radius: 0
+                    radius: Theme.controlRadius
                     color: Theme.alpha(Theme.error, 0.16)
                     border.width: 2
                     border.color: Theme.error
@@ -205,17 +204,17 @@ ColumnLayout {
             font.pixelSize: Theme.fontSizeSmall
         }
 
-        // Corner Live badge
+        // Corner Live badge (M3 pill)
         Rectangle {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.margins: 10
-            width: liveBadgeRow.implicitWidth + 14
-            height: 22
-            radius: Theme.radiusPill
-            color: Theme.alpha(Theme.surfaceContainer, 0.90)
+            width: liveBadgeRow.implicitWidth + 16
+            height: 24
+            radius: Theme.windowRounding
+            color: Theme.alpha(Theme.surfaceContainer, 0.92)
             border.width: 1
-            border.color: Theme.popupBorderColor
+            border.color: Theme.alpha(Theme.outline_variant, 0.5)
             Row {
                 id: liveBadgeRow
                 anchors.centerIn: parent
@@ -223,7 +222,7 @@ ColumnLayout {
                 Rectangle {
                     width: 6
                     height: 6
-                    radius: 0
+                    radius: Theme.windowRounding
                     color: Theme.success
                     anchors.verticalCenter: parent.verticalCenter
                 }

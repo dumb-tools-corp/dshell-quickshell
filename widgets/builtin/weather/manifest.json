@@ -3,7 +3,7 @@
   "name": "Weather",
   "version": "1.0.0",
   "category": "Core",
-  "icon": "󰖐",
+  "icon": "cloud",
   "description": "Live conditions, feels-like, humidity, wind speed, and 3-day forecast.",
   "entry": "Widget.qml",
   "settingsView": "Settings.qml",

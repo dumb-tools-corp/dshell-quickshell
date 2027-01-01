@@ -35,7 +35,7 @@ This guide covers how dshell's desktop widget platform works: self-contained wid
   "name": "Example Widget",
   "version": "1.0.0",
   "category": "Utilities",
-  "icon": "󰕮",
+  "icon": "sparkles",
   "description": "Short description shown in the Widget Launcher and permission dialog.",
   "entry": "Widget.qml",
   "settingsView": "Settings.qml",

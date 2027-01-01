@@ -56,7 +56,7 @@ PanelWindow {
     Rectangle {
         id: pinCard
         anchors.fill: parent
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         opacity: pinWin.pinOpacity
         color: Theme.alpha(Theme.surface, 0.92)
         border.width: 2
@@ -119,7 +119,7 @@ PanelWindow {
             anchors.margins: 6
             width: pinBarRow.implicitWidth + 10
             height: Config.barHeight
-            radius: Config.cornerRadius
+            radius: Theme.windowRounding
             color: Theme.alpha(Theme.surface, 0.94)
             border.width: 1; border.color: Theme.outline_variant
             z: 10
@@ -130,20 +130,20 @@ PanelWindow {
                 spacing: 4
 
                 Text {
-                    text: Theme.icon("󰆏")
-                    font.family: Theme.iconFontFor("󰆏"); font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground
+                    text: Theme.icon("copy")
+                    font.family: Theme.iconFontFor("copy"); font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground
                     padding: 3
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pinWin.copyRequested(pinWin.modelData.path) }
                 }
                 Text {
-                    text: Theme.icon("󰏫")
-                    font.family: Theme.iconFontFor("󰏫"); font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground
+                    text: Theme.icon("pencil")
+                    font.family: Theme.iconFontFor("pencil"); font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground
                     padding: 3
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pinWin.editRequested(pinWin.modelData.path) }
                 }
                 Text {
-                    text: Theme.icon(pinWin.pinOpacity < 0.9 ? "󰛐" : "󰛑")
-                    font.family: Theme.iconFontFor(pinWin.pinOpacity < 0.9 ? "󰛐" : "󰛑"); font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground
+                    text: Theme.icon("droplet")
+                    font.family: Theme.iconFontFor("droplet"); font.pixelSize: Theme.fontSizeSmall; color: Theme.foreground
                     padding: 3
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -151,8 +151,8 @@ PanelWindow {
                     }
                 }
                 Text {
-                    text: Theme.icon("󰅖")
-                    font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall; color: Theme.error
+                    text: Theme.icon("x")
+                    font.family: Theme.iconFontFor("x"); font.pixelSize: Theme.fontSizeSmall; color: Theme.error
                     padding: 3
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pinWin.closeRequested(pinWin.modelData.id) }
                 }

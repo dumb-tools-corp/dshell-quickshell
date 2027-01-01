@@ -45,7 +45,7 @@ Rectangle {
     visible: open
     width: Math.min(containerWidth - 64, Math.max(280, stripWidth + 28))
     height: capsuleCol.implicitHeight + 24
-    radius: Config.cornerRadius
+    radius: Theme.windowRounding
     color: Theme.alpha(Theme.surface, 0.95)
     border.width: 1
     border.color: Theme.alpha(Theme.outline_variant, 0.95)
@@ -70,7 +70,7 @@ Rectangle {
             visible: capsule.filterQuery.length > 0
             Layout.fillWidth: true
             Layout.preferredHeight: 30
-            radius: Config.cornerRadius
+            radius: Theme.windowRounding
             color: Theme.alpha(Theme.surface_variant, 0.78)
             border.width: 1
             border.color: Theme.alpha(Theme.primary, 0.55)
@@ -82,9 +82,9 @@ Rectangle {
                 spacing: 8
 
                 Text {
-                    text: Theme.icon("󰍉")
+                    text: Theme.icon("search")
                     color: Theme.primary
-                    font.family: Theme.iconFontFor("󰍉")
+                    font.family: Theme.iconFontFor("search")
                     font.pixelSize: Theme.fontSize
                 }
                 Text {
@@ -105,15 +105,15 @@ Rectangle {
                 Rectangle {
                     width: 18
                     height: 18
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     color: clrFilterM.containsMouse ? Theme.surface : "transparent"
                     Accessible.role: Accessible.Button
                     Accessible.name: "Clear window filter"
                     Text {
                         anchors.centerIn: parent
-                        text: Theme.icon("󰅖")
+                        text: Theme.icon("x")
                         color: Theme.on_surface_variant
-                        font.family: Theme.iconFontFor("󰅖")
+                        font.family: Theme.iconFontFor("x")
                         font.pixelSize: Theme.fontSizeSmall
                     }
                     MouseArea {

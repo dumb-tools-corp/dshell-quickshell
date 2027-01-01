@@ -4,15 +4,17 @@ import Quickshell
 import Quickshell.Io
 import ".."
 
-// Accessibility suite: screen magnifier (Hyprland cursor zoom), color-vision
-// screen shaders, cursor size + shake-to-locate, mono audio downmix, and
-// AT-SPI / Orca screen-reader opt-in. All Config keys are guarded so the
-// service works before Wave 2 adds them to Config.qml / persistedKeys.
+// Accessibility suite: screen magnifier (Hyprland cursor zoom via hl.config),
+// color-vision screen shaders (via hl.config decoration.screen_shader),
+// cursor size + shake-to-locate, mono audio downmix (routed to default sink),
+// reduced motion, and AT-SPI / Orca screen-reader opt-in.
 Singleton {
     id: root
 
     readonly property string scriptsDir: Quickshell.env("HOME") + "/.config/quickshell/scripts"
-    readonly property string cursorTheme: String(Quickshell.env("XCURSOR_THEME") || "default")
+    readonly property string cursorTheme: (typeof CursorTheme !== "undefined" && CursorTheme.effectiveTheme.length > 0)
+        ? CursorTheme.effectiveTheme
+        : String(Quickshell.env("XCURSOR_THEME") || "default")
 
     // ---- Screen magnifier ----
     property real zoomFactor: 1.0
@@ -24,18 +26,27 @@ Singleton {
     property bool hyprshadeInstalled: false
 
     // ---- Cursor size & shake-to-locate ----
-    property int cursorSize: 24
+    property int cursorSize: 32
     property bool shakeCursorEnabled: false
     readonly property bool shakeCursorRunning: shakeProc.running
 
-    // ---- Mono audio (PipeWire remap sink) ----
+    // ---- Mono audio (PipeWire remap sink + active stream routing) ----
     property bool monoAudioEnabled: false
     property int _monoModuleId: -1
+    property string _prevDefaultSink: ""
 
     // ---- Screen reader / AT-SPI opt-in ----
     property bool atSpiEnabled: false
     property bool orcaInstalled: false
     property bool orcaRunning: false
+
+    function _luaQuote(val) {
+        return "\"" + String(val || "").replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"";
+    }
+
+    function _hyprEvalConfig(expr) {
+        Quickshell.execDetached(["hyprctl", "eval", expr]);
+    }
 
     function _cfg(key, fallback) {
         const v = Config[key];
@@ -55,8 +66,8 @@ Singleton {
         const cf = String(root._cfg("a11yColorFilter", "none") || "none");
         root.colorFilter = root.colorFilters.indexOf(cf) >= 0 ? cf : "none";
 
-        const cs = Number(root._cfg("a11yCursorSize", NaN));
-        if (!isNaN(cs) && cs > 0) root.cursorSize = Math.max(12, Math.min(72, Math.round(cs)));
+        const cs = Number(root._cfg("cursorSize", NaN));
+        if (!isNaN(cs) && cs > 0) root.cursorSize = Math.max(16, Math.min(64, Math.round(cs)));
 
         root.shakeCursorEnabled = !!root._cfg("a11yShakeCursor", false);
         root.monoAudioEnabled = !!root._cfg("a11yMonoAudio", false);
@@ -67,12 +78,12 @@ Singleton {
         if (!probeProc.running) probeProc.running = true;
     }
 
-    // ---- Magnifier ----
+    // ---- Magnifier (Hyprland 0.57 Lua hl.config) ----
     function setZoom(val) {
         const v = Math.max(1.0, Math.min(4.0, Math.round((Number(val) || 1.0) * 20) / 20));
         root.zoomFactor = v;
         HyprSettings.cursorZoomFactor = v;
-        Quickshell.execDetached(["hyprctl", "keyword", "cursor:zoom_factor", String(v)]);
+        root._hyprEvalConfig("hl.config({ cursor = { zoom_factor = " + v.toFixed(2) + " } })");
         root._setCfg("a11yZoomFactor", v);
     }
 
@@ -80,13 +91,29 @@ Singleton {
     function zoomOut() { root.setZoom(root.zoomFactor - 0.25); }
     function zoomReset() { root.setZoom(1.0); }
 
-    // ---- Color filters ----
+    // ---- Reduced Motion (shell transitions + Hyprland animations) ----
+    function setReducedMotion(on) {
+        const enabled = !!on;
+        Config.set("reducedMotion", enabled);
+        root._hyprEvalConfig("hl.config({ animations = { enabled = " + (!enabled ? "true" : "false") + " } })");
+        Notify.status(enabled ? "Reduced motion enabled" : "Reduced motion disabled");
+    }
+
+    // ---- Color filters (Hyprland 0.57 GLSL 300 es screen_shader via hl.config) ----
     function _clearScreenShader() {
         if (root.hyprshadeInstalled) {
             Quickshell.execDetached(["hyprshade", "off"]);
-        } else {
-            Quickshell.execDetached(["hyprctl", "keyword", "decoration:screen_shader", "[[EMPTY]]"]);
         }
+        root._hyprEvalConfig('hl.config({ decoration = { screen_shader = "" } })');
+    }
+
+    function _applyShaderPath(shaderPath) {
+        const p = String(shaderPath || "").trim();
+        if (!p) {
+            root._clearScreenShader();
+            return;
+        }
+        root._hyprEvalConfig("hl.config({ decoration = { screen_shader = " + root._luaQuote(p) + " } })");
     }
 
     function setColorFilter(name) {
@@ -116,16 +143,10 @@ Singleton {
                     const data = JSON.parse(String(text || ""));
                     if (data && data.shaders) shaderPath = String(data.shaders[filter] || "");
                 } catch (e) {}
-                if (root.hyprshadeInstalled) {
-                    Quickshell.execDetached(["hyprshade", "on", filter]);
-                } else if (shaderPath.length > 0) {
-                    Quickshell.execDetached(["hyprctl", "keyword", "decoration:screen_shader", shaderPath]);
-                } else {
-                    Quickshell.execDetached([
-                        "hyprctl", "keyword", "decoration:screen_shader",
-                        Quickshell.env("HOME") + "/.config/hypr/shaders/" + filter + ".glsl"
-                    ]);
+                if (!shaderPath) {
+                    shaderPath = Quickshell.env("HOME") + "/.config/hypr/shaders/" + filter + ".glsl";
                 }
+                root._applyShaderPath(shaderPath);
                 Notify.status("Color filter: " + filter);
             }
         }
@@ -133,10 +154,13 @@ Singleton {
 
     // ---- Cursor size & shake-to-locate ----
     function setCursorSize(sz) {
-        const v = Math.max(12, Math.min(72, Math.round(Number(sz) || 24)));
+        const v = Math.max(16, Math.min(64, Math.round(Number(sz) || 32)));
         root.cursorSize = v;
-        Quickshell.execDetached(["hyprctl", "setcursor", root.cursorTheme, String(v)]);
-        root._setCfg("a11yCursorSize", v);
+        if (typeof CursorTheme !== "undefined" && typeof CursorTheme.setCursorSize === "function") {
+            CursorTheme.setCursorSize(v);
+        } else {
+            Quickshell.execDetached(["hyprctl", "setcursor", root.cursorTheme, String(v)]);
+        }
         if (root.shakeCursorEnabled) {
             shakeProc.running = false;
             shakeProc.command = [
@@ -164,12 +188,23 @@ Singleton {
 
     function toggleShakeCursor() { root.setShakeCursor(!root.shakeCursorEnabled, false); }
 
+    onCursorThemeChanged: {
+        if (root.shakeCursorEnabled && shakeProc.running) {
+            shakeProc.running = false;
+            shakeProc.command = [
+                "python3", root.scriptsDir + "/shake-cursor.py",
+                "--theme", root.cursorTheme, "--size", String(root.cursorSize)
+            ];
+            shakeProc.running = true;
+        }
+    }
+
     Process {
         id: shakeProc
         command: ["python3", root.scriptsDir + "/shake-cursor.py"]
     }
 
-    // ---- Mono audio ----
+    // ---- Mono audio (creates remap sink, sets it default, routes active streams) ----
     function toggleMonoAudio() {
         if (root.monoAudioEnabled || root._monoModuleId >= 0) {
             monoUnloadProc.running = true;
@@ -180,14 +215,33 @@ Singleton {
 
     Process {
         id: monoLoadProc
-        command: ["pactl", "load-module", "module-remap-sink", "sink_name=dshell_mono", "channels=1", "channel_map=mono"]
+        command: [
+            "sh", "-c",
+            "PREV=$(pactl get-default-sink 2>/dev/null || true); " +
+            "if [ \"$PREV\" = 'dshell_mono' ]; then PREV=''; fi; " +
+            "if ! pactl list sinks short 2>/dev/null | grep -q dshell_mono; then " +
+            "  if [ -n \"$PREV\" ]; then " +
+            "    MOD=$(pactl load-module module-remap-sink sink_name=dshell_mono master=\"$PREV\" channels=1 channel_map=mono 2>/dev/null); " +
+            "  else " +
+            "    MOD=$(pactl load-module module-remap-sink sink_name=dshell_mono channels=1 channel_map=mono 2>/dev/null); " +
+            "  fi; " +
+            "else MOD=0; fi; " +
+            "pactl set-default-sink dshell_mono 2>/dev/null && " +
+            "for inp in $(pactl list short sink-inputs 2>/dev/null | awk '{print $1}'); do " +
+            "  pactl move-sink-input \"$inp\" dshell_mono 2>/dev/null || true; " +
+            "done; " +
+            "printf '%s|%s\\n' \"${MOD:-0}\" \"$PREV\""
+        ]
         stdout: StdioCollector {
             onStreamFinished: {
-                const n = parseInt(String(text || "").trim(), 10);
-                root._monoModuleId = isNaN(n) ? -1 : n;
+                const line = String(text || "").trim().split(/\r?\n/)[0] || "";
+                const parts = line.split("|");
+                const n = parseInt(parts[0] || "", 10);
+                root._monoModuleId = isNaN(n) ? 0 : n;
+                if (parts[1] && parts[1].trim().length > 0) root._prevDefaultSink = parts[1].trim();
                 root.monoAudioEnabled = true;
                 root._setCfg("a11yMonoAudio", true);
-                Notify.status("Mono audio on");
+                Notify.status("Mono audio enabled");
             }
         }
         onExited: (code) => {
@@ -200,13 +254,27 @@ Singleton {
 
     Process {
         id: monoUnloadProc
-        command: ["pactl", "unload-module", root._monoModuleId >= 0 ? String(root._monoModuleId) : "module-remap-sink"]
-        onExited: (code) => {
+        command: [
+            "sh", "-c",
+            "PREV=\"$1\"; " +
+            "if [ -z \"$PREV\" ] || ! pactl list sinks short 2>/dev/null | awk '{print $2}' | grep -qx \"$PREV\"; then " +
+            "  PREV=$(pactl list sinks short 2>/dev/null | awk '$2 != \"dshell_mono\" {print $2; exit}'); " +
+            "fi; " +
+            "if [ -n \"$PREV\" ]; then " +
+            "  pactl set-default-sink \"$PREV\" 2>/dev/null || true; " +
+            "  for inp in $(pactl list short sink-inputs 2>/dev/null | awk '{print $1}'); do " +
+            "    pactl move-sink-input \"$inp\" \"$PREV\" 2>/dev/null || true; " +
+            "  done; " +
+            "fi; " +
+            "pactl unload-module module-remap-sink 2>/dev/null || true",
+            "_", root._prevDefaultSink
+        ]
+        onExited: {
             const wasOn = root.monoAudioEnabled || root._monoModuleId >= 0;
             root._monoModuleId = -1;
             root.monoAudioEnabled = false;
             root._setCfg("a11yMonoAudio", false);
-            if (wasOn) Notify.status(code === 0 ? "Mono audio off" : "Mono audio off (module may already be gone)");
+            if (wasOn) Notify.status("Mono audio disabled");
         }
     }
 
@@ -223,8 +291,8 @@ Singleton {
         ];
         atSpiWriteProc.running = true;
         Notify.status(root.atSpiEnabled
-            ? "AT-SPI enabled — restart the session for apps to pick it up"
-            : "AT-SPI disabled — restart the session to apply");
+            ? "AT-SPI enabled — restart session to apply"
+            : "AT-SPI disabled — restart session to apply");
     }
 
     Process {
@@ -248,7 +316,7 @@ Singleton {
         }
     }
 
-    // ---- Environment probes (hyprshade / orca / mono sink) ----
+    // ---- Environment probes (hyprshade / orca / mono sink / active shader) ----
     Process {
         id: probeProc
         command: [
@@ -256,7 +324,7 @@ Singleton {
             "printf 'hyprshade=%s\\n' \"$(command -v hyprshade >/dev/null 2>&1 && echo yes || echo no)\"; " +
             "printf 'orca=%s\\n' \"$(command -v orca >/dev/null 2>&1 && echo yes || echo no)\"; " +
             "printf 'orcaRunning=%s\\n' \"$(pgrep -x orca >/dev/null 2>&1 && echo yes || echo no)\"; " +
-            "printf 'mono=%s\\n' \"$(command -v pactl >/dev/null 2>&1 && pactl list sinks short 2>/dev/null | grep -q dshell_mono && echo on || echo off)\""
+            "printf 'mono=%s\\n' \"$(command -v pactl >/dev/null 2>&1 && [ \"$(pactl get-default-sink 2>/dev/null)\" = 'dshell_mono' ] && echo on || echo off)\""
         ]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -274,7 +342,13 @@ Singleton {
 
     Connections {
         target: Config
-        function onIsLoadedChanged() { if (Config.isLoaded) root._syncFromConfig(); }
+        function onIsLoadedChanged() {
+            if (Config.isLoaded) {
+                root._syncFromConfig();
+                if (root.colorFilter !== "none") root.setColorFilter(root.colorFilter);
+                if (root.zoomFactor > 1.0) root.setZoom(root.zoomFactor);
+            }
+        }
     }
 
     Connections {
@@ -288,13 +362,9 @@ Singleton {
 
     Component.onCompleted: {
         const envSize = parseInt(String(Quickshell.env("XCURSOR_SIZE") || ""), 10);
-        if (!isNaN(envSize) && envSize > 0) root.cursorSize = Math.max(12, Math.min(72, envSize));
+        if (!isNaN(envSize) && envSize > 0) root.cursorSize = Math.max(16, Math.min(64, envSize));
         root._syncFromConfig();
         root.refreshStatus();
         if (root.shakeCursorEnabled) root.setShakeCursor(true, true);
-    }
-
-    Component.onDestruction: {
-        if (shakeProc.running) shakeProc.running = false;
     }
 }

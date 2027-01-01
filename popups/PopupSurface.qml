@@ -1,60 +1,9 @@
 import QtQuick
 import ".."
 
-// Animated popup surface card shared across all bar popups and the Control Center.
+// Base UI animated popup surface shared across all bar popups and the Control Center.
 // Supports smooth GPU-only height transitions inside a fixed-size transparent PanelWindow
 // so content changes never trigger Wayland layer-surface resize jitter.
-Rectangle {
+BaseSurface {
     id: root
-
-    property real animProgress: 1.0
-    property int slideOffset: -8
-    property real minScale: 0.96
-    property int origin: Item.Top
-    // Explicit override (>= 0). Prefer contentHeight/contentPadding so the card always
-    // hugs its content with no arbitrary minimum-height floors.
-    property int surfaceHeight: -1
-    // Content-driven sizing: card height = contentHeight + 2 * contentPadding, capped by
-    // maxSurfaceHeight when > 0. Callers bind their layout/panel implicitHeight here.
-    property real contentHeight: -1
-    property int contentPadding: 0
-    property int maxSurfaceHeight: -1
-    property bool animateHeight: false
-    property bool bottomAnchored: false
-    readonly property int effectiveSlideOffset: bottomAnchored ? Math.abs(slideOffset) : slideOffset
-    readonly property int effectiveOrigin: {
-        if (!bottomAnchored) return origin;
-        if (origin === Item.TopRight) return Item.BottomRight;
-        if (origin === Item.TopLeft) return Item.BottomLeft;
-        return Item.Bottom;
-    }
-
-    readonly property int resolvedSurfaceHeight: {
-        if (surfaceHeight >= 0) return surfaceHeight;
-        const measured = Number(contentHeight);
-        if (!(measured >= 0)) return parent ? Math.round(parent.height) : 0;
-        const raw = Math.ceil(measured) + contentPadding * 2;
-        return maxSurfaceHeight > 0 ? Math.min(maxSurfaceHeight, raw) : raw;
-    }
-
-    width: parent ? parent.width : 0
-    height: resolvedSurfaceHeight
-    Behavior on height {
-        enabled: root.animateHeight
-        NumberAnimation {
-            duration: Theme.motionDefaultSpatialDuration
-            easing.type: Theme.motionSpatialEasing
-            easing.overshoot: Theme.motionDefaultOvershoot * 0.6
-        }
-    }
-
-    y: (bottomAnchored && parent ? (parent.height - height) : 0) + Math.round((1.0 - animProgress) * effectiveSlideOffset)
-    opacity: Math.min(1.0, animProgress * 1.35)
-    scale: minScale + (1.0 - minScale) * animProgress
-    transformOrigin: effectiveOrigin
-    color: Theme.surfaceContainer
-    border.color: Theme.popupBorderColor
-    border.width: Theme.popupBorderWidth
-    radius: Theme.popupRadius
-    Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
 }

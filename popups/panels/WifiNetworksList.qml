@@ -4,8 +4,8 @@ import Quickshell
 import "../.."
 import ".."
 
-// Available Wi-Fi networks list with two-click forget confirmation
-// (extracted from WifiPanel.qml).
+// Available Wi-Fi networks list wrapped in a cohesive bordered card with
+// live signal bars, Saved pills, two-click forget confirmation, and a crisp empty state.
 ColumnLayout {
     id: section
 
@@ -14,7 +14,7 @@ ColumnLayout {
     property string confirmForgetSsid: ""
 
     Layout.fillWidth: true
-    spacing: 10
+    spacing: 8
 
     Timer {
         id: forgetConfirmTimer
@@ -38,176 +38,275 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
+    BaseSectionLabel {
+        text: "AVAILABLE NETWORKS"
+        detail: netModel.values.length > 0
+            ? (netModel.values.length === 1 ? "1 NETWORK" : (netModel.values.length + " NETWORKS"))
+            : (WifiState.rescanning ? "SCANNING…" : "0 NEARBY")
+        detailColor: WifiState.rescanning ? Theme.primary : Theme.fg3
+    }
 
-        Text {
+    // Cohesive bordered card containing available Wi-Fi networks
+    BaseCard {
+        visible: netModel.values.length > 0
+        variant: "elevated"
+        padding: 0
+        spacing: 0
+
+        ListView {
+            id: netList
             Layout.fillWidth: true
-            Layout.leftMargin: 4
-            text: "Available Networks"
-            color: Theme.primary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.bold: true
-        }
+            Layout.preferredHeight: count > 0 ? (count * 54) : 0
+            clip: true
+            spacing: 0
+            model: netModel
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: false
 
-        Text {
-            visible: netModel.values.length > 0
-            text: netModel.values.length === 1 ? "1 network" : (netModel.values.length + " networks")
-            color: Theme.outline
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.sf(10)
+            delegate: Rectangle {
+                id: row
+                required property var modelData
+                required property int index
+                readonly property var net: modelData
+                readonly property bool isPrompt: section.root.promptNet === net
+                readonly property bool armedForget: !!net && section.confirmForgetSsid === net.name
+                readonly property int pct: Math.max(0, Math.min(100, Math.round((row.net ? row.net.signalStrength : 0) * 100)))
+
+                width: netList.width
+                height: 54
+                color: isPrompt
+                    ? Theme.alpha(Theme.primary, 0.12)
+                    : (rowMouse.pressed
+                        ? Theme.subtleBgPressed
+                        : (rowMouse.containsMouse ? Theme.subtleBgHover : "transparent"))
+                Accessible.role: Accessible.ListItem
+                Accessible.name: (row.net ? row.net.name : "Wi-Fi network") + ", " + row.pct + "% signal"
+
+                Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
+
+                MouseArea {
+                    id: rowMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    z: 0
+                    onClicked: section.root.connectTo(row.net)
+                }
+
+                // Bottom divider between rows
+                Rectangle {
+                    visible: row.index < netList.count - 1
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: Theme.stroke3
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
+                    spacing: 12
+                    z: 1
+
+                    Rectangle {
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 32
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: Theme.controlRadius
+                        color: row.isPrompt ? Theme.alpha(Theme.primary, 0.16) : Theme.bg1
+                        border.width: 1
+                        border.color: row.isPrompt ? Theme.alpha(Theme.primary, 0.36) : Theme.stroke2
+
+                        BaseIcon {
+                            anchors.centerIn: parent
+                            icon: WifiState.signalGlyph(row.net ? row.net.signalStrength : 0)
+                            size: Theme.sf(15)
+                            color: row.isPrompt ? Theme.primary : Theme.fg2
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 2
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: row.net ? row.net.name : ""
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeBody1
+                                font.weight: Font.Medium
+                                color: row.isPrompt ? Theme.primary : Theme.fg1
+                            }
+
+                            Rectangle {
+                                visible: !!row.net && row.net.known && !row.armedForget
+                                Layout.alignment: Qt.AlignVCenter
+                                implicitWidth: savedLbl.implicitWidth + 10
+                                implicitHeight: 17
+                                radius: Theme.radiusSm
+                                color: Theme.alpha(Theme.primary, 0.12)
+                                border.width: 1
+                                border.color: Theme.alpha(Theme.primary, 0.28)
+
+                                Text {
+                                    id: savedLbl
+                                    anchors.centerIn: parent
+                                    text: "Saved"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.sf(9)
+                                    font.weight: Font.DemiBold
+                                    color: Theme.primary
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: {
+                                    if (!row.net) return "";
+                                    if (row.armedForget) return "Click Forget again to remove saved profile";
+                                    if (row.net.stateChanging) return "Connecting…";
+                                    return WifiState.securityLabel(row.net) + " · " + row.pct + "%";
+                                }
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: section.root.fontSizeMicro
+                                color: row.armedForget ? Theme.error : Theme.fg3
+                            }
+                        }
+                    }
+
+                    BaseButton {
+                        visible: !!row.net && row.net.known && row.armedForget
+                        variant: "danger"
+                        size: "xs"
+                        label: "Forget"
+                        accessibleName: "Confirm forget " + (row.net ? row.net.name : "")
+                        onClicked: {
+                            if (!row.net) return;
+                            const nm = String(row.net.name || "");
+                            section.confirmForgetSsid = "";
+                            forgetConfirmTimer.stop();
+                            WifiState.forgetNetwork(nm);
+                            section.root.setStatus("Forgot saved network " + nm, false);
+                        }
+                    }
+
+                    BaseIconButton {
+                        visible: !!row.net && row.net.known && !row.armedForget
+                        icon: "trash-2"
+                        variant: "standard"
+                        danger: true
+                        buttonSize: 28
+                        iconSize: Theme.sf(13)
+                        accessibleName: "Forget " + (row.net ? row.net.name : "")
+                        onClicked: {
+                            if (!row.net) return;
+                            section.confirmForgetSsid = String(row.net.name || "");
+                            forgetConfirmTimer.restart();
+                        }
+                    }
+
+                    BaseIcon {
+                        visible: !!row.net && !WifiState.isOpen(row.net)
+                        Layout.alignment: Qt.AlignVCenter
+                        icon: "lock"
+                        size: Theme.sf(13)
+                        color: Theme.fg3
+                    }
+                }
+            }
         }
     }
 
-    // Material 3 Expressive Segmented List of available Wi-Fi networks
-    ListView {
-        id: netList
-        visible: netModel.values.length > 0
-        Layout.fillWidth: true
-        Layout.preferredHeight: count > 0 ? (count * 52 + (count - 1) * Theme.listGap) : 0
-        clip: true
-        spacing: Theme.listGap
-        model: netModel
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: false
+    // Cohesive bordered empty state when no additional networks are found
+    BaseCard {
+        visible: netModel.values.length === 0
+        variant: "elevated"
+        padding: 14
+        spacing: 0
 
-        delegate: Rectangle {
-            id: row
-            required property var modelData
-            required property int index
-            readonly property var net: modelData
-            readonly property bool isPrompt: section.root.promptNet === net
-            readonly property bool armedForget: !!net && section.confirmForgetSsid === net.name
-            readonly property bool isFirst: index === 0
-            readonly property bool isLast: index === netList.count - 1
-            width: netList.width
-            height: 52
-            radius: 0
-            color: (isPrompt || (net && net.connected))
-                ? Theme.primaryContainer
-                : Theme.surfaceContainer
-            border.color: isPrompt ? Theme.primary : Theme.outline_variant
-            border.width: 1
-            clip: true
-            Accessible.role: Accessible.ListItem
-            Accessible.name: (row.net ? row.net.name : "Wi-Fi network") + (row.net && row.net.connected ? ", connected" : "")
-
-            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 12
 
             Rectangle {
-                anchors.fill: parent
-                color: Theme.stateLayer((row.net && row.net.connected) ? Theme.on_primary_container : Theme.foreground, rowMouse.containsMouse, rowMouse.pressed, false)
-            }
+                Layout.preferredWidth: 34
+                Layout.preferredHeight: 34
+                Layout.alignment: Qt.AlignVCenter
+                radius: Theme.controlRadius
+                color: Theme.bg1
+                border.width: Theme.strokeThin
+                border.color: Theme.stroke2
 
-            MouseArea {
-                id: rowMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                z: 0
-                onClicked: section.root.connectTo(row.net)
-            }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
-                spacing: 10
-                z: 1
-
-                M3Icon {
-                    Layout.preferredWidth: 22
-                    Layout.alignment: Qt.AlignVCenter
-                    icon: WifiState.signalGlyph(row.net ? row.net.signalStrength : 0)
-                    size: Theme.fontSizeLarge
-                    color: (row.net && row.net.connected) ? Theme.primary : Theme.foreground
-                    Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                BaseIcon {
+                    visible: !WifiState.rescanning
+                    anchors.centerIn: parent
+                    icon: "wifi"
+                    size: Theme.sf(15)
+                    color: Theme.fg3
                 }
 
-                ColumnLayout {
+                BaseLoadingIndicator {
+                    visible: WifiState.rescanning
+                    running: WifiState.rescanning
+                    anchors.centerIn: parent
+                    indicatorSize: 16
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 2
+
+                Text {
                     Layout.fillWidth: true
-                    spacing: 2
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: row.net ? row.net.name : ""
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall + 1
-                        font.bold: !!row.net && row.net.connected
-                        color: (row.net && row.net.connected) ? Theme.primary : Theme.foreground
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: {
-                            if (!row.net) return "";
-                            if (row.armedForget) return "Click Forget again to remove";
-                            if (row.net.stateChanging) return "Connecting…";
-                            if (row.net.connected) return "Connected";
-                            if (row.net.known) return "Saved";
-                            return WifiState.securityLabel(row.net);
-                        }
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: section.root.fontSizeMicro
-                        color: row.armedForget ? Theme.error : Theme.on_surface_variant
-                    }
+                    text: WifiState.rescanning
+                        ? "Scanning for nearby networks…"
+                        : (WifiState.connectedNetwork !== null ? "No other networks in range" : "No networks found")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeBody1
+                    font.weight: Font.Medium
+                    color: Theme.fg2
+                    elide: Text.ElideRight
                 }
 
-                M3Button {
-                    visible: !!row.net && row.net.known && row.armedForget
-                    variant: "danger"
-                    size: "xs"
-                    label: "Forget"
-                    accessibleName: "Confirm forget " + (row.net ? row.net.name : "")
-                    onClicked: {
-                        if (!row.net) return;
-                        const nm = String(row.net.name || "");
-                        section.confirmForgetSsid = "";
-                        forgetConfirmTimer.stop();
-                        WifiState.forgetNetwork(nm);
-                        section.root.setStatus("Forgot saved network " + nm, false);
-                    }
+                Text {
+                    Layout.fillWidth: true
+                    text: WifiState.rescanning
+                        ? "Looking for wireless access points"
+                        : "Run a scan or join a hidden SSID manually"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: section.root.fontSizeMicro
+                    color: Theme.fg3
+                    elide: Text.ElideRight
                 }
+            }
 
-                M3IconButton {
-                    visible: !!row.net && row.net.known && !row.armedForget
-                    icon: "delete"
-                    variant: "standard"
-                    danger: true
-                    buttonSize: 28
-                    iconSize: Theme.sf(14)
-                    accessibleName: "Forget " + (row.net ? row.net.name : "")
-                    onClicked: {
-                        if (!row.net) return;
-                        section.confirmForgetSsid = String(row.net.name || "");
-                        forgetConfirmTimer.restart();
-                    }
-                }
-
-                M3Icon {
-                    visible: !!row.net && !WifiState.isOpen(row.net)
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: 20
-                    icon: "lock"
-                    size: Theme.sf(13)
-                    color: Theme.on_surface_variant
-                    opacity: 0.7
-                }
+            BaseButton {
+                visible: !WifiState.rescanning
+                variant: "outlined"
+                size: "xs"
+                icon: "refresh-cw"
+                label: "Rescan"
+                accessibleName: "Rescan for nearby Wi-Fi networks"
+                onClicked: WifiState.rescan()
             }
         }
-    }
-
-    Text {
-        Layout.fillWidth: true
-        visible: netModel.values.length === 0
-        horizontalAlignment: Text.AlignHCenter
-        text: "No networks found"
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.on_surface_variant
     }
 }

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "SddmThemeLogic.js" as SddmThemeLogic
 
 // Bottom utility bars for SDDM quickshell-lock theme:
 // - Bottom-left session picker with upward popover menu
@@ -25,7 +26,6 @@ Item {
 
     property string fontFamily: "JetBrainsMono Nerd Font"
     property string iconFontFamily: fontFamily
-    property bool hasLucide: false
     property int fontSizeSmall: 11
     property int cornerRadius: 0
     property int popupBorderWidth: 1
@@ -155,9 +155,7 @@ Item {
                             anchors.rightMargin: 10
                             spacing: 8
                             Text {
-                                text: bottomBar.hasLucide
-                                      ? (smItem.selected ? "\ue06c" : "\ue11d")
-                                      : (smItem.selected ? "󰄬" : "󰖲")
+                                text: SddmThemeLogic.iconGlyph(smItem.selected ? "check" : "monitor")
                                 font.family: bottomBar.iconFontFamily
                                 font.pixelSize: 13
                                 color: smItem.selected ? bottomBar.cPrimary : bottomBar.cOnSurfaceVariant
@@ -205,7 +203,7 @@ Item {
                 spacing: 8
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: bottomBar.hasLucide ? "\ue11d" : "󰖲"
+                    text: SddmThemeLogic.iconGlyph("monitor")
                     font.family: bottomBar.iconFontFamily
                     font.pixelSize: 14
                     color: "#ffffff"
@@ -220,9 +218,7 @@ Item {
                 Text {
                     visible: bottomBar.sessionsList.length > 1
                     anchors.verticalCenter: parent.verticalCenter
-                    text: bottomBar.hasLucide
-                          ? (bottomBar.sessionMenuOpen ? "\ue070" : "\ue06d")
-                          : (bottomBar.sessionMenuOpen ? "󰅃" : "󰅀")
+                    text: SddmThemeLogic.iconGlyph(bottomBar.sessionMenuOpen ? "chevron-up" : "chevron-down")
                     font.family: bottomBar.iconFontFamily
                     font.pixelSize: 12
                     color: Qt.rgba(1, 1, 1, 0.72)
@@ -319,7 +315,7 @@ Item {
                             anchors.rightMargin: 10
                             spacing: 10
                             Text {
-                                text: pmItem.modelData.glyph
+                                text: SddmThemeLogic.iconGlyph(pmItem.modelData.glyph)
                                 font.family: bottomBar.iconFontFamily
                                 font.pixelSize: 14
                                 color: pmItem.armed
@@ -371,7 +367,7 @@ Item {
                     spacing: 6
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: bottomBar.hasLucide ? "\ue284" : "󰌌"
+                        text: SddmThemeLogic.iconGlyph("keyboard")
                         font.family: bottomBar.iconFontFamily
                         font.pixelSize: 14
                         color: "#ffffff"
@@ -409,7 +405,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    text: bottomBar.hasLucide ? "\ue140" : "󰐥"
+                    text: SddmThemeLogic.iconGlyph("power")
                     font.family: bottomBar.iconFontFamily
                     font.pixelSize: 16
                     color: "#ffffff"

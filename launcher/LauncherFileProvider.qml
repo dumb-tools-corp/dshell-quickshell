@@ -15,6 +15,7 @@ Item {
 
     property var cachedFiles: []
     property double fileCacheTime: 0
+    property bool _cacheRequested: false
     property bool fileIndexing: false
     property bool imageIndexing: false
     property bool semanticSetupRunning: false
@@ -35,7 +36,7 @@ Item {
     // cache coherent with the daemon (zero subprocesses via FileView).
     FileView {
         id: indexRevFile
-        path: fp.dsearchStateDir + "/index.rev"
+        path: (fp._cacheRequested && fp.dsearchStateDir.length > 0) ? (fp.dsearchStateDir + "/index.rev") : ""
         watchChanges: fp.watchIndexRev
         printErrors: false
         onFileChanged: reload()
@@ -49,7 +50,7 @@ Item {
 
     FileView {
         id: fileCacheView
-        path: fp.fileCachePath
+        path: fp._cacheRequested ? fp.fileCachePath : ""
         printErrors: false
         onLoaded: {
             fp.cachedFiles = String(text() || "").split("\n").filter(l => l.length > 0 && l.charAt(l.length - 1) !== "/");
@@ -61,6 +62,10 @@ Item {
     function ensureFileCache() {
         const now = Date.now();
         if (fileCacheTime > 0 && (now - fileCacheTime) < 600000) return;
+        if (!_cacheRequested) {
+            _cacheRequested = true;
+            return;
+        }
         fileCacheView.reload();
     }
 
@@ -82,7 +87,8 @@ Item {
                 Notify.status("Reindex failed: " + fp._firstErrLine(errText, "dsearch unavailable"));
                 return;
             }
-            fileCacheView.reload();
+            if (!fp._cacheRequested) fp._cacheRequested = true;
+            else fileCacheView.reload();
             if (force) Notify.status("File index refreshed");
         });
     }
@@ -115,7 +121,8 @@ Item {
             }
             Notify.status("Semantic & visual index ready");
             if (fp.dsearch) fp.dsearch.loadConfig();
-            fileCacheView.reload();
+            if (!fp._cacheRequested) fp._cacheRequested = true;
+            else fileCacheView.reload();
         });
     }
 
@@ -177,6 +184,7 @@ Item {
             dsearch.clearSearch();
             return;
         }
+        ensureFileCache();
         dsearch.scheduleSearch(q, "", mode === "files" ? 24 : 12);
     }
 }

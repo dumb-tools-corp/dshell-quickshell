@@ -12,7 +12,7 @@ Rectangle {
     property color fgColor: Theme.foreground
     property color mutedColor: Theme.color7
     property color glyphColor: fgColor
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
+    property color hoverColor: Theme.subtleBgHover
     property bool textHalo: false
     property color haloColor: "transparent"
     property bool useScrim: false
@@ -49,7 +49,7 @@ Rectangle {
         color: root.scrimColor
         border.width: 1
         border.color: root.scrimBorder
-        Behavior on color { ColorAnimation { duration: 180 } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
     }
 
     Text {

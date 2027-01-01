@@ -5,7 +5,7 @@ import Quickshell.Wayland
 import ".."
 import "../services/DictationHelper.js" as Helper
 
-// Brutalist floating voice-dictation HUD (WhisperFlow style, powered by TinyASR).
+// Base UI floating voice-dictation HUD (WhisperFlow style, powered by TinyASR).
 // Non-focus-stealing so the cursor stays inside the user's target editor/browser/terminal.
 // Positioned via ShellGeometry so it clears the dock cleanly.
 PanelWindow {
@@ -68,9 +68,9 @@ PanelWindow {
     Rectangle {
         id: card
         anchors.fill: parent
-        radius: Config.cornerRadius
-        color: Theme.alpha(Theme.surface, 0.96)
-        border.width: Config.highContrast ? 2 : 1
+        radius: Theme.popupRadius
+        color: Theme.alpha(Theme.cardBg, 0.96)
+        border.width: Theme.popupBorderWidth
         border.color: {
             if (hud.isError) return Theme.error;
             if (hud.isListening && Dictation.speechActive) return Theme.primary;
@@ -93,47 +93,115 @@ PanelWindow {
             anchors.rightMargin: 12
             spacing: 8
 
-            // ---- Live streaming transcript area (clean, frameless, generous type) ----
+            // ---- Live streaming transcript area (scrollable, auto-follows incoming speech) ----
             Item {
+                id: transcriptWrap
                 visible: hud.showTranscript
+                readonly property int maxTranscriptHeight: Math.max(96, Math.round(Theme.fontSize * 1.28 * 4.5) + 8)
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(76, Math.max(22, transcriptTxt.implicitHeight + 4))
+                Layout.preferredHeight: Math.min(maxTranscriptHeight, Math.max(24, transcriptTxt.implicitHeight + 6))
                 clip: true
 
-                Text {
-                    id: transcriptTxt
+                Flickable {
+                    id: transcriptFlick
+                    anchors.fill: parent
+                    contentWidth: width
+                    contentHeight: transcriptTxt.implicitHeight + 4
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: contentHeight > height
+                    property bool autoFollow: true
+
+                    function scrollToBottom() {
+                        const targetY = Math.max(0, contentHeight - height);
+                        if (contentY !== targetY) contentY = targetY;
+                    }
+
+                    onMovementStarted: autoFollow = false
+                    onMovementEnded: {
+                        autoFollow = (contentY >= Math.max(0, contentHeight - height - 6));
+                    }
+                    onContentHeightChanged: {
+                        if (autoFollow) scrollToBottom();
+                    }
+                    onHeightChanged: {
+                        if (autoFollow) scrollToBottom();
+                    }
+
+                    Connections {
+                        target: Dictation
+                        function onStateChanged() {
+                            if (Dictation.state === "listening" || Dictation.state === "loading") {
+                                transcriptFlick.autoFollow = true;
+                                transcriptFlick.scrollToBottom();
+                            }
+                        }
+                        function onDisplayTextChanged() {
+                            if (transcriptFlick.autoFollow) {
+                                Qt.callLater(transcriptFlick.scrollToBottom);
+                            }
+                        }
+                    }
+
+                    Text {
+                        id: transcriptTxt
+                        width: transcriptFlick.width - (transcriptFlick.contentHeight > transcriptFlick.height ? 8 : 0)
+                        y: transcriptFlick.contentHeight <= transcriptFlick.height
+                            ? Math.max(0, transcriptFlick.height - implicitHeight - 2)
+                            : 2
+                        wrapMode: Text.Wrap
+                        textFormat: Text.StyledText
+                        lineHeight: 1.28
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                        color: Theme.foreground
+                        text: {
+                            const esc = (s) => String(s || "")
+                                .replace(/&/g, "&amp;")
+                                .replace(/</g, "&lt;")
+                                .replace(/>/g, "&gt;")
+                                .replace(/\r?\n/g, "<br/>");
+                            const c = esc(Dictation.liveCommitted);
+                            const p = esc(Dictation.livePartial);
+                            const cur = (hud.isListening && hud.cursorOn)
+                                ? ("<font color=\"" + Theme.primary + "\">▍</font>")
+                                : "";
+                            if (c && p) return c + " <font color=\"" + Theme.on_surface_variant + "\">" + p + "</font>" + cur;
+                            if (c) return c + cur;
+                            return "<font color=\"" + Theme.on_surface_variant + "\">" + p + "</font>" + cur;
+                        }
+                    }
+                }
+
+                // Subtle top fade when earlier paragraphs are scrolled above the viewport
+                Rectangle {
+                    visible: transcriptFlick.contentHeight > transcriptFlick.height && transcriptFlick.contentY > 2
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    wrapMode: Text.WordWrap
-                    maximumLineCount: 3
-                    elide: Text.ElideLeft
-                    textFormat: Text.StyledText
-                    lineHeight: 1.28
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
-                    color: Theme.foreground
-                    text: {
-                        const esc = (s) => String(s || "")
-                            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-                        const c = esc(Dictation.liveCommitted);
-                        const p = esc(Dictation.livePartial);
-                        const cur = (hud.isListening && hud.cursorOn)
-                            ? ("<font color=\"" + Theme.primary + "\">▍</font>")
-                            : "";
-                        if (c && p) return c + " <font color=\"" + Theme.on_surface_variant + "\">" + p + "</font>" + cur;
-                        if (c) return c + cur;
-                        return "<font color=\"" + Theme.on_surface_variant + "\">" + p + "</font>" + cur;
+                    anchors.top: parent.top
+                    height: 18
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Theme.alpha(Theme.surface, 0.96) }
+                        GradientStop { position: 1.0; color: "transparent" }
                     }
+                }
+
+                // Thin scroll position indicator when transcript overflows
+                Rectangle {
+                    visible: transcriptFlick.contentHeight > transcriptFlick.height
+                    anchors.right: parent.right
+                    width: 2
+                    radius: Theme.windowRounding
+                    color: Theme.alpha(Theme.primary, 0.55)
+                    height: Math.max(16, Math.round(transcriptFlick.height * (transcriptFlick.height / Math.max(1, transcriptFlick.contentHeight))))
+                    y: Math.round((transcriptFlick.height - height) * (transcriptFlick.contentY / Math.max(1, transcriptFlick.contentHeight - transcriptFlick.height)))
                 }
             }
 
             // Hairline divider between transcript and waveform bar
-            Rectangle {
+            BaseDivider {
                 visible: hud.showTranscript
-                Layout.fillWidth: true
-                height: 1
-                color: Theme.alpha(Theme.outline_variant, 0.65)
+                subtle: true
             }
 
             // ---- Done state snippet preview ----
@@ -163,19 +231,19 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 7
                         height: 7
-                        radius: Config.cornerRadius
+                        radius: Theme.windowRounding
                         color: Dictation.speechActive ? Theme.primary : Theme.error
                         opacity: Dictation.speechActive ? 1.0 : hud.pulsePhase
                     }
 
-                    M3Icon {
+                    BaseIcon {
                         visible: !hud.isListening
                         anchors.verticalCenter: parent.verticalCenter
                         icon: {
-                            if (hud.isError) return "error";
+                            if (hud.isError) return "circle-alert";
                             if (hud.isDone) return "check";
                             if (hud.isDownloading) return "download";
-                            return "hourglass_top";
+                            return "hourglass";
                         }
                         size: Theme.sf(15)
                         color: hud.isError ? Theme.error : (hud.isDone ? Theme.primary : Theme.foreground)
@@ -217,7 +285,7 @@ PanelWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 2
                                 height: Math.max(3, Math.round(level * 22))
-                                radius: Config.cornerRadius
+                                radius: Theme.windowRounding
                                 color: Dictation.speechActive
                                     ? Theme.primary
                                     : Theme.alpha(Theme.on_surface_variant, 0.42 + 0.25 * envWeight)
@@ -267,91 +335,50 @@ PanelWindow {
                     visible: hud.isListening || hud.isLoading
                     spacing: 2
 
-                    Rectangle {
-                        width: 26
-                        height: 24
-                        radius: Config.cornerRadius
-                        color: stopM.containsMouse ? Theme.primary : Theme.alpha(Theme.primary, 0.14)
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Finish and insert dictation"
-
-                        M3Icon {
-                            anchors.centerIn: parent
-                            icon: "check"
-                            size: Theme.sf(14)
-                            color: stopM.containsMouse ? Theme.on_primary : Theme.primary
-                        }
-                        MouseArea {
-                            id: stopM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: Dictation.stop()
-                        }
+                    BaseIconButton {
+                        variant: "tonal"
+                        icon: "check"
+                        buttonSize: 24
+                        iconSize: Theme.sf(14)
+                        showFocusRing: false
+                        activeFocusOnTab: false
+                        accessibleName: "Finish and insert dictation"
+                        onClicked: Dictation.stop()
                     }
 
-                    Rectangle {
-                        width: 24
-                        height: 24
-                        radius: Config.cornerRadius
-                        color: cancelM.containsMouse ? Theme.alpha(Theme.error, 0.18) : "transparent"
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Cancel dictation"
-
-                        M3Icon {
-                            anchors.centerIn: parent
-                            icon: "close"
-                            size: Theme.sf(14)
-                            color: cancelM.containsMouse ? Theme.error : Theme.on_surface_variant
-                        }
-                        MouseArea {
-                            id: cancelM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: Dictation.cancel()
-                        }
+                    BaseIconButton {
+                        variant: "subtle"
+                        icon: "x"
+                        danger: true
+                        buttonSize: 24
+                        iconSize: Theme.sf(14)
+                        showFocusRing: false
+                        activeFocusOnTab: false
+                        accessibleName: "Cancel dictation"
+                        onClicked: Dictation.cancel()
                     }
                 }
 
                 // Quick Copy button on Done state
-                Rectangle {
+                BaseIconButton {
                     visible: hud.isDone && Dictation.lastFinalText.length > 0
-                    width: 26
-                    height: 24
-                    radius: Config.cornerRadius
-                    color: copyM.containsMouse ? Theme.alpha(Theme.primary, 0.18) : "transparent"
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Copy last dictation"
-
-                    M3Icon {
-                        anchors.centerIn: parent
-                        icon: "content_copy"
-                        size: Theme.sf(13)
-                        color: copyM.containsMouse ? Theme.primary : Theme.on_surface_variant
-                    }
-                    MouseArea {
-                        id: copyM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Dictation.copyText(Dictation.lastFinalText)
-                    }
+                    variant: "subtle"
+                    icon: "copy"
+                    buttonSize: 24
+                    iconSize: Theme.sf(13)
+                    showFocusRing: false
+                    activeFocusOnTab: false
+                    accessibleName: "Copy last dictation"
+                    onClicked: Dictation.copyText(Dictation.lastFinalText)
                 }
             }
 
             // Hairline download progress bar
-            Rectangle {
+            BaseProgressBar {
                 visible: hud.isDownloading
                 Layout.fillWidth: true
-                height: 3
-                color: Theme.surfaceContainerHighest
-                Rectangle {
-                    height: parent.height
-                    width: Math.round(parent.width * Math.max(0.05, Math.min(1.0, Dictation.downloadPct / 100.0)))
-                    color: Theme.primary
-                    Behavior on width { NumberAnimation { duration: 180 } }
-                }
+                trackHeight: 3
+                value: Math.max(0.05, Math.min(1.0, Dictation.downloadPct / 100.0))
             }
         }
     }

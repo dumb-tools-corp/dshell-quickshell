@@ -126,7 +126,7 @@ Rectangle {
                 visible: Quickshell.screens.length > 1 && tile.monBadge.length > 0
                 Layout.preferredWidth: Math.max(18, monLbl.implicitWidth + 8)
                 Layout.preferredHeight: 14
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 color: Theme.alpha(Theme.surface_variant, 0.95)
                 border.width: 1
                 border.color: Theme.alpha(Theme.outline_variant, 0.7)
@@ -145,7 +145,7 @@ Rectangle {
                 visible: tile.wsBadge.length > 0
                 Layout.preferredWidth: Math.max(16, wsLbl.implicitWidth + 8)
                 Layout.preferredHeight: 14
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 color: tile.isMinimized
                     ? Theme.warning
                     : (tile.selected ? Theme.primary : Theme.alpha(Theme.surface_variant, 0.95))
@@ -190,7 +190,7 @@ Rectangle {
         anchors.rightMargin: 5
         width: 20
         height: 20
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: closeTileM.containsMouse ? Theme.error : Theme.alpha(Theme.surface, 0.85)
         border.width: 1
         border.color: closeTileM.containsMouse ? Theme.error : Theme.alpha(Theme.outline_variant, 0.8)
@@ -200,9 +200,9 @@ Rectangle {
 
         Text {
             anchors.centerIn: parent
-            text: Theme.icon("󰅖")
+            text: Theme.icon("x")
             color: closeTileM.containsMouse ? Theme.on_error : Theme.foreground
-            font.family: Theme.iconFontFor("󰅖")
+            font.family: Theme.iconFontFor("x")
             font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
             font.bold: true
         }

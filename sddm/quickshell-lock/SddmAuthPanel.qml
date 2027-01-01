@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "SddmThemeLogic.js" as SddmThemeLogic
 
 // Stage 2 Sign-In panel for SDDM quickshell-lock theme:
 // Brutalist square avatar (click to cycle users), display name, bottom-accent
@@ -30,7 +31,6 @@ Item {
 
     property string fontFamily: "JetBrainsMono Nerd Font"
     property string iconFontFamily: fontFamily
-    property bool hasLucide: false
     property real fontScale: 1.0
     property int fontSize: 13
     property int fontSizeSmall: 11
@@ -99,13 +99,13 @@ Item {
         spacing: 16
         width: 320
 
-        // Brutalist sharp framed avatar (matches LockScreenSignIn.qml)
+        // Framed avatar follows the single rounding token (matches LockScreenSignIn.qml)
         Rectangle {
             id: avatarWrap
             anchors.horizontalCenter: parent.horizontalCenter
             width: 116
             height: 116
-            radius: 0
+            radius: signInLayer.cornerRadius
             color: signInLayer.alpha(signInLayer.cSurface, 0.78)
             border.width: 2
             border.color: signInLayer.cPrimary
@@ -135,7 +135,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 visible: avatarImg.status !== Image.Ready
-                text: signInLayer.hasLucide ? "\ue468" : "󰀄"
+                text: SddmThemeLogic.iconGlyph("user-round")
                 font.family: signInLayer.iconFontFamily
                 font.pixelSize: Math.round(58 * signInLayer.fontScale)
                 color: signInLayer.alpha(signInLayer.cForeground, 0.85)
@@ -168,7 +168,7 @@ Item {
 
         Item { width: 1; height: 4 }
 
-        // Fluent Password Input Box (bottom accent bar + peek + submit)
+        // Base password input with bottom accent, peek, and submit affordances.
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 304
@@ -198,7 +198,7 @@ Item {
                     NumberAnimation { target: inputBox; property: "x"; to: 0;   duration: 45; easing.type: Easing.OutQuad }
                 }
 
-                // Fluent bottom accent line
+                // Focus accent line.
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
@@ -306,9 +306,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            text: signInLayer.hasLucide
-                                  ? (signInLayer.showPassword ? "\ue0bb" : "\ue0ba")
-                                  : (signInLayer.showPassword ? "󰈉" : "󰈈")
+                            text: SddmThemeLogic.iconGlyph(signInLayer.showPassword ? "eye-off" : "eye")
                             font.family: signInLayer.iconFontFamily
                             font.pixelSize: Math.max(13, signInLayer.fontSize + 1)
                             color: signInLayer.cOnSurfaceVariant
@@ -341,9 +339,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            text: signInLayer.hasLucide
-                                  ? (signInLayer.authenticating ? "\ue296" : "\ue049")
-                                  : (signInLayer.authenticating ? "󰔟" : "󰁔")
+                            text: SddmThemeLogic.iconGlyph(signInLayer.authenticating ? "hourglass" : "arrow-right")
                             font.family: signInLayer.iconFontFamily
                             font.pixelSize: Math.max(14, signInLayer.fontSize + 1)
                             font.bold: true
@@ -387,7 +383,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: 6
                         Text {
-                            text: signInLayer.hasLucide ? "\ue1e4" : "󰪛"
+                            text: SddmThemeLogic.iconGlyph("case-upper")
                             font.family: signInLayer.iconFontFamily
                             font.pixelSize: signInLayer.fontSizeSmall
                             color: signInLayer.cWarning
@@ -415,7 +411,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: 6
                         Text {
-                            text: signInLayer.hasLucide ? "\ue0ef" : "󰎠"
+                            text: SddmThemeLogic.iconGlyph("hash")
                             font.family: signInLayer.iconFontFamily
                             font.pixelSize: signInLayer.fontSizeSmall
                             color: signInLayer.cForeground

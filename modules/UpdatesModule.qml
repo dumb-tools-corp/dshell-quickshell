@@ -9,7 +9,7 @@ Item {
 
     property var parentBar: null
     property color fgColor: Theme.foreground
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.1)
+    property color hoverColor: Theme.subtleBgHover
 
     property int updateCount: 0
     property bool hovered: false
@@ -52,7 +52,7 @@ Item {
         anchors.fill: parent
         radius: Theme.moduleRadius
         color: (root.hovered || root.active) ? root.hoverColor : "transparent"
-        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
     }
 
     Row {
@@ -62,7 +62,7 @@ Item {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: Theme.barIcon("update")
+            text: Theme.barIcon("refresh-cw")
             font.family: Theme.barIconFont
             font.pixelSize: Theme.sf(13)
             color: root.active ? Theme.primary : root.fgColor
@@ -73,7 +73,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: String(root.updateCount)
             color: root.active ? Theme.primary : root.fgColor
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.sf(10)
             font.bold: true
         }

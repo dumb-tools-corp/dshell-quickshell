@@ -28,12 +28,20 @@ Singleton {
     property var _legacyWidgetDataFromConfig: null
     property var _legacySnoozeFromConfig: null
 
-    // Appearance (brutalist-only shape system: all corners are 0px square)
+    // Appearance (Base UI shape system)
     property bool soloWindowNoBorders: true
     property string fontFamily: "JetBrainsMono Nerd Font Propo"
     property real fontScale: 1.0
-    // Kept for legacy components/widgets that read Config.cornerRadius directly.
-    readonly property int cornerRadius: 0
+    // Legacy alias synchronized from Theme.windowRounding at runtime.
+    property int cornerRadius: 0
+
+    // Screen Corner Shortcuts (top-right defaults to Control Center, matching status bar corner shortcut)
+    property string cornerTopLeft: "none"
+    property string cornerTopRight: "control_center"
+    property string cornerBottomLeft: "none"
+    property string cornerBottomRight: "none"
+    property string cornerTriggerMode: "click"   // "click" | "hover"
+    property int cornerHoverDwellMs: 220
     property bool themeMatchWallpaper: true
     property bool borderMatchTheme: true
     property string borderColor: "#7d8e82"
@@ -177,11 +185,24 @@ Singleton {
     property bool lockScreenAllowPowerActions: true
     property bool audioOverAmplification: false
 
-    // Adaptive app icon shapes, performance & new desktop features
+    // Adaptive app icon shapes, cursor theming, performance & new desktop features
     property string iconShape: "squircle"              // "original" | "square" | "rounded" | "squircle" | "circle"
     property bool iconShapePadding: true
+    property string cursorTheme: ""                    // Installed XCursor base theme (empty = auto-detect)
+    property int cursorSize: 32
+    property bool cursorFollowTheme: false             // Repaint active cursor to follow wallpaper/theme palette
+    property string cursorColorStyle: "accent"         // "accent" | "surface" | "duo"
     property bool keepSurfacesWarm: false
     property int calendarFirstDayOfWeek: 1             // 0 = Sunday, 1 = Monday
+    property int calendarSyncIntervalMinutes: 15       // 0 = manual, 5, 15, 30, 60
+    property int calendarSyncWindowDays: 60            // 14, 30, 60, 90, 180
+    property bool calendarRemindersEnabled: true
+    property int calendarReminderLeadMinutes: 10       // 5, 10, 15, 30, 60
+    property bool calendarRemindAllDay: false
+    property bool calendarMeetingLinksEnabled: true
+    property bool calendarShowAllDayEvents: true
+    property bool calendarShowWeekNumbers: false
+    property string calendarDefaultAccountId: ""
     property string measurementUnits: "metric"         // "metric" | "imperial"
     property var notificationAppRules: ({})
     property bool notificationSummaryEnabled: false
@@ -199,7 +220,7 @@ Singleton {
     property string dictationModel: "en-es-it-pt"
     property string dictationLang: "en"                // "en" | "auto" | any code in active pack
     property string dictationInjectMode: "auto"        // "auto" | "paste" | "type" | "copy"
-    property bool dictationPreserveClipboard: true
+    property bool dictationPreserveClipboard: false
     property bool dictationCleanFillers: true
     property bool dictationVoiceCommands: true
     property bool dictationSelfCorrections: true
@@ -212,7 +233,9 @@ Singleton {
 
     // Keys persisted to settings.json (legacy bar keys, transient snoozes & widget content are excluded).
     readonly property var persistedKeys: [
-        "fontFamily", "fontScale", "themeMatchWallpaper", "borderMatchTheme", "borderColor",
+        "fontFamily", "fontScale",
+        "cornerTopLeft", "cornerTopRight", "cornerBottomLeft", "cornerBottomRight", "cornerTriggerMode", "cornerHoverDwellMs",
+        "themeMatchWallpaper", "borderMatchTheme", "borderColor",
         "barHeight", "barMargin", "barMarginLeft", "barMarginRight", "bar", "workspaceCount",
         "showDock", "dockPinned", "dockAutoHide", "dockDodgeWindows", "dockOffset", "dockStyle", "dockPosition", "dockAlignment",
         "dockIconSize", "dockTransparent", "dockShowTooltips", "dockShowPreviews", "dockShowActiveBox", "dockPinnedApps", "dockPinnedFiles",
@@ -240,7 +263,11 @@ Singleton {
         "dictationAutoPara", "dictationKeepWarm", "dictationPauseMedia", "dictationAutoStopMs",
         "dictationVocabulary", "dictationSnippets",
         "iconShape", "iconShapePadding", "keepSurfacesWarm",
-        "calendarFirstDayOfWeek", "measurementUnits",
+        "cursorTheme", "cursorSize", "cursorFollowTheme", "cursorColorStyle",
+        "calendarFirstDayOfWeek", "calendarSyncIntervalMinutes", "calendarSyncWindowDays",
+        "calendarRemindersEnabled", "calendarReminderLeadMinutes", "calendarRemindAllDay",
+        "calendarMeetingLinksEnabled", "calendarShowAllDayEvents", "calendarShowWeekNumbers",
+        "calendarDefaultAccountId", "measurementUnits",
         "notificationAppRules", "notificationSummaryEnabled", "notificationSummaryTimes",
         "a11yZoomFactor", "a11yColorFilter", "a11yShakeCursor", "a11yMonoAudio", "a11yScreenReader",
         "monitorTopologyAutoRestore", "audioEqPreset", "audioVoiceIsolation"

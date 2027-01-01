@@ -53,6 +53,7 @@ Scope {
             targetScreen: host.studio.targetScreen
             toastKind: host.studio.toastKind
             toastPath: host.studio.toastPath
+            toastThumbPath: host.studio.toastThumbPath
             toastSubtitle: host.studio.toastSubtitle
             toastSeq: host.studio.toastSeq
             gifConverting: host.studio.gifConverting

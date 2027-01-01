@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
 import ".."
+import "BluetoothHelper.js" as BtHelper
 
 // Single source of truth for Bluetooth adapter power, paired vs. nearby devices,
 // pairing/trusting/forgetting, and connected Bluetooth headset audio profiles (A2DP / HFP).
@@ -81,9 +82,9 @@ Singleton {
     readonly property bool hasConnectedDevice: connectedDevice !== null
 
     readonly property string icon: {
-        if (!enabled) return "󰂲";
-        if (hasConnectedDevice) return "󰂱";
-        return "";
+        if (!enabled) return "bluetooth-off";
+        if (hasConnectedDevice) return "bluetooth-connected";
+        return "bluetooth";
     }
 
     readonly property string subtitle: {
@@ -212,36 +213,16 @@ Singleton {
     }
 
     function codecTagForProfile(name) {
-        const n = String(name || "").toLowerCase();
-        if (!n || n === "off") return "";
-        if (n.indexOf("ldac") >= 0) return "LDAC";
-        if (n.indexOf("aptx_hd") >= 0 || n.indexOf("aptx-hd") >= 0) return "aptX HD";
-        if (n.indexOf("aptx_ll") >= 0 || n.indexOf("aptx-ll") >= 0) return "aptX LL";
-        if (n.indexOf("aptx") >= 0) return "aptX";
-        if (n.indexOf("aac") >= 0) return "AAC";
-        if (n.indexOf("sbc_xq") >= 0 || n.indexOf("sbc-xq") >= 0) return "SBC-XQ";
-        if (n.indexOf("a2dp-sink") === 0 || n.indexOf("a2dp_sink") === 0) return "SBC";
-        if (n.indexOf("headset-head-unit") === 0 || n.indexOf("handsfree") >= 0 || n.indexOf("hfp") >= 0 || n.indexOf("hsp") >= 0) {
-            return "HFP";
-        }
-        return "";
+        return BtHelper.codecTagForProfile(name);
     }
 
     function friendlyProfileLabel(name, desc) {
-        const n = String(name || "").toLowerCase();
-        const d = String(desc || "");
-        if (n.indexOf("a2dp-sink") === 0 || n.indexOf("a2dp_sink") === 0) {
-            if (n.indexOf("ldac") >= 0) return "Hi-Fi (LDAC)";
-            if (n.indexOf("aptx_hd") >= 0 || n.indexOf("aptx-hd") >= 0) return "Hi-Fi (aptX HD)";
-            if (n.indexOf("aptx") >= 0) return "Hi-Fi (aptX)";
-            if (n.indexOf("aac") >= 0) return "Hi-Fi (AAC)";
-            if (n.indexOf("sbc_xq") >= 0 || n.indexOf("sbc-xq") >= 0) return "Hi-Fi (SBC-XQ)";
-            return "Hi-Fi Audio (A2DP / SBC)";
-        }
-        if (n.indexOf("headset-head-unit") === 0 || n.indexOf("handsfree") >= 0) {
-            return "Headset + Mic (HFP)";
-        }
-        return d.length > 0 ? d : name;
+        return BtHelper.friendlyProfileLabel(name, desc);
+    }
+
+    function deviceIcon(dev) {
+        if (!dev) return "bluetooth";
+        return BtHelper.deviceIconName(dev.icon || "", dev.name || "");
     }
 
     function _macFromBluezCardName(cardName) {
@@ -310,22 +291,7 @@ Singleton {
             const mac = root._macFromBluezCardName(cname);
             const activeProf = String(c.activeProfile || "");
             const profList = Array.isArray(c.profiles) ? c.profiles : [];
-            const out = [];
-            const seenNames = ({});
-            for (let j = 0; j < profList.length; j++) {
-                const p = profList[j];
-                if (!p || p.name === "off" || p.available === false) continue;
-                if (seenNames[p.name]) continue;
-                seenNames[p.name] = true;
-                const lbl = root.friendlyProfileLabel(p.name, p.description);
-                out.push({
-                    value: p.name,
-                    name: p.name,
-                    label: lbl,
-                    codec: root.codecTagForProfile(p.name),
-                    active: p.name === activeProf
-                });
-            }
+            const out = BtHelper.curateAudioProfiles(profList, activeProf, 3);
             if (mac) {
                 cardMap[mac] = {
                     cardName: cname,
@@ -354,7 +320,7 @@ Singleton {
             root.audioProfiles = [];
         } else {
             root.audioCardName = matched.cardName;
-            root.audioProfiles = matched.profiles.slice(0, 6);
+            root.audioProfiles = matched.profiles.slice(0, 3);
         }
         root.deviceMetaRev += 1;
     }

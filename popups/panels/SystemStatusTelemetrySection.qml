@@ -22,13 +22,12 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        Text {
-            text: Theme.icon("󰻠")
+        BaseIcon {
+            icon: "circuit-board"
             color: Theme.primary
-            font.family: Theme.iconFontFor("󰻠")
-            font.pixelSize: Theme.fontSize
+            size: Theme.fontSize
         }
-        SectionLabel { Layout.fillWidth: true; title: "CPU & SYSTEM" }
+        BaseSectionLabel { Layout.fillWidth: true; title: "CPU & SYSTEM" }
         Text {
             visible: telemetry.root.tempC > 0
             text: Math.round(telemetry.root.tempC) + "°C"
@@ -45,7 +44,7 @@ ColumnLayout {
 
         Repeater {
             model: ["cpu", "ram", "disk"]
-            delegate: M3Card {
+            delegate: BaseCard {
                 id: gCard
                 required property string modelData
                 readonly property string gaugeLabel: modelData === "cpu" ? "CPU" : (modelData === "ram" ? "RAM" : "DISK")
@@ -66,7 +65,7 @@ ColumnLayout {
                     width: 44
                     height: 44
 
-                    M3CircularProgress {
+                    BaseCircularProgress {
                         anchors.centerIn: parent
                         size: 44
                         strokeWidth: 4
@@ -100,10 +99,10 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 44
-        radius: Theme.shapeMedium
+        radius: Theme.cardRadius
         color: Theme.alpha(Theme.surface_variant, 0.7)
         border.width: 1
-        border.color: Theme.alpha(Theme.outline_variant, 0.7)
+        border.color: Theme.alpha(Theme.stroke2, 0.7)
         clip: true
 
         Canvas {
@@ -162,7 +161,7 @@ ColumnLayout {
                 readonly property real pct: Number(telemetry.root.corePercents[index]) || 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 0
+                radius: Theme.windowRounding
                 color: Theme.surface_variant
 
                 Rectangle {
@@ -170,7 +169,7 @@ ColumnLayout {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     height: Math.max(2, parent.height * Math.min(1, coreBar.pct / 100))
-                    radius: 0
+                    radius: Theme.windowRounding
                     color: telemetry.root.usageColor(coreBar.pct)
                     Behavior on height { NumberAnimation { duration: 250 } }
                 }

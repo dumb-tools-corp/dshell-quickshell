@@ -18,11 +18,11 @@ ColumnLayout {
     property string uptimeText: ""
 
     readonly property var actions: [
-        { id: "lock",     key: "L", glyph: "󰌾", label: "Lock",      desc: "Lock session immediately", confirm: false, danger: false },
-        { id: "sleep",    key: "S", glyph: "󰤄", label: "Sleep",     desc: "Suspend system to RAM",    confirm: false, danger: false },
-        { id: "logout",   key: "E", glyph: "󰍃", label: "Log Out",   desc: "End Hyprland session",     confirm: true,  danger: false },
-        { id: "reboot",   key: "R", glyph: "󰑐", label: "Restart",   desc: "Reboot the computer",      confirm: true,  danger: true  },
-        { id: "poweroff", key: "P", glyph: "󰐥", label: "Shut Down", desc: "Power off completely",     confirm: true,  danger: true  }
+        { id: "lock",     key: "L", glyph: "lock",       label: "Lock",      desc: "Lock session immediately", confirm: false, danger: false },
+        { id: "sleep",    key: "S", glyph: "moon",       label: "Sleep",     desc: "Suspend system to RAM",    confirm: false, danger: false },
+        { id: "logout",   key: "E", glyph: "log-out",    label: "Log Out",   desc: "End Hyprland session",     confirm: true,  danger: false },
+        { id: "reboot",   key: "R", glyph: "refresh-cw", label: "Restart",   desc: "Reboot the computer",      confirm: true,  danger: true  },
+        { id: "poweroff", key: "P", glyph: "power",      label: "Shut Down", desc: "Power off completely",     confirm: true,  danger: true  }
     ]
 
     function parseUptime(raw) {
@@ -43,7 +43,7 @@ ColumnLayout {
         if (aid === "lock") {
             Quickshell.execDetached([
                 "sh", "-c",
-                "pidof hyprlock >/dev/null 2>&1 || exec hyprlock --immediate-render"
+                "timeout 2 quickshell ipc call lockscreen lock >/dev/null 2>&1 || [ \"$(timeout 1 quickshell ipc call lockscreen isLocked 2>/dev/null)\" = \"true\" ] || pidof swaylock >/dev/null 2>&1 || exec swaylock -f"
             ]);
         } else if (aid === "sleep") {
             Quickshell.execDetached([
@@ -118,13 +118,13 @@ ColumnLayout {
 
     PanelHeader {
         showBack: root.showBack
-        glyph: "󰐥"
+        glyph: "power"
         title: "Power"
         subtitle: root.uptimeText
         onBackClicked: root.backClicked()
     }
 
-    Divider {}
+    BaseDivider {}
 
     ColumnLayout {
         Layout.fillWidth: true
@@ -157,11 +157,11 @@ ColumnLayout {
                     ? (modelData.danger ? Theme.error : Theme.primary)
                     : (actM.containsMouse ? (modelData.danger ? Theme.alpha(Theme.error, 0.7) : Theme.alpha(Theme.foreground, 0.30)) : Theme.outline_variant)
 
-                Behavior on topLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-                Behavior on topRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-                Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-                Behavior on bottomRightRadius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionFastOvershoot } }
-                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                Behavior on topLeftRadius { NumberAnimation { duration: Theme.durationFaster; easing.type: Easing.OutCubic } }
+                Behavior on topRightRadius { NumberAnimation { duration: Theme.durationFaster; easing.type: Easing.OutCubic } }
+                Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.durationFaster; easing.type: Easing.OutCubic } }
+                Behavior on bottomRightRadius { NumberAnimation { duration: Theme.durationFaster; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
 
                 Rectangle {
                     anchors.fill: parent
@@ -183,12 +183,10 @@ ColumnLayout {
                     anchors.rightMargin: 14
                     spacing: 10
 
-                    Text {
+                    BaseIcon {
                         Layout.preferredWidth: 20
-                        horizontalAlignment: Text.AlignHCenter
-                        text: Theme.icon(actRow.modelData.glyph)
-                        font.family: Theme.iconFontFor(actRow.modelData.glyph)
-                        font.pixelSize: Theme.iconPx(actRow.modelData.glyph, Theme.sf(16))
+                        icon: actRow.modelData.glyph
+                        size: Theme.sf(16)
                         color: actRow.armed
                              ? (actRow.modelData.danger ? Theme.on_error : Theme.on_primary)
                              : (actRow.modelData.danger && actM.containsMouse ? Theme.error : Theme.primary)
@@ -225,7 +223,7 @@ ColumnLayout {
                     Rectangle {
                         implicitWidth: 20
                         implicitHeight: 20
-                        radius: Config.cornerRadius
+                        radius: Theme.windowRounding
                         color: actRow.armed
                              ? Theme.alpha(actRow.modelData.danger ? Theme.on_error : Theme.on_primary, 0.18)
                              : Theme.surface

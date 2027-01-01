@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../popups"
 import ".."
 
-// Material 3 Expressive Hyprland Window Rules editor.
+// Base UI Hyprland Window Rules editor.
 // Workspace layouts live in Layout & Snap; this pane focuses solely on per-window rules
 // with dropdown selectors, live running-app picker, behavior chips, opacity slider, and inline editing.
 ColumnLayout {
@@ -234,17 +234,17 @@ ColumnLayout {
                 font.bold: true
             }
             Item { Layout.fillWidth: true }
-            M3Button {
+            BaseButton {
                 visible: root.editingRuleId.length > 0
                 variant: "text"
                 size: "xs"
-                icon: "close"
+                icon: "x"
                 label: "Cancel Edit"
                 onClicked: root.resetEditor()
             }
         }
 
-        M3Card {
+        BaseCard {
             variant: "outlined"
             padding: 16
             spacing: 14
@@ -263,11 +263,11 @@ ColumnLayout {
                     font.weight: Font.Medium
                 }
 
-                M3Dropdown {
+                BaseDropdown {
                     Layout.fillWidth: true
                     fillWidth: true
                     controlHeight: 34
-                    icon: "apps"
+                    icon: "layout-grid"
                     options: root.runningAppOptions
                     currentValue: root.selectedRunningApp
                     accessibleName: "Pick running application"
@@ -279,25 +279,25 @@ ColumnLayout {
                 }
             }
 
-            // Match Class + Match Title M3TextFields
+            // Match Class + Match Title BaseTextFields
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
 
-                M3TextField {
+                BaseTextField {
                     id: ruleClassIn
                     Layout.fillWidth: true
                     fieldHeight: 36
-                    leadingIcon: "window"
+                    leadingIcon: "app-window"
                     placeholder: "App class (e.g. pavucontrol, firefox)…"
                     onAccepted: root.submitWindowRule()
                 }
 
-                M3TextField {
+                BaseTextField {
                     id: ruleTitleIn
                     Layout.fillWidth: true
                     fieldHeight: 36
-                    leadingIcon: "edit"
+                    leadingIcon: "pencil"
                     placeholder: "Window title contains (optional)…"
                     onAccepted: root.submitWindowRule()
                 }
@@ -320,7 +320,7 @@ ColumnLayout {
                         font.pixelSize: Theme.sf(10)
                         font.weight: Font.Medium
                     }
-                    M3Dropdown {
+                    BaseDropdown {
                         fillWidth: true
                         controlHeight: 34
                         icon: "layers"
@@ -341,10 +341,10 @@ ColumnLayout {
                         font.pixelSize: Theme.sf(10)
                         font.weight: Font.Medium
                     }
-                    M3Dropdown {
+                    BaseDropdown {
                         fillWidth: true
                         controlHeight: 34
-                        icon: "view_quilt"
+                        icon: "layout-dashboard"
                         options: root.workspaceOptions
                         currentValue: root.winTargetWs
                         accessibleName: "Target workspace"
@@ -362,7 +362,7 @@ ColumnLayout {
                         font.pixelSize: Theme.sf(10)
                         font.weight: Font.Medium
                     }
-                    M3Dropdown {
+                    BaseDropdown {
                         fillWidth: true
                         controlHeight: 34
                         icon: "fullscreen"
@@ -390,7 +390,7 @@ ColumnLayout {
                         font.pixelSize: Theme.sf(10)
                         font.weight: Font.Medium
                     }
-                    M3Dropdown {
+                    BaseDropdown {
                         fillWidth: true
                         controlHeight: 34
                         icon: "coffee"
@@ -415,7 +415,7 @@ ColumnLayout {
                     font.pixelSize: Theme.sf(10)
                 }
 
-                M3TextField {
+                BaseTextField {
                     id: ruleWIn
                     Layout.fillWidth: false
                     Layout.preferredWidth: 100
@@ -432,7 +432,7 @@ ColumnLayout {
                     font.pixelSize: Theme.fontSizeSmall
                 }
 
-                M3TextField {
+                BaseTextField {
                     id: ruleHIn
                     Layout.fillWidth: false
                     Layout.preferredWidth: 100
@@ -445,7 +445,7 @@ ColumnLayout {
                 Item { Layout.fillWidth: true }
             }
 
-            // Behavior filter chips (M3Chip)
+            // Behavior filter chips (BaseChip)
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
@@ -462,37 +462,37 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
 
-                    M3Chip {
+                    BaseChip {
                         label: "Center"
                         selected: root.flagCenter
                         onClicked: root.flagCenter = !root.flagCenter
                     }
-                    M3Chip {
+                    BaseChip {
                         label: "Pin (All WS)"
                         selected: root.flagPin
                         onClicked: root.flagPin = !root.flagPin
                     }
-                    M3Chip {
+                    BaseChip {
                         label: "No Blur"
                         selected: root.flagNoBlur
                         onClicked: root.flagNoBlur = !root.flagNoBlur
                     }
-                    M3Chip {
+                    BaseChip {
                         label: "No Animation"
                         selected: root.flagNoAnim
                         onClicked: root.flagNoAnim = !root.flagNoAnim
                     }
-                    M3Chip {
+                    BaseChip {
                         label: "No Shadow"
                         selected: root.flagNoShadow
                         onClicked: root.flagNoShadow = !root.flagNoShadow
                     }
-                    M3Chip {
+                    BaseChip {
                         label: "Stay Focused"
                         selected: root.flagStayFocused
                         onClicked: root.flagStayFocused = !root.flagStayFocused
                     }
-                    M3Chip {
+                    BaseChip {
                         visible: root.winTargetWs > 0
                         label: "Open Silently"
                         selected: root.winSilent
@@ -514,7 +514,7 @@ ColumnLayout {
                     font.weight: Font.Medium
                 }
 
-                M3Slider {
+                BaseSlider {
                     Layout.fillWidth: true
                     Layout.maximumWidth: 200
                     minValue: 0.4
@@ -538,10 +538,10 @@ ColumnLayout {
 
                 Item { Layout.fillWidth: true }
 
-                M3Button {
+                BaseButton {
                     variant: "filled"
                     size: "sm"
-                    icon: root.editingRuleId.length > 0 ? "save" : "add"
+                    icon: root.editingRuleId.length > 0 ? "save" : "plus"
                     label: root.editingRuleId.length > 0 ? "Save Changes" : "Add Window Rule"
                     enabled: ruleClassIn.text.trim().length > 0 || ruleTitleIn.text.trim().length > 0
                     onClicked: root.submitWindowRule()
@@ -550,7 +550,7 @@ ColumnLayout {
         }
     }
 
-    // ---- ACTIVE WINDOW RULES LIST (M3 Expressive Segmented List) ----
+    // ---- ACTIVE WINDOW RULES LIST (Base UI Segmented List) ----
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 10
@@ -570,7 +570,7 @@ ColumnLayout {
 
             Item { Layout.fillWidth: true }
 
-            M3SearchBar {
+            BaseSearchBar {
                 visible: Array.isArray(Config.customWindowRules) && Config.customWindowRules.length > 0
                 Layout.fillWidth: false
                 Layout.preferredWidth: 200
@@ -587,7 +587,7 @@ ColumnLayout {
 
             Repeater {
                 model: root.filteredRules
-                delegate: M3ListItem {
+                delegate: BaseListItem {
                     id: rRow
                     required property var modelData
                     required property int index
@@ -600,7 +600,7 @@ ColumnLayout {
                     showDivider: index < totalCount - 1
                     selected: isEditing
                     opacity: enabledFlag ? 1.0 : 0.55
-                    leadingIcon: "window"
+                    leadingIcon: "app-window"
                     leadingIconBadge: true
                     headline: {
                         const c = String(rRow.modelData.matchClass || "");
@@ -610,8 +610,8 @@ ColumnLayout {
                     }
                     supportingText: root.ruleSummary(rRow.modelData)
 
-                    M3IconButton {
-                        icon: "edit"
+                    BaseIconButton {
+                        icon: "pencil"
                         variant: rRow.isEditing ? "filled" : "tonal"
                         buttonSize: 30
                         iconSize: Theme.sf(14)
@@ -619,13 +619,13 @@ ColumnLayout {
                         onClicked: root.editRule(rRow.modelData)
                     }
 
-                    ToggleSwitch {
+                    BaseSwitch {
                         checked: rRow.enabledFlag
                         onToggled: HyprSettings.toggleWindowRule(rRow.modelData.id)
                     }
 
-                    M3IconButton {
-                        icon: "delete"
+                    BaseIconButton {
+                        icon: "trash-2"
                         variant: "standard"
                         danger: true
                         buttonSize: 30
@@ -640,7 +640,7 @@ ColumnLayout {
             }
         }
 
-        M3Card {
+        BaseCard {
             visible: root.filteredRules.length === 0
             variant: "outlined"
             padding: 20

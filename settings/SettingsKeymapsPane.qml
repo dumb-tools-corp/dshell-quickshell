@@ -4,25 +4,30 @@ import Quickshell
 import "../popups"
 import ".."
 
-// Material 3 Expressive Keyboard Shortcuts & XKB Key Remapping editor.
-// - Section 1: XKB Key Remapping (moved here from Keyboard)
-// - Section 2: All Hyprland conf/keymaps.lua shortcuts — live key-capture rebinding,
-//              editable commands for exec binds, enable/disable toggle, and per-bind reset
-// - Section 3: Custom user shortcuts with M3Dropdown pickers and live key capture
+// Base UI Keyboard Shortcuts & XKB Key Remapping editor.
+// - Section 1: XKB Key Remapping
+// - Section 2: All Hyprland conf/keymaps.lua shortcuts — clean monospace text shortcuts,
+//              click any list item to edit in a live visual-keyboard dialog
+// - Section 3: Custom user shortcuts managed via modal dialog
 ColumnLayout {
     id: root
 
-    property bool recording: false
-    property string recordingTargetId: "" // "" = new custom shortcut, "__search__" = key-press search, else system keybind id
-    property string recordedMods: "SUPER"
-    property string recordedKey: ""
-    property string actionType: "shell"
-    property string actionValue: "overview"
     property string filterText: ""
     property string keyFilterCombo: ""
     property string selectedCategory: "All"
-    property string editingCmdId: ""
-    property bool customAddOpen: false
+
+    // Modal edit dialog state (for system shortcuts & key-press search)
+    property bool editDialogOpen: false
+    property string editDialogMode: "system" // "system" | "search" | "custom_keys"
+    property var editingBind: null
+
+    // Add Custom Shortcut dialog state
+    property bool customDialogOpen: false
+    property string customLabel: ""
+    property string customCombo: ""
+    property string actionType: "shell"
+    property string actionValue: "overview"
+    property string customCmd: ""
 
     readonly property var xkbPresets: [
         { v: "",                     l: "None (Default)" },
@@ -270,83 +275,23 @@ ColumnLayout {
         return !!(map && typeof map === "object" && Object.prototype.hasOwnProperty.call(map, id));
     }
 
-    function qtKeyToHyprKey(ev) {
-        const k = ev.key;
-        if (k === Qt.Key_Return || k === Qt.Key_Enter) return "RETURN";
-        if (k === Qt.Key_Space) return "space";
-        if (k === Qt.Key_Tab || k === Qt.Key_Backtab) return "Tab";
-        if (k === Qt.Key_Backspace) return "BackSpace";
-        if (k === Qt.Key_Delete) return "Delete";
-        if (k === Qt.Key_Print) return "Print";
-        if (k === Qt.Key_Up) return "up";
-        if (k === Qt.Key_Down) return "down";
-        if (k === Qt.Key_Left) return "left";
-        if (k === Qt.Key_Right) return "right";
-        if (k === Qt.Key_QuoteLeft || k === Qt.Key_AsciiTilde) return "grave";
-        if (k === Qt.Key_Slash || k === Qt.Key_Question) return "slash";
-        if (k === Qt.Key_Backslash || k === Qt.Key_Bar) return "backslash";
-        if (k === Qt.Key_Period || k === Qt.Key_Greater) return "period";
-        if (k === Qt.Key_Comma || k === Qt.Key_Less) return "comma";
-        if (k === Qt.Key_Semicolon || k === Qt.Key_Colon) return "semicolon";
-        if (k === Qt.Key_Apostrophe || k === Qt.Key_QuoteDbl) return "apostrophe";
-        if (k === Qt.Key_Minus || k === Qt.Key_Underscore) return "minus";
-        if (k === Qt.Key_Equal || k === Qt.Key_Plus) return "equal";
-        if (k === Qt.Key_BracketLeft || k === Qt.Key_BraceLeft) return "bracketleft";
-        if (k === Qt.Key_BracketRight || k === Qt.Key_BraceRight) return "bracketright";
-        if (k === Qt.Key_Home) return "Home";
-        if (k === Qt.Key_End) return "End";
-        if (k === Qt.Key_PageUp) return "Page_Up";
-        if (k === Qt.Key_PageDown) return "Page_Down";
-        if (k === Qt.Key_VolumeMute) return "XF86AudioMute";
-        if (k === Qt.Key_VolumeDown) return "XF86AudioLowerVolume";
-        if (k === Qt.Key_VolumeUp) return "XF86AudioRaiseVolume";
-        if (k === Qt.Key_MediaPlay) return "XF86AudioPlay";
-        if (k === Qt.Key_MediaPause) return "XF86AudioPause";
-        if (k === Qt.Key_MediaNext) return "XF86AudioNext";
-        if (k === Qt.Key_MediaPrevious) return "XF86AudioPrev";
-        if (k >= Qt.Key_F1 && k <= Qt.Key_F24) return "F" + (k - Qt.Key_F1 + 1);
-        if (k >= Qt.Key_0 && k <= Qt.Key_9) return String(k - Qt.Key_0);
-        if (k >= Qt.Key_A && k <= Qt.Key_Z) return String.fromCharCode(k);
-        return "";
+    function openSystemEditDialog(bindObj) {
+        if (!bindObj) return;
+        root.editingBind = bindObj;
+        root.editDialogMode = "system";
+        root.editDialogOpen = true;
     }
 
-    property bool _submapActive: false
-
-    function _enterCaptureSubmap() {
-        if (root._submapActive) return;
-        root._submapActive = true;
-        captureFailsafeTimer.restart();
-        Quickshell.execDetached(["hyprctl", "eval", "pcall(hl.dispatch, hl.dsp.submap('dshell_key_capture'))"]);
+    function openSearchKeyDialog() {
+        root.editingBind = null;
+        root.editDialogMode = "search";
+        root.editDialogOpen = true;
     }
 
-    function _exitCaptureSubmap() {
-        captureFailsafeTimer.stop();
-        if (!root._submapActive) return;
-        root._submapActive = false;
-        Quickshell.execDetached(["hyprctl", "eval", "pcall(hl.dispatch, hl.dsp.submap('reset'))"]);
-    }
-
-    Timer {
-        id: captureFailsafeTimer
-        interval: 12000
-        repeat: false
-        onTriggered: root.cancelRecording()
-    }
-
-    onVisibleChanged: if (!visible && root.recording) root.cancelRecording()
-    Component.onDestruction: root._exitCaptureSubmap()
-
-    function startRecordingFor(targetId) {
-        root.recordingTargetId = String(targetId || "");
-        root.recording = true;
-        root._enterCaptureSubmap();
-        globalKeyCatcher.forceActiveFocus();
-    }
-
-    function cancelRecording() {
-        root.recording = false;
-        root.recordingTargetId = "";
-        root._exitCaptureSubmap();
+    function openCustomKeyCaptureDialog() {
+        root.editingBind = null;
+        root.editDialogMode = "custom_keys";
+        root.editDialogOpen = true;
     }
 
     function selectActionType(t) {
@@ -356,11 +301,19 @@ ColumnLayout {
         else root.actionValue = "";
     }
 
-    function submitShortcut() {
-        const key = root.recordedKey.trim();
-        const val = root.actionType === "exec" ? cmdIn.text.trim() : root.actionValue;
-        if (!key || !val) return;
-        let lbl = labelIn.text.trim();
+    function _splitComboToModsKey(comboStr) {
+        const parts = String(comboStr || "").split("+").map(s => s.trim()).filter(s => s.length > 0);
+        if (parts.length === 0) return { mods: "", key: "" };
+        const key = parts[parts.length - 1];
+        const mods = parts.slice(0, parts.length - 1).join(" + ");
+        return { mods: mods, key: key };
+    }
+
+    function submitCustomShortcut() {
+        const split = root._splitComboToModsKey(root.customCombo);
+        const val = root.actionType === "exec" ? root.customCmd.trim() : root.actionValue;
+        if (!split.key || !val) return;
+        let lbl = root.customLabel.trim();
         if (!lbl) {
             if (root.actionType === "exec") lbl = val;
             else {
@@ -373,60 +326,21 @@ ColumnLayout {
         }
         HyprSettings.addKeybind({
             label: lbl,
-            mods: root.recordedMods,
-            key: key,
+            mods: split.mods,
+            key: split.key,
             actionType: root.actionType,
             actionValue: val
         });
-        root.recordedKey = "";
-        labelIn.text = "";
-        cmdIn.text = "";
-        root.customAddOpen = false;
+        root.customLabel = "";
+        root.customCombo = "";
+        root.customCmd = "";
+        root.customDialogOpen = false;
     }
 
     spacing: 20
 
-    // Hidden key capture target used whenever recording a system or custom keybind
-    Item {
-        id: globalKeyCatcher
-        width: 0; height: 0
-        focus: root.recording
-        Keys.onPressed: (ev) => {
-            if (!root.recording) return;
-            ev.accepted = true;
-            if (ev.key === Qt.Key_Escape && ev.modifiers === Qt.NoModifier) {
-                root.cancelRecording();
-                return;
-            }
-            const k = root.qtKeyToHyprKey(ev);
-            if (!k) return;
-            const mods = [];
-            if (ev.modifiers & Qt.MetaModifier) mods.push("SUPER");
-            if (ev.modifiers & Qt.ControlModifier) mods.push("CTRL");
-            if (ev.modifiers & Qt.AltModifier) mods.push("ALT");
-            if (ev.modifiers & Qt.ShiftModifier) mods.push("SHIFT");
-            const modStr = mods.join(" + ");
-            const fullCombo = modStr.length > 0 ? (modStr + " + " + k) : k;
-
-            if (root.recordingTargetId === "__search__") {
-                root.selectedCategory = "All";
-                root.keyFilterCombo = fullCombo;
-                root.cancelRecording();
-            } else if (root.recordingTargetId.length > 0) {
-                const tid = root.recordingTargetId;
-                root.cancelRecording();
-                HyprSettings.setSystemKeybindOverride(tid, { combo: fullCombo });
-                Notify.status("Updated shortcut: " + fullCombo);
-            } else {
-                root.recordedMods = modStr;
-                root.recordedKey = k;
-                root.cancelRecording();
-            }
-        }
-    }
-
     // =========================================================================
-    // GROUP 1: KEY REMAPPING (XKB) — moved here from Keyboard
+    // GROUP 1: KEY REMAPPING (XKB)
     // =========================================================================
     ColumnLayout {
         objectName: "setting-item:kb_options"
@@ -435,14 +349,15 @@ ColumnLayout {
 
         Text {
             Layout.leftMargin: 4
-            text: "Key Remapping (XKB)"
-            color: Theme.primary
+            text: "KEY REMAPPING (XKB)"
+            color: Theme.on_surface_variant
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
+            font.pixelSize: Theme.sf(10)
             font.bold: true
+            font.letterSpacing: 1.0
         }
 
-        M3Card {
+        BaseCard {
             variant: "outlined"
             padding: 14
             spacing: 12
@@ -471,7 +386,7 @@ ColumnLayout {
                     }
                 }
 
-                M3Dropdown {
+                BaseDropdown {
                     Layout.preferredWidth: Math.round(216 * Config.fontScale)
                     controlHeight: 34
                     icon: "keyboard"
@@ -494,7 +409,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                M3TextField {
+                BaseTextField {
                     id: xkbCustomField
                     Layout.fillWidth: true
                     fieldHeight: 32
@@ -503,7 +418,7 @@ ColumnLayout {
                     onAccepted: HyprSettings.setHypr("input.kb_options", text.trim(), "Key Remapping (XKB)")
                 }
 
-                M3Button {
+                BaseButton {
                     variant: "tonal"
                     size: "xs"
                     label: "Apply"
@@ -514,7 +429,7 @@ ColumnLayout {
     }
 
     // =========================================================================
-    // GROUP 2: ALL HYPRLAND SYSTEM & SHELL SHORTCUTS (EDITABLE)
+    // GROUP 2: ALL HYPRLAND SYSTEM & SHELL SHORTCUTS (EDITABLE ON PRESS VIA DIALOG)
     // =========================================================================
     ColumnLayout {
         Layout.fillWidth: true
@@ -526,11 +441,12 @@ ColumnLayout {
 
             Text {
                 Layout.leftMargin: 4
-                text: "System & Shell Shortcuts"
-                color: Theme.primary
+                text: "SYSTEM & SHELL SHORTCUTS"
+                color: Theme.on_surface_variant
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
+                font.pixelSize: Theme.sf(10)
                 font.bold: true
+                font.letterSpacing: 1.0
             }
 
             Text {
@@ -542,11 +458,11 @@ ColumnLayout {
 
             Item { Layout.fillWidth: true }
 
-            M3Button {
+            BaseButton {
                 visible: root.overrideCount > 0
                 variant: "outlined"
                 size: "xs"
-                icon: "restart_alt"
+                icon: "rotate-ccw"
                 label: "Reset All (" + root.overrideCount + ")"
                 onClicked: HyprSettings.resetAllSystemKeybinds()
             }
@@ -557,28 +473,25 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            M3SearchBar {
+            BaseSearchBar {
                 Layout.fillWidth: true
                 barHeight: 34
                 placeholder: "Search shortcuts, keys (e.g. Win+M), or commands…"
                 onEdited: (txt) => root.filterText = txt
             }
 
-            M3Button {
-                variant: (root.recording && root.recordingTargetId === "__search__") || root.keyFilterCombo.length > 0 ? "filled" : "tonal"
+            BaseButton {
+                variant: root.keyFilterCombo.length > 0 ? "filled" : "tonal"
                 size: "sm"
-                icon: "keyboard_alt"
-                label: (root.recording && root.recordingTargetId === "__search__") ? "Press keys…" : "Press Key"
-                onClicked: {
-                    if (root.recording && root.recordingTargetId === "__search__") root.cancelRecording();
-                    else root.startRecordingFor("__search__");
-                }
+                icon: "keyboard"
+                label: "Press Key"
+                onClicked: root.openSearchKeyDialog()
             }
 
-            M3Dropdown {
+            BaseDropdown {
                 Layout.preferredWidth: Math.round(176 * Config.fontScale)
                 controlHeight: 34
-                icon: "tune"
+                icon: "sliders-horizontal"
                 options: root.categoryOptions
                 currentValue: root.selectedCategory
                 accessibleName: "Filter shortcuts by category"
@@ -592,13 +505,13 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            M3Chip {
+            BaseChip {
                 variant: "input"
                 selected: true
                 closable: true
-                icon: "keyboard_alt"
+                icon: "keyboard"
                 label: "Key: " + root.keyFilterCombo
-                onClicked: root.startRecordingFor("__search__")
+                onClicked: root.openSearchKeyDialog()
                 onCloseClicked: root.keyFilterCombo = ""
             }
 
@@ -612,38 +525,6 @@ ColumnLayout {
             Item { Layout.fillWidth: true }
         }
 
-        // Recording banner
-        M3Card {
-            visible: root.recording && root.recordingTargetId.length > 0
-            variant: "filled"
-            padding: 10
-            color: Theme.primaryContainer
-            border.width: 1
-            border.color: Theme.primary
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                M3Icon { icon: "keyboard_alt"; size: Theme.sf(15); color: Theme.primary }
-                Text {
-                    Layout.fillWidth: true
-                    text: root.recordingTargetId === "__search__"
-                        ? "Press any key or shortcut to search matching binds (Esc to cancel)…"
-                        : "Press your new key combination now (Esc to cancel)…"
-                    color: Theme.on_primary_container
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
-                }
-                M3Button {
-                    variant: "text"
-                    size: "xs"
-                    label: "Cancel"
-                    onClicked: root.cancelRecording()
-                }
-            }
-        }
-
         ColumnLayout {
             visible: root.filteredSystemBinds.length > 0
             Layout.fillWidth: true
@@ -651,167 +532,52 @@ ColumnLayout {
 
             Repeater {
                 model: root.filteredSystemBinds
-                delegate: ColumnLayout {
-                    id: bindWrap
+                delegate: BaseListItem {
+                    id: bindRow
                     required property var modelData
                     required property int index
                     readonly property int totalCount: root.filteredSystemBinds.length
-                    readonly property bool isRec: root.recording && root.recordingTargetId === String(modelData.id || "")
                     readonly property bool isModified: root.hasOverride(String(modelData.id || ""))
-                    readonly property bool isEditingCmd: root.editingCmdId === String(modelData.id || "")
                     readonly property bool enabledFlag: modelData && modelData.enabled !== false
+                    readonly property string comboText: String(modelData.combo || "").trim()
 
-                    Layout.fillWidth: true
-                    spacing: 0
+                    position: bindRow.totalCount <= 1 ? "single"
+                        : (bindRow.index === 0 ? "first"
+                        : (bindRow.index === bindRow.totalCount - 1 ? "last" : "middle"))
+                    showDivider: bindRow.index < bindRow.totalCount - 1
+                    interactive: true
+                    opacity: bindRow.enabledFlag ? 1.0 : 0.52
+                    padY: 9
+                    headline: String(bindRow.modelData.label || bindRow.modelData.id || "Shortcut")
+                        + (bindRow.isModified ? " •" : "")
+                    supportingText: {
+                        const cat = String(bindRow.modelData.category || "");
+                        const cmd = String(bindRow.modelData.cmd || "");
+                        if (cmd.length > 0) return cat + " · " + cmd;
+                        return cat;
+                    }
+                    onClicked: root.openSystemEditDialog(bindRow.modelData)
 
-                    M3ListItem {
-                        position: bindWrap.totalCount <= 1 ? "single"
-                            : (bindWrap.index === 0 ? "first"
-                            : (bindWrap.index === bindWrap.totalCount - 1 ? "last" : "middle"))
-                        showDivider: bindWrap.index < bindWrap.totalCount - 1
-                        selected: bindWrap.isRec || bindWrap.isEditingCmd
-                        opacity: bindWrap.enabledFlag ? 1.0 : 0.52
-                        padY: 9
-                        headline: String(bindWrap.modelData.label || bindWrap.modelData.id || "Shortcut")
-                            + (bindWrap.isModified ? " •" : "")
-                        supportingText: {
-                            const cat = String(bindWrap.modelData.category || "");
-                            const cmd = String(bindWrap.modelData.cmd || "");
-                            if (cmd.length > 0) return cat + " · " + cmd;
-                            return cat;
-                        }
-
-                        // Clickable live key-combo pill (click to rebind)
-                        Rectangle {
-                            implicitWidth: Math.max(82, comboPillLbl.implicitWidth + 18)
-                            Layout.preferredHeight: 28
-                            radius: Theme.appControlRadius
-                            color: bindWrap.isRec
-                                ? Theme.primary
-                                : (comboM.containsMouse ? Theme.primaryContainer : Theme.surfaceContainerHigh)
-                            border.width: 1
-                            border.color: (bindWrap.isRec || comboM.containsMouse || bindWrap.isModified) ? Theme.primary : Theme.outline_variant
-
-                            Text {
-                                id: comboPillLbl
-                                anchors.centerIn: parent
-                                text: bindWrap.isRec ? "Press keys…" : String(bindWrap.modelData.combo || "Unbound")
-                                color: bindWrap.isRec
-                                    ? Theme.on_primary
-                                    : (comboM.containsMouse || bindWrap.isModified ? Theme.primary : Theme.foreground)
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sf(9)
-                                font.bold: true
-                            }
-
-                            MouseArea {
-                                id: comboM
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (bindWrap.isRec) root.cancelRecording();
-                                    else root.startRecordingFor(bindWrap.modelData.id);
-                                }
-                            }
-                        }
-
-                        // Edit command button (for exec_cmd binds)
-                        M3IconButton {
-                            visible: !!bindWrap.modelData.editableCmd
-                            icon: "terminal"
-                            variant: bindWrap.isEditingCmd ? "filled" : "standard"
-                            buttonSize: 28
-                            iconSize: Theme.sf(14)
-                            accessibleName: "Edit command for " + String(bindWrap.modelData.label || "")
-                            onClicked: {
-                                const id = String(bindWrap.modelData.id || "");
-                                root.editingCmdId = (root.editingCmdId === id) ? "" : id;
-                            }
-                        }
-
-                        // Reset single bind override
-                        M3IconButton {
-                            visible: bindWrap.isModified
-                            icon: "restart_alt"
-                            variant: "standard"
-                            buttonSize: 28
-                            iconSize: Theme.sf(14)
-                            accessibleName: "Reset shortcut to default"
-                            onClicked: HyprSettings.resetSystemKeybind(bindWrap.modelData.id)
-                        }
-
-                        ToggleSwitch {
-                            checked: bindWrap.enabledFlag
-                            onToggled: HyprSettings.setSystemKeybindOverride(bindWrap.modelData.id, { enabled: !bindWrap.enabledFlag })
-                        }
+                    // Plain clean text shortcut (no boxy pill)
+                    Text {
+                        text: bindRow.comboText.length > 0 ? bindRow.comboText : "Disabled"
+                        color: bindRow.comboText.length === 0
+                            ? Theme.fg3
+                            : (bindRow.isModified ? Theme.primary : Theme.fg2)
+                        font.family: Theme.monoFontFamily
+                        font.pixelSize: Theme.sf(11)
+                        font.weight: bindRow.isModified ? Font.DemiBold : Font.Medium
                     }
 
-                    // Inline command editor drawer (expands when terminal icon clicked)
-                    Rectangle {
-                        visible: bindWrap.isEditingCmd
-                        Layout.fillWidth: true
-                        implicitHeight: cmdEditRow.implicitHeight + 16
-                        color: Theme.surfaceContainerLow
-                        border.width: 1
-                        border.color: Theme.outline_variant
-
-                        RowLayout {
-                            id: cmdEditRow
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 14
-                            spacing: 8
-
-                            M3TextField {
-                                id: inlineCmdField
-                                Layout.fillWidth: true
-                                fieldHeight: 32
-                                leadingIcon: "terminal"
-                                text: String(bindWrap.modelData.cmd || "")
-                                placeholder: "Shell command to run…"
-                                onAccepted: {
-                                    const v = text.trim();
-                                    if (v.length > 0) {
-                                        HyprSettings.setSystemKeybindOverride(bindWrap.modelData.id, { cmd: v });
-                                        root.editingCmdId = "";
-                                        Notify.status("Updated command for " + String(bindWrap.modelData.label || ""));
-                                    }
-                                }
-                            }
-
-                            M3Button {
-                                variant: "filled"
-                                size: "xs"
-                                icon: "save"
-                                label: "Save"
-                                onClicked: {
-                                    const v = inlineCmdField.text.trim();
-                                    if (v.length > 0) {
-                                        HyprSettings.setSystemKeybindOverride(bindWrap.modelData.id, { cmd: v });
-                                        root.editingCmdId = "";
-                                        Notify.status("Updated command for " + String(bindWrap.modelData.label || ""));
-                                    }
-                                }
-                            }
-
-                            M3IconButton {
-                                icon: "close"
-                                variant: "standard"
-                                buttonSize: 28
-                                iconSize: Theme.sf(14)
-                                accessibleName: "Close command editor"
-                                onClicked: root.editingCmdId = ""
-                            }
-                        }
+                    BaseSwitch {
+                        checked: bindRow.enabledFlag
+                        onToggled: HyprSettings.setSystemKeybindOverride(bindRow.modelData.id, { enabled: !bindRow.enabledFlag })
                     }
                 }
             }
         }
 
-        M3Card {
+        BaseCard {
             visible: root.filteredSystemBinds.length === 0
             variant: "outlined"
             padding: 18
@@ -828,7 +594,7 @@ ColumnLayout {
     }
 
     // =========================================================================
-    // GROUP 3: CUSTOM SHORTCUTS (M3 Card + Dropdowns + Segmented List)
+    // GROUP 3: CUSTOM SHORTCUTS (Added via Dialog)
     // =========================================================================
     ColumnLayout {
         Layout.fillWidth: true
@@ -840,117 +606,30 @@ ColumnLayout {
 
             Text {
                 Layout.leftMargin: 4
-                text: "Custom Shortcuts"
-                color: Theme.primary
+                text: "CUSTOM SHORTCUTS"
+                color: Theme.on_surface_variant
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
+                font.pixelSize: Theme.sf(10)
                 font.bold: true
+                font.letterSpacing: 1.0
             }
 
             Item { Layout.fillWidth: true }
 
-            M3Button {
-                variant: root.customAddOpen ? "outlined" : "tonal"
+            BaseButton {
+                variant: "tonal"
                 size: "xs"
-                icon: root.customAddOpen ? "close" : "add"
-                label: root.customAddOpen ? "Close" : "New Custom Shortcut"
-                onClicked: root.customAddOpen = !root.customAddOpen
-            }
-        }
-
-        // Collapsible Add Custom Shortcut M3Card
-        M3Card {
-            visible: root.customAddOpen
-            variant: "outlined"
-            padding: 16
-            spacing: 12
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                M3TextField {
-                    id: labelIn
-                    Layout.fillWidth: true
-                    fieldHeight: 36
-                    leadingIcon: "edit"
-                    placeholder: "Shortcut name (optional)…"
-                }
-
-                M3Button {
-                    variant: (root.recording && root.recordingTargetId === "") ? "filled" : "outlined"
-                    size: "sm"
-                    icon: "keyboard_alt"
-                    label: (root.recording && root.recordingTargetId === "")
-                        ? "Press keys…"
-                        : (root.recordedKey.length > 0
-                            ? ((root.recordedMods ? (root.recordedMods + " + ") : "") + root.recordedKey)
-                            : "Record Keys")
-                    onClicked: {
-                        if (root.recording && root.recordingTargetId === "") root.cancelRecording();
-                        else root.startRecordingFor("");
-                    }
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                M3Dropdown {
-                    fillWidth: true
-                    controlHeight: 34
-                    icon: "layers"
-                    options: root.actionTypes
-                    currentValue: root.actionType
-                    accessibleName: "Shortcut action category"
-                    onSelected: (v) => root.selectActionType(String(v))
-                }
-
-                M3Dropdown {
-                    visible: root.actionType !== "exec"
-                    fillWidth: true
-                    controlHeight: 34
-                    icon: "bolt"
-                    options: root.actionPresets[root.actionType] || []
-                    currentValue: root.actionValue
-                    accessibleName: "Shortcut preset action"
-                    onSelected: (v) => root.actionValue = String(v)
-                }
-            }
-
-            M3TextField {
-                id: cmdIn
-                visible: root.actionType === "exec"
-                Layout.fillWidth: true
-                fieldHeight: 36
-                leadingIcon: "terminal"
-                placeholder: "Command to run (e.g. ghostty, firefox, nautilus)…"
-                onAccepted: root.submitShortcut()
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
-                    text: "Supports Super, Ctrl, Alt, Shift + any key."
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                }
-                Item { Layout.fillWidth: true }
-                M3Button {
-                    variant: "filled"
-                    size: "sm"
-                    icon: "add"
-                    label: "Add Shortcut"
-                    enabled: root.recordedKey.length > 0
-                        && (root.actionType !== "exec" || cmdIn.text.trim().length > 0)
-                    onClicked: root.submitShortcut()
+                icon: "plus"
+                label: "New Custom Shortcut"
+                onClicked: {
+                    root.customLabel = "";
+                    root.customCombo = "";
+                    root.customCmd = "";
+                    root.customDialogOpen = true;
                 }
             }
         }
 
-        // Custom shortcuts list
         ColumnLayout {
             readonly property var kbList: root.filteredCustomBinds
             visible: kbList.length > 0
@@ -959,7 +638,7 @@ ColumnLayout {
 
             Repeater {
                 model: root.filteredCustomBinds
-                delegate: M3ListItem {
+                delegate: BaseListItem {
                     id: kbRow
                     required property var modelData
                     required property int index
@@ -973,31 +652,21 @@ ColumnLayout {
                     headline: String(kbRow.modelData.label || "Shortcut")
                     supportingText: String(kbRow.modelData.actionType || "") + " · " + String(kbRow.modelData.actionValue || "")
 
-                    Rectangle {
-                        implicitWidth: comboLbl.implicitWidth + 14
-                        Layout.preferredHeight: 26
-                        radius: Theme.appControlRadius
-                        color: Theme.surfaceContainerHigh
-                        border.width: 1
-                        border.color: Theme.outline_variant
-                        Text {
-                            id: comboLbl
-                            anchors.centerIn: parent
-                            text: (kbRow.modelData.mods ? (kbRow.modelData.mods + " + ") : "") + String(kbRow.modelData.key || "")
-                            color: Theme.primary
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(9)
-                            font.bold: true
-                        }
+                    Text {
+                        text: (kbRow.modelData.mods ? (kbRow.modelData.mods + " + ") : "") + String(kbRow.modelData.key || "")
+                        color: Theme.primary
+                        font.family: Theme.monoFontFamily
+                        font.pixelSize: Theme.sf(11)
+                        font.weight: Font.Medium
                     }
 
-                    ToggleSwitch {
+                    BaseSwitch {
                         checked: kbRow.enabledFlag
                         onToggled: HyprSettings.toggleKeybind(kbRow.modelData.id)
                     }
 
-                    M3IconButton {
-                        icon: "delete"
+                    BaseIconButton {
+                        icon: "trash-2"
                         variant: "standard"
                         danger: true
                         buttonSize: 28
@@ -1009,8 +678,8 @@ ColumnLayout {
             }
         }
 
-        M3Card {
-            visible: !(Array.isArray(Config.customKeybinds) && Config.customKeybinds.length > 0) && !root.customAddOpen
+        BaseCard {
+            visible: !(Array.isArray(Config.customKeybinds) && Config.customKeybinds.length > 0)
             variant: "outlined"
             padding: 16
             Text {
@@ -1019,6 +688,157 @@ ColumnLayout {
                 color: Theme.on_surface_variant
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
+            }
+        }
+    }
+
+    // =========================================================================
+    // DIALOG 1: LIVE VISUAL KEYBOARD SHORTCUT CAPTURE & EDITOR
+    // =========================================================================
+    ShortcutCaptureDialog {
+        id: shortcutDialog
+        open: root.editDialogOpen
+        searchOnly: root.editDialogMode === "search"
+        title: root.editDialogMode === "search"
+            ? "Filter by Shortcut"
+            : (root.editDialogMode === "custom_keys"
+                ? "Record Custom Shortcut"
+                : ("Edit Shortcut · " + String((root.editingBind && root.editingBind.label) || "")))
+        subtitle: root.editDialogMode === "search"
+            ? "Press any key combination to find matching bindings"
+            : (root.editDialogMode === "custom_keys"
+                ? "Press the key combination you want to assign"
+                : String((root.editingBind && root.editingBind.category) || "Press your new key combination"))
+        initialCombo: root.editDialogMode === "search"
+            ? root.keyFilterCombo
+            : (root.editDialogMode === "custom_keys"
+                ? root.customCombo
+                : String((root.editingBind && root.editingBind.combo) || ""))
+        showCommandField: root.editDialogMode === "system" && !!(root.editingBind && root.editingBind.editableCmd)
+        initialCommand: (root.editingBind && root.editingBind.cmd) ? String(root.editingBind.cmd) : ""
+        canReset: root.editDialogMode === "system" && !!(root.editingBind && root.hasOverride(String(root.editingBind.id || "")))
+
+        onSaved: (combo, command) => {
+            if (root.editDialogMode === "search") {
+                root.selectedCategory = "All";
+                root.keyFilterCombo = combo;
+            } else if (root.editDialogMode === "custom_keys") {
+                root.customCombo = combo;
+            } else if (root.editingBind) {
+                const patch = {};
+                if (combo.length > 0 && combo !== String(root.editingBind.combo || "")) {
+                    patch.combo = combo;
+                }
+                if (root.editingBind.editableCmd && command.length > 0 && command !== String(root.editingBind.cmd || "")) {
+                    patch.cmd = command;
+                }
+                if (Object.keys(patch).length > 0) {
+                    HyprSettings.setSystemKeybindOverride(root.editingBind.id, patch);
+                    Notify.status("Saved shortcut: " + (patch.combo || root.editingBind.label));
+                }
+            }
+            root.editDialogOpen = false;
+        }
+        onCleared: {
+            if (root.editDialogMode === "search") {
+                root.keyFilterCombo = "";
+            }
+        }
+        onResetRequested: {
+            if (root.editingBind) {
+                HyprSettings.resetSystemKeybind(root.editingBind.id);
+                Notify.status("Restored default shortcut");
+            }
+            root.editDialogOpen = false;
+        }
+        onCancelled: root.editDialogOpen = false
+    }
+
+    // =========================================================================
+    // DIALOG 2: ADD CUSTOM SHORTCUT
+    // =========================================================================
+    BaseDialog {
+        open: root.customDialogOpen
+        icon: "plus"
+        title: "New Custom Shortcut"
+        supportingText: "Assign a key chord to a shell action or custom command."
+        confirmLabel: "Save"
+        cancelLabel: "Cancel"
+        dialogWidth: 480
+        confirmEnabled: root.customCombo.length > 0 && (root.actionType !== "exec" || root.customCmd.trim().length > 0)
+        onAccepted: root.submitCustomShortcut()
+        onRejected: root.customDialogOpen = false
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 12
+
+            BaseTextField {
+                Layout.fillWidth: true
+                fieldHeight: 36
+                leadingIcon: "pencil"
+                placeholder: "Shortcut name (optional)…"
+                text: root.customLabel
+                onEdited: (v) => root.customLabel = v
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    Layout.fillWidth: true
+                    text: root.customCombo.length > 0 ? root.customCombo : "No shortcut recorded"
+                    color: root.customCombo.length > 0 ? Theme.primary : Theme.fg3
+                    font.family: root.customCombo.length > 0 ? Theme.monoFontFamily : Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                    font.bold: root.customCombo.length > 0
+                }
+
+                BaseButton {
+                    variant: "tonal"
+                    size: "sm"
+                    icon: "keyboard"
+                    label: root.customCombo.length > 0 ? "Change Keys" : "Record Keys"
+                    onClicked: root.openCustomKeyCaptureDialog()
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                BaseDropdown {
+                    fillWidth: true
+                    controlHeight: 34
+                    icon: "layers"
+                    options: root.actionTypes
+                    currentValue: root.actionType
+                    accessibleName: "Shortcut action category"
+                    onSelected: (v) => root.selectActionType(String(v))
+                }
+
+                BaseDropdown {
+                    visible: root.actionType !== "exec"
+                    fillWidth: true
+                    controlHeight: 34
+                    icon: "zap"
+                    options: root.actionPresets[root.actionType] || []
+                    currentValue: root.actionValue
+                    accessibleName: "Shortcut preset action"
+                    onSelected: (v) => root.actionValue = String(v)
+                }
+            }
+
+            BaseTextField {
+                visible: root.actionType === "exec"
+                Layout.fillWidth: true
+                fieldHeight: 36
+                leadingIcon: "terminal"
+                placeholder: "Command to run (e.g. ghostty, firefox, nautilus)…"
+                text: root.customCmd
+                onEdited: (v) => root.customCmd = v
+                onAccepted: if (root.customCombo.length > 0 && root.customCmd.trim().length > 0) root.submitCustomShortcut()
             }
         }
     }

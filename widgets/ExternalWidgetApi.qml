@@ -67,7 +67,8 @@ Item {
         surfaceContainerHighest: Theme.surfaceContainerHighest,
         primaryContainer: Theme.primaryContainer,
         onPrimaryContainer: Theme.on_primary_container,
-        fontFamily: Theme.fontFamily,
+        fontFamily: Theme.widgetFontFamily,
+        monoFontFamily: Theme.widgetFontFamily,
         iconFontFamily: Theme.iconFontFamily,
         fontSize: Theme.fontSize,
         fontSizeSmall: Theme.fontSizeSmall,
@@ -78,7 +79,7 @@ Item {
         controlRadius: Theme.controlRadius,
         popupRadius: Theme.popupRadius,
         radiusSm: Theme.radiusSm,
-        isBrutalist: true,
+        isBrutalist: Theme.windowRounding === 0,
         isExpressive: false,
         isDark: Theme.isDark,
         wallpaperRevision: Theme.wallpaperRevision

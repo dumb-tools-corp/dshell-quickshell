@@ -26,7 +26,7 @@ Item {
         fontFamily: "monospace",
         fontSize: 12,
         fontSizeSmall: 11,
-        cornerRadius: 4
+        cornerRadius: 0
     })
 
     readonly property int _rev: widgetApi ? widgetApi.revision : 0
@@ -184,13 +184,21 @@ Item {
         anchors.margins: 12
         spacing: 8
 
-        Text {
-            textFormat: Text.StyledText
-            text: root.widgetApi ? root.widgetApi.iconLabel("lock", "CPU & System permission disabled") : "CPU & System permission disabled"
-            color: root.th.warning
-            font.family: root.th.fontFamily
-            font.pixelSize: root.th.fontSizeSmall
-            font.bold: true
+        RowLayout {
+            spacing: 4
+            Text {
+                text: root.widgetApi ? root.widgetApi.icon("lock") : ""
+                color: root.th.warning
+                font.family: root.widgetApi ? root.widgetApi.iconFontFor("lock") : root.th.fontFamily
+                font.pixelSize: root.th.fontSizeSmall
+            }
+            Text {
+                text: "CPU & System permission disabled"
+                color: root.th.warning
+                font.family: root.th.fontFamily
+                font.pixelSize: root.th.fontSizeSmall
+                font.bold: true
+            }
         }
         Text {
             Layout.fillWidth: true
@@ -236,7 +244,7 @@ Item {
         SystemMetricCard {
             th: root.th
             widgetApi: root.widgetApi
-            icon: "󰻠"
+            icon: "circuit-board"
             iconColor: root.usageColor(root.cpuPercent)
             label: "CPU"
             showSecondary: root.isWide && root.loadText !== "—"
@@ -305,7 +313,7 @@ Item {
         SystemMetricCard {
             th: root.th
             widgetApi: root.widgetApi
-            icon: "󰍛"
+            icon: "cpu"
             iconColor: root.th.secondary
             label: "RAM"
             valueText: root.memText + " (" + Math.round(root.memPercent) + "%)"
@@ -318,7 +326,7 @@ Item {
         SystemMetricCard {
             th: root.th
             widgetApi: root.widgetApi
-            icon: "󰋊"
+            icon: "hard-drive"
             iconColor: root.th.color6
             label: "Disk /"
             valueText: root.diskText + " (" + Math.round(root.diskPercent) + "%)"

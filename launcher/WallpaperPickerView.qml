@@ -1,10 +1,11 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import ".."
 
 // Modular Wallpaper Picker Grid with clipped thumbnails,
-// M3 Expressive card styling, ACTIVE pill badge, and keyboard scroll sync.
+// Base UI card styling, ACTIVE badge, and keyboard scroll sync.
 ColumnLayout {
     id: root
 
@@ -32,6 +33,7 @@ ColumnLayout {
         boundsBehavior: Flickable.StopAtBounds
         cellWidth: Math.floor(width / root.cols)
         cellHeight: Math.round((cellWidth - 12) * (9.0 / 16.0)) + 32
+        ScrollBar.vertical: BaseScrollBar {}
 
         delegate: Item {
             id: wCell
@@ -45,17 +47,22 @@ ColumnLayout {
                 id: cardBg
                 anchors.fill: parent
                 anchors.margins: 4
-                radius: 0
-                color: wCell.isSel ? Theme.primaryContainer : Theme.surfaceContainer
-                border.width: wCell.isSel ? 2 : 1
-                border.color: wCell.isSel ? Theme.primary : Theme.outline_variant
-                scale: wMouse.pressed ? 0.96 : (wCell.isSel ? 1.02 : 1.0)
+                radius: Theme.launcherCardRadius
+                color: {
+                    if (wMouse.pressed) return Theme.cardBgPressed;
+                    if (wCell.isSel) return Theme.cardBgSelected;
+                    if (wMouse.containsMouse) return Theme.cardBgHover;
+                    return Theme.cardBg;
+                }
+                border.width: wCell.isSel ? Theme.strokeThick : Theme.strokeThin
+                border.color: wCell.isSel ? Theme.compoundBrandStroke : Theme.stroke2
+                scale: wMouse.pressed ? 0.98 : 1.0
                 transformOrigin: Item.Center
                 clip: true
 
-                Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
-                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
+                Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+                Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+                Behavior on scale { NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -66,13 +73,15 @@ ColumnLayout {
                         id: thumbBox
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        radius: 0
-                        color: Theme.background
+                        radius: Theme.launcherRadius
+                        color: Theme.bg3
                         clip: true
 
-                        Image {
+                        BaseImage {
                             id: thumbImg
                             anchors.fill: parent
+                            radius: Theme.launcherRadius
+                            maskColor: Theme.bg3
                             source: {
                                 const p = String(wCell.modelData.thumbPath || wCell.modelData.wallPath || "");
                                 return p ? (p.indexOf("file://") === 0 ? p : ("file://" + p)) : "";
@@ -84,33 +93,23 @@ ColumnLayout {
                             sourceSize.height: 180
                         }
 
-                        M3Icon {
+                        BaseIcon {
                             visible: thumbImg.status !== Image.Ready
                             anchors.centerIn: parent
                             icon: "wallpaper"
-                            color: Theme.outline
-                            size: Math.max(18, Math.round(22 * Config.fontScale))
+                            color: Theme.fg3
+                            size: Theme.sf(22)
                         }
 
-                        Rectangle {
+                        BaseBadge {
                             visible: !!wCell.modelData.isActive
                             anchors.top: parent.top
                             anchors.right: parent.right
                             anchors.margins: 6
-                            width: activeTag.implicitWidth + 12
-                            height: 18
-                            radius: Theme.radiusPill
-                            color: Theme.primary
-
-                            Text {
-                                id: activeTag
-                                anchors.centerIn: parent
-                                text: "ACTIVE"
-                                color: Theme.on_primary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-                                font.bold: true
-                            }
+                            text: "ACTIVE"
+                            appearance: "filled"
+                            tone: "brand"
+                            compact: true
                         }
                     }
 
@@ -120,10 +119,10 @@ ColumnLayout {
                         Layout.rightMargin: 4
                         text: String(wCell.modelData.title || "")
                         elide: Text.ElideRight
-                        color: wCell.isSel ? Theme.foreground : Theme.on_surface_variant
+                        color: wCell.isSel ? Theme.fg1 : Theme.fg3
                         font.family: Theme.fontFamily
-                        font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-                        font.bold: wCell.isSel
+                        font.pixelSize: Theme.fontSizeCaption2
+                        font.weight: wCell.isSel ? Font.DemiBold : Font.Normal
                     }
                 }
 

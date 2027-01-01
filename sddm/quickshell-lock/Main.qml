@@ -7,7 +7,7 @@ import "SddmThemeLogic.js" as SddmThemeLogic
 //   Stage 1 (Curtain): Full crisp wallpaper, upper-center bold clock & date,
 //                      bottom-center cue. Click, swipe up, or type any key to lift.
 //   Stage 2 (Sign-In): Frosted blurred wallpaper, centered circular avatar & display name,
-//                      Fluent bottom-accent password box with peek & submit arrow,
+//                      Base bottom-accent password box with peek & submit arrow,
 //                      bordered Caps/Num Lock & status pills, session picker, and
 //                      keyboard-navigable bottom-right power menu with confirmation.
 FocusScope {
@@ -65,8 +65,7 @@ FocusScope {
         id: lucideFont
         source: root.lucideFontUrl
     }
-    readonly property bool hasLucide: lucideFont.status === FontLoader.Ready
-    readonly property string iconFontFamily: root.hasLucide ? lucideFont.name : root.fontFamily
+    readonly property string iconFontFamily: lucideFont.status === FontLoader.Ready ? lucideFont.name : "lucide"
 
     readonly property string fontFamily: cfgStr("fontFamily", "JetBrainsMono Nerd Font")
     readonly property real fontScale: Math.max(0.75, Math.min(1.6, cfgReal("fontScale", 1.0)))
@@ -101,9 +100,9 @@ FocusScope {
     readonly property string syncedAvatarUrl: toFileUrl(cfgStr("avatar", "/var/lib/sddm-quickshell/face.png"))
 
     readonly property var powerActions: [
-        { id: "sleep",    glyph: root.hasLucide ? "\ue11e" : "󰤄", label: "Sleep",     danger: false },
-        { id: "reboot",   glyph: root.hasLucide ? "\ue148" : "󰑐", label: "Restart",   danger: true  },
-        { id: "poweroff", glyph: root.hasLucide ? "\ue140" : "󰐥", label: "Shut down", danger: true  }
+        { id: "sleep",    glyph: "moon",      label: "Sleep",     danger: false },
+        { id: "reboot",   glyph: "rotate-ccw", label: "Restart",   danger: true  },
+        { id: "poweroff", glyph: "power",     label: "Shut down", danger: true  }
     ]
 
     // ---- Users & Sessions
@@ -384,7 +383,6 @@ FocusScope {
             signInOpen: root.signInOpen
             fontFamily: root.fontFamily
             iconFontFamily: root.iconFontFamily
-            hasLucide: root.hasLucide
             cornerRadius: root.cornerRadius
             fontScale: root.fontScale
             now: root.now
@@ -392,7 +390,7 @@ FocusScope {
             onRefreshLedsRequested: Qt.callLater(root.refreshKeyboardLeds)
         }
 
-        // Stage 2: Sign-In Screen (Circular Avatar + Fluent Input Box)
+        // Stage 2: Sign-In Screen (Circular Avatar + Base Input Box)
         SddmAuthPanel {
             id: authPanel
             anchors.fill: parent
@@ -415,7 +413,6 @@ FocusScope {
             shakeNonce: root.shakeNonce
             fontFamily: root.fontFamily
             iconFontFamily: root.iconFontFamily
-            hasLucide: root.hasLucide
             fontScale: root.fontScale
             fontSize: root.fontSize
             fontSizeSmall: root.fontSizeSmall
@@ -509,7 +506,6 @@ FocusScope {
                                 : "US"
             fontFamily: root.fontFamily
             iconFontFamily: root.iconFontFamily
-            hasLucide: root.hasLucide
             fontSizeSmall: root.fontSizeSmall
             cornerRadius: root.cornerRadius
             popupBorderWidth: root.popupBorderWidth

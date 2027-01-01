@@ -10,7 +10,7 @@ Row {
     property var parentBar: null
     property color fgColor: Theme.foreground
     property color mutedColor: Theme.color15
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
+    property color hoverColor: Theme.subtleBgHover
     property bool textHalo: false
     property color haloColor: "transparent"
     property bool useScrim: false
@@ -91,7 +91,7 @@ Row {
                 id: wsText
                 anchors.centerIn: parent
                 text: wsBtn.roman
-                font.family: Theme.fontFamily
+                font.family: Theme.monoFontFamily
                 font.pixelSize: Theme.fontSize
                 font.bold: true
                 color: wsBtn.isUrgent
@@ -102,8 +102,8 @@ Row {
                 opacity: (wsBtn.isFocused || wsBtn.isUrgent || wsBtn.isHovered)
                     ? 1.0
                     : (wsBtn.isMonitorActive ? 0.90 : (wsBtn.isOccupied ? 0.85 : 0.42))
-                Behavior on opacity { NumberAnimation { duration: 150 } }
-                Behavior on color { ColorAnimation { duration: 200 } }
+                Behavior on opacity { NumberAnimation { duration: Theme.durationFaster } }
+                Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
             }
 
             MouseArea {

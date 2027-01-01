@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../popups"
+import "../popups/panels"
 import ".."
 
 // GNOME Settings-inspired Mouse & Touchpad preferences pane, styled in Quickshell's theme.
@@ -244,7 +245,7 @@ ColumnLayout {
                                 }
                             }
 
-                            ToggleSwitch {
+                            BaseSwitch {
                                 readonly property bool accelOn: String(HyprSettings.accelProfile || "").toLowerCase() !== "flat"
                                 checked: accelOn
                                 onToggled: HyprSettings.setHypr("input.accel_profile", accelOn ? "flat" : "", "Mouse Acceleration")
@@ -280,6 +281,24 @@ ColumnLayout {
             isTouchpad: false
             naturalEnabled: HyprSettings.mouseNaturalScroll
             onNaturalSelected: (nat) => HyprSettings.setHypr("input.natural_scroll", nat, "Mouse Scroll Direction")
+        }
+
+        // ---- CURSOR THEME & THEME COLORS ----
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Text {
+                text: "Cursor Theme & Colors"
+                color: Theme.foreground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.bold: true
+            }
+
+            CursorThemePicker {
+                Layout.fillWidth: true
+            }
         }
     }
 
@@ -349,7 +368,7 @@ ColumnLayout {
                                 }
                             }
 
-                            ToggleSwitch {
+                            BaseSwitch {
                                 checked: HyprSettings.tapToClick
                                 onToggled: HyprSettings.setHypr("input.touchpad.tap_to_click", !HyprSettings.tapToClick, "Tap to Click")
                             }
@@ -394,7 +413,7 @@ ColumnLayout {
                                 }
                             }
 
-                            ToggleSwitch {
+                            BaseSwitch {
                                 checked: HyprSettings.disableWhileTyping
                                 onToggled: HyprSettings.setHypr("input.touchpad.disable_while_typing", !HyprSettings.disableWhileTyping, "Disable While Typing")
                             }
@@ -452,7 +471,7 @@ ColumnLayout {
                                 }
                             }
 
-                            ToggleSwitch {
+                            BaseSwitch {
                                 checked: HyprSettings.dragLock
                                 onToggled: HyprSettings.setHypr("input.touchpad.drag_lock", !HyprSettings.dragLock, "Drag Lock")
                             }
@@ -549,7 +568,7 @@ ColumnLayout {
     // =========================================================================
     // REUSABLE COMPONENTS
     // =========================================================================
-    component SegmentedPair: M3ConnectedButtonGroup {
+    component SegmentedPair: BaseConnectedButtonGroup {
         property var currentVal: null
         currentValue: currentVal
         buttonHeight: 30
@@ -600,7 +619,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 5
 
-                M3Slider {
+                BaseSlider {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 28
                     value: ssr.currentVal
@@ -777,10 +796,10 @@ ColumnLayout {
                                     return card.selected ? Theme.primary : Theme.alpha(Theme.on_surface_variant, 0.55);
                                 }
 
-                                M3Icon {
+                                BaseIcon {
                                     visible: (!card.isNatural && parent.index === 4) || (card.isNatural && parent.index === 1)
                                     anchors.centerIn: parent
-                                    icon: "keyboard_double_arrow_up"
+                                    icon: "chevrons-up"
                                     size: 16
                                     color: card.selected ? Theme.primary : Theme.on_surface_variant
                                 }
@@ -798,7 +817,7 @@ ColumnLayout {
                     Rectangle {
                         visible: !card.isTouchpad
                         anchors.fill: parent
-                        radius: 24
+                        radius: Theme.windowRounding
                         color: Theme.background
                         border.width: 2
                         border.color: card.selected ? Theme.primary : Theme.outline
@@ -827,17 +846,17 @@ ColumnLayout {
                             y: 12
                             width: 10
                             height: 18
-                            radius: 5
+                            radius: Theme.windowRounding
                             color: card.selected ? Theme.primaryContainer : Theme.surfaceContainerHigh
                             border.width: 1.5
                             border.color: card.selected ? Theme.primary : Theme.on_surface_variant
                         }
 
                         // Scroll motion arrow (down for Traditional, up for Natural)
-                        M3Icon {
+                        BaseIcon {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: card.isNatural ? 0 : 28
-                            icon: card.isNatural ? "arrow_upward" : "arrow_downward"
+                            icon: card.isNatural ? "arrow-up" : "arrow-down"
                             size: 16
                             color: card.selected ? Theme.primary : Theme.on_surface_variant
                         }
@@ -867,13 +886,13 @@ ColumnLayout {
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset: -4
                             spacing: 4
-                            M3Icon {
-                                icon: card.isNatural ? "arrow_upward" : "arrow_downward"
+                            BaseIcon {
+                                icon: card.isNatural ? "arrow-up" : "arrow-down"
                                 size: 16
                                 color: card.selected ? Theme.primary : Theme.on_surface_variant
                             }
-                            M3Icon {
-                                icon: card.isNatural ? "arrow_upward" : "arrow_downward"
+                            BaseIcon {
+                                icon: card.isNatural ? "arrow-up" : "arrow-down"
                                 size: 16
                                 color: card.selected ? Theme.primary : Theme.on_surface_variant
                             }
@@ -896,7 +915,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            M3RadioButton {
+            BaseRadioButton {
                 checked: card.selected
                 onClicked: card.clicked()
             }

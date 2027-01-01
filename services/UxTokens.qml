@@ -19,9 +19,11 @@ Singleton {
     // Dictation completion banner auto-dismiss duration
     readonly property int dictationDoneMs: 2200
 
-    // Standard popup enter/exit animation durations
+    // Standard popup enter/exit animation durations.
+    // Aligned to the Base UI Design System duration scale: open == durationFast (150ms),
+    // close == durationFaster (100ms).
     readonly property int popupOpenAnimMs: 150
-    readonly property int popupCloseAnimMs: 110
+    readonly property int popupCloseAnimMs: 100
 
     // Baseline minimum height for listable popups (Wi-Fi, Bluetooth, Drives, etc.)
     readonly property int popupMinListHeight: 240

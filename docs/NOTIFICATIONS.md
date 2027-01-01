@@ -64,7 +64,7 @@ quickshell ipc call notifications clearHistory
 
 ```sh
 # Test Native OSD directly
-qs ipc call osd display "󰓅" "Power: Performance" -1
+qs ipc call osd display "zap" "Power: Performance" -1
 qs ipc call osd checkCaps
 
 # Test real desktop notifications

@@ -42,47 +42,37 @@ ColumnLayout {
     function fmtTime(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
     function fmtDay(d) { return dayNames[d.getDay()] + " " + d.getDate() + " " + monthNames[d.getMonth()].substring(0, 3); }
 
-    spacing: 8
+    spacing: Theme.spaceS
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 6
+        spacing: Theme.spaceSNudge
 
         Text {
             text: eventsRoot.selectedDay > 0
                   ? eventsRoot.fmtDay(new Date(eventsRoot.viewYear, eventsRoot.viewMonth, eventsRoot.selectedDay)).toUpperCase()
                   : "UPCOMING"
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.sf(10)
             font.bold: true
-            color: Theme.on_surface_variant
+            color: Theme.fg3
         }
 
-        Rectangle {
+        BaseBadge {
             visible: eventsRoot.listEvents.length > 0
-            implicitWidth: Math.max(18, countLbl.implicitWidth + 8)
-            implicitHeight: 16
-            radius: Theme.radiusPill
-            color: Theme.alpha(Theme.primary, 0.16)
-
-            Text {
-                id: countLbl
-                anchors.centerIn: parent
-                text: String(eventsRoot.listEvents.length)
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(8)
-                font.bold: true
-                color: Theme.primary
-            }
+            text: String(eventsRoot.listEvents.length)
+            appearance: "tint"
+            tone: "brand"
+            compact: true
         }
 
         Item { Layout.fillWidth: true }
         Text {
             visible: eventsRoot.selectedDay < 0
             text: "next 14 days"
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.sf(10)
-            color: Theme.outline
+            color: Theme.fg4
         }
     }
 
@@ -100,63 +90,61 @@ ColumnLayout {
         ColumnLayout {
             id: evCol
             width: evFlick.width
-            spacing: 5
+            spacing: Theme.spaceXS
 
             Repeater {
                 model: eventsRoot.listEvents
 
-                delegate: Rectangle {
+                delegate: BaseCard {
                     id: evRow
                     required property var modelData
-                    readonly property string eventGlyph: modelData.allDay ? "event" : "schedule"
+                    readonly property string eventGlyph: modelData.allDay ? "calendar-days" : "clock"
                     readonly property string meetingUrl: String(modelData.meetingUrl || "")
                     readonly property string eventLocation: String(modelData.location || "")
                     Layout.fillWidth: true
-                    implicitHeight: (evRow.eventLocation.length > 0 || evRow.meetingUrl.length > 0) ? 50 : 42
+                    padding: Theme.spaceXS
+                    spacing: 0
+                    variant: "outlined"
                     radius: Theme.controlRadius
-                    color: Theme.surface_variant
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.outline_variant, 0.9)
+                    color: Theme.bg2
+                    border.color: Theme.stroke2
 
                     RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 10
-                        anchors.topMargin: 4
-                        anchors.bottomMargin: 4
-                        spacing: 8
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.spaceXS
+                        Layout.rightMargin: Theme.spaceSNudge
+                        spacing: Theme.spaceS
 
                         Rectangle {
                             Layout.preferredWidth: 26
                             Layout.preferredHeight: 26
                             Layout.alignment: Qt.AlignVCenter
-                            radius: Theme.radiusSm
-                            color: Theme.alpha(Theme.primary, 0.14)
-                            border.width: 1
-                            border.color: Theme.alpha(Theme.primary, 0.26)
+                            radius: Theme.controlRadius
+                            color: Theme.alpha(Theme.compoundBrandBg, 0.14)
+                            border.width: Theme.strokeThin
+                            border.color: Theme.alpha(Theme.compoundBrandStroke, 0.26)
 
-                            Text {
+                            BaseIcon {
                                 anchors.centerIn: parent
-                                text: Theme.icon(evRow.eventGlyph)
-                                font.family: Theme.iconFontFor(evRow.eventGlyph)
-                                font.pixelSize: Theme.iconPx(evRow.eventGlyph, Theme.fontSizeSmall)
-                                color: Theme.primary
+                                icon: evRow.eventGlyph
+                                size: Theme.fontSizeSmall
+                                color: Theme.compoundBrandFg
                             }
                         }
 
                         ColumnLayout {
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
-                            spacing: 1
+                            spacing: Theme.spaceXXS
 
                             Text {
                                 Layout.fillWidth: true
                                 text: evRow.modelData.title
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily
+                                font.family: Theme.monoFontFamily
                                 font.pixelSize: Theme.fontSizeSmall
                                 font.bold: true
-                                color: Theme.foreground
+                                color: Theme.fg1
                             }
                             Text {
                                 Layout.fillWidth: true
@@ -173,98 +161,38 @@ ColumnLayout {
                                     return line;
                                 }
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily
+                                font.family: Theme.monoFontFamily
                                 font.pixelSize: Theme.sf(10)
-                                color: Theme.on_surface_variant
+                                color: Theme.fg3
                             }
                         }
 
                         // 1-click meeting join pill
-                        Rectangle {
+                        BaseButton {
                             visible: evRow.meetingUrl.length > 0
                             Layout.alignment: Qt.AlignVCenter
-                            implicitWidth: joinLbl.implicitWidth + 18
-                            implicitHeight: 26
-                            radius: Theme.radiusPill
-                            color: joinMouse.containsMouse ? Theme.alpha(Theme.primary, 0.85) : Theme.primary
-                            border.width: 0
-                            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Join meeting"
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 4
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: Theme.icon("videocam")
-                                    font.family: Theme.iconFontFor("videocam")
-                                    font.pixelSize: Theme.iconPx("videocam", Theme.fontSizeSmall)
-                                    color: Theme.on_primary
-                                }
-                                Text {
-                                    id: joinLbl
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Join"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.sf(10)
-                                    font.bold: true
-                                    color: Theme.on_primary
-                                }
-                            }
-
-                            MouseArea {
-                                id: joinMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: CalendarService.joinMeeting(evRow.meetingUrl)
-                            }
+                            variant: "primary"
+                            size: "xs"
+                            icon: "video"
+                            label: "Join"
+                            accessibleName: "Join meeting"
+                            onClicked: CalendarService.joinMeeting(evRow.meetingUrl)
                         }
                     }
                 }
             }
 
             // Empty state
-            Item {
+            EmptyState {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 110
+                height: 110
                 visible: eventsRoot.listEvents.length === 0
-
-                Column {
-                    anchors.centerIn: parent
-                    width: Math.min(240, parent.width)
-                    spacing: 5
-
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: Theme.icon(eventsRoot.selectedDay > 0 ? "event" : "calendar_month")
-                        font.family: Theme.iconFontFor(eventsRoot.selectedDay > 0 ? "event" : "calendar_month")
-                        font.pixelSize: Theme.iconPx(eventsRoot.selectedDay > 0 ? "event" : "calendar_month", 24)
-                        color: Theme.alpha(Theme.on_surface_variant, 0.55)
-                    }
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: eventsRoot.selectedDay > 0 ? "Nothing scheduled on this day" : "No upcoming events"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.bold: true
-                        color: Theme.on_surface_variant
-                    }
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.WordWrap
-                        text: eventsRoot.selectedDay > 0
-                            ? "Use the quick-add form below to create an event."
-                            : "Select a date on the calendar to see its agenda."
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        color: Theme.outline
-                    }
-                }
+                glyph: eventsRoot.selectedDay > 0 ? "calendar-days" : "calendar"
+                title: eventsRoot.selectedDay > 0 ? "Nothing scheduled on this day" : "No upcoming events"
+                subtitle: eventsRoot.selectedDay > 0
+                    ? "Use the quick-add form below to create an event."
+                    : "Select a date on the calendar to see its agenda."
             }
         }
     }
@@ -272,86 +200,34 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         visible: eventsRoot.selectedDay > 0
-        spacing: 6
+        spacing: Theme.spaceSNudge
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.spaceSNudge
 
-            Rectangle {
+            BaseTextField {
+                id: titleField
                 Layout.fillWidth: true
-                implicitHeight: 32
-                radius: Theme.controlRadius
-                color: Theme.surface
-                border.color: titleField.activeFocus ? Theme.primary : Theme.outline_variant
-                border.width: 1
-                Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-
-                TextInput {
-                    id: titleField
-                    anchors.fill: parent
-                    anchors.leftMargin: 9
-                    anchors.rightMargin: 9
-                    verticalAlignment: TextInput.AlignVCenter
-                    clip: true
-                    selectByMouse: true
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(12)
-                    color: Theme.foreground
-                    selectionColor: Theme.primary
-                    selectedTextColor: Theme.on_primary
-                    Accessible.role: Accessible.EditableText
-                    Accessible.name: "New event title"
-                    onAccepted: eventsRoot.scheduleRequested()
-                }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    anchors.leftMargin: 9
-                    visible: titleField.text.length === 0
-                    text: "New event title"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(12)
-                    color: Theme.outline
-                }
+                fieldHeight: 32
+                placeholder: "New event title"
+                onAccepted: eventsRoot.scheduleRequested()
             }
 
-            Rectangle {
-                implicitWidth: 62
-                implicitHeight: 32
-                radius: Theme.controlRadius
-                color: Theme.surface
-                border.color: eventsRoot.statusText.length > 0 ? Theme.error
-                    : (timeField.activeFocus ? Theme.primary : Theme.outline_variant)
-                border.width: 1
-                Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-
-                TextInput {
-                    id: timeField
-                    anchors.fill: parent
-                    anchors.leftMargin: 6
-                    anchors.rightMargin: 6
-                    verticalAlignment: TextInput.AlignVCenter
-                    horizontalAlignment: TextInput.AlignHCenter
-                    text: "09:00"
-                    maximumLength: 5
-                    selectByMouse: true
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(12)
-                    color: Theme.foreground
-                    selectionColor: Theme.primary
-                    selectedTextColor: Theme.on_primary
-                    Accessible.role: Accessible.EditableText
-                    Accessible.name: "Event time"
-                    onAccepted: eventsRoot.scheduleRequested()
-                }
+            BaseTextField {
+                id: timeField
+                Layout.preferredWidth: 62
+                fieldHeight: 32
+                text: "09:00"
+                error: eventsRoot.statusText.length > 0
+                onAccepted: eventsRoot.scheduleRequested()
+                Component.onCompleted: timeField.inputItem.maximumLength = 5
             }
 
             IconButton {
                 implicitWidth: 32
                 implicitHeight: 32
-                glyph: "add"
+                glyph: "plus"
                 active: true
                 accessibleName: "Add event"
                 onClicked: eventsRoot.scheduleRequested()
@@ -361,18 +237,18 @@ ColumnLayout {
         // Location / meeting URL + target calendar account
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.spaceSNudge
 
-            M3TextField {
+            BaseTextField {
                 id: locationField
                 Layout.fillWidth: true
                 fieldHeight: 32
                 placeholder: "Location or meeting URL (optional)"
-                leadingIcon: "location_on"
+                leadingIcon: "map-pin"
                 onAccepted: eventsRoot.scheduleRequested()
             }
 
-            M3Dropdown {
+            BaseDropdown {
                 id: accountDropdown
                 visible: eventsRoot.accountOptions.length > 1
                 Layout.preferredWidth: 124
@@ -391,15 +267,15 @@ ColumnLayout {
             text: eventsRoot.statusText.length > 0 ? eventsRoot.statusText
                   : "Creates the event in the calendar above (meeting links are detected automatically). Double-click a date to open it in your default calendar."
             wrapMode: Text.WordWrap
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.sf(9)
-            color: eventsRoot.statusText.length > 0 ? Theme.error : Theme.outline
+            color: eventsRoot.statusText.length > 0 ? Theme.error : Theme.fg4
         }
     }
 
     FooterButton {
         Layout.fillWidth: true
-        glyph: "calendar_month"
+        glyph: "calendar"
         label: "Open Calendar"
         onClicked: eventsRoot.openCalendarRequested(eventsRoot.selectedDay)
     }

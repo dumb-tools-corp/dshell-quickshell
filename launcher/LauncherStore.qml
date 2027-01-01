@@ -1,17 +1,43 @@
 import QtQuick
+import Quickshell.Io
 import ".."
 
 // Persistent launcher state (frecency usage, app launches, recent emojis, hidden apps,
-// pinned favorites, and pinned clipboard entries) backed by AtomicFileWriter.
+// pinned favorites, and pinned clipboard entries) backed by FileView + AtomicFileWriter.
 Item {
     id: storeObj
 
     property string stateDir: ""
-    property var store: ({ apps: ({}), usage: ({}), emoji: [], hidden: [], pinned: [], pinnedClips: [] })
+    property var store: ({ apps: ({}), usage: ({}), emoji: [], hidden: [], hiddenWallpapers: [], pinned: [], pinnedClips: [] })
     readonly property bool busy: storeWriter.busy
 
     signal loaded()
     signal clipboardPinToggled()
+
+    FileView {
+        id: stateFile
+        path: storeObj.stateDir.length > 0 ? (storeObj.stateDir + "/state.json") : ""
+        printErrors: false
+        onLoaded: {
+            try {
+                const raw = String(text() || "").trim();
+                if (raw.length > 0) {
+                    const s = JSON.parse(raw);
+                    storeObj.store = {
+                        apps: (s.apps && typeof s.apps === "object") ? s.apps : ({}),
+                        usage: (s.usage && typeof s.usage === "object") ? s.usage : ({}),
+                        emoji: Array.isArray(s.emoji) ? s.emoji : [],
+                        hidden: Array.isArray(s.hidden) ? s.hidden : [],
+                        hiddenWallpapers: Array.isArray(s.hiddenWallpapers) ? s.hiddenWallpapers : [],
+                        pinned: Array.isArray(s.pinned) ? s.pinned : [],
+                        pinnedClips: Array.isArray(s.pinnedClips) ? s.pinnedClips : []
+                    };
+                }
+            } catch (e) { /* first run */ }
+            storeObj.loaded();
+        }
+        onLoadFailed: storeObj.loaded()
+    }
 
     AtomicFileWriter {
         id: storeWriter
@@ -20,22 +46,8 @@ Item {
         label: "Launcher (state.json)"
     }
 
-    function load(runCaptureFn) {
-        if (!runCaptureFn) return;
-        runCaptureFn(["cat", storeObj.stateDir + "/state.json"], function (t) {
-            try {
-                const s = JSON.parse(t);
-                storeObj.store = {
-                    apps: (s.apps && typeof s.apps === "object") ? s.apps : ({}),
-                    usage: (s.usage && typeof s.usage === "object") ? s.usage : ({}),
-                    emoji: Array.isArray(s.emoji) ? s.emoji : [],
-                    hidden: Array.isArray(s.hidden) ? s.hidden : [],
-                    pinned: Array.isArray(s.pinned) ? s.pinned : [],
-                    pinnedClips: Array.isArray(s.pinnedClips) ? s.pinnedClips : []
-                };
-            } catch (e) { /* first run */ }
-            storeObj.loaded();
-        });
+    function load(_runCaptureFn) {
+        if (stateFile.path.length > 0) stateFile.reload();
     }
 
     function save() {
@@ -44,6 +56,7 @@ Item {
             usage: storeObj.store.usage || ({}),
             emoji: storeObj.store.emoji || [],
             hidden: storeObj.store.hidden || [],
+            hiddenWallpapers: storeObj.store.hiddenWallpapers || [],
             pinned: storeObj.store.pinned || [],
             pinnedClips: storeObj.store.pinnedClips || []
         }));
@@ -55,6 +68,7 @@ Item {
             usage: storeObj.store.usage || ({}),
             emoji: storeObj.store.emoji || [],
             hidden: storeObj.store.hidden || [],
+            hiddenWallpapers: storeObj.store.hiddenWallpapers || [],
             pinned: storeObj.store.pinned || [],
             pinnedClips: storeObj.store.pinnedClips || []
         }, patch);
@@ -108,6 +122,20 @@ Item {
         let list = (storeObj.store.hidden || []).filter(x => x !== id);
         if (hide) list.push(id);
         updateStore({ hidden: list });
+    }
+
+    function isWallpaperHidden(path) {
+        const p = String(path || "");
+        if (!p) return false;
+        return (storeObj.store.hiddenWallpapers || []).indexOf(p) >= 0;
+    }
+
+    function setWallpaperHidden(path, hide) {
+        const p = String(path || "");
+        if (!p) return;
+        let list = (storeObj.store.hiddenWallpapers || []).filter(x => x !== p);
+        if (hide) list.push(p);
+        updateStore({ hiddenWallpapers: list });
     }
 
     function isPinned(key) {

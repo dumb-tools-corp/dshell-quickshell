@@ -139,7 +139,7 @@ Scope {
                             cardCol.implicitHeight + 36
                         )
                         height: implicitHeight
-                        radius: Config.cornerRadius
+                        radius: Theme.windowRounding
                         color: Theme.surface
                         border.width: 1
                         border.color: win.hasPrivileged ? Theme.warning : Theme.popupBorderColor
@@ -161,15 +161,15 @@ Scope {
                                 Rectangle {
                                     Layout.preferredWidth: 42
                                     Layout.preferredHeight: 42
-                                    radius: Config.cornerRadius
+                                    radius: Theme.windowRounding
                                     color: Theme.alpha(win.hasPrivileged ? Theme.warning : Theme.primary, 0.16)
                                     border.width: 1
                                     border.color: Theme.alpha(win.hasPrivileged ? Theme.warning : Theme.primary, 0.45)
 
                                     Text {
                                         anchors.centerIn: parent
-                                        text: Theme.icon(win.meta ? win.meta.icon : "󰕮")
-                                        font.family: Theme.iconFontFor(win.meta ? win.meta.icon : "󰕮")
+                                        text: Theme.icon(win.meta ? win.meta.icon : "layout-grid")
+                                        font.family: Theme.iconFontFor(win.meta ? win.meta.icon : "layout-grid")
                                         font.pixelSize: Theme.sf(20)
                                         color: win.hasPrivileged ? Theme.warning : Theme.primary
                                     }
@@ -196,7 +196,7 @@ Scope {
                                         Rectangle {
                                             implicitWidth: trustLbl.implicitWidth + 10
                                             implicitHeight: 18
-                                            radius: Math.min(4, Config.cornerRadius)
+                                            radius: Theme.windowRounding
                                             color: Theme.alpha(win.hasPrivileged ? Theme.warning : Theme.primary, 0.18)
                                             border.width: 1
                                             border.color: Theme.alpha(win.hasPrivileged ? Theme.warning : Theme.primary, 0.55)
@@ -258,7 +258,7 @@ Scope {
                                 visible: win.hasPrivileged
                                 Layout.fillWidth: true
                                 implicitHeight: warnRow.implicitHeight + 14
-                                radius: Config.cornerRadius
+                                radius: Theme.windowRounding
                                 color: Theme.alpha(Theme.warning, 0.14)
                                 border.width: 1
                                 border.color: Theme.alpha(Theme.warning, 0.55)
@@ -273,8 +273,8 @@ Scope {
                                     spacing: 8
 
                                     Text {
-                                        text: Theme.icon("󰀪")
-                                        font.family: Theme.iconFontFor("󰀪")
+                                        text: Theme.icon("circle-alert")
+                                        font.family: Theme.iconFontFor("circle-alert")
                                         font.pixelSize: Theme.sf(16)
                                         color: Theme.warning
                                     }
@@ -335,7 +335,7 @@ Scope {
                                 Rectangle {
                                     implicitWidth: 74
                                     implicitHeight: 30
-                                    radius: Config.cornerRadius
+                                    radius: Theme.windowRounding
                                     color: decM.containsMouse ? Theme.alpha(Theme.error, 0.16) : "transparent"
                                     border.width: 1
                                     border.color: decM.containsMouse ? Theme.error : Theme.outline_variant
@@ -364,7 +364,7 @@ Scope {
                                 Rectangle {
                                     implicitWidth: 68
                                     implicitHeight: 30
-                                    radius: Config.cornerRadius
+                                    radius: Theme.windowRounding
                                     color: laterM.containsMouse ? Theme.surface_variant : "transparent"
                                     border.width: 1
                                     border.color: Theme.outline_variant
@@ -391,7 +391,7 @@ Scope {
                                 Rectangle {
                                     implicitWidth: approveLbl.implicitWidth + 24
                                     implicitHeight: 30
-                                    radius: Config.cornerRadius
+                                    radius: Theme.windowRounding
                                     color: appM.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary
                                     Accessible.role: Accessible.Button
                                     Accessible.name: "Allow selected permissions and approve widget"

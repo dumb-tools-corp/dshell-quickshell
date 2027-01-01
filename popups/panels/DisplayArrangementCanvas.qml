@@ -185,7 +185,7 @@ ColumnLayout {
         arrangementSection.layoutDirty = false;
     }
 
-    SectionLabel {
+    BaseSectionLabel {
         title: "ARRANGEMENT"
         detail: Display.count >= 2
                 ? (arrangementSection.layoutDirty ? "Unsaved changes" : "Drag to arrange")
@@ -196,7 +196,7 @@ ColumnLayout {
         id: arrangementCanvas
         Layout.fillWidth: true
         implicitHeight: Display.count >= 2 ? 168 : 112
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.background
         border.width: 1
         border.color: arrangementSection.layoutDirty ? Theme.primary : Theme.outline_variant
@@ -285,7 +285,7 @@ ColumnLayout {
                 width: Math.max(66, Math.round(sz.width * sc))
                 height: Math.max(44, Math.round(sz.height * sc))
                 z: isDragging ? 20 : (isSelected ? 10 : 1)
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 color: modelData.disabled
                        ? Theme.alpha(Theme.surface, 0.45)
                        : (isDragging
@@ -384,49 +384,23 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 28
-            radius: Config.cornerRadius
-            color: applyArrM.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary
-            border.width: 1
-            border.color: Theme.primary
-
-            Text {
-                anchors.centerIn: parent
-                textFormat: Text.StyledText
-                text: Theme.iconLabel("󰄬", " Apply Layout")
-                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
-                color: Theme.on_primary
-            }
-
-            MouseArea {
-                id: applyArrM
-                anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                onClicked: arrangementSection.applyDraftLayout()
-            }
+        BaseButton {
+            fillWidth: true
+            variant: "primary"
+            size: "xs"
+            icon: "check"
+            label: "Apply Layout"
+            accessibleName: "Apply display arrangement"
+            onClicked: arrangementSection.applyDraftLayout()
         }
 
-        Rectangle {
+        BaseButton {
             Layout.preferredWidth: 74
-            implicitHeight: 28
-            radius: Config.cornerRadius
-            color: discArrM.containsMouse ? Theme.surface_variant : "transparent"
-            border.width: 1
-            border.color: Theme.outline_variant
-
-            Text {
-                anchors.centerIn: parent
-                text: "Discard"
-                font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true
-                color: Theme.on_surface_variant
-            }
-
-            MouseArea {
-                id: discArrM
-                anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                onClicked: arrangementSection.syncDraftFromDisplay()
-            }
+            variant: "outlined"
+            size: "xs"
+            label: "Discard"
+            accessibleName: "Discard display arrangement changes"
+            onClicked: arrangementSection.syncDraftFromDisplay()
         }
     }
 }

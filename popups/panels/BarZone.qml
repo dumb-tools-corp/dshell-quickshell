@@ -33,9 +33,16 @@ Rectangle {
     Layout.preferredWidth: Math.max(64, zoneDrop.items.length * 48 + 12)
     implicitHeight: Math.max(50, zoneFlow.implicitHeight + 26)
     radius: Theme.controlRadius
-    color: hover ? Theme.alpha(Theme.primary, 0.12) : "transparent"
-    border.width: hover || selected ? 1 : 0
-    border.color: hover ? Theme.primary : Theme.alpha(Theme.primary, 0.38)
+    color: hover
+        ? Theme.alpha(Theme.primary, 0.18)
+        : (selected ? Theme.alpha(Theme.primary, 0.06) : "transparent")
+    border.width: hover ? 2 : (selected ? 1 : 1)
+    border.color: hover
+        ? Theme.primary
+        : (selected ? Theme.alpha(Theme.primary, 0.55) : Theme.alpha(Theme.outline_variant, 0.45))
+
+    Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
+    Behavior on border.color { ColorAnimation { duration: Theme.durationFaster } }
 
     function beginDrag(chip) {
         if (!zoneDrop.controller) return;
@@ -58,6 +65,28 @@ Rectangle {
         font.bold: true
         font.letterSpacing: 0.8
         color: zoneDrop.hover || zoneDrop.selected ? Theme.primary : Theme.outline
+    }
+
+    Rectangle {
+        visible: zoneDrop.hover || zoneDrop.selected
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: 5
+        implicitWidth: zoneTagLbl.implicitWidth + 8
+        implicitHeight: 14
+        radius: Theme.radiusSm
+        color: zoneDrop.hover ? Theme.primary : Theme.alpha(Theme.primary, 0.16)
+
+        Text {
+            id: zoneTagLbl
+            anchors.centerIn: parent
+            text: zoneDrop.hover ? "DROP HERE" : "ACTIVE"
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.sf(7)
+            font.bold: true
+            font.letterSpacing: 0.6
+            color: zoneDrop.hover ? Theme.on_primary : Theme.primary
+        }
     }
 
     Text {
@@ -131,7 +160,7 @@ Rectangle {
                     anchors.centerIn: parent
                     spacing: 4
 
-                    M3Icon {
+                    BaseIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: chip.chipId !== "sep"
                         icon: chip.meta.icon
@@ -145,7 +174,7 @@ Rectangle {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(9)
                         font.bold: true
-                        color: chip.chipId === "sep" ? Theme.outline : Theme.foreground
+                        color: chip.chipId === "sep" ? Theme.fg3 : Theme.fg1
                     }
 
                     Rectangle {
@@ -155,11 +184,11 @@ Rectangle {
                         radius: Theme.radiusSm
                         color: rmM.containsMouse ? Theme.alpha(Theme.error, 0.22) : "transparent"
 
-                        M3Icon {
+                        BaseIcon {
                             anchors.centerIn: parent
-                            icon: "close"
+                            icon: "x"
                             size: Theme.sf(9)
-                            color: rmM.containsMouse ? Theme.error : Theme.on_surface_variant
+                            color: rmM.containsMouse ? Theme.error : Theme.fg3
                         }
 
                         MouseArea {

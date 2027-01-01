@@ -28,7 +28,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel { title: "BEHAVIOUR" }
+            BaseSectionLabel { title: "BEHAVIOUR" }
             SectionCard {
                 SettingRow {
                     label: "Collapsible launcher"
@@ -43,7 +43,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel { title: "WEB SEARCH" }
+            BaseSectionLabel { title: "WEB SEARCH" }
             SectionCard {
                 GridLayout {
                     Layout.fillWidth: true
@@ -77,8 +77,8 @@ ColumnLayout {
                             Accessible.checked: sel
                             Accessible.name: engCard.modelData.label + " search engine"
 
-                            Behavior on color { ColorAnimation { duration: 100 } }
-                            Behavior on border.color { ColorAnimation { duration: 100 } }
+                            Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
+                            Behavior on border.color { ColorAnimation { duration: Theme.durationFaster } }
 
                             // Selected check badge
                             Rectangle {
@@ -92,7 +92,7 @@ ColumnLayout {
                                 radius: Theme.radiusPill
                                 color: Theme.primary
 
-                                M3Icon {
+                                BaseIcon {
                                     anchors.centerIn: parent
                                     icon: "check"
                                     size: Theme.sf(10)
@@ -125,12 +125,12 @@ ColumnLayout {
                                         visible: status === Image.Ready
                                     }
 
-                                    M3Icon {
+                                    BaseIcon {
                                         anchors.centerIn: parent
                                         visible: !engIcon.visible
-                                        icon: "language"
+                                        icon: "globe"
                                         size: Theme.sf(18)
-                                        color: engCard.sel ? Theme.primary : Theme.on_surface_variant
+                                        color: engCard.sel ? Theme.primary : Theme.fg3
                                     }
                                 }
 
@@ -156,7 +156,7 @@ ColumnLayout {
                         }
                     }
                 }
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
                 TextRow {
                     label: "Custom search URL"
                     hint: "The search query is appended to this address"
@@ -180,7 +180,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel { title: "TEXT EDITOR" }
+            BaseSectionLabel { title: "TEXT EDITOR" }
             SectionCard {
                 SettingRow {
                     label: "Run editor in terminal"
@@ -188,7 +188,7 @@ ColumnLayout {
                     value: Config.launcherEditorInTerminal
                     onChangedTo: (v) => Config.set("launcherEditorInTerminal", v)
                 }
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
                 TextRow {
                     label: "Editor command"
                     hint: "Used for Ctrl+E and line matches · placeholders: {file} {line}"
@@ -197,7 +197,7 @@ ColumnLayout {
                     onEditFocusChanged: (ed, active) => launcherPages.root.setEditing(ed, active)
                     onCommitted: (v) => Config.set("launcherEditorCmd", v)
                 }
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
                 TextRow {
                     label: "Terminal command"
                     hint: "Used when editor runs in a terminal and for Open Terminal Here"
@@ -212,7 +212,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel { title: "PDF VIEWER" }
+            BaseSectionLabel { title: "PDF VIEWER" }
             SectionCard {
                 TextRow {
                     label: "PDF viewer command"
@@ -237,7 +237,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel { title: "EXTENSION FILTERS"; detail: "Instant UI filter" }
+            BaseSectionLabel { title: "EXTENSION FILTERS"; detail: "Instant UI filter" }
             SectionCard {
                 ListEditor {
                     label: "Hidden file types"
@@ -249,7 +249,7 @@ ColumnLayout {
                     onAdded: (t) => launcherPages.root.addToConfigList("launcherExcludedExtensions", t)
                     onRemoved: (t) => launcherPages.root.removeFromConfigList("launcherExcludedExtensions", t)
                 }
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
                 ListEditor {
                     label: "Only show these file types"
                     hint: "Empty means every type that is not hidden"

@@ -33,15 +33,15 @@ function permissionLabel(permId) {
 
 function permissionGlyph(permId) {
     var k = String(permId || "").toLowerCase();
-    if (k === "storage") return "󰆼";
-    if (k === "network" || k === "open_url") return "󰖟";
-    if (k === "notifications") return "󰂚";
-    if (k === "clipboard") return "󰅌";
-    if (k === "filesystem") return "󰉋";
-    if (k === "exec" || k === "host_exec" || k === "setup" || k === "launch") return "󰆍";
-    if (k.indexOf("system.") === 0) return "󰍛";
-    if (k === "unrestricted_qml") return "󰀪";
-    return "󰌾";
+    if (k === "storage") return "hard-drive";
+    if (k === "network" || k === "open_url") return "globe";
+    if (k === "notifications") return "bell";
+    if (k === "clipboard") return "clipboard";
+    if (k === "filesystem") return "folder";
+    if (k === "exec" || k === "host_exec" || k === "setup" || k === "launch") return "terminal";
+    if (k.indexOf("system.") === 0) return "monitor-cog";
+    if (k === "unrestricted_qml") return "shield-alert";
+    return "lock";
 }
 
 function isHighRiskPermission(permId) {
@@ -60,7 +60,7 @@ function normalizeBuiltin(b) {
         name: String(b.name || b.id),
         desc: String(b.desc || ""),
         category: String(b.category || "Utilities"),
-        icon: String(b.icon || "󰕮"),
+        icon: String(b.icon || "sparkles"),
         file: String(b.file || ""),
         sourceUrl: "",
         settingsUrl: "",
@@ -95,7 +95,7 @@ function normalizeExternal(w) {
         name: String(w.name || w.id || "Widget"),
         desc: String(w.description || w.desc || ""),
         category: String(w.category || "Utilities"),
-        icon: String(w.icon || "󰕮"),
+        icon: String(w.icon || "sparkles"),
         file: String(w.entry || "Widget.qml"),
         sourceUrl: String(w.sourceUrl || ""),
         settingsUrl: settingsUrl,

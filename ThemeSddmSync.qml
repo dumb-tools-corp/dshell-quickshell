@@ -47,7 +47,7 @@ Item {
             "iconFont=/var/lib/sddm-quickshell/lucide.ttf",
             "fontFamily=" + _cleanIniVal(Config.fontFamily, "JetBrainsMono Nerd Font"),
             "fontScale=" + String(Number(Config.fontScale || 1.0).toFixed(2)),
-            "cornerRadius=" + String(Math.round(Number(Config.cornerRadius || 0))),
+            "cornerRadius=" + String(Math.round(Number(Theme.windowRounding || 0))),
             "highContrast=" + (Config.highContrast ? "true" : "false"),
             "lockScreenAllowPowerActions=" + ((Config.lockScreenAllowPowerActions !== false) ? "true" : "false"),
             "mode=" + _cleanIniVal(t.mode, "dark"),

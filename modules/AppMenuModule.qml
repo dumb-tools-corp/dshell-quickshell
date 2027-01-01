@@ -10,7 +10,7 @@ Rectangle {
     property var parentBar: null
     property string popupName: "appmenu"
     property color fgColor: Theme.foreground
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
+    property color hoverColor: Theme.subtleBgHover
     property bool textHalo: false
     property color haloColor: "transparent"
     property bool useScrim: false
@@ -39,7 +39,7 @@ Rectangle {
         color: root.scrimColor
         border.width: 1
         border.color: root.scrimBorder
-        Behavior on color { ColorAnimation { duration: 180 } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
     }
 
     RowLayout {
@@ -51,7 +51,7 @@ Rectangle {
             Layout.maximumWidth: 130
             text: root.appLabel
             elide: Text.ElideRight
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.fontSizeSmall
             font.bold: root.isActive
             color: root.isActive ? Theme.primary : root.fgColor
@@ -59,7 +59,7 @@ Rectangle {
         }
 
         Text {
-            text: Theme.barIcon("expand_more")
+            text: Theme.barIcon("chevron-down")
             font.family: Theme.barIconFont
             font.pixelSize: Theme.sf(11)
             color: root.isActive ? Theme.primary : root.fgColor

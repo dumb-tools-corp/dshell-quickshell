@@ -80,7 +80,8 @@ function handleKey(ev, ctx, Q) {
             if (ev.key === Q.Key_K) { ctx.move(-ctx.wallGridCols); return; }
             if (ev.key === Q.Key_R && !ctrl && !alt) { ctx.applyRandomWallpaper(false); return; }
             if (ev.key === Q.Key_Space && ctx.current) {
-                ctx.runAction(ctx.current, ctx.current.actions[shift ? 1 : 0]);
+                const act = (shift && ctx.current.applyAndCloseAction) ? ctx.current.applyAndCloseAction : ctx.current.actions[0];
+                ctx.runAction(ctx.current, act);
                 return;
             }
             // Typing any other printable character immediately enters filter mode
@@ -100,7 +101,8 @@ function handleKey(ev, ctx, Q) {
         if (ev.key === Q.Key_Return || ev.key === Q.Key_Enter) {
             if (ctx.current) {
                 ctx.setWallpaperSearchActive(false);
-                ctx.runAction(ctx.current, ctx.current.actions[shift ? 1 : 0]);
+                const act = (shift && ctx.current.applyAndCloseAction) ? ctx.current.applyAndCloseAction : ctx.current.actions[0];
+                ctx.runAction(ctx.current, act);
             }
             return;
         }
@@ -143,12 +145,29 @@ function handleKey(ev, ctx, Q) {
         }
         break;
     case Q.Key_Escape:
+        if (ctx.actionsOpen) {
+            if (ctx.actionsSheetItem && ctx.actionsSheetItem.submenuOpen) {
+                ctx.actionsSheetItem.closeSubmenu();
+                return;
+            }
+            ctx.setActionsOpen(false);
+            return;
+        }
         ctx.dismiss();
         return;
     case Q.Key_Return:
     case Q.Key_Enter:
         if (ctx.current) {
             if (ctx.actionsOpen) {
+                if (ctx.actionsSheetItem && ctx.actionsSheetItem.submenuOpen) {
+                    const subA = ctx.actionsSheetItem.currentSubmenuAction();
+                    ctx.setActionsOpen(false);
+                    if (subA) ctx.runAction(ctx.current, subA);
+                    return;
+                }
+                if (ctx.actionsSheetItem && ctx.actionsSheetItem.openSubmenuForCurrent()) {
+                    return;
+                }
                 const a = ctx.current.actions[ctx.actionIndex];
                 ctx.setActionsOpen(false);
                 ctx.runAction(ctx.current, a);
@@ -166,8 +185,24 @@ function handleKey(ev, ctx, Q) {
         return;
     case Q.Key_PageDown: ctx.move(8); return;
     case Q.Key_PageUp: ctx.move(-8); return;
-    case Q.Key_Left: if (ctx.grid && !ctx.actionsOpen) { ctx.move(-1); return; } break;
-    case Q.Key_Right: if (ctx.grid && !ctx.actionsOpen) { ctx.move(1); return; } break;
+    case Q.Key_Left:
+        if (ctx.actionsOpen) {
+            if (ctx.actionsSheetItem && ctx.actionsSheetItem.submenuOpen) {
+                ctx.actionsSheetItem.closeSubmenu();
+            }
+            return;
+        }
+        if (ctx.grid) { ctx.move(-1); return; }
+        break;
+    case Q.Key_Right:
+        if (ctx.actionsOpen) {
+            if (ctx.actionsSheetItem && !ctx.actionsSheetItem.submenuOpen) {
+                ctx.actionsSheetItem.openSubmenuForCurrent();
+            }
+            return;
+        }
+        if (ctx.grid) { ctx.move(1); return; }
+        break;
     case Q.Key_E:
         if (ctrl && ctx.current) {
             const targetPath = ctx.current.filePath || (ctx.current.preview && ctx.current.preview.path) || "";

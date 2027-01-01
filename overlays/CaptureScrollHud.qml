@@ -39,7 +39,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.alpha(Theme.surface, 0.96)
         border.width: 1
         border.color: scrollHud.warnMsg.length > 0 ? Theme.warning : Theme.primary
@@ -56,7 +56,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: 6
                 Rectangle {
-                    width: 8; height: 8; radius: Config.cornerRadius; color: Theme.primary
+                    width: 8; height: 8; radius: Theme.windowRounding; color: Theme.primary
                     SequentialAnimation on opacity {
                         running: GraphicsInfo.api !== GraphicsInfo.Software
                         loops: Animation.Infinite
@@ -92,7 +92,7 @@ PanelWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 160
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 color: Theme.alpha(Theme.background, 0.7)
                 border.width: 1; border.color: Theme.outline_variant
                 clip: true
@@ -114,16 +114,21 @@ PanelWindow {
                 spacing: 6
 
                 Rectangle {
-                    Layout.fillWidth: true; height: 28; radius: Config.cornerRadius
+                    Layout.fillWidth: true; height: 28; radius: Theme.windowRounding
                     color: Theme.primary
                     Accessible.role: Accessible.Button
                     Accessible.name: "Finish scrolling capture"
-                    Text { anchors.centerIn: parent; textFormat: Text.StyledText; text: Theme.iconLabel("check", "Finish"); color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true }
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: Theme.spaceXS
+                        BaseIcon { anchors.verticalCenter: parent.verticalCenter; icon: "check"; size: Theme.sf(12); color: Theme.on_primary }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Finish"; color: Theme.on_primary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true }
+                    }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: scrollHud.finishRequested() }
                 }
 
                 Rectangle {
-                    width: 52; height: 28; radius: Config.cornerRadius
+                    width: 52; height: 28; radius: Theme.windowRounding
                     color: snapM.containsMouse ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.6)
                     border.width: 1; border.color: Theme.outline_variant
                     Accessible.role: Accessible.Button
@@ -133,12 +138,12 @@ PanelWindow {
                 }
 
                 Rectangle {
-                    width: 28; height: 28; radius: Config.cornerRadius
+                    width: 28; height: 28; radius: Theme.windowRounding
                     color: cnlM.containsMouse ? Theme.alpha(Theme.error, 0.22) : Theme.alpha(Theme.surface_variant, 0.6)
                     border.width: 1; border.color: Theme.outline_variant
                     Accessible.role: Accessible.Button
                     Accessible.name: "Cancel scrolling capture"
-                    Text { anchors.centerIn: parent; text: Theme.icon("󰅖"); color: Theme.error; font.family: Theme.iconFontFor("󰅖"); font.pixelSize: Theme.fontSizeSmall }
+                    Text { anchors.centerIn: parent; text: Theme.icon("x"); color: Theme.error; font.family: Theme.iconFontFor("x"); font.pixelSize: Theme.fontSizeSmall }
                     MouseArea { id: cnlM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: scrollHud.cancelRequested() }
                 }
             }

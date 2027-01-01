@@ -71,23 +71,34 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                Text {
-                    textFormat: Text.StyledText
-                    text: Theme.iconLabel("pipette", "Color Picked")
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
+                Row {
                     Layout.fillWidth: true
+                    spacing: Theme.spaceXS
+
+                    BaseIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: "pipette"
+                        size: Theme.sf(13)
+                        color: Theme.foreground
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Color Picked"
+                        color: Theme.foreground
+                        font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
+                    }
                 }
-                M3Button {
+                BaseButton {
                     variant: "tonal"
                     size: "xs"
-                    icon: "colorize"
+                    icon: "pipette"
                     label: "Pick"
                     accessibleName: "Pick another color"
                     onClicked: colorWin.pickAgainRequested()
                 }
-                M3IconButton {
-                    icon: "close"
+                BaseIconButton {
+                    icon: "x"
                     variant: "standard"
                     buttonSize: 24
                     iconSize: Theme.sf(13)
@@ -125,7 +136,7 @@ PanelWindow {
                             required property var modelData
                             Layout.fillWidth: true
                             height: 24
-                            radius: Config.cornerRadius
+                            radius: Theme.windowRounding
                             color: fM.containsMouse ? Theme.alpha(Theme.primary, 0.20) : Theme.alpha(Theme.surface_variant, 0.72)
                             border.width: 1
                             border.color: fM.containsMouse ? Theme.primary : Theme.outline_variant
@@ -149,9 +160,9 @@ PanelWindow {
                                     font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true
                                 }
                                 Text {
-                                    text: Theme.icon("󰆏")
+                                    text: Theme.icon("copy")
                                     color: fM.containsMouse ? Theme.primary : Theme.outline
-                                    font.family: Theme.iconFontFor("󰆏"); font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                                    font.family: Theme.iconFontFor("copy"); font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
                                 }
                             }
 
@@ -184,7 +195,7 @@ PanelWindow {
                             id: sw
                             required property var modelData
                             readonly property bool active: String(modelData.hex || "") === String(colorWin.pickedColor.hex || "")
-                            width: 22; height: 22; radius: Config.cornerRadius
+                            width: 22; height: 22; radius: Theme.windowRounding
                             color: String(modelData.hex || "#888888")
                             border.width: active ? 2 : 1
                             border.color: active ? Theme.primary : Theme.outline

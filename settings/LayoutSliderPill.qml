@@ -18,8 +18,8 @@ RowLayout {
 
     spacing: 6
 
-    M3IconButton {
-        icon: "remove"
+    BaseIconButton {
+        icon: "minus"
         variant: "tonal"
         buttonSize: 26
         iconSize: Theme.sf(13)
@@ -30,7 +30,7 @@ RowLayout {
         }
     }
 
-    M3Slider {
+    BaseSlider {
         Layout.preferredWidth: 96
         Layout.preferredHeight: 26
         value: sp.value
@@ -46,24 +46,24 @@ RowLayout {
     Rectangle {
         Layout.preferredWidth: Math.max(44, spVal.implicitWidth + 12)
         Layout.preferredHeight: 24
-        radius: 0
-        color: Theme.surfaceContainerHigh
+        radius: Theme.controlRadius
+        color: Theme.bg6
         border.width: 1
-        border.color: Theme.outline_variant
+        border.color: Theme.stroke2
 
         Text {
             id: spVal
             anchors.centerIn: parent
             text: sp.label
-            color: Theme.foreground
+            color: Theme.fg1
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sf(10)
             font.bold: true
         }
     }
 
-    M3IconButton {
-        icon: "add"
+    BaseIconButton {
+        icon: "plus"
         variant: "tonal"
         buttonSize: 26
         iconSize: Theme.sf(13)

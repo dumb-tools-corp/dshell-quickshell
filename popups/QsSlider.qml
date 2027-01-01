@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Material 3 Expressive Icon Button + M3Slider + Value readout.
+// Base UI icon button + BaseSlider + value readout.
 // `value` is 0..maxValue (default 1.0); dragging, clicking, wheel, or Left/Right keys emit moved(v).
 Item {
     id: root
@@ -47,49 +47,41 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        spacing: 10
+        spacing: Theme.spaceMNudge
 
-        Rectangle {
+        Item {
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
-            radius: 0
-            color: root.muted
-                ? Theme.surfaceContainerHighest
-                : (glyphMouse.containsMouse ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
-            border.color: root.focusHighlighted ? Theme.primary : Theme.outline_variant
-            border.width: root.focusHighlighted ? 2 : 1
-
-            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
             Image {
                 id: appIconImg
                 anchors.centerIn: parent
-                width: 20; height: 20
+                width: 20
+                height: 20
                 visible: root.iconSource.length > 0 && status === Image.Ready
                 source: root.iconSource
                 sourceSize: Qt.size(40, 40)
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 opacity: root.muted ? 0.5 : 1.0
+                z: 2
             }
-            M3Icon {
-                visible: !appIconImg.visible
-                anchors.centerIn: parent
-                icon: root.glyph
-                size: Theme.fontSizeLarge
-                filled: !root.muted
-                color: root.muted ? Theme.on_surface_variant : Theme.foreground
-            }
-            MouseArea {
-                id: glyphMouse
+
+            BaseIconButton {
                 anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+                buttonSize: 32
+                iconSize: Theme.sf(17)
+                icon: appIconImg.visible ? "" : root.glyph
+                variant: root.muted ? "tonal" : "standard"
+                checkable: root.muted
+                checked: root.muted
+                showFocusRing: root.showFocusRing
+                accessibleName: root.accessibleName
                 onClicked: root.glyphClicked()
             }
         }
 
-        M3Slider {
+        BaseSlider {
             Layout.fillWidth: true
             Layout.fillHeight: true
             value: root.muted ? 0 : root.value
@@ -97,7 +89,7 @@ Item {
             maxValue: root.safeMax
             stepSize: 0
             nominalTick: root.maxValue > 1.01 ? (1.0 / root.safeMax) : -1.0
-            accentColor: root.overAmplified ? Theme.warning : Theme.primary
+            accentColor: root.overAmplified ? Theme.warning : Theme.compoundBrandBg
             showValueBubble: true
             valueLabel: root.muted ? "Mute" : (Math.round(root.value * 100) + "%")
             accessibleName: root.accessibleName
@@ -113,7 +105,7 @@ Item {
             font.pixelSize: Theme.fontSizeSmall
             color: root.overAmplified
                    ? Theme.warning
-                   : (root.focusHighlighted ? Theme.foreground : Theme.on_surface_variant)
+                   : (root.focusHighlighted ? Theme.fg1 : Theme.fg3)
         }
     }
 }

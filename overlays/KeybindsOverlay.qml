@@ -5,7 +5,6 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import ".."
-import "../popups"
 
 // Categorized, searchable Hyprland keybind cheatsheet backed by `Keybinds` singleton.
 // IPC: quickshell ipc call keybinds toggle | open | close
@@ -146,7 +145,11 @@ Scope {
                             Layout.fillWidth: true
                             spacing: 10
 
-                            Text { text: Theme.icon("󰌌"); color: Theme.primary; font.family: Theme.iconFontFor("󰌌"); font.pixelSize: Math.round(18 * Config.fontScale) }
+                            BaseIcon {
+                                icon: "keyboard"
+                                color: Theme.primary
+                                size: Math.round(18 * Config.fontScale)
+                            }
                             Text {
                                 text: "Keybinds"
                                 color: Theme.foreground
@@ -160,7 +163,7 @@ Scope {
 
                             Item { Layout.fillWidth: true }
 
-                            M3SearchBar {
+                            BaseSearchBar {
                                 id: searchField
                                 Layout.fillWidth: false
                                 Layout.preferredWidth: Math.min(260, Math.max(150, card.width - 260))
@@ -202,7 +205,7 @@ Scope {
                             }
                         }
 
-                        // Material 3 Expressive Category Filter Chips (keyboard + pointer navigable)
+                        // Base UI Category Filter Chips (keyboard + pointer navigable)
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6
@@ -210,7 +213,7 @@ Scope {
                             Repeater {
                                 id: catRepeater
                                 model: Keybinds.categories
-                                delegate: M3Chip {
+                                delegate: BaseChip {
                                     id: catChip
                                     required property string modelData
                                     required property int index
@@ -235,7 +238,7 @@ Scope {
                             }
                         }
 
-                        Divider {}
+                        BaseDivider {}
 
                         // Responsive 1-or-2 column shortcut grid
                         GridView {
@@ -258,7 +261,7 @@ Scope {
                                 Rectangle {
                                     anchors.fill: parent
                                     anchors.margins: 3
-                                    radius: Config.cornerRadius
+                                    radius: Theme.windowRounding
                                     color: Theme.alpha(Theme.surface_variant, 0.50)
                                     border.width: 1
                                     border.color: cell.modelData.conflict ? Theme.warning : Theme.outline_variant
@@ -275,7 +278,7 @@ Scope {
                                                 delegate: Rectangle {
                                                     required property string modelData
                                                     width: kTxt.implicitWidth + 10; height: 20
-                                                    radius: Config.cornerRadius
+                                                    radius: Theme.windowRounding
                                                     color: Theme.background
                                                     border.width: 1; border.color: Theme.outline
                                                     Text {
@@ -310,12 +313,21 @@ Scope {
                                 font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
                                 elide: Text.ElideRight
                             }
-                            Text {
+                            Row {
                                 visible: Keybinds.conflictCount > 0
-                                textFormat: Text.StyledText
-                                text: Theme.iconLabel("triangle-alert", Keybinds.conflictCount + " conflicting")
-                                color: Theme.warning
-                                font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true
+                                spacing: Theme.spaceXS
+                                BaseIcon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    icon: "triangle-alert"
+                                    size: Math.max(10, Theme.fontSizeSmall - 2)
+                                    color: Theme.warning
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: Keybinds.conflictCount + " conflicting"
+                                    color: Theme.warning
+                                    font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1); font.bold: true
+                                }
                             }
                         }
                     }

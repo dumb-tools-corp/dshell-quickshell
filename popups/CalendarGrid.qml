@@ -33,7 +33,7 @@ ColumnLayout {
         return out;
     }
 
-    spacing: 10
+    spacing: Theme.spaceMNudge
 
     function hasEventsOn(y, m, d) {
         const list = calRoot.events;
@@ -51,52 +51,30 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 6
+        spacing: Theme.spaceSNudge
 
         Text {
             text: calRoot.monthNames[calRoot.viewMonth] + " " + calRoot.viewYear
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.fontSizeLarge
             font.bold: true
-            color: Theme.foreground
+            color: Theme.fg1
         }
 
         Item { Layout.fillWidth: true }
 
-        Rectangle {
-            implicitWidth: 48
-            implicitHeight: 26
-            radius: Theme.controlRadius
-            color: todayMouse.containsMouse ? Theme.surfaceContainerHigh : "transparent"
-            border.color: todayMouse.containsMouse ? Theme.alpha(Theme.primary, 0.55) : Theme.outline_variant
-            border.width: 1
-            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-            Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-            Accessible.role: Accessible.Button
-            Accessible.name: "Jump to today"
-
-            Text {
-                anchors.centerIn: parent
-                text: "Today"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(10)
-                font.bold: true
-                color: Theme.primary
-            }
-
-            MouseArea {
-                id: todayMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: calRoot.todayClicked()
-            }
+        BaseButton {
+            variant: "outlined"
+            size: "xs"
+            label: "Today"
+            accessibleName: "Jump to today"
+            onClicked: calRoot.todayClicked()
         }
 
         IconButton {
             implicitWidth: 26
             implicitHeight: 26
-            glyph: "chevron_left"
+            glyph: "chevron-left"
             accessibleName: "Previous month"
             onClicked: calRoot.shiftMonthRequested(-1)
         }
@@ -104,7 +82,7 @@ ColumnLayout {
         IconButton {
             implicitWidth: 26
             implicitHeight: 26
-            glyph: "chevron_right"
+            glyph: "chevron-right"
             accessibleName: "Next month"
             onClicked: calRoot.shiftMonthRequested(1)
         }
@@ -113,8 +91,8 @@ ColumnLayout {
     // Weekday headers
     Grid {
         columns: 7
-        columnSpacing: 2
-        rowSpacing: 2
+        columnSpacing: Theme.spaceXXS
+        rowSpacing: Theme.spaceXXS
         Layout.alignment: Qt.AlignHCenter
 
         Repeater {
@@ -128,10 +106,10 @@ ColumnLayout {
                 Text {
                     anchors.centerIn: parent
                     text: parent.modelData
-                    font.family: Theme.fontFamily
+                    font.family: Theme.monoFontFamily
                     font.pixelSize: Theme.sf(10)
                     font.bold: true
-                    color: Theme.alpha(Theme.on_surface_variant, 0.88)
+                    color: Theme.fg3
                 }
             }
         }
@@ -141,8 +119,8 @@ ColumnLayout {
     Grid {
         id: daysGrid
         columns: 7
-        columnSpacing: 2
-        rowSpacing: 2
+        columnSpacing: Theme.spaceXXS
+        rowSpacing: Theme.spaceXXS
         Layout.alignment: Qt.AlignHCenter
 
         readonly property int firstDayOfWeek: {
@@ -179,24 +157,24 @@ ColumnLayout {
                 width: 36
                 height: 32
                 radius: Theme.controlRadius
-                color: isToday ? Theme.primary
-                     : (isSelected ? Theme.primaryContainer
-                     : (isHovered ? Theme.stateLayer(Theme.foreground, true, false, false) : "transparent"))
-                border.color: isSelected ? (isToday ? Theme.on_primary : Theme.primary) : "transparent"
-                border.width: isSelected ? 1 : 0
-                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-                Behavior on border.color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                color: isToday ? Theme.brandBg
+                     : (isSelected ? Theme.brandBg2
+                     : (isHovered ? Theme.subtleBgHover : Theme.subtleBg))
+                border.color: isSelected ? (isToday ? Theme.fgOnBrand : Theme.compoundBrandStroke) : "transparent"
+                border.width: isSelected ? Theme.strokeThin : 0
+                Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+                Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
 
                 Text {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: cell.hasEvents ? -2 : 0
                     text: cell.displayDay
-                    font.family: Theme.fontFamily
+                    font.family: Theme.monoFontFamily
                     font.pixelSize: Theme.fontSizeSmall
                     font.bold: cell.isToday || cell.isSelected
-                    color: cell.isToday ? Theme.on_primary
-                         : cell.isSelected ? Theme.on_primary_container
-                         : (cell.isCurrentMonth ? Theme.foreground : Theme.alpha(Theme.foreground, 0.28))
+                    color: cell.isToday ? Theme.fgOnBrand
+                         : cell.isSelected ? Theme.compoundBrandFg
+                         : (cell.isCurrentMonth ? Theme.fg1 : Theme.fg4)
                 }
 
                 // Event dot
@@ -207,9 +185,9 @@ ColumnLayout {
                     anchors.bottomMargin: 4
                     width: 4
                     height: 4
-                    radius: Theme.shapeFull
-                    color: cell.isToday ? Theme.on_primary
-                         : (cell.isSelected ? Theme.primary : Theme.secondary)
+                    radius: Theme.radiusCircular
+                    color: cell.isToday ? Theme.fgOnBrand
+                         : (cell.isSelected ? Theme.compoundBrandFg : Theme.compoundBrandStroke)
                 }
 
                 MouseArea {

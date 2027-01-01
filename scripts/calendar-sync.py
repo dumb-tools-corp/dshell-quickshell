@@ -1048,6 +1048,46 @@ def _refresh_cache_quietly(days=60):
         "count": len(events), "errors": errors, "events": events})
 
 
+def cmd_update_account(args):
+    accounts = load_accounts()
+    target = None
+    for a in accounts:
+        if str(a.get("id")) == str(args.id):
+            target = a
+            break
+    if target is None:
+        emit({"ok": False, "error": "Account not found"})
+        return 0
+    if args.name is not None and str(args.name).strip():
+        target["name"] = str(args.name).strip()
+    if args.url is not None and str(args.url).strip():
+        target["url"] = norm_url(args.url)
+    if args.color is not None:
+        target["color"] = str(args.color).strip()
+    if args.username is not None:
+        target["username"] = str(args.username).strip()
+    pw = resolve_password(args.password)
+    if pw:
+        target["password"] = pw
+    if args.enabled is not None:
+        val = str(args.enabled).strip().lower()
+        target["enabled"] = val not in ("false", "0", "no", "off")
+    save_accounts(accounts)
+    emit({"ok": True, "account": mask_account(target), "accounts": [mask_account(x) for x in accounts]})
+    return 0
+
+
+def cmd_clear_cache(_args):
+    try:
+        if os.path.isfile(CACHE_FILE):
+            os.remove(CACHE_FILE)
+    except OSError as e:
+        emit({"ok": False, "error": str(e)})
+        return 0
+    emit({"ok": True, "message": "Calendar cache cleared"})
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="dshell cloud calendar sync")
     sub = parser.add_subparsers(dest="command")
@@ -1064,6 +1104,17 @@ def main(argv=None):
 
     p_rm = sub.add_parser("remove-account")
     p_rm.add_argument("--id", required=True)
+
+    p_upd = sub.add_parser("update-account")
+    p_upd.add_argument("--id", required=True)
+    p_upd.add_argument("--name", default=None)
+    p_upd.add_argument("--url", default=None)
+    p_upd.add_argument("--color", default=None)
+    p_upd.add_argument("--username", default=None)
+    p_upd.add_argument("--password", default="")
+    p_upd.add_argument("--enabled", default=None)
+
+    sub.add_parser("clear-cache")
 
     p_test = sub.add_parser("test-account")
     p_test.add_argument("--type", default="ics", dest="type")
@@ -1089,7 +1140,9 @@ def main(argv=None):
     handlers = {
         "list-accounts": cmd_list_accounts,
         "add-account": cmd_add_account,
+        "update-account": cmd_update_account,
         "remove-account": cmd_remove_account,
+        "clear-cache": cmd_clear_cache,
         "test-account": cmd_test_account,
         "create-event": cmd_create_event,
     }

@@ -19,7 +19,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "ACCESSIBILITY & COMFORT"
         }
 
@@ -32,7 +32,7 @@ ColumnLayout {
                 onChangedTo: (v) => Config.set("reducedMotion", v)
             }
 
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
 
             SettingRow {
                 label: "High Contrast Borders"
@@ -42,7 +42,7 @@ ColumnLayout {
                 onChangedTo: (v) => Config.set("highContrast", v)
             }
 
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
 
             SettingRow {
                 label: "Cursor Zoom"
@@ -67,7 +67,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "POINTER & TOUCHPAD"
         }
 
@@ -85,7 +85,7 @@ ColumnLayout {
                 onChangedTo: (v) => HyprSettings.setHypr("input.accel_profile", v, "Acceleration profile")
             }
 
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
 
             SettingRow {
                 label: "Natural Scroll"
@@ -95,7 +95,7 @@ ColumnLayout {
                 onChangedTo: (v) => HyprSettings.setHypr("input.touchpad.natural_scroll", v, "Natural scroll")
             }
 
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
 
             SettingRow {
                 label: "Tap-to-Click"
@@ -105,7 +105,7 @@ ColumnLayout {
                 onChangedTo: (v) => HyprSettings.setHypr("input.touchpad.tap_to_click", v, "Tap to click")
             }
 
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
 
             SettingRow {
                 label: "Disable While Typing"
@@ -122,7 +122,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "KEYBOARD"
             detail: String(HyprSettings.kbLayout || "us").toUpperCase()
         }
@@ -142,7 +142,7 @@ ColumnLayout {
                 onChangedTo: (v) => HyprSettings.setHypr("input.kb_layout", v, "Keyboard layout")
             }
 
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
 
             SettingRow {
                 label: "NumLock by Default"
@@ -167,8 +167,8 @@ ColumnLayout {
             anchors.centerIn: parent
             spacing: 6
 
-            M3Icon {
-                icon: "tune"
+            BaseIcon {
+                icon: "sliders-horizontal"
                 size: Theme.sf(13)
                 color: Theme.primary
             }

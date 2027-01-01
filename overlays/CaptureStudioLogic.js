@@ -7,11 +7,43 @@ function openRecordModal(root) {
     root.overlayOpen = false;
     root.toastVisible = false;
     root.colorToastVisible = false;
+    root.recordRegionImmediate = false;
     root.targetScreen = root.resolveFocusedScreen();
     if (!root.recordTargetMonitor && root.targetScreen && root.targetScreen.name) {
         root.recordTargetMonitor = root.targetScreen.name;
     }
     root.recordModalOpen = true;
+}
+
+function quickStartRecording(root, monInfo, customRect) {
+    root._freezeInUse = false;
+    root.overlayOpen = false;
+    root.recordModalOpen = false;
+    root.toastVisible = false;
+    root.colorToastVisible = false;
+    root.recordRegionImmediate = false;
+
+    const info = monInfo || root.monitorInfoFor(root.targetScreen);
+    const monName = String((info && info.name) || root.recordTargetMonitor || (root.targetScreen ? root.targetScreen.name : "") || "");
+    if (monName) {
+        root.targetScreen = root.screenByName(monName);
+        root.recordTargetMonitor = monName;
+    }
+
+    let geom = "";
+    let outputName = "";
+    if (customRect && customRect.w >= 8 && customRect.h >= 8) {
+        geom = Math.round(customRect.gx) + "," + Math.round(customRect.gy) + " " + Math.round(customRect.w) + "x" + Math.round(customRect.h);
+    } else {
+        outputName = monName;
+    }
+
+    const cd = Math.max(0, Math.round(Number(root.recordCountdownSecs) || 0));
+    if (cd > 0) {
+        root.startRecordCountdown(geom, outputName, cd);
+    } else {
+        root.startRecording(geom, outputName);
+    }
 }
 
 function launchRecordingFromModal(root) {
@@ -119,15 +151,21 @@ function commitSelection(root, rx, ry, rw, rh, monInfo) {
         const gx = Math.round(monX + x);
         const gy = Math.round(monY + y);
         root.recordTargetMonitor = monName;
-        root.recordCustomRegion = {
+        const rect = {
             x: x, y: y, w: w, h: h,
             gx: gx, gy: gy,
             monName: monName,
             monW: monW,
             monH: monH
         };
+        root.recordCustomRegion = rect;
         root.captureMode = "smart";
-        root.recordModalOpen = true;
+        if (root.recordRegionImmediate) {
+            root.recordRegionImmediate = false;
+            quickStartRecording(root, info, rect);
+        } else {
+            root.recordModalOpen = true;
+        }
         return;
     }
 

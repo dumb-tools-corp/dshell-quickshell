@@ -157,9 +157,9 @@ Scope {
                         width: Math.min(416, (win.screen ? win.screen.width - 32 : 416))
                         implicitHeight: cardCol.implicitHeight + 36
                         height: implicitHeight
-                        radius: Config.cornerRadius
-                        color: Theme.surface
-                        border.width: 1
+                        radius: Theme.dialogRadius
+                        color: Theme.bg1
+                        border.width: Theme.popupBorderWidth
                         border.color: Theme.popupBorderColor
 
                         ColumnLayout {
@@ -178,16 +178,15 @@ Scope {
                                 Rectangle {
                                     Layout.preferredWidth: 42
                                     Layout.preferredHeight: 42
-                                    radius: Config.cornerRadius
+                                    radius: Theme.controlRadius
                                     color: Theme.alpha(Theme.primary, 0.16)
-                                    border.width: 1
+                                    border.width: Theme.strokeThin
                                     border.color: Theme.alpha(Theme.primary, 0.45)
 
-                                    Text {
+                                    BaseIcon {
                                         anchors.centerIn: parent
-                                        text: Theme.icon("󰂯")
-                                        font.family: Theme.iconFontFor("󰂯")
-                                        font.pixelSize: Math.round(20 * Config.fontScale)
+                                        icon: "bluetooth"
+                                        size: Math.round(20 * Config.fontScale)
                                         color: Theme.primary
                                     }
                                 }
@@ -258,86 +257,38 @@ Scope {
 
                                 Item { Layout.fillWidth: true }
 
-                                Rectangle {
+                                BaseButton {
                                     id: rejectBtn
-                                    implicitWidth: Math.max(92, rejLbl.implicitWidth + 24)
-                                    implicitHeight: 32
-                                    radius: Config.cornerRadius
-                                    activeFocusOnTab: true
+                                    variant: "outline"
+                                    size: "sm"
+                                    Layout.minimumWidth: 92
                                     KeyNavigation.tab: win.isDisplay ? (win.isInputMode ? body.codeInputItem : rejectBtn) : acceptBtn
                                     KeyNavigation.backtab: win.isInputMode ? body.codeInputItem : (win.isDisplay ? rejectBtn : acceptBtn)
-                                    color: (rM.containsMouse || activeFocus) ? Theme.surface_variant : "transparent"
-                                    border.width: activeFocus ? 2 : 1
-                                    border.color: activeFocus ? Theme.primary : Theme.outline_variant
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: rejLbl.text
-                                    Keys.onReturnPressed: win.reject()
                                     Keys.onEnterPressed: win.reject()
-                                    Keys.onSpacePressed: win.reject()
-
-                                    Text {
-                                        id: rejLbl
-                                        anchors.centerIn: parent
-                                        text: {
-                                            if (win.isConfirm) return "Reject";
-                                            if (win.isAuthorize) return "Deny";
-                                            return "Cancel";
-                                        }
-                                        color: Theme.foreground
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSizeSmall
+                                    label: {
+                                        if (win.isConfirm) return "Reject";
+                                        if (win.isAuthorize) return "Deny";
+                                        return "Cancel";
                                     }
-
-                                    MouseArea {
-                                        id: rM
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: win.reject()
-                                    }
+                                    onClicked: win.reject()
                                 }
 
-                                Rectangle {
+                                BaseButton {
                                     id: acceptBtn
                                     visible: !win.isDisplay
-                                    implicitWidth: Math.max(108, accLbl.implicitWidth + 28)
-                                    implicitHeight: 32
-                                    radius: Config.cornerRadius
-                                    activeFocusOnTab: true
+                                    enabled: win.canAccept
+                                    variant: "primary"
+                                    size: "sm"
+                                    Layout.minimumWidth: 108
                                     KeyNavigation.tab: win.isInputMode ? body.codeInputItem : rejectBtn
                                     KeyNavigation.backtab: rejectBtn
-                                    opacity: win.canAccept ? 1.0 : 0.55
-                                    color: (aM.containsMouse || activeFocus) ? Qt.lighter(Theme.primary, 1.1) : Theme.primary
-                                    border.width: activeFocus ? 2 : 0
-                                    border.color: Theme.foreground
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: accLbl.text
-                                    Keys.onReturnPressed: if (win.canAccept) win.accept()
                                     Keys.onEnterPressed: if (win.canAccept) win.accept()
-                                    Keys.onSpacePressed: if (win.canAccept) win.accept()
-
-                                    Text {
-                                        id: accLbl
-                                        anchors.centerIn: parent
-                                        text: {
-                                            if (win.isConfirm) return "Confirm & Pair";
-                                            if (win.isAuthorize) return "Allow";
-                                            return "Pair";
-                                        }
-                                        color: Theme.on_primary
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSizeSmall
-                                        font.bold: true
+                                    label: {
+                                        if (win.isConfirm) return "Confirm & Pair";
+                                        if (win.isAuthorize) return "Allow";
+                                        return "Pair";
                                     }
-
-                                    MouseArea {
-                                        id: aM
-                                        anchors.fill: parent
-                                        enabled: win.canAccept
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: win.accept()
-                                    }
+                                    onClicked: win.accept()
                                 }
                             }
                         }

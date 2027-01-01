@@ -8,7 +8,7 @@ Rectangle {
     property var parentBar: null
     property string popupName: "calendar"
     property color fgColor: Theme.foreground
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
+    property color hoverColor: Theme.subtleBgHover
     property bool textHalo: false
     property color haloColor: "transparent"
     property bool useScrim: false
@@ -69,11 +69,11 @@ Rectangle {
         anchors.centerIn: parent
         width: parent.width - 4
         height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
+        radius: Theme.moduleRadius
         color: root.scrimColor
         border.width: 1
         border.color: root.scrimBorder
-        Behavior on color { ColorAnimation { duration: 180 } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
     }
 
     MouseArea {
@@ -104,12 +104,12 @@ Rectangle {
             id: clockText
             anchors.verticalCenter: parent.verticalCenter
             text: root.timeText
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.fontSize
             font.bold: true
             color: root.isActive ? Theme.primary : root.fgColor
             style: Text.Normal
-            Behavior on color { ColorAnimation { duration: 180 } }
+            Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
         }
 
         // 1-click meeting join when a meeting is live or starts within 10 minutes.
@@ -121,9 +121,9 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: joinLbl.implicitWidth + 16
             implicitHeight: 18
-            radius: height / 2
+            radius: Theme.windowRounding
             color: joinMouse.containsMouse ? Theme.alpha(Theme.primary, 0.85) : Theme.primary
-            Behavior on color { ColorAnimation { duration: 180 } }
+            Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
             Accessible.role: Accessible.Button
             Accessible.name: CalendarService.activeOrSoonMeeting
                              ? ("Join meeting: " + String(CalendarService.activeOrSoonMeeting.title || "Meeting"))
@@ -141,7 +141,7 @@ Rectangle {
                     const mins = Math.max(1, Math.round((startMs - now) / 60000));
                     return "Join · " + mins + "m";
                 }
-                font.family: Theme.fontFamily
+                font.family: Theme.monoFontFamily
                 font.pixelSize: Theme.sf(9)
                 font.bold: true
                 color: Theme.on_primary

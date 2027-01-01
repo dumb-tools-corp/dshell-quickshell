@@ -73,6 +73,7 @@ Scope {
 
     // ---- Screen recording state ----
     property bool recordModalOpen: false
+    property bool recordRegionImmediate: false
     property string recordTargetMonitor: ""
     property var recordCustomRegion: null // null or { x, y, w, h, gx, gy, monName, monW, monH }
     property string customAudioSource: ""
@@ -112,6 +113,7 @@ Scope {
     // ---- Post-capture toast state ----
     property bool toastVisible: false
     property string toastPath: ""
+    property string toastThumbPath: ""
     property string toastKind: "image" // "image" | "scroll" | "video"
     property string toastSubtitle: ""
     property int toastSeq: 0
@@ -238,6 +240,7 @@ Scope {
     // ---- Public entrypoints (logic lives in CaptureStudioLogic.js) ----
     function openRecordModal() { return CaptureStudioLogic.openRecordModal(root); }
     function launchRecordingFromModal() { return CaptureStudioLogic.launchRecordingFromModal(root); }
+    function quickStartRecording(monInfo, customRect) { return CaptureStudioLogic.quickStartRecording(root, monInfo, customRect); }
     function startCapture(mode, toggleIfOpen) { return CaptureStudioLogic.startCapture(root, mode, toggleIfOpen); }
     function commitSelection(rx, ry, rw, rh, monInfo) { return CaptureStudioLogic.commitSelection(root, rx, ry, rw, rh, monInfo); }
     function pickColorAt(mx, my, monInfo) { return CaptureStudioLogic.pickColorAt(root, mx, my, monInfo); }
@@ -306,8 +309,9 @@ Scope {
     // =========================================================================
     // POST-CAPTURE ACTIONS (Toast, OCR, Pin, Annotate, Clipboard Edit)
     // =========================================================================
-    function showToast(path, kind, subtitle) {
+    function showToast(path, kind, subtitle, thumbPath) {
         root.toastPath = String(path || "");
+        root.toastThumbPath = String(thumbPath || "");
         root.toastKind = String(kind || "image");
         root.toastSubtitle = (subtitle === undefined || subtitle === null) ? "Saved" : String(subtitle);
         root.toastSeq++;
@@ -369,6 +373,7 @@ Scope {
         const target = String(path);
         if (!isClipTemp) cleanupClipEditTemp(target);
         else root._clipEditTempPath = target;
+        root.targetScreen = resolveFocusedScreen();
         root.toastVisible = false;
         root.editorPath = target;
         root.editorSeq++;

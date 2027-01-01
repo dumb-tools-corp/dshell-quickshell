@@ -25,10 +25,9 @@ Rectangle {
         anchors.rightMargin: 8
         spacing: 8
 
-        Text {
-            text: Theme.icon("󰖟")
-            font.family: Theme.iconFontFor("󰖟")
-            font.pixelSize: Theme.fontSizeLarge
+        BaseIcon {
+            icon: "globe"
+            size: Theme.fontSizeLarge
             color: Theme.warning
         }
 

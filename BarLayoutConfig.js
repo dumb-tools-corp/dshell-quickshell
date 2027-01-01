@@ -3,26 +3,25 @@
 // Pure bar-layout catalog, normalization, and editing helpers for Config.qml.
 
 var BAR_MODULE_CATALOG = [
-    { id: "ws",       label: "Workspaces",    shortLabel: "WS",     icon: "󰍺", legacyKey: "showWorkspaces",        repeatable: false },
-    { id: "layout",   label: "Layout Mode",   shortLabel: "Layout", icon: "󰕰", legacyKey: "showLayout",            repeatable: false },
-    { id: "mpris",    label: "Media",         shortLabel: "Media",  icon: "󰎈", legacyKey: "showMpris",             repeatable: false },
-    { id: "activity", label: "Activity",      shortLabel: "Active", icon: "󰑊", legacyKey: "showActivityPill",      repeatable: false },
-    { id: "clock",    label: "Clock",         shortLabel: "Clock",  icon: "󰥔", legacyKey: "showClock",             repeatable: false },
-    { id: "tray",             label: "System Tray",      shortLabel: "Tray",  icon: "󰇄", legacyKey: "showTray", repeatable: false },
-    { id: "tray_collapsible", label: "Collapsible Tray", shortLabel: "CTray", icon: "󰇄", legacyKey: "",         repeatable: false },
-    { id: "bt",       label: "Bluetooth",     shortLabel: "BT",     icon: "󰂯", legacyKey: "showBluetooth",         repeatable: false },
-    { id: "caffeine",  label: "Caffeine",        shortLabel: "Caf",    icon: "󰅶", legacyKey: "showCaffeine",          repeatable: false },
-    { id: "dictation", label: "Voice Dictation", shortLabel: "Mic",    icon: "󰍬", legacyKey: "",                      repeatable: false },
-    { id: "net",      label: "Wi-Fi",         shortLabel: "Wi-Fi",  icon: "󰤨", legacyKey: "showNetwork",           repeatable: false },
-    { id: "vol",      label: "Volume",        shortLabel: "Vol",    icon: "󰕾", legacyKey: "",                      repeatable: false },
-    { id: "bell",       label: "Notifications", shortLabel: "Bell",   icon: "󰂚", legacyKey: "showNotificationsBell", repeatable: false },
-    { id: "kbd",        label: "Keyboard Layout", shortLabel: "Kbd",  icon: "󰌌", legacyKey: "",                      repeatable: false },
-    { id: "drives",     label: "USB Drives",      shortLabel: "USB",  icon: "󰕓", legacyKey: "",                      repeatable: false },
-    { id: "updates",    label: "System Updates",  shortLabel: "Upd",  icon: "󰚰", legacyKey: "",                      repeatable: false },
-    { id: "bat",        label: "Battery",       shortLabel: "Bat",    icon: "󰁹", legacyKey: "showBattery",           repeatable: false },
+    { id: "ws",       label: "Workspaces",    shortLabel: "WS",     icon: "monitor", legacyKey: "showWorkspaces",        repeatable: false },
+    { id: "layout",   label: "Layout Mode",   shortLabel: "Layout", icon: "layout-grid", legacyKey: "showLayout",            repeatable: false },
+    { id: "mpris",    label: "Media",         shortLabel: "Media",  icon: "music", legacyKey: "showMpris",             repeatable: false },
+    { id: "activity", label: "Activity",      shortLabel: "Active", icon: "activity", legacyKey: "showActivityPill",      repeatable: false },
+    { id: "clock",    label: "Clock",         shortLabel: "Clock",  icon: "clock", legacyKey: "showClock",             repeatable: false },
+    { id: "tray",             label: "System Tray",      shortLabel: "Tray",  icon: "layout-dashboard", legacyKey: "showTray", repeatable: false },
+    { id: "tray_collapsible", label: "Collapsible Tray", shortLabel: "CTray", icon: "layout-dashboard", legacyKey: "",         repeatable: false },
+    { id: "bt",       label: "Bluetooth",     shortLabel: "BT",     icon: "bluetooth", legacyKey: "showBluetooth",         repeatable: false },
+    { id: "caffeine",  label: "Caffeine",        shortLabel: "Caf",    icon: "coffee", legacyKey: "showCaffeine",          repeatable: false },
+    { id: "dictation", label: "Voice Dictation", shortLabel: "Mic",    icon: "mic", legacyKey: "",                      repeatable: false },
+    { id: "net",      label: "Wi-Fi",         shortLabel: "Wi-Fi",  icon: "wifi", legacyKey: "showNetwork",           repeatable: false },
+    { id: "vol",      label: "Volume",        shortLabel: "Vol",    icon: "volume-2", legacyKey: "",                      repeatable: false },
+    { id: "bell",       label: "Notifications", shortLabel: "Bell",   icon: "bell", legacyKey: "showNotificationsBell", repeatable: false },
+    { id: "kbd",        label: "Keyboard Layout", shortLabel: "Kbd",  icon: "keyboard", legacyKey: "",                      repeatable: false },
+    { id: "drives",     label: "USB Drives",      shortLabel: "USB",  icon: "usb", legacyKey: "",                      repeatable: false },
+    { id: "updates",    label: "System Updates",  shortLabel: "Upd",  icon: "refresh-cw", legacyKey: "",                      repeatable: false },
+    { id: "bat",        label: "Battery",       shortLabel: "Bat",    icon: "battery", legacyKey: "showBattery",           repeatable: false },
     { id: "appearance", label: "Appearance",     shortLabel: "Theme",  icon: "palette",  legacyKey: "",                      repeatable: false },
     { id: "settings",   label: "Control Center", shortLabel: "Ctrl",   icon: "settings", legacyKey: "",                      repeatable: false },
-    { id: "privacy",    label: "Privacy Indicators", shortLabel: "Priv", icon: "shield", legacyKey: "",                      repeatable: false },
     { id: "appmenu",    label: "App Menu",       shortLabel: "Menu",   icon: "menu",     legacyKey: "",                      repeatable: false },
     { id: "osk",        label: "On-Screen Keyboard", shortLabel: "OSK", icon: "keyboard", legacyKey: "",                     repeatable: false },
     { id: "sep",        label: "Separator",      shortLabel: "|",      icon: "|",        legacyKey: "",                      repeatable: true }
@@ -31,12 +30,12 @@ var BAR_MODULE_CATALOG = [
 var DEFAULT_BAR = {
     left:   ["ws", "layout", "activity", "mpris"],
     center: ["clock"],
-    right:  ["privacy", "tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"]
+    right:  ["tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"]
 };
 
 var DEFAULT_BAR_LEFT_ORDER = ["ws", "layout", "activity", "mpris"];
-var DEFAULT_BAR_RIGHT_ORDER = ["privacy", "tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"];
-var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "tray_collapsible", "bt", "caffeine", "dictation", "net", "vol", "bell", "kbd", "drives", "updates", "bat", "appearance", "settings", "privacy", "appmenu", "osk", "sep"];
+var DEFAULT_BAR_RIGHT_ORDER = ["tray", "bt", "caffeine", "net", "sep", "vol", "bell", "sep", "bat"];
+var ALL_BAR_MODULES = ["ws", "layout", "mpris", "activity", "clock", "tray", "tray_collapsible", "bt", "caffeine", "dictation", "net", "vol", "bell", "kbd", "drives", "updates", "bat", "appearance", "settings", "appmenu", "osk", "sep"];
 
 function defaultBarCopy() {
     return {
@@ -51,7 +50,7 @@ function barMeta(id) {
     for (var i = 0; i < BAR_MODULE_CATALOG.length; i++) {
         if (BAR_MODULE_CATALOG[i].id === k) return BAR_MODULE_CATALOG[i];
     }
-    return { id: k, label: k, shortLabel: k, icon: "󰒓", legacyKey: "" };
+    return { id: k, label: k, shortLabel: k, icon: "settings", legacyKey: "" };
 }
 
 function _toArr(src) {

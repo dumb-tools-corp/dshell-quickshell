@@ -75,7 +75,7 @@ function defaultDesktopFolders(homeDir) {
         id: "folder-desktop",
         label: "Desktop",
         path: homeDir + "/Desktop",
-        icon: "󰟀",
+        icon: "layout-dashboard",
         colorKey: "#4A90E2",
         enabled: true,
         x: 360,
@@ -326,31 +326,31 @@ function findFolderIndexByPath(desktopFolders, rawPath, homeDir) {
 }
 
 function inferFolderAppearance(fallbackLabel, isFile) {
-    var autoIcon = isFile ? "󰈔" : "󰉋";
+    var autoIcon = isFile ? "file-text" : "folder";
     var autoColor = "#4A90E2";
     var low = String(fallbackLabel || "").toLowerCase();
     if (isFile) {
         var dot = low.lastIndexOf(".");
         var ext = dot >= 0 ? low.slice(dot + 1) : "";
-        if (["png", "jpg", "jpeg", "webp", "gif", "svg", "avif"].indexOf(ext) !== -1) { autoIcon = "󰋩"; autoColor = "#A855F7"; }
-        else if (["mp4", "mkv", "webm", "mov", "avi"].indexOf(ext) !== -1) { autoIcon = "󰕧"; autoColor = "#E67E22"; }
-        else if (["mp3", "flac", "wav", "ogg", "m4a"].indexOf(ext) !== -1) { autoIcon = "󰝚"; autoColor = "#EC4899"; }
-        else if (ext === "pdf") { autoIcon = "󰈦"; autoColor = "#E05A5A"; }
-        else if (["zip", "tar", "gz", "xz", "7z", "rar", "zst"].indexOf(ext) !== -1) { autoIcon = "󰗄"; autoColor = "#F59E0B"; }
-        else if (["py", "js", "ts", "qml", "lua", "rs", "go", "c", "cpp", "h", "sh", "json", "toml", "yaml", "yml", "md", "txt"].indexOf(ext) !== -1) { autoIcon = "󰈮"; autoColor = "#3B82F6"; }
-        else if (["doc", "docx", "odt", "rtf", "csv", "xlsx", "pptx"].indexOf(ext) !== -1) { autoIcon = "󰈙"; autoColor = "#2563EB"; }
-        else { autoIcon = "󰈔"; autoColor = "#64748B"; }
+        if (["png", "jpg", "jpeg", "webp", "gif", "svg", "avif"].indexOf(ext) !== -1) { autoIcon = "image"; autoColor = "#A855F7"; }
+        else if (["mp4", "mkv", "webm", "mov", "avi"].indexOf(ext) !== -1) { autoIcon = "film"; autoColor = "#E67E22"; }
+        else if (["mp3", "flac", "wav", "ogg", "m4a"].indexOf(ext) !== -1) { autoIcon = "music"; autoColor = "#EC4899"; }
+        else if (ext === "pdf") { autoIcon = "file-text"; autoColor = "#E05A5A"; }
+        else if (["zip", "tar", "gz", "xz", "7z", "rar", "zst"].indexOf(ext) !== -1) { autoIcon = "folder-archive"; autoColor = "#F59E0B"; }
+        else if (["py", "js", "ts", "qml", "lua", "rs", "go", "c", "cpp", "h", "sh", "json", "toml", "yaml", "yml", "md", "txt"].indexOf(ext) !== -1) { autoIcon = "code"; autoColor = "#3B82F6"; }
+        else if (["doc", "docx", "odt", "rtf", "csv", "xlsx", "pptx"].indexOf(ext) !== -1) { autoIcon = "file-text"; autoColor = "#2563EB"; }
+        else { autoIcon = "file-text"; autoColor = "#64748B"; }
     } else {
-        if (low === "desktop") autoIcon = "󰟀";
-        else if (low === "documents" || low === "docs") autoIcon = "󰈙";
-        else if (low === "downloads") autoIcon = "󰉍";
-        else if (low === "pictures" || low === "photos" || low === "wallpapers") autoIcon = "󰉏";
-        else if (low === "projects" || low === "code" || low === "dev" || low === "src") autoIcon = "󰅩";
-        else if (low === "music" || low === "audio") autoIcon = "󰌳";
-        else if (low === "videos" || low === "recordings") autoIcon = "󰕧";
-        else if (low === "books") autoIcon = "󰂺";
-        else if (low === "games") autoIcon = "󰊗";
-        else if (low === ".config" || low === "config") autoIcon = "󰒓";
+        if (low === "desktop") autoIcon = "layout-dashboard";
+        else if (low === "documents" || low === "docs") autoIcon = "file-text";
+        else if (low === "downloads") autoIcon = "download";
+        else if (low === "pictures" || low === "photos" || low === "wallpapers") autoIcon = "images";
+        else if (low === "projects" || low === "code" || low === "dev" || low === "src") autoIcon = "code";
+        else if (low === "music" || low === "audio") autoIcon = "list-music";
+        else if (low === "videos" || low === "recordings") autoIcon = "film";
+        else if (low === "books") autoIcon = "book-open";
+        else if (low === "games") autoIcon = "gamepad-2";
+        else if (low === ".config" || low === "config") autoIcon = "settings";
     }
     return { icon: autoIcon, colorKey: autoColor };
 }
@@ -361,7 +361,7 @@ function normalizeFolderEntry(base, patch) {
     merged.y = Math.round(Number(merged.y) || 0);
     merged.width = Math.round(Number(merged.width) || 96);
     merged.height = Math.round(Number(merged.height) || 102);
-    merged.icon = String(merged.icon || "󰉋");
+    merged.icon = String(merged.icon || "folder");
     merged.colorKey = String(merged.colorKey || "#4A90E2");
     merged.enabled = !!merged.enabled;
     merged.expanded = !!merged.expanded;
@@ -570,7 +570,7 @@ function computeResetDesktopLayout(state, homeDir) {
             y: 236 + row * 112,
             width: 96,
             height: 102,
-            icon: String(list[f].icon || "󰉋"),
+            icon: String(list[f].icon || "folder"),
             colorKey: String(list[f].colorKey || "primary"),
             expanded: false
         });

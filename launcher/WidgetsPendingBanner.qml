@@ -2,23 +2,23 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Material 3 Expressive Pending Review Banner for newly registered or updated external widgets.
-M3Card {
+// Base UI Pending Review Banner for newly registered or updated external widgets.
+BaseCard {
     id: banner
 
     variant: "outlined"
-    padding: 10
-    spacing: 8
+    padding: Theme.spaceMNudge
+    spacing: Theme.spaceS
     color: Theme.alpha(Theme.warning, 0.12)
-    border.width: 1
+    border.width: Theme.strokeThin
     border.color: Theme.alpha(Theme.warning, 0.55)
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: Theme.spaceS
 
-        M3Icon {
-            icon: "warning"
+        BaseIcon {
+            icon: "triangle-alert"
             filled: true
             size: Theme.sf(16)
             color: Theme.warning
@@ -28,10 +28,10 @@ M3Card {
             text: WidgetRegistry.pendingWidgets.length === 1
                 ? "1 widget waiting for permission approval"
                 : (WidgetRegistry.pendingWidgets.length + " widgets waiting for permission approval")
-            color: Theme.foreground
+            color: Theme.fg1
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.bold: true
+            font.pixelSize: Theme.fontSizeCaption1
+            font.weight: Font.DemiBold
         }
     }
 
@@ -41,10 +41,10 @@ M3Card {
             id: pendItem
             required property var modelData
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spaceS
 
-            M3Icon {
-                icon: pendItem.modelData.icon || "widgets"
+            BaseIcon {
+                icon: pendItem.modelData.icon || "layout-grid"
                 size: Theme.sf(16)
                 color: Theme.warning
             }
@@ -56,23 +56,23 @@ M3Card {
                     Layout.fillWidth: true
                     text: pendItem.modelData.name + (pendItem.modelData.status === "needs_review" ? " · Updated permissions" : " · New")
                     elide: Text.ElideRight
-                    color: Theme.foreground
+                    color: Theme.fg1
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
+                    font.pixelSize: Theme.fontSizeCaption1
+                    font.weight: Font.DemiBold
                 }
                 Text {
                     Layout.fillWidth: true
                     text: pendItem.modelData.desc || Config.tildePath(pendItem.modelData.path)
                     elide: Text.ElideRight
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
+                    font.pixelSize: Theme.fontSizeCaption2
                 }
             }
 
-            M3Button {
-                variant: "filled"
+            BaseButton {
+                variant: "primary"
                 size: "xs"
                 label: "Review"
                 accessibleName: "Review permissions for " + pendItem.modelData.name

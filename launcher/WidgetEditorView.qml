@@ -1,10 +1,10 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import "../popups"
 import ".."
 
-// Inline Settings & Permissions Editor view for WidgetsView (opened via pen icon).
+// Inline Base UI Settings & Permissions Editor view for WidgetsView (opened via edit icon).
 Rectangle {
     id: editorRoot
 
@@ -14,24 +14,24 @@ Rectangle {
     visible: view.isEditing
     Layout.fillWidth: true
     Layout.fillHeight: true
-    radius: Theme.shapeLarge
-    color: Theme.alpha(Theme.surface_variant, 0.45)
-    border.width: 1
-    border.color: Theme.outline_variant
+    radius: Theme.launcherCardRadius
+    color: Theme.bg2
+    border.width: Theme.strokeThin
+    border.color: Theme.stroke2
 
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 14
-        spacing: 12
+        spacing: Theme.spaceM
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: Theme.spaceMNudge
 
-            M3Button {
-                variant: "tonal"
+            BaseButton {
+                variant: "secondary"
                 size: "xs"
-                icon: "arrow_back"
+                icon: "arrow-left"
                 label: "Back"
                 accessibleName: "Back to widgets list"
                 onClicked: view.closeEditor()
@@ -44,14 +44,14 @@ Rectangle {
                     return meta ? meta.name : "Widget";
                 }
                 elide: Text.ElideRight
-                color: Theme.foreground
+                color: Theme.fg1
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeLarge
-                font.bold: true
+                font.pixelSize: Theme.fontSizeSubtitle2
+                font.weight: Font.DemiBold
             }
 
-            // Material 3 Expressive Sliding Indicator Tabs
-            M3Tabs {
+            // Base UI Sliding Indicator Tabs
+            BaseTabs {
                 fillWidth: false
                 tabHeight: 34
                 activeId: view.editorTab
@@ -67,7 +67,7 @@ Rectangle {
             }
         }
 
-        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline_variant }
+        BaseDivider {}
 
         // Custom Package Settings.qml Loader (for built-in and external packages shipping a custom Settings.qml)
         Flickable {
@@ -97,6 +97,7 @@ Rectangle {
                 : blockedSettingsNotice.implicitHeight + 24
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: BaseScrollBar {}
 
             QtObject {
                 id: settingsWidgetApi
@@ -116,11 +117,12 @@ Rectangle {
                     success: Theme.success,
                     outline: Theme.outline,
                     outline_variant: Theme.outline_variant,
-                    fontFamily: Theme.fontFamily,
+                    fontFamily: Theme.widgetFontFamily,
+                    monoFontFamily: Theme.widgetFontFamily,
                     fontSize: Theme.fontSize,
                     fontSizeSmall: Theme.fontSizeSmall,
                     fontSizeLarge: Theme.fontSizeLarge,
-                    cornerRadius: Config.cornerRadius,
+                    cornerRadius: Theme.windowRounding,
                     isDark: Theme.isDark
                 })
                 function sf(px) { return Theme.sf(px); }

@@ -66,7 +66,7 @@ ColumnLayout {
 
             Repeater {
                 model: form.identityList
-                delegate: M3Chip {
+                delegate: BaseChip {
                     id: idChip
                     required property var modelData
                     readonly property string lbl: form.identityName(modelData)
@@ -141,10 +141,10 @@ ColumnLayout {
                 }
             }
 
-            M3IconButton {
-                icon: form.showPw ? "visibility_off" : "visibility"
+            BaseIconButton {
+                icon: form.showPw ? "eye-off" : "eye"
                 variant: "standard"
-                buttonSize: 30
+                size: "sm"
                 iconSize: Theme.sf(16)
                 accessibleName: "Reveal password"
                 onClicked: {
@@ -155,15 +155,25 @@ ColumnLayout {
         }
     }
 
-    Text {
+    RowLayout {
         visible: ShellState.capsLockOn
         Layout.fillWidth: true
-        textFormat: Text.StyledText
-        text: Theme.iconLabel("arrow-big-up-dash", "Caps Lock is on")
-        font.family: Theme.fontFamily
-        font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-        font.bold: true
-        color: Theme.warning
+        spacing: Theme.spaceXS
+
+        BaseIcon {
+            icon: "arrow-big-up-dash"
+            size: Theme.sf(12)
+            color: Theme.warning
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "Caps Lock is on"
+            font.family: Theme.fontFamily
+            font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+            font.bold: true
+            color: Theme.warning
+        }
     }
 
     Text {
@@ -181,7 +191,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        M3LoadingIndicator {
+        BaseLoadingIndicator {
             visible: form.isBusy
             running: form.isBusy
             indicatorSize: 22
@@ -189,7 +199,7 @@ ColumnLayout {
 
         Item { Layout.fillWidth: true }
 
-        M3Button {
+        BaseButton {
             id: cancelBtn
             variant: "outlined"
             size: "sm"
@@ -198,7 +208,7 @@ ColumnLayout {
             onClicked: form.cancelRequested()
         }
 
-        M3Button {
+        BaseButton {
             id: authBtn
             variant: "filled"
             size: "sm"

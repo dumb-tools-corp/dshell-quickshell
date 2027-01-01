@@ -73,11 +73,11 @@ ColumnLayout {
         spacing: Theme.listGap
 
         // Tailscale row (shown only when tailscale CLI is present)
-        M3ListItem {
+        BaseListItem {
             visible: WifiState.tailscaleAvailable
             position: WifiState.vpnConnections.length > 0 ? "first" : "single"
             showDivider: true
-            leadingIcon: "vpn_key"
+            leadingIcon: "key-round"
             leadingIconBadge: true
             selected: WifiState.tailscaleActive
             headline: "Tailscale"
@@ -87,7 +87,7 @@ ColumnLayout {
                        + (WifiState.tailscaleExitNode ? (" · Exit " + WifiState.tailscaleExitNode) : ""))
                     : "Disconnected")
 
-            ToggleSwitch {
+            BaseSwitch {
                 checked: WifiState.tailscaleActive
                 Accessible.role: Accessible.CheckBox
                 Accessible.name: "Toggle Tailscale"
@@ -96,7 +96,7 @@ ColumnLayout {
         }
 
         // Tailscale Exit Node switcher (shown when connected and exit nodes exist)
-        M3Card {
+        BaseCard {
             visible: WifiState.tailscaleAvailable && WifiState.tailscaleActive && WifiState.tailscaleExitNodes.length > 0
             variant: "filled"
             padding: 12
@@ -108,14 +108,14 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: "Exit Node"
-                    color: Theme.foreground
+                    color: Theme.fg1
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
                     font.weight: Font.Medium
                 }
                 Text {
                     text: WifiState.tailscaleExitNode.length > 0 ? WifiState.tailscaleExitNode : "None"
-                    color: WifiState.tailscaleExitNode.length > 0 ? Theme.primary : Theme.outline
+                    color: WifiState.tailscaleExitNode.length > 0 ? Theme.primary : Theme.fg3
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sf(10)
                 }
@@ -125,7 +125,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
 
-                M3Button {
+                BaseButton {
                     checkable: true
                     checked: WifiState.activeExitNodeId.length === 0
                     variant: "tonal"
@@ -137,7 +137,7 @@ ColumnLayout {
 
                 Repeater {
                     model: exitNodesModel
-                    delegate: M3Button {
+                    delegate: BaseButton {
                         required property var modelData
                         readonly property bool isOnline: modelData.online !== false
                         checkable: true
@@ -157,7 +157,7 @@ ColumnLayout {
 
         Repeater {
             model: vpnModel
-            delegate: M3ListItem {
+            delegate: BaseListItem {
                 id: vpnRow
                 required property var modelData
                 required property int index
@@ -177,7 +177,7 @@ ColumnLayout {
                     : ((modelData.type === "wireguard" ? "WireGuard" : "VPN")
                        + (isActive ? " · Connected" : ""))
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: vpnRow.isActive
                     Accessible.role: Accessible.CheckBox
                     Accessible.name: "Toggle VPN " + String(vpnRow.modelData.name || "")
@@ -226,7 +226,7 @@ ColumnLayout {
                     { label: "Quad9",      dns: "9.9.9.9 149.112.112.112" },
                     { label: "AdGuard",    dns: "94.140.14.14 94.140.15.15" }
                 ]
-                delegate: M3Button {
+                delegate: BaseButton {
                     required property var modelData
                     readonly property bool isSel: root.selectedDns === modelData.label
                     Layout.fillWidth: true

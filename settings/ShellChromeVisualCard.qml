@@ -75,15 +75,15 @@ ColumnLayout {
         readonly property bool hasDock: tileId === "bar_dock"
 
         implicitHeight: 68
-        radius: Theme.appCardRadius
+        radius: Theme.cardRadius
         color: tile.selected
             ? Theme.alpha(Theme.primary, 0.11)
-            : (tileHover.hovered ? Theme.surfaceContainerHigh : Theme.surfaceContainer)
+            : (tileHover.hovered ? Theme.cardBgHover : Theme.cardBg)
         border.width: tile.selected ? 2 : 1
-        border.color: tile.selected ? Theme.primary : Theme.outline_variant
+        border.color: tile.selected ? Theme.primary : Theme.stroke2
 
-        Behavior on color { ColorAnimation { duration: 120 } }
-        Behavior on border.color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
+        Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
 
         HoverHandler { id: tileHover }
 
@@ -102,10 +102,10 @@ ColumnLayout {
             Rectangle {
                 Layout.preferredWidth: 78
                 Layout.preferredHeight: 48
-                radius: Theme.appControlRadius
+                radius: Theme.controlRadius
                 color: Theme.background
                 border.width: 1
-                border.color: tile.selected ? Theme.primary : Theme.outline_variant
+                border.color: tile.selected ? Theme.primary : Theme.stroke2
                 clip: true
 
                 // Top status bar
@@ -202,7 +202,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: tile.title
-                    color: tile.selected ? Theme.primary : Theme.foreground
+                    color: tile.selected ? Theme.primary : Theme.fg1
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                     font.bold: true
@@ -219,7 +219,7 @@ ColumnLayout {
                 }
             }
 
-            M3Icon {
+            BaseIcon {
                 visible: tile.selected
                 icon: "check"
                 size: Theme.sf(15)

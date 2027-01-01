@@ -108,14 +108,16 @@ Singleton {
     }
 
     function findActiveOrSoonMeeting() {
+        if (!Config.calendarMeetingLinksEnabled) return null;
         const now = Date.now();
+        const leadMs = Math.max(5, Math.min(60, Number(Config.calendarReminderLeadMinutes) || 10)) * 60000;
         let soon = null;
         for (let i = 0; i < root.events.length; i++) {
             const ev = root.events[i];
             if (!ev.meetingUrl) continue;
             const live = ev.startMs <= now && ev.endMs > now;
             if (live) return ev;              // earliest in-progress meeting wins
-            if (!soon && ev.startMs > now && ev.startMs <= now + 10 * 60000) soon = ev;
+            if (!soon && ev.startMs > now && ev.startMs <= now + leadMs) soon = ev;
         }
         return soon;
     }
@@ -185,21 +187,24 @@ Singleton {
             }
         }
 
+        const leadMs = Math.max(5, Math.min(60, Number(Config.calendarReminderLeadMinutes) || 10)) * 60000;
+        const remindersOn = Config.calendarRemindersEnabled !== false;
+        const remindAllDay = !!Config.calendarRemindAllDay;
+        const meetingLinksOn = Config.calendarMeetingLinksEnabled !== false;
+
         for (let i = 0; i < root.events.length; i++) {
             const ev = root.events[i];
-            if (ev.allDay) continue;
+            if (ev.allDay && !remindAllDay) continue;
             if (ev.startMs >= now - 60000 && ev.startMs <= horizon) {
-                if (!upcoming) upcoming = ev;
+                if (!upcoming && !ev.allDay) upcoming = ev;
                 const diff = ev.startMs - now;
-                // Proactive 10-minute reminder toast (once per event)
                 const alreadySent = nextNotified ? !!nextNotified[ev.id] : !!root.notifiedIds[ev.id];
-                if (diff > 0 && diff <= 10 * 60000 && !alreadySent) {
+                if (remindersOn && diff > 0 && diff <= leadMs && !alreadySent) {
                     if (!nextNotified) nextNotified = Object.assign({}, root.notifiedIds);
                     nextNotified[ev.id] = Math.max(ev.endMs || 0, ev.startMs + 3600000);
-                    const meetingUrl = String(ev.meetingUrl || "");
-                    const opts = { appName: "Calendar", glyph: "󰃭", timeout: 15000 };
+                    const meetingUrl = meetingLinksOn ? String(ev.meetingUrl || "") : "";
+                    const opts = { appName: "Calendar", glyph: "calendar-days", timeout: 15000 };
                     if (meetingUrl.length > 0) {
-                        // Notify.qml shape: actions:[{id,text}] + onAction(id) (see WifiState/BatteryMonitor).
                         opts.actions = [{ id: "join", text: "Join Meeting" }];
                         opts.onAction = function (id) {
                             if (id === "join") root.joinMeeting(meetingUrl);
@@ -362,8 +367,15 @@ Singleton {
                         root.accounts = list;
                     }
                 }
-            } else if (job.op === "remove-account") {
+            } else if (job.op === "remove-account" || job.op === "update-account") {
                 if (result.ok && Array.isArray(result.accounts)) root.accounts = result.accounts;
+            } else if (job.op === "clear-cache") {
+                if (result.ok) {
+                    root.cloudEvents = [];
+                    root.lastSyncMs = 0;
+                    root.lastSyncError = "";
+                    root.mergeEvents();
+                }
             } else if (job.op === "create-event") {
                 if (result.ok) {
                     if (result.event) {
@@ -394,7 +406,8 @@ Singleton {
     }
 
     function syncNow(cb) {
-        root._enqueueScript(["sync", "--days", "60"], "sync", cb, "");
+        const days = Math.max(7, Math.min(365, Math.round(Number(Config.calendarSyncWindowDays) || 60)));
+        root._enqueueScript(["sync", "--days", String(days)], "sync", cb, "");
     }
 
     function loadAccounts(cb) {
@@ -415,6 +428,21 @@ Singleton {
     function addAccount(payload, cb) {
         const p = payload || ({});
         root._enqueueScript(root._accountArgs(p, "add-account"), "add-account", cb, String(p.password || ""));
+    }
+
+    function updateAccount(payload, cb) {
+        const p = payload || ({});
+        const argv = ["update-account", "--id", String(p.id || "")];
+        if (p.name !== undefined) argv.push("--name", String(p.name));
+        if (p.url !== undefined) argv.push("--url", String(p.url));
+        if (p.color !== undefined) argv.push("--color", String(p.color));
+        if (p.username !== undefined) argv.push("--username", String(p.username));
+        if (p.enabled !== undefined) argv.push("--enabled", p.enabled ? "true" : "false");
+        root._enqueueScript(argv, "update-account", cb, String(p.password || ""));
+    }
+
+    function clearCache(cb) {
+        root._enqueueScript(["clear-cache"], "clear-cache", cb, "");
     }
 
     function removeAccount(id, cb) {
@@ -510,11 +538,10 @@ Singleton {
         onTriggered: root.refresh()
     }
 
-    // Cloud sync on startup (cache FileView above already loaded instantly),
-    // then every 15 minutes. syncNow() remains available on demand.
+    // Cloud sync interval driven by Config.calendarSyncIntervalMinutes (0 = manual)
     Timer {
-        interval: 900000
-        running: true
+        interval: Math.max(60000, (Number(Config.calendarSyncIntervalMinutes) || 15) * 60000)
+        running: (Number(Config.calendarSyncIntervalMinutes) || 0) > 0
         repeat: true
         onTriggered: root.syncNow()
     }

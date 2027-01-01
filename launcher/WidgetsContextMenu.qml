@@ -1,7 +1,7 @@
 import QtQuick
 import ".."
 
-// Floating right-click options menu overlay for WidgetsView.
+// Floating Base UI right-click options menu overlay for WidgetsView.
 Item {
     id: menuRoot
 
@@ -12,8 +12,8 @@ Item {
 
     readonly property var actionLabels: (menuRoot.actions || []).map(a => String(a && a.label ? a.label : ""))
     readonly property real fittedWidth: Math.ceil(Math.max(
-        actionMetrics.widest + 20,
-        titleMetrics.widest + 20
+        actionMetrics.widest + 24,
+        titleMetrics.widest + 24
     ) + 12)
     readonly property real maxPanelWidth: menuRoot.width > 0 ? Math.max(140, menuRoot.width - 28) : 360
 
@@ -28,7 +28,7 @@ Item {
     ContextMenuMetrics {
         id: actionMetrics
         labels: menuRoot.actionLabels
-        pixelSize: Theme.fontSize
+        pixelSize: Theme.fontSizeBody1
     }
 
     ContextMenuMetrics {
@@ -51,29 +51,29 @@ Item {
         anchors.bottom: parent.bottom
         anchors.rightMargin: 14
         anchors.bottomMargin: 10
-        width: Math.min(menuRoot.maxPanelWidth, Math.max(140, menuRoot.fittedWidth))
-        height: ctxCol.implicitHeight + 12
-        radius: Theme.popupRadius
-        color: Theme.surface_variant
-        border.width: 1
-        border.color: Theme.outline
+        width: Math.min(menuRoot.maxPanelWidth, Math.max(160, menuRoot.fittedWidth))
+        height: ctxCol.implicitHeight + 8
+        radius: Theme.launcherCardRadius
+        color: Theme.bg1
+        border.width: Theme.popupBorderWidth
+        border.color: Theme.popupBorderColor
 
         Column {
             id: ctxCol
             anchors.fill: parent
-            anchors.margins: 6
-            spacing: 2
+            anchors.margins: 4
+            spacing: 1
 
             Text {
                 visible: menuRoot.title.length > 0
-                leftPadding: 10
+                leftPadding: 8
                 topPadding: 3
                 bottomPadding: 4
                 text: menuRoot.title.toUpperCase()
-                color: Theme.on_surface_variant
+                color: Theme.fg3
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(9)
-                font.bold: true
+                font.pixelSize: Theme.fontSizeCaption2
+                font.weight: Font.DemiBold
             }
 
             Repeater {
@@ -82,25 +82,28 @@ Item {
                     id: ctxAct
                     required property var modelData
                     required property int index
-                    readonly property bool hi: index === menuRoot.actionIndex || ctxActM.containsMouse
+                    readonly property bool isCur: index === menuRoot.actionIndex
                     width: ctxCol.width
-                    height: 30
-                    radius: Theme.controlRadius
-                    color: hi ? Theme.primaryContainer : "transparent"
-                    border.width: hi ? 1 : 0
-                    border.color: Theme.alpha(Theme.primary, 0.5)
+                    height: 28
+                    radius: Theme.launcherControlRadius
+                    color: {
+                        if (ctxActM.pressed) return ctxAct.modelData.danger ? Theme.alpha(Theme.error, 0.20) : Theme.subtleBgPressed;
+                        if (isCur || ctxActM.containsMouse) return ctxAct.modelData.danger ? Theme.alpha(Theme.error, 0.14) : Theme.subtleBgHover;
+                        return Theme.subtleBg;
+                    }
+                    Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: Theme.spaceS
                         anchors.right: parent.right
-                        anchors.rightMargin: 10
+                        anchors.rightMargin: Theme.spaceS
                         elide: Text.ElideRight
                         text: ctxAct.modelData.label
-                        color: ctxAct.modelData.danger ? Theme.error : Theme.on_surface
+                        color: ctxAct.modelData.danger ? Theme.error : ((ctxAct.isCur || ctxActM.containsMouse) ? Theme.fg1 : Theme.fg2)
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
+                        font.pixelSize: Theme.fontSizeSmall
                     }
 
                     MouseArea {

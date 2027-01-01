@@ -14,7 +14,7 @@ Rectangle {
     z: 100000
     width: pillRow.implicitWidth + 18
     height: 28
-    radius: Config.cornerRadius
+    radius: Theme.windowRounding
     color: Theme.alpha(Theme.surface, pillMouse.containsMouse ? 0.94 : 0.62)
     border.width: 1
     border.color: pillMouse.containsMouse ? Theme.primary : Theme.alpha(Theme.outline_variant, 0.7)
@@ -28,11 +28,10 @@ Rectangle {
         id: pillRow
         anchors.centerIn: parent
         spacing: 6
-        Text {
-            text: Theme.icon("󰕮")
+        BaseIcon {
+            icon: "layout-grid"
+            size: Theme.fontSize
             color: Theme.primary
-            font.family: Theme.iconFontFor("󰕮")
-            font.pixelSize: Theme.fontSize
         }
         Text {
             text: "Widgets"

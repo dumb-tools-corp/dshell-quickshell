@@ -9,7 +9,7 @@ RowLayout {
 
     property bool showBack: false
     property string glyph: ""
-    property color glyphColor: Theme.primary
+    property color glyphColor: Theme.compoundBrandFg
     property int glyphSize: 18
     property string title: ""
     property int titleSize: Theme.fontSize
@@ -19,13 +19,15 @@ RowLayout {
     signal backClicked()
 
     Layout.fillWidth: true
-    spacing: 10
+    spacing: Theme.spaceMNudge
 
-    IconButton {
+    BaseIconButton {
         visible: root.showBack
-        glyph: "chevron_left"
-        Accessible.role: Accessible.Button
-        Accessible.name: "Back"
+        variant: "standard"
+        buttonSize: 28
+        iconSize: Theme.sf(15)
+        icon: "chevron-left"
+        accessibleName: "Back"
         onClicked: root.backClicked()
     }
 
@@ -35,11 +37,9 @@ RowLayout {
         Layout.preferredHeight: 28
         Layout.alignment: Qt.AlignVCenter
         radius: Theme.controlRadius
-        color: Theme.alpha(root.glyphColor, 0.14)
-        border.width: 1
-        border.color: Theme.alpha(root.glyphColor, 0.38)
+        color: Theme.alpha(root.glyphColor, Theme.isDark ? 0.14 : 0.11)
 
-        M3Icon {
+        BaseIcon {
             anchors.centerIn: parent
             icon: root.glyph
             size: Math.max(14, root.glyphSize - 2)
@@ -49,7 +49,7 @@ RowLayout {
 
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 2
+        spacing: Theme.spaceXXS
 
         Text {
             Layout.fillWidth: true
@@ -57,8 +57,8 @@ RowLayout {
             elide: Text.ElideRight
             font.family: Theme.fontFamily
             font.pixelSize: root.titleSize
-            font.bold: true
-            color: Theme.foreground
+            font.weight: Font.DemiBold
+            color: Theme.fg1
         }
 
         Text {
@@ -68,14 +68,13 @@ RowLayout {
             elide: Text.ElideRight
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sf(10)
-            font.letterSpacing: 1.4
-            color: Theme.on_surface_variant
+            color: Theme.fg3
         }
     }
 
     RowLayout {
         id: trailingRow
-        spacing: 6
+        spacing: Theme.spaceSNudge
         Layout.alignment: Qt.AlignVCenter
     }
 }

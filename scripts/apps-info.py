@@ -268,10 +268,47 @@ def _looks_like_appimage(path, name):
         return False
 
 
+def _appimage_desktop_meta(home):
+    """Map real AppImage paths referenced in ~/.local/share/applications/*.desktop (e.g. Gear Lever)."""
+    meta = {}
+    desktop_dir = os.path.join(home, ".local", "share", "applications")
+    if not os.path.isdir(desktop_dir):
+        return meta
+    try:
+        entries = list(os.scandir(desktop_dir))
+    except OSError:
+        return meta
+    for entry in entries:
+        if not entry.name.endswith(".desktop") or not entry.is_file():
+            continue
+        info = _parse_desktop_entry(entry.path)
+        exec_line = str(info.get("exec") or "")
+        if ".appimage" not in exec_line.lower():
+            continue
+        # Extract the first token/path ending in .appimage
+        m = re.search(r'["\']?(/[^"\']+?\.appimage)["\']?', exec_line, re.IGNORECASE)
+        if not m:
+            continue
+        target = os.path.realpath(m.group(1))
+        meta[target] = {
+            "name": str(info.get("name") or "").strip(),
+            "comment": str(info.get("comment") or "").strip(),
+            "managedBy": "Gear Lever" if os.path.dirname(target) == os.path.realpath(os.path.join(home, "AppImages")) else "AppImage",
+        }
+    return meta
+
+
 def _list_appimages():
     home = home_dir()
+    desktop_meta = _appimage_desktop_meta(home)
+    seen = set()
     apps = []
-    for folder in (os.path.join(home, "Applications"), os.path.join(home, ".local", "bin")):
+    scan_dirs = (
+        os.path.join(home, "AppImages"),
+        os.path.join(home, "Applications"),
+        os.path.join(home, ".local", "bin"),
+    )
+    for folder in scan_dirs:
         if not os.path.isdir(folder) or os.path.islink(folder):
             continue
         try:
@@ -279,6 +316,8 @@ def _list_appimages():
         except OSError:
             continue
         for entry in entries:
+            if entry.name.startswith("."):
+                continue
             try:
                 if not entry.is_file(follow_symlinks=False):
                     continue
@@ -288,24 +327,34 @@ def _list_appimages():
                 continue
             if not _looks_like_appimage(entry.path, entry.name):
                 continue
+            real_p = os.path.realpath(entry.path)
+            if real_p in seen:
+                continue
+            seen.add(real_p)
             try:
                 st = entry.stat(follow_symlinks=False)
             except OSError:
                 continue
-            display = entry.name
-            if display.lower().endswith(".appimage"):
-                display = display[: -len(".appimage")]
-            display = display.strip() or entry.name
+            dmeta = desktop_meta.get(real_p, {})
+            display = dmeta.get("name") or ""
+            if not display:
+                display = entry.name
+                if display.lower().endswith(".appimage"):
+                    display = display[: -len(".appimage")]
+                display = display.replace("_", " ").strip() or entry.name
+            desc = dmeta.get("comment") or (
+                "Managed via Gear Lever" if os.path.basename(folder) == "AppImages" else "AppImage application"
+            )
             size_bytes = int(st.st_size)
             apps.append(
                 {
                     "source": "appimage",
                     "id": os.path.abspath(entry.path),
                     "name": display,
-                    "version": "AppImage",
+                    "version": "",
                     "size": fmt_bytes(size_bytes),
                     "sizeBytes": size_bytes,
-                    "description": "AppImage application",
+                    "description": desc,
                     "path": os.path.abspath(entry.path),
                 }
             )
@@ -433,13 +482,14 @@ def uninstall_app(source, ident):
             raise ValueError("invalid AppImage path")
         home = home_dir()
         allowed_dirs = [
+            os.path.realpath(os.path.join(home, "AppImages")),
             os.path.realpath(os.path.join(home, "Applications")),
             os.path.realpath(os.path.join(home, ".local", "bin")),
         ]
         normalized = os.path.abspath(raw_path)
         parent = os.path.realpath(os.path.dirname(normalized))
         if parent not in allowed_dirs:
-            raise ValueError("AppImage must be inside ~/Applications or ~/.local/bin")
+            raise ValueError("AppImage must be inside ~/AppImages, ~/Applications, or ~/.local/bin")
         try:
             st = os.lstat(normalized)
         except OSError as exc:

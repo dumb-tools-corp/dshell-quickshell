@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Material 3 Expressive Category Filter Chip strip for WidgetsView.
+// Base UI category filter chip strip for WidgetsView.
 RowLayout {
     id: bar
 
@@ -15,7 +15,7 @@ RowLayout {
     signal scanRequested()
 
     Layout.fillWidth: true
-    spacing: 10
+    spacing: Theme.spaceMNudge
 
     function categoryLabel(cat) {
         if (cat === "Active") {
@@ -38,11 +38,11 @@ RowLayout {
         Row {
             id: catStrip
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
+            spacing: Theme.spaceSNudge
 
             Repeater {
                 model: WidgetRegistry.categories
-                delegate: M3Chip {
+                delegate: BaseChip {
                     required property string modelData
                     variant: "filter"
                     chipHeight: 28

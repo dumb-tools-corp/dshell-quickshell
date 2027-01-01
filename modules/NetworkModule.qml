@@ -14,7 +14,7 @@ BarIconModule {
         visible: WifiState.anyVpnActive
         width: 5
         height: 5
-        radius: Config.cornerRadius
+        radius: Theme.moduleRadius
         color: Theme.success
         anchors.top: parent.top
         anchors.right: parent.right
@@ -27,7 +27,7 @@ BarIconModule {
         visible: WifiState.hotspotActive
         width: 5
         height: 5
-        radius: Config.cornerRadius
+        radius: Theme.moduleRadius
         color: Theme.warning
         anchors.bottom: parent.bottom
         anchors.right: parent.right

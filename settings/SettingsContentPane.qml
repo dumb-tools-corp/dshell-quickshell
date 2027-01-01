@@ -60,7 +60,8 @@ Rectangle {
     readonly property bool isRulesView: isLayoutView && layoutSubTab === "rules"
     readonly property bool isMouseView: !isSearching && activeCat === "mouse"
     readonly property bool isGesturesView: isMouseView && pointerSubTab === "gestures"
-    readonly property bool isShellSplitView: !isSearching && (activeCat === "bar" || activeCat === "dock" || activeCat === "desktop")
+    readonly property bool isCornersView: isMouseView && pointerSubTab === "corners"
+    readonly property bool isShellSplitView: !isSearching && (activeCat === "bar" || activeCat === "dock")
     readonly property bool isKeyboardView: !isSearching && activeCat === "keyboard"
     readonly property bool isDictationView: !isSearching && activeCat === "dictation"
     readonly property bool isShortcutsView: !isSearching && activeCat === "shortcuts"
@@ -71,20 +72,15 @@ Rectangle {
     readonly property bool isAppsView: !isSearching && activeCat === "apps"
     readonly property bool isStorageView: !isSearching && activeCat === "storage"
     readonly property bool isPrintersView: !isSearching && activeCat === "printers"
+    readonly property bool isCalendarView: !isSearching && activeCat === "calendar"
     readonly property bool isDateTimeView: !isSearching && activeCat === "datetime"
     readonly property bool hasHeaderTabs: isMouseView
         || isLayoutView
         || isPrivacyView
         || isAppsView
-    readonly property bool showContentToolbar: narrowMode
-        || hasHeaderTabs
-        || activeSubPageTitle.length > 0
-        || canGoBackAny
-        || canGoForwardHistory
-        || historyCount > 0
-        || isSearching
+    readonly property bool showContentToolbar: true
     readonly property bool hasAdv: {
-        if (isSearching || isRulesView || isGesturesView || isShortcutsView || isDictationView) return false;
+        if (isSearching || isRulesView || isGesturesView || isCornersView || isShortcutsView || isDictationView) return false;
         return Cat.hasAdvancedItems(activeCat);
     }
     readonly property var activeMeta: Cat.CAT_META[activeCat] || { label: "Settings", desc: "" }
@@ -153,7 +149,7 @@ Rectangle {
     readonly property var displaySections: {
         if (isSearching) return groupedSections;
         if (isMouseView) {
-            if (isGesturesView) return [];
+            if (isGesturesView || isCornersView) return [];
             // Cursor advanced section only when showAdvanced is enabled on Mouse & Touchpad
             const out = [];
             for (let i = 0; i < groupedSections.length; i++) {
@@ -163,6 +159,8 @@ Rectangle {
         }
         // Bar, Dock & Desktop items are rendered by bespoke visual cards in GeneralSettingsPanel
         if (isShellSplitView) return [];
+        // Display Night Light is rendered directly inside DisplayPanel (avoid duplicate controls)
+        if (activeCat === "display") return [];
         // Windows -> Layout visual & per-layout items (including advanced tuning) are rendered
         // directly inside WindowSnapVisualCard + SettingsWorkspaceLayouts.
         if (isLayoutView) return [];
@@ -299,9 +297,9 @@ Rectangle {
                 anchors.rightMargin: 10
                 spacing: 8
 
-                M3IconButton {
+                BaseIconButton {
                     visible: contentPane.narrowMode
-                    icon: contentPane.sidebarVisible ? "chevron_left" : "list"
+                    icon: contentPane.sidebarVisible ? "chevron-left" : "list"
                     variant: "standard"
                     buttonSize: 32
                     iconSize: Theme.sf(16)
@@ -314,8 +312,8 @@ Rectangle {
                     visible: contentPane.canGoBackAny || contentPane.canGoForwardHistory
                     spacing: 4
 
-                    M3IconButton {
-                        icon: "arrow_back"
+                    BaseIconButton {
+                        icon: "arrow-left"
                         variant: contentPane.canGoBackSubPage ? "tonal" : "standard"
                         buttonSize: 30
                         iconSize: Theme.sf(15)
@@ -325,8 +323,8 @@ Rectangle {
                         onClicked: contentPane.navigateBackRequested()
                     }
 
-                    M3IconButton {
-                        icon: "arrow_forward"
+                    BaseIconButton {
+                        icon: "arrow-right"
                         variant: "standard"
                         buttonSize: 30
                         iconSize: Theme.sf(15)
@@ -337,7 +335,7 @@ Rectangle {
                     }
                 }
 
-                M3Button {
+                BaseButton {
                     visible: contentPane.historyCount > 0
                     variant: "tonal"
                     size: "xs"
@@ -346,27 +344,39 @@ Rectangle {
                     onClicked: contentPane.undoRequested()
                 }
 
+                // Left-aligned page title when centered header tabs occupy the middle
+                Text {
+                    visible: contentPane.hasHeaderTabs && !contentPane.narrowMode
+                    text: String(contentPane.activeMeta.label || "Settings")
+                    color: Theme.foreground
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
                 Item { Layout.fillWidth: true }
             }
 
-            // Centered M3 Expressive Connected Button Group for Pointer (Mouse | Touchpad | Gestures)
-            M3ConnectedButtonGroup {
+            // Centered Base UI Connected Button Group for Pointer (Mouse | Touchpad | Gestures | Corners)
+            BaseConnectedButtonGroup {
                 visible: contentPane.isMouseView
                 anchors.centerIn: parent
                 buttonHeight: 32
-                horizontalPadding: 12
+                horizontalPadding: 11
                 showCheckIcon: false
                 currentValue: contentPane.pointerSubTab
                 options: [
                     { id: "mouse",    icon: "mouse",          label: "Mouse" },
-                    { id: "touchpad", icon: "touchpad_mouse", label: "Touchpad" },
-                    { id: "gestures", icon: "touch_app",      label: "Gestures" }
+                    { id: "touchpad", icon: "touchpad", label: "Touchpad" },
+                    { id: "gestures", icon: "hand",      label: "Gestures" },
+                    { id: "corners",  icon: "fullscreen",     label: "Corners" }
                 ]
                 onSelected: (v) => contentPane.pointerSubTabSelected(String(v))
             }
 
-            // Centered M3 Expressive Connected Button Group for Windows (Layout | Rules)
-            M3ConnectedButtonGroup {
+            // Centered Base UI Connected Button Group for Windows (Layout | Rules)
+            BaseConnectedButtonGroup {
                 visible: contentPane.isLayoutView
                 anchors.centerIn: parent
                 buttonHeight: 32
@@ -374,14 +384,14 @@ Rectangle {
                 showCheckIcon: false
                 currentValue: contentPane.layoutSubTab
                 options: [
-                    { id: "layout", icon: "view_quilt", label: "Layout" },
-                    { id: "rules",  icon: "window",     label: "Rules" }
+                    { id: "layout", icon: "layout-dashboard", label: "Layout" },
+                    { id: "rules",  icon: "app-window",     label: "Rules" }
                 ]
                 onSelected: (v) => contentPane.layoutSubTabSelected(String(v))
             }
 
-            // Centered M3 Expressive Connected Button Group for Privacy & Security (Privacy | Security | Users)
-            M3ConnectedButtonGroup {
+            // Centered Base UI Connected Button Group for Privacy & Security (Privacy | Security | Users)
+            BaseConnectedButtonGroup {
                 visible: contentPane.isPrivacyView
                 anchors.centerIn: parent
                 buttonHeight: 32
@@ -389,15 +399,15 @@ Rectangle {
                 showCheckIcon: false
                 currentValue: contentPane.privacySubTab
                 options: [
-                    { id: "privacy",  icon: "visibility", label: "Privacy" },
+                    { id: "privacy",  icon: "eye", label: "Privacy" },
                     { id: "security", icon: "shield",     label: "Security" },
-                    { id: "users",    icon: "person",     label: "Users" }
+                    { id: "users",    icon: "user",     label: "Users" }
                 ]
                 onSelected: (v) => contentPane.privacySubTabSelected(String(v))
             }
 
-            // Centered M3 Expressive Connected Button Group for Apps & Startup (Installed | Startup | Services)
-            M3ConnectedButtonGroup {
+            // Centered Base UI Connected Button Group for Apps & Startup (Installed | Startup | Services)
+            BaseConnectedButtonGroup {
                 visible: contentPane.isAppsView
                 anchors.centerIn: parent
                 buttonHeight: 32
@@ -405,26 +415,60 @@ Rectangle {
                 showCheckIcon: false
                 currentValue: contentPane.appsSubTab
                 options: [
-                    { id: "installed", icon: "apps",   label: "Installed" },
-                    { id: "startup",   icon: "bolt",   label: "Startup" },
-                    { id: "services",  icon: "memory", label: "Services" }
+                    { id: "installed", icon: "layout-grid",   label: "Installed" },
+                    { id: "startup",   icon: "zap",   label: "Startup" },
+                    { id: "services",  icon: "cpu", label: "Services" }
                 ]
                 onSelected: (v) => contentPane.appsSubTabSelected(String(v))
             }
 
-            Text {
-                visible: !contentPane.hasHeaderTabs && (contentPane.isSearching || contentPane.activeSubPageTitle.length > 0)
+            // Centered Page Title / Breadcrumb (e.g. "Display" or "Launcher › Bangs (!)")
+            Row {
+                visible: !contentPane.hasHeaderTabs
                 anchors.centerIn: parent
-                width: Math.max(120, parent.width - 220)
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-                text: contentPane.isSearching
-                    ? ("Search: \"" + contentPane.searchQuery.trim() + "\"")
-                    : contentPane.activeSubPageTitle
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize
-                font.bold: true
+                spacing: 6
+
+                Text {
+                    visible: !contentPane.isSearching && contentPane.activeSubPageTitle.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: String(contentPane.activeMeta.label || "Settings")
+                    color: crumbMouse.containsMouse ? Theme.primary : Theme.on_surface_variant
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
+                    font.weight: Font.Medium
+
+                    MouseArea {
+                        id: crumbMouse
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: contentPane.goBackSubPage()
+                    }
+                }
+
+                Text {
+                    visible: !contentPane.isSearching && contentPane.activeSubPageTitle.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "›"
+                    color: Theme.outline
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    elide: Text.ElideRight
+                    text: contentPane.isSearching
+                        ? ("Search: \"" + contentPane.searchQuery.trim() + "\"")
+                        : (contentPane.activeSubPageTitle.length > 0
+                            ? contentPane.activeSubPageTitle
+                            : String(contentPane.activeMeta.label || "Settings"))
+                    color: Theme.foreground
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
+                    font.bold: true
+                }
             }
         }
 
@@ -505,9 +549,9 @@ Rectangle {
                 boundsBehavior: Flickable.StopAtBounds
                 contentWidth: width
                 contentHeight: clampWrap.implicitHeight + 48
-                ScrollBar.vertical: M3ScrollBar {}
+                ScrollBar.vertical: BaseScrollBar {}
 
-                M3PageTransition {
+                BasePageTransition {
                     id: clampWrap
                     width: Math.min(680, Math.max(280, pageFlick.width - 48))
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -516,7 +560,13 @@ Rectangle {
                     implicitHeight: pageCol.implicitHeight
                     transitionKey: contentPane.isSearching
                         ? "search"
-                        : (contentPane.activeCat + "|" + contentPane.activeSubPageTitle + "|" + (contentPane.isMouseView ? contentPane.pointerSubTab : (contentPane.isLayoutView ? contentPane.layoutSubTab : "")))
+                        : (contentPane.activeCat + "|" + contentPane.activeSubPageTitle + "|" + (contentPane.isMouseView
+                            ? contentPane.pointerSubTab
+                            : (contentPane.isLayoutView
+                                ? contentPane.layoutSubTab
+                                : (contentPane.isPrivacyView
+                                    ? contentPane.privacySubTab
+                                    : (contentPane.isAppsView ? contentPane.appsSubTab : "")))))
                     pattern: (contentPane.activeSubPageTitle.length > 0 || contentPane.hasHeaderTabs || contentPane.navSlideActive)
                         ? "sharedAxisX"
                         : "fadeThrough"
@@ -639,7 +689,7 @@ Rectangle {
 
                     Loader {
                         Layout.fillWidth: true
-                        active: contentPane.isMouseView && !contentPane.isGesturesView
+                        active: contentPane.isMouseView && !contentPane.isGesturesView && !contentPane.isCornersView
                         visible: active
                         sourceComponent: SettingsMouseTouchpadPane {
                             width: parent ? parent.width : 640
@@ -655,6 +705,16 @@ Rectangle {
                         active: contentPane.isGesturesView
                         visible: active
                         sourceComponent: SettingsGesturesPane {
+                            width: parent ? parent.width : 640
+                        }
+                    }
+
+                    Loader {
+                        id: cornersLoader
+                        Layout.fillWidth: true
+                        active: contentPane.isCornersView
+                        visible: active
+                        sourceComponent: SettingsCornersPane {
                             width: parent ? parent.width : 640
                         }
                     }
@@ -777,6 +837,16 @@ Rectangle {
 
                     Loader {
                         Layout.fillWidth: true
+                        active: contentPane.isCalendarView
+                        visible: active
+                        sourceComponent: SettingsCalendarPane {
+                            width: parent ? parent.width : 640
+                            highlightedItemId: contentPane.highlightedItemId
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
                         active: contentPane.isDateTimeView
                         visible: active
                         sourceComponent: SettingsDateTimePane {
@@ -787,7 +857,7 @@ Rectangle {
 
                     // ---- MATERIAL 3 EXPRESSIVE SEGMENTED PREFERENCE LISTS ----
                     Repeater {
-                        model: (contentPane.isRulesView || contentPane.isShortcutsView || contentPane.isDictationView || contentPane.isBackupView || contentPane.isKeyboardView || contentPane.isGesturesView || contentPane.isPrivacyView || contentPane.isAccessibilityView || contentPane.isAppsView || contentPane.isStorageView || contentPane.isPrintersView || contentPane.isDateTimeView) ? [] : contentPane.displaySections
+                        model: (contentPane.isRulesView || contentPane.isShortcutsView || contentPane.isDictationView || contentPane.isBackupView || contentPane.isKeyboardView || contentPane.isGesturesView || contentPane.isPrivacyView || contentPane.isAccessibilityView || contentPane.isAppsView || contentPane.isStorageView || contentPane.isPrintersView || contentPane.isCalendarView || contentPane.isDateTimeView) ? [] : contentPane.displaySections
 
                         delegate: ColumnLayout {
                             id: grpCol
@@ -798,11 +868,12 @@ Rectangle {
                             Text {
                                 Layout.fillWidth: true
                                 Layout.leftMargin: 4
-                                text: grpCol.modelData.title
-                                color: Theme.primary
+                                text: String(grpCol.modelData.title || "").toUpperCase()
+                                color: Theme.on_surface_variant
                                 font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
+                                font.pixelSize: Theme.sf(10)
                                 font.bold: true
+                                font.letterSpacing: 1.0
                             }
 
                             ColumnLayout {
@@ -837,12 +908,12 @@ Rectangle {
                     }
 
                     // ---- SMART DEFAULTS: ADVANCED TOGGLE ----
-                    M3Button {
+                    BaseButton {
                         visible: contentPane.hasAdv
                         Layout.alignment: Qt.AlignHCenter
                         variant: contentPane.showAdvanced ? "tonal" : "outlined"
                         size: "sm"
-                        icon: contentPane.showAdvanced ? "expand_less" : "expand_more"
+                        icon: contentPane.showAdvanced ? "chevron-up" : "chevron-down"
                         label: contentPane.showAdvanced ? "Hide Advanced Options" : "Show Advanced Options"
                         onClicked: contentPane.showAdvancedToggled()
                     }
@@ -871,7 +942,7 @@ Rectangle {
                         Layout.topMargin: 48
                         spacing: 8
 
-                        M3Icon {
+                        BaseIcon {
                             Layout.alignment: Qt.AlignHCenter
                             icon: "search"
                             size: Theme.sf(32)
@@ -919,9 +990,9 @@ Rectangle {
                 Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
                 Behavior on opacity { NumberAnimation { duration: 120 } }
 
-                M3Icon {
+                BaseIcon {
                     anchors.centerIn: parent
-                    icon: "arrow_back"
+                    icon: "arrow-left"
                     size: Theme.sf(20)
                     color: backSwipePill.armed ? Theme.on_primary : Theme.foreground
                 }
@@ -951,9 +1022,9 @@ Rectangle {
                 Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
                 Behavior on opacity { NumberAnimation { duration: 120 } }
 
-                M3Icon {
+                BaseIcon {
                     anchors.centerIn: parent
-                    icon: "arrow_forward"
+                    icon: "arrow-right"
                     size: Theme.sf(20)
                     color: fwdSwipePill.armed ? Theme.on_primary : Theme.foreground
                 }

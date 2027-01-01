@@ -78,7 +78,7 @@ Singleton {
                 {
                     key: "wifi-captive-portal",
                     appName: "Wi-Fi",
-                    glyph: "󰖟",
+                    glyph: "wifi",
                     urgency: "normal",
                     timeout: 8000,
                     bypassDnd: true,
@@ -138,10 +138,10 @@ Singleton {
     }
 
     readonly property string networkIcon: {
-        if (wiredConnected) return "󰈀";
-        if (hotspotActive && !isConnected) return "󰀂";
-        if (!wifiOn) return "󰖪";
-        if (!isConnected) return "󰤯";
+        if (wiredConnected) return "ethernet-port";
+        if (hotspotActive && !isConnected) return "router";
+        if (!wifiOn) return "wifi-off";
+        if (!isConnected) return "wifi-zero";
         return signalGlyph(signalStrength);
     }
 

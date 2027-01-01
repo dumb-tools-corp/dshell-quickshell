@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import "../.."
 import ".."
 
-// M3 Expressive segmented list row: clickable headline + trailing switch.
-M3ListItem {
+// Base UI segmented list row: clickable headline + trailing switch.
+BaseListItem {
     id: root
 
     property string label: ""
@@ -16,7 +16,7 @@ M3ListItem {
     headline: root.label
     onClicked: root.switched()
 
-    ToggleSwitch {
+    BaseSwitch {
         checked: root.isOn
         Accessible.role: Accessible.CheckBox
         Accessible.name: root.label

@@ -265,10 +265,10 @@ ColumnLayout {
             }
         }
 
-        M3Button {
+        BaseButton {
             variant: "text"
             size: "xs"
-            icon: "refresh"
+            icon: "refresh-cw"
             label: "Refresh"
             accessibleName: "Refresh workspace layouts"
             onClicked: root.refreshFromHypr()
@@ -305,7 +305,7 @@ ColumnLayout {
                     && wsRow.liveLayout !== wsRow.effectiveLayout
                 Layout.fillWidth: true
                 implicitHeight: rowBody.implicitHeight + 20
-                radius: 0
+                radius: Theme.windowRounding
                 color: Theme.surfaceContainer
                 border.width: 1
                 border.color: Theme.outline_variant
@@ -370,7 +370,7 @@ ColumnLayout {
                         }
                     }
 
-                    M3Dropdown {
+                    BaseDropdown {
                         Layout.preferredWidth: Math.round(176 * Config.fontScale)
                         controlHeight: 28
                         options: root.choiceOptions

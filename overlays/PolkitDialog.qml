@@ -233,7 +233,7 @@ Scope {
                     width: Math.min(416, (win.screen ? win.screen.width - 32 : 416))
                     implicitHeight: cardCol.implicitHeight + 36
                     height: implicitHeight
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     color: Theme.surface
                     border.width: 1
                     border.color: Theme.popupBorderColor
@@ -279,15 +279,15 @@ Scope {
                             Rectangle {
                                 Layout.preferredWidth: 42
                                 Layout.preferredHeight: 42
-                                radius: Config.cornerRadius
+                                radius: Theme.windowRounding
                                 color: Theme.alpha(Theme.primary, 0.16)
                                 border.width: 1
                                 border.color: Theme.alpha(Theme.primary, 0.45)
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: Theme.icon(win.customMode ? (ShellHealth.passwordPromptGlyph || "󰌾") : "󰌾")
-                                    font.family: Theme.iconFontFor(win.customMode ? (ShellHealth.passwordPromptGlyph || "󰌾") : "󰌾")
+                                    text: Theme.icon(win.customMode ? (ShellHealth.passwordPromptGlyph || "lock") : "lock")
+                                    font.family: Theme.iconFontFor(win.customMode ? (ShellHealth.passwordPromptGlyph || "lock") : "lock")
                                     font.pixelSize: Math.round(20 * Config.fontScale)
                                     color: Theme.primary
                                 }

@@ -213,7 +213,9 @@ Scope {
     }
 
     function verify(savedPath, elapsed, fmt, fps) {
+        const thumbPath = studio.runtimeDir + "/qs_rec_thumb.jpg";
         recordVerifyProc.savedPath = savedPath;
+        recordVerifyProc.thumbPath = thumbPath;
         recordVerifyProc.elapsed = elapsed;
         recordVerifyProc.fmt = fmt;
         recordVerifyProc.fps = fps;
@@ -221,14 +223,19 @@ Scope {
             "sh", "-c",
             "SZ=$(stat -c%s \"$1\" 2>/dev/null || echo 0); " +
             "if [ -f \"$1\" ] && [ \"$SZ\" -gt 512 ]; then " +
-            "  if [ \"$2\" != \"gif\" ]; then printf 'file://%s\\n' \"$1\" | wl-copy -t text/uri-list; fi; " +
+            "  if [ \"$2\" != \"gif\" ]; then " +
+            "    printf 'file://%s\\n' \"$1\" | wl-copy -t text/uri-list; " +
+            "    rm -f -- \"$4\"; " +
+            "    ffmpeg -y -loglevel error -ss 0.2 -i \"$1\" -frames:v 1 -vf 'scale=480:-2' \"$4\" 2>/dev/null || " +
+            "    ffmpeg -y -loglevel error -i \"$1\" -frames:v 1 -vf 'scale=480:-2' \"$4\" 2>/dev/null || true; " +
+            "  fi; " +
             "  echo OK; " +
             "else " +
             "  rm -f \"$1\"; " +
             "  ERR=$(grep -E 'Assertion|Failed|Error|error|Unable|Invalid|Cannot' \"$3\" 2>/dev/null | tail -n 1); " +
             "  echo \"EMPTY:${ERR}\"; " +
             "fi",
-            "sh", savedPath, fmt, rec.logPath
+            "sh", savedPath, fmt, rec.logPath, thumbPath
         ];
         recordVerifyProc.running = true;
     }
@@ -291,6 +298,7 @@ Scope {
     Process {
         id: recordVerifyProc
         property string savedPath: ""
+        property string thumbPath: ""
         property int elapsed: 0
         property string fmt: "mp4"
         property int fps: 30
@@ -309,7 +317,12 @@ Scope {
                     studio.convertVideoToGif(recordVerifyProc.savedPath, true);
                     return;
                 }
-                studio.showToast(recordVerifyProc.savedPath, "video", recordVerifyProc.subtitle);
+                const el = Math.max(0, Number(recordVerifyProc.elapsed) || 0);
+                const dur = Math.floor(el / 60) + ":" + rec.pad2(el % 60);
+                const sub = recordVerifyProc.subtitle.length > 0
+                    ? (dur + " · " + recordVerifyProc.subtitle)
+                    : (dur + " · " + recordVerifyProc.fmt.toUpperCase());
+                studio.showToast(recordVerifyProc.savedPath, "video", sub, recordVerifyProc.thumbPath);
             }
         }
     }

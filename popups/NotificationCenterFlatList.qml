@@ -11,6 +11,8 @@ ListView {
     property int selectedHid: -1
     required property int ageTick
     required property int maxListHeight
+    property bool nestedScroll: true
+    signal itemActivated()
 
     readonly property var groupsModel: (daemon && Array.isArray(daemon.groupedHistory)) ? daemon.groupedHistory : []
 
@@ -29,14 +31,15 @@ ListView {
     }
 
     visible: !!daemon && daemon.history.count > 0
-    height: Math.min(maxListHeight, contentHeight)
+    height: nestedScroll ? Math.min(maxListHeight, contentHeight) : contentHeight
     implicitHeight: height
+    interactive: nestedScroll
     clip: true
-    spacing: 8
+    spacing: Theme.spaceS
     model: groupsModel
     boundsBehavior: Flickable.StopAtBounds
 
-    delegate: Rectangle {
+    delegate: BaseCard {
         id: groupCard
         required property var modelData
         required property int index
@@ -59,21 +62,17 @@ ListView {
         readonly property string firstGlyph: firstItem && firstItem.glyph ? String(firstItem.glyph) : ""
 
         width: ListView.view.width
-        implicitHeight: groupCol.implicitHeight + 12
-        height: implicitHeight
-        radius: Theme.notifRadius
-        color: Theme.alpha(Theme.foreground, 0.025)
-        border.width: 1
-        border.color: Theme.alpha(Theme.foreground, 0.08)
-        clip: true
+        variant: "filled"
+        padding: Theme.spaceSNudge
+        spacing: Theme.spaceSNudge
+        radius: Theme.cardRadius
+        color: Theme.bg1
+        border.color: Theme.stroke2
 
         ColumnLayout {
             id: groupCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 6
-            spacing: 6
+            Layout.fillWidth: true
+            spacing: Theme.spaceSNudge
 
             // ---- Collapsible App Group Header ----
             Rectangle {
@@ -81,7 +80,7 @@ ListView {
                 Layout.fillWidth: true
                 implicitHeight: 30
                 radius: Theme.controlRadius
-                color: hdrMouse.containsMouse ? Theme.alpha(Theme.foreground, 0.05) : "transparent"
+                color: hdrMouse.containsMouse ? Theme.subtleBgHover : Theme.subtleBg
 
                 MouseArea {
                     id: hdrMouse
@@ -93,9 +92,9 @@ ListView {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 6
-                    anchors.rightMargin: 4
-                    spacing: 6
+                    anchors.leftMargin: Theme.spaceSNudge
+                    anchors.rightMargin: Theme.spaceXS
+                    spacing: Theme.spaceSNudge
 
                     // App icon
                     Item {
@@ -114,22 +113,21 @@ ListView {
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                         }
-                        Text {
+                        BaseIcon {
                             anchors.centerIn: parent
                             visible: !grpIconImg.visible && groupCard.firstGlyph.length > 0
-                            text: Theme.icon(groupCard.firstGlyph)
-                            font.family: Theme.iconFontFor(groupCard.firstGlyph)
-                            font.pixelSize: Theme.iconPx(groupCard.firstGlyph, 14)
-                            color: Theme.primary
+                            icon: groupCard.firstGlyph
+                            size: 14
+                            color: Theme.compoundBrandFg
                         }
                         Text {
                             anchors.centerIn: parent
                             visible: !grpIconImg.visible && groupCard.firstGlyph.length === 0
                             text: groupCard.groupAppName.length > 0 ? groupCard.groupAppName.charAt(0).toUpperCase() : "?"
-                            font.family: Theme.fontFamily
+                            font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.sf(10)
                             font.bold: true
-                            color: Theme.primary
+                            color: Theme.compoundBrandFg
                         }
                     }
 
@@ -138,128 +136,73 @@ ListView {
                         text: groupCard.groupAppName
                         elide: Text.ElideRight
                         maximumLineCount: 1
-                        font.family: Theme.fontFamily
+                        font.family: Theme.monoFontFamily
                         font.pixelSize: Theme.sf(10)
                         font.bold: true
-                        color: groupCard.groupRule.banners ? Theme.foreground : Theme.on_surface_variant
+                        color: groupCard.groupRule.banners ? Theme.fg1 : Theme.fg3
                     }
 
                     // Count badge
-                    Rectangle {
+                    BaseBadge {
                         Layout.alignment: Qt.AlignVCenter
-                        implicitWidth: Math.max(18, grpCountText.implicitWidth + 8)
-                        implicitHeight: 16
-                        radius: Theme.controlRadius
-                        color: Theme.alpha(Theme.primary, 0.16)
-                        border.width: 1
-                        border.color: Theme.alpha(Theme.primary, 0.35)
-
-                        Text {
-                            id: grpCountText
-                            anchors.centerIn: parent
-                            text: String(groupCard.groupCount)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(8)
-                            font.bold: true
-                            color: Theme.primary
-                        }
+                        text: String(groupCard.groupCount)
+                        appearance: "tint"
+                        tone: "brand"
+                        compact: true
                     }
 
                     // Quick Mute toggle
-                    Rectangle {
+                    BaseIconButton {
                         visible: groupCard.appActionable
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 22
-                        radius: Theme.controlRadius
-                        color: !groupCard.groupRule.banners
-                               ? Theme.alpha(Theme.error, 0.16)
-                               : (muteGrpM.containsMouse ? Theme.alpha(Theme.foreground, 0.08) : "transparent")
-                        Accessible.role: Accessible.Button
-                        Accessible.name: (!groupCard.groupRule.banners ? "Unmute " : "Mute ") + groupCard.groupAppName
-
-                        M3Icon {
-                            anchors.centerIn: parent
-                            icon: groupCard.groupRule.banners ? "notifications_none" : "notifications_off"
-                            size: Theme.sf(12)
-                            color: !groupCard.groupRule.banners ? Theme.error : (muteGrpM.containsMouse ? Theme.foreground : Theme.outline)
-                        }
-
-                        MouseArea {
-                            id: muteGrpM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (historyList.daemon) {
-                                    historyList.daemon.setAppRule(groupCard.groupAppName, { banners: !groupCard.groupRule.banners });
-                                }
+                        buttonSize: 22
+                        iconSize: Theme.sf(12)
+                        variant: "transparent"
+                        icon: groupCard.groupRule.banners ? "bell" : "bell-off"
+                        danger: !groupCard.groupRule.banners
+                        checkable: !groupCard.groupRule.banners
+                        checked: !groupCard.groupRule.banners
+                        accessibleName: (!groupCard.groupRule.banners ? "Unmute " : "Mute ") + groupCard.groupAppName
+                        onClicked: {
+                            if (historyList.daemon) {
+                                historyList.daemon.setAppRule(groupCard.groupAppName, { banners: !groupCard.groupRule.banners });
                             }
                         }
                     }
 
                     // Quick Summary toggle
-                    Rectangle {
+                    BaseIconButton {
                         visible: groupCard.appActionable
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 22
-                        radius: Theme.controlRadius
-                        color: groupCard.groupRule.summary
-                               ? Theme.alpha(Theme.primary, 0.18)
-                               : (sumGrpM.containsMouse ? Theme.alpha(Theme.foreground, 0.08) : "transparent")
-                        Accessible.role: Accessible.Button
-                        Accessible.name: (groupCard.groupRule.summary ? "Disable summary for " : "Deliver in summary for ") + groupCard.groupAppName
-
-                        M3Icon {
-                            anchors.centerIn: parent
-                            icon: "schedule"
-                            size: Theme.sf(12)
-                            color: groupCard.groupRule.summary ? Theme.primary : (sumGrpM.containsMouse ? Theme.foreground : Theme.outline)
-                        }
-
-                        MouseArea {
-                            id: sumGrpM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (historyList.daemon) {
-                                    historyList.daemon.setAppRule(groupCard.groupAppName, { summary: !groupCard.groupRule.summary });
-                                }
+                        buttonSize: 22
+                        iconSize: Theme.sf(12)
+                        variant: "transparent"
+                        icon: "clock"
+                        checkable: groupCard.groupRule.summary
+                        checked: groupCard.groupRule.summary
+                        accessibleName: (groupCard.groupRule.summary ? "Disable summary for " : "Deliver in summary for ") + groupCard.groupAppName
+                        onClicked: {
+                            if (historyList.daemon) {
+                                historyList.daemon.setAppRule(groupCard.groupAppName, { summary: !groupCard.groupRule.summary });
                             }
                         }
                     }
 
                     // Clear App Group button
-                    Rectangle {
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 22
-                        radius: Theme.controlRadius
-                        color: clrGrpM.containsMouse ? Theme.alpha(Theme.error, 0.16) : "transparent"
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Clear all notifications from " + groupCard.groupAppName
-
-                        M3Icon {
-                            anchors.centerIn: parent
-                            icon: "close"
-                            size: Theme.sf(12)
-                            color: clrGrpM.containsMouse ? Theme.error : Theme.outline
-                        }
-
-                        MouseArea {
-                            id: clrGrpM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: if (historyList.daemon) historyList.daemon.clearAppGroup(groupCard.groupAppName)
-                        }
+                    BaseIconButton {
+                        buttonSize: 22
+                        iconSize: Theme.sf(12)
+                        variant: "transparent"
+                        danger: true
+                        icon: "x"
+                        accessibleName: "Clear all notifications from " + groupCard.groupAppName
+                        onClicked: if (historyList.daemon) historyList.daemon.clearAppGroup(groupCard.groupAppName)
                     }
 
                     // Expand/collapse indicator
-                    M3Icon {
+                    BaseIcon {
                         Layout.alignment: Qt.AlignVCenter
-                        icon: groupCard.groupExpanded ? "expand_less" : "expand_more"
+                        icon: groupCard.groupExpanded ? "chevron-up" : "chevron-down"
                         size: Theme.sf(14)
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                     }
                 }
             }
@@ -268,10 +211,10 @@ ListView {
             RowLayout {
                 visible: !groupCard.groupExpanded && !!groupCard.firstItem
                 Layout.fillWidth: true
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
-                Layout.bottomMargin: 2
-                spacing: 6
+                Layout.leftMargin: Theme.spaceS
+                Layout.rightMargin: Theme.spaceS
+                Layout.bottomMargin: Theme.spaceXXS
+                spacing: Theme.spaceSNudge
 
                 Text {
                     Layout.fillWidth: true
@@ -285,18 +228,18 @@ ListView {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     maximumLineCount: 1
-                    font.family: Theme.fontFamily
+                    font.family: Theme.monoFontFamily
                     font.pixelSize: Theme.sf(9)
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                 }
 
                 Text {
                     text: (historyList.ageTick >= 0 && historyList.daemon && groupCard.firstItem)
                           ? historyList.daemon.formatAge(groupCard.firstItem.ts)
                           : ""
-                    font.family: Theme.fontFamily
+                    font.family: Theme.monoFontFamily
                     font.pixelSize: Theme.sf(8)
-                    color: Theme.outline
+                    color: Theme.fg4
                 }
             }
 
@@ -304,7 +247,7 @@ ListView {
             ColumnLayout {
                 visible: groupCard.groupExpanded
                 Layout.fillWidth: true
-                spacing: 5
+                spacing: Theme.spaceXS
 
                 Repeater {
                     model: groupCard.groupExpanded ? groupCard.groupItems : []
@@ -320,22 +263,22 @@ ListView {
                         readonly property bool deferred: !!(modelData && modelData.deferred)
                         readonly property double ts: Number(modelData && modelData.ts) || 0
                         readonly property bool isSelected: historyList.selectedHid >= 0 && historyList.selectedHid === hid
-                        readonly property bool showActions: isSelected || hCardM.containsMouse || snzAppM.containsMouse
+                        readonly property bool showActions: isSelected || hCardM.containsMouse || snzBtn.hovered
                         readonly property bool appActionable: appName.length > 0 && appName !== "System" && appName !== "Quickshell"
 
                         Layout.fillWidth: true
-                        implicitHeight: hBodyCol.implicitHeight + 16
+                        implicitHeight: hBodyCol.implicitHeight + Theme.spaceM
                         radius: Theme.controlRadius
                         color: isSelected
-                               ? Theme.alpha(Theme.primary, Theme.isDark ? 0.14 : 0.10)
-                               : (showActions ? Theme.alpha(Theme.foreground, 0.06) : Theme.alpha(Theme.foreground, 0.02))
-                        border.width: 1
+                               ? Theme.subtleBgSelected
+                               : (showActions ? Theme.subtleBgHover : Theme.bg2)
+                        border.width: Theme.strokeThin
                         border.color: isSelected
-                                      ? Theme.alpha(Theme.primary, 0.55)
-                                      : (urgency === 2 ? Theme.alpha(Theme.error, 0.55) : Theme.alpha(Theme.foreground, 0.06))
+                                      ? Theme.compoundBrandStroke
+                                      : (urgency === 2 ? Theme.alpha(Theme.error, 0.55) : Theme.stroke2)
                         clip: true
 
-                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                        Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
 
                         MouseArea {
                             id: hCardM
@@ -351,6 +294,7 @@ ListView {
                                 }
                                 historyList.daemon.focusAppWindow(hCard.desktopEntry, hCard.appName);
                                 historyList.daemon.closeCenter();
+                                historyList.itemActivated();
                             }
                         }
 
@@ -359,14 +303,14 @@ ListView {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.top: parent.top
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            anchors.topMargin: 8
-                            spacing: 3
+                            anchors.leftMargin: Theme.spaceMNudge
+                            anchors.rightMargin: Theme.spaceMNudge
+                            anchors.topMargin: Theme.spaceS
+                            spacing: Theme.spaceXXS
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: 6
+                                spacing: Theme.spaceSNudge
 
                                 Text {
                                     Layout.fillWidth: true
@@ -375,36 +319,27 @@ ListView {
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     maximumLineCount: 1
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.monoFontFamily
                                     font.pixelSize: Theme.fontSizeSmall
                                     font.bold: true
-                                    color: hCard.urgency === 2 ? Theme.error : Theme.foreground
+                                    color: hCard.urgency === 2 ? Theme.error : Theme.fg1
                                 }
 
-                                Rectangle {
+                                BaseBadge {
                                     visible: hCard.deferred && !hCard.showActions
-                                    implicitWidth: defLbl.implicitWidth + 8
-                                    implicitHeight: 14
-                                    radius: Theme.controlRadius
-                                    color: Theme.alpha(Theme.primary, 0.14)
-
-                                    Text {
-                                        id: defLbl
-                                        anchors.centerIn: parent
-                                        text: "Summary"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.sf(8)
-                                        color: Theme.primary
-                                    }
+                                    text: "Summary"
+                                    appearance: "tint"
+                                    tone: "brand"
+                                    compact: true
                                 }
 
                                 Text {
                                     Layout.alignment: Qt.AlignVCenter
                                     visible: !hCard.showActions
                                     text: (historyList.ageTick >= 0 && historyList.daemon ? historyList.daemon.formatAge(hCard.ts) : "")
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.monoFontFamily
                                     font.pixelSize: Theme.sf(8)
-                                    color: Theme.outline
+                                    color: Theme.fg4
                                 }
                             }
 
@@ -416,46 +351,34 @@ ListView {
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 3
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily
+                                font.family: Theme.monoFontFamily
                                 font.pixelSize: Theme.sf(10)
-                                color: Theme.alpha(Theme.foreground, 0.78)
+                                color: Theme.fg2
                             }
                         }
 
                         Row {
                             anchors.top: parent.top
                             anchors.right: parent.right
-                            anchors.topMargin: 5
-                            anchors.rightMargin: 6
-                            spacing: 3
+                            anchors.topMargin: Theme.spaceXS
+                            anchors.rightMargin: Theme.spaceSNudge
+                            spacing: Theme.spaceXXS
                             opacity: hCard.showActions ? 1.0 : 0.0
                             visible: opacity > 0.01
-                            Behavior on opacity { NumberAnimation { duration: 100 } }
+                            Behavior on opacity { NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
 
-                            Rectangle {
+                            BaseIconButton {
                                 id: snzBtn
                                 visible: hCard.appActionable
-                                width: 22
-                                height: 22
-                                radius: Theme.radiusPill
-                                color: snzAppM.containsMouse ? Theme.alpha(Theme.primary, 0.16) : "transparent"
+                                buttonSize: 22
+                                iconSize: Theme.sf(12)
+                                variant: "transparent"
+                                icon: "alarm-clock-off"
                                 readonly property bool appSnoozed: !!historyList.daemon && (historyList.daemon.snoozeRev >= 0) && historyList.daemon.isAppSnoozed(hCard.appName)
-                                Accessible.role: Accessible.Button
-                                Accessible.name: appSnoozed ? "Unsnooze " + hCard.appName : "Snooze " + hCard.appName
-
-                                M3Icon {
-                                    anchors.centerIn: parent
-                                    icon: "snooze"
-                                    size: Theme.sf(12)
-                                    color: snzBtn.appSnoozed ? Theme.primary : (snzAppM.containsMouse ? Theme.primary : Theme.outline)
-                                }
-                                MouseArea {
-                                    id: snzAppM
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: if (historyList.daemon) historyList.daemon.cycleAppSnooze(hCard.appName)
-                                }
+                                checkable: appSnoozed
+                                checked: appSnoozed
+                                accessibleName: appSnoozed ? "Unsnooze " + hCard.appName : "Snooze " + hCard.appName
+                                onClicked: if (historyList.daemon) historyList.daemon.cycleAppSnooze(hCard.appName)
                             }
                         }
                     }

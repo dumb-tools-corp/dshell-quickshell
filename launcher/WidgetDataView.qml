@@ -169,60 +169,34 @@ ColumnLayout {
     // ---- Top Filter & Export Strip
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: Theme.spaceS
 
         Text {
             text: root.dataGroups.length + " widget" + (root.dataGroups.length === 1 ? "" : "s") + " with stored data"
-            color: Theme.on_surface_variant
+            color: Theme.fg3
             font.family: Theme.fontFamily
-            font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+            font.pixelSize: Theme.fontSizeCaption1
         }
 
         Item { Layout.fillWidth: true }
 
-        Rectangle {
-            width: incLbl.implicitWidth + 14
-            height: 24
-            radius: Config.cornerRadius
-            color: root.includeSettings ? Theme.alpha(Theme.primary, 0.18) : (incM.containsMouse ? Theme.surface_variant : "transparent")
-            border.width: 1
-            border.color: root.includeSettings ? Theme.primary : Theme.outline_variant
-            Accessible.role: Accessible.CheckBox
-            Accessible.name: root.includeSettings ? "Showing settings and data" : "User data only"
-            Text {
-                id: incLbl; anchors.centerIn: parent
-                textFormat: Text.StyledText
-                text: root.includeSettings ? Theme.iconLabel("󰒓", "Showing Settings + Data") : Theme.iconLabel("󰆼", "User Data Only")
-                color: root.includeSettings ? Theme.primary : Theme.on_surface_variant
-                font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: root.includeSettings
-            }
-            MouseArea {
-                id: incM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                onClicked: root.includeSettings = !root.includeSettings
-            }
+        BaseChip {
+            variant: "filter"
+            chipHeight: 26
+            selected: root.includeSettings
+            icon: root.includeSettings ? "settings" : "database"
+            label: root.includeSettings ? "Showing Settings + Data" : "User Data Only"
+            onClicked: root.includeSettings = !root.includeSettings
         }
 
-        Rectangle {
+        BaseButton {
             visible: root.dataGroups.length > 0
-            width: expAllLbl.implicitWidth + 14
-            height: 24
-            radius: Config.cornerRadius
-            color: expAllM.containsMouse ? Theme.surface_variant : "transparent"
-            border.width: 1
-            border.color: Theme.outline_variant
-            Accessible.role: Accessible.Button
-            Accessible.name: "Copy all widget data as JSON"
-            Text {
-                id: expAllLbl; anchors.centerIn: parent
-                textFormat: Text.StyledText
-                text: Theme.iconLabel("󰆏", "Copy All JSON")
-                color: Theme.foreground
-                font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
-            }
-            MouseArea {
-                id: expAllM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                onClicked: root.exportAllJson()
-            }
+            variant: "secondary"
+            size: "xs"
+            icon: "copy"
+            label: "Copy All JSON"
+            accessibleName: "Copy all widget data as JSON"
+            onClicked: root.exportAllJson()
         }
     }
 
@@ -231,7 +205,7 @@ ColumnLayout {
         id: cardsCol
         visible: root.dataGroups.length > 0
         Layout.fillWidth: true
-        spacing: 8
+        spacing: Theme.spaceS
 
         Repeater {
             id: cardsRep
@@ -251,23 +225,9 @@ ColumnLayout {
     }
 
     // Empty state
-    Item {
+    BaseEmptyState {
         visible: root.dataGroups.length === 0
-        Layout.fillWidth: true
-        Layout.preferredHeight: 160
-        Column {
-            anchors.centerIn: parent
-            spacing: 6
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: Theme.icon("󰆼")
-                color: Theme.outline; font.family: Theme.iconFontFor("󰆼"); font.pixelSize: Math.max(22, Math.round(28 * Config.fontScale))
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: root.searchQuery.trim().length > 0 ? "No widget data matches your search" : "No widget data recorded yet"
-                color: Theme.on_surface_variant; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall
-            }
-        }
+        icon: "database"
+        title: root.searchQuery.trim().length > 0 ? "No widget data matches your search" : "No widget data recorded yet"
     }
 }

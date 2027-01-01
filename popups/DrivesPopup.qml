@@ -112,14 +112,14 @@ PopupBase {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 14
-            spacing: 10
+            spacing: Theme.spaceMNudge
 
             PanelHeader {
                 glyph: "usb"
                 title: "Removable Drives"
                 subtitle: root.drives.length > 0 ? (root.drives.length + " CONNECTED") : "NONE"
 
-                M3LoadingIndicator {
+                BaseLoadingIndicator {
                     visible: root.loading
                     running: root.loading
                     indicatorSize: 20
@@ -127,7 +127,7 @@ PopupBase {
 
                 IconButton {
                     visible: !root.loading
-                    glyph: "refresh"
+                    glyph: "refresh-cw"
                     accessibleName: "Refresh drives"
                     onClicked: root.refresh()
                 }
@@ -137,36 +137,36 @@ PopupBase {
 
             Repeater {
                 model: root.drives
-                delegate: M3Card {
+                delegate: BaseCard {
                     id: drvCard
                     required property var modelData
                     readonly property bool mounted: String(modelData.mountpoint || "").length > 0
 
                     variant: drvCard.mounted ? "elevated" : "filled"
                     padding: 10
-                    spacing: 8
+                    spacing: Theme.spaceS
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: Theme.spaceS
 
-                        M3Icon {
+                        BaseIcon {
                             icon: "usb"
                             size: Theme.sf(15)
                             filled: drvCard.mounted
-                            color: drvCard.mounted ? Theme.primary : Theme.on_surface_variant
+                            color: drvCard.mounted ? Theme.compoundBrandFg : Theme.fg3
                         }
 
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 1
+                            spacing: Theme.spaceXXS
 
                             Text {
                                 Layout.fillWidth: true
                                 text: drvCard.modelData.label
                                 elide: Text.ElideRight
-                                color: Theme.foreground
-                                font.family: Theme.fontFamily
+                                color: Theme.fg1
+                                font.family: Theme.monoFontFamily
                                 font.pixelSize: Theme.fontSizeSmall
                                 font.bold: true
                             }
@@ -178,42 +178,42 @@ PopupBase {
                                     + (drvCard.modelData.fstype ? (" · " + drvCard.modelData.fstype.toUpperCase()) : "")
                                     + (drvCard.modelData.avail ? (" · " + drvCard.modelData.avail + " free") : "")
                                 elide: Text.ElideRight
-                                color: Theme.on_surface_variant
-                                font.family: Theme.fontFamily
+                                color: Theme.fg3
+                                font.family: Theme.monoFontFamily
                                 font.pixelSize: Theme.sf(9)
                             }
                         }
                     }
 
-                    // M3 Expressive usage bar when mounted
-                    M3ProgressBar {
+                    // Base UI usage bar when mounted
+                    BaseProgressBar {
                         visible: drvCard.mounted
                         Layout.fillWidth: true
                         value: Math.max(0, Math.min(1, drvCard.modelData.usePct / 100.0))
-                        accentColor: drvCard.modelData.usePct > 88 ? Theme.warning : Theme.primary
+                        accentColor: drvCard.modelData.usePct > 88 ? Theme.warning : Theme.compoundBrandBg
                         trackHeight: 4
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: Theme.spaceSNudge
 
-                        M3Button {
+                        BaseButton {
                             visible: !drvCard.mounted
                             fillWidth: true
-                            variant: "filled"
+                            variant: "primary"
                             size: "xs"
                             icon: "usb"
                             label: "Mount"
                             onClicked: root.runAction(["udisksctl", "mount", "-b", drvCard.modelData.devPath], "Mounting " + drvCard.modelData.label + "…")
                         }
 
-                        M3Button {
+                        BaseButton {
                             visible: drvCard.mounted
                             fillWidth: true
                             variant: "tonal"
                             size: "xs"
-                            icon: "folder_open"
+                            icon: "folder-open"
                             label: "Open"
                             onClicked: {
                                 Quickshell.execDetached(["xdg-open", drvCard.modelData.mountpoint]);
@@ -221,7 +221,7 @@ PopupBase {
                             }
                         }
 
-                        M3Button {
+                        BaseButton {
                             fillWidth: true
                             variant: "outlined"
                             size: "xs"

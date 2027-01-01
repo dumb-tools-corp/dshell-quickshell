@@ -51,7 +51,7 @@ Rectangle {
 
     readonly property string widgetId: targetFrame ? String(targetFrame.widgetId || "") : ""
     readonly property string widgetTitle: targetFrame ? String(targetFrame.title || "WIDGET") : "WIDGET"
-    readonly property string widgetIcon: targetFrame ? String(targetFrame.icon || "widgets") : "widgets"
+    readonly property string widgetIcon: targetFrame ? String(targetFrame.icon || "layout-grid") : "layout-grid"
     readonly property bool isExpanded: !!(targetFrame && targetFrame.expanded)
     readonly property int stackCount: targetFrame ? (Number(targetFrame.stackCount) || 0) : 0
     readonly property int stackIndex: targetFrame ? (Number(targetFrame.stackIndex) || 0) : 0
@@ -69,7 +69,7 @@ Rectangle {
     signal stackUnstackRequested()
     signal closeWidgetRequested()
 
-    readonly property real menuIconWidth: Math.max(20, Math.ceil(Theme.sf(15) * 1.25))
+    readonly property real menuIconWidth: 16
     readonly property var rowLabels: {
         const out = [{ text: menu.isExpanded ? "Collapse widget" : "Expand widget", bold: false }];
         if (menu.customActionLabel.length > 0) out.push({ text: menu.customActionLabel, bold: false });
@@ -104,8 +104,8 @@ Rectangle {
     }
 
     z: 100210
-    width: Math.min(menu.maxMenuWidth, Math.max(140, menu.fittedWidth))
-    height: menuCol.implicitHeight + 16
+    width: Math.min(menu.maxMenuWidth, Math.max(148, menu.fittedWidth))
+    height: menuCol.implicitHeight + 8
     radius: Theme.popupRadius
     color: Theme.surface
     border.width: Theme.popupBorderWidth
@@ -130,8 +130,8 @@ Rectangle {
     Column {
         id: menuCol
         anchors.fill: parent
-        anchors.margins: 8
-        spacing: 2
+        anchors.margins: 4
+        spacing: 1
 
         // Compact widget title header
         RowLayout {
@@ -139,7 +139,7 @@ Rectangle {
             height: 26
             spacing: 8
 
-            M3Icon {
+            BaseIcon {
                 Layout.leftMargin: 8
                 Layout.preferredWidth: menu.menuIconWidth
                 icon: menu.widgetIcon
@@ -167,21 +167,21 @@ Rectangle {
         }
 
         WMenuRow {
-            icon: menu.isExpanded ? "fullscreen_exit" : "fullscreen"
+            icon: menu.isExpanded ? "minimize-2" : "maximize-2"
             label: menu.isExpanded ? "Collapse widget" : "Expand widget"
             onClicked: { menu.toggleExpandRequested(); menu.dismissed(); }
         }
 
         WMenuRow {
             visible: menu.customActionLabel.length > 0
-            icon: "refresh"
+            icon: "refresh-cw"
             label: menu.customActionLabel
             onClicked: { menu.customActionRequested(); menu.dismissed(); }
         }
 
         WMenuRow {
             visible: menu.customAction2Label.length > 0
-            icon: "tune"
+            icon: "sliders-horizontal"
             label: menu.customAction2Label
             onClicked: { menu.customAction2Requested(); menu.dismissed(); }
         }
@@ -227,7 +227,7 @@ Rectangle {
                 required property string modelData
                 required property int index
                 readonly property bool isCurrent: index === menu.stackIndex
-                icon: isCurrent ? "radio_button_checked" : "circle"
+                icon: isCurrent ? "circle-dot" : "circle"
                 label: modelData
                 accent: isCurrent
                 onClicked: {
@@ -239,7 +239,7 @@ Rectangle {
 
         WMenuRow {
             visible: menu.stackCount > 1
-            icon: "layers_clear"
+            icon: "layers-minus"
             label: "Unstack this widget"
             onClicked: { menu.stackUnstackRequested(); menu.dismissed(); }
         }
@@ -251,7 +251,7 @@ Rectangle {
         }
 
         WMenuRow {
-            icon: "close"
+            icon: "x"
             label: "Remove widget"
             toneColor: Theme.error
             onClicked: { menu.closeWidgetRequested(); menu.dismissed(); }
@@ -269,27 +269,25 @@ Rectangle {
         readonly property bool isHovered: menu.hoveredRow === mRow
 
         width: menuCol.width
-        height: 34
+        height: 28
         radius: Theme.controlRadius
-        color: mRow.isHovered
-            ? (mRow.accent ? Theme.primaryContainer : Theme.surfaceContainerHigh)
-            : "transparent"
-        Behavior on color { ColorAnimation { duration: 75; easing.type: Easing.OutCubic } }
+        color: rowMa.pressed ? Theme.subtleBgPressed : (mRow.isHovered ? Theme.subtleBgHover : "transparent")
+        Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
         Accessible.role: Accessible.MenuItem
         Accessible.name: mRow.label
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 10
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            spacing: 8
 
-            M3Icon {
+            BaseIcon {
                 Layout.preferredWidth: menu.menuIconWidth
                 icon: mRow.icon
-                size: Theme.sf(15)
+                size: Theme.sf(14)
                 color: mRow.toneColor.a > 0 ? mRow.toneColor
-                     : (mRow.accent ? Theme.primary : Theme.foreground)
+                     : (mRow.accent ? Theme.compoundBrandFg : (mRow.isHovered ? Theme.fg1 : Theme.fg2))
             }
 
             Text {
@@ -297,14 +295,15 @@ Rectangle {
                 text: mRow.label
                 elide: Text.ElideRight
                 color: mRow.toneColor.a > 0 ? mRow.toneColor
-                     : (mRow.accent ? Theme.primary : Theme.foreground)
+                     : (mRow.isHovered || mRow.accent ? Theme.fg1 : Theme.fg2)
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                font.bold: mRow.accent || mRow.toneColor.a > 0
+                font.weight: mRow.accent ? Font.DemiBold : Font.Normal
             }
         }
 
         MouseArea {
+            id: rowMa
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor

@@ -6,30 +6,30 @@ var CATEGORIES = [
 ];
 
 var FOLDER_ICONS = [
-    { glyph: "󰉋", name: "Folder" },
-    { glyph: "󰟀", name: "Desktop" },
-    { glyph: "󰈙", name: "Documents" },
-    { glyph: "󰉍", name: "Downloads" },
-    { glyph: "󰉏", name: "Pictures" },
-    { glyph: "󰲂", name: "Projects" },
-    { glyph: "󰌳", name: "Music" },
-    { glyph: "󰕧", name: "Videos" },
-    { glyph: "󰂺", name: "Books" },
-    { glyph: "󰊗", name: "Games" },
-    { glyph: "󰚝", name: "Archive" },
-    { glyph: "󰋜", name: "Home" },
-    { glyph: "󰒓", name: "Config" },
-    { glyph: "󰣆", name: "Apps" },
-    { glyph: "󰃭", name: "Calendar" },
-    { glyph: "󰌾", name: "Private" },
-    { glyph: "󰅩", name: "Code" },
-    { glyph: "󰊢", name: "Git" },
-    { glyph: "󰆍", name: "Terminal" },
-    { glyph: "󰅟", name: "Cloud" },
-    { glyph: "󰓎", name: "Starred" },
-    { glyph: "󰣐", name: "Favorites" },
-    { glyph: "󰠮", name: "Notes" },
-    { glyph: "󰏘", name: "Design" }
+    { glyph: "folder", name: "Folder" },
+    { glyph: "layout-dashboard", name: "Desktop" },
+    { glyph: "file-text", name: "Documents" },
+    { glyph: "download", name: "Downloads" },
+    { glyph: "images", name: "Pictures" },
+    { glyph: "folder-open", name: "Projects" },
+    { glyph: "list-music", name: "Music" },
+    { glyph: "film", name: "Videos" },
+    { glyph: "book-open", name: "Books" },
+    { glyph: "gamepad-2", name: "Games" },
+    { glyph: "archive", name: "Archive" },
+    { glyph: "house", name: "Home" },
+    { glyph: "settings", name: "Config" },
+    { glyph: "layout-grid", name: "Apps" },
+    { glyph: "calendar", name: "Calendar" },
+    { glyph: "lock", name: "Private" },
+    { glyph: "code", name: "Code" },
+    { glyph: "git-commit-horizontal", name: "Git" },
+    { glyph: "terminal", name: "Terminal" },
+    { glyph: "cloud", name: "Cloud" },
+    { glyph: "star", name: "Starred" },
+    { glyph: "heart", name: "Favorites" },
+    { glyph: "square-pen", name: "Notes" },
+    { glyph: "palette", name: "Design" }
 ];
 
 // Fixed, wallpaper-independent folder colors so user-chosen folder colors never
@@ -78,27 +78,27 @@ var WIDGETS = [
     // =========================================================================
     // CORE (3)
     // =========================================================================
-    { id: "system",       name: "CPU & System",      category: "Core",         icon: "󰍛", file: "SystemWidget.qml",
+    { id: "system",       name: "CPU & System",      category: "Core",         icon: "cpu", file: "SystemWidget.qml",
       desc: "Live CPU %, sparkline graph, per-core bars, temperature, RAM, disk & top processes.",
       cw: 292, ch: 158, ew: 368, eh: 344, x: 36,  y: 232, defOn: true },
-    { id: "media",        name: "Media Player",      category: "Core",         icon: "󰝚", file: "MediaWidget.qml",
+    { id: "media",        name: "Media Player",      category: "Core",         icon: "music", file: "MediaWidget.qml",
       desc: "Now-playing album art, playback controls, progress bar & multi-player switch via MPRIS.",
       cw: 292, ch: 134, ew: 360, eh: 256, x: 36,  y: 412, defOn: true },
-    { id: "weather",      name: "Weather",           category: "Core",         icon: "󰖐", file: "WeatherWidget.qml",
+    { id: "weather",      name: "Weather",           category: "Core",         icon: "cloud", file: "WeatherWidget.qml",
       desc: "Live conditions, feels-like, humidity, wind speed, and 3-day forecast.",
       cw: 268, ch: 132, ew: 356, eh: 268, x: 350, y: 84,  defOn: true, hasSettings: true },
 
     // =========================================================================
     // PRODUCTIVITY (1)
     // =========================================================================
-    { id: "pomodoro",     name: "Pomodoro Timer",    category: "Productivity", icon: "󰔟", file: "PomodoroWidget.qml",
+    { id: "pomodoro",     name: "Pomodoro Timer",    category: "Productivity", icon: "hourglass", file: "PomodoroWidget.qml",
       desc: "Focus & break timer (25/5/15m) with progress bar, session count & desktop alerts.",
       cw: 260, ch: 146, ew: 330, eh: 228, x: 640, y: 84,  defOn: false, hasSettings: true },
 
     // =========================================================================
     // TIME (1)
     // =========================================================================
-    { id: "analog",       name: "Analog Clock",      category: "Time",         icon: "󱑆", file: "AnalogClockWidget.qml",
+    { id: "analog",       name: "Analog Clock",      category: "Time",         icon: "clock", file: "AnalogClockWidget.qml",
       desc: "Minimalist Swiss/Braun Canvas analog clock with customizable seconds hand & ticks.",
       cw: 224, ch: 228, ew: 300, eh: 304, x: 940, y: 270, defOn: false, hasSettings: true,
       settingsSchema: [

@@ -3,7 +3,7 @@ import ".."
 
 // Optional Bar quick toggle module for TinyASR voice dictation.
 BarIconModule {
-    glyph: Dictation.active ? "󰍬" : "󰍬"
+    glyph: "mic"
     glyphColor: Dictation.state === "error"
         ? Theme.error
         : (Dictation.active ? Theme.primary : mutedColor)

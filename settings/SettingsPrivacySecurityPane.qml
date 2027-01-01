@@ -39,6 +39,28 @@ ColumnLayout {
     spacing: 16
 
     readonly property var flatpakApps: Array.isArray(pane.audit.flatpakApps) ? pane.audit.flatpakApps : []
+    readonly property var installedApps: Array.isArray(pane.audit.installedApps) ? pane.audit.installedApps : pane.flatpakApps
+    property string appPermSearch: ""
+    property string appPermFilter: "all" // "all" | "sandboxed" | "unsandboxed"
+    property int appPermLimit: 30
+    readonly property var filteredPermApps: {
+        const q = pane.appPermSearch.trim().toLowerCase();
+        const f = pane.appPermFilter;
+        const out = [];
+        for (let i = 0; i < pane.installedApps.length; i++) {
+            const a = pane.installedApps[i];
+            if (!a) continue;
+            if (f === "sandboxed" && !a.sandboxed) continue;
+            if (f === "unsandboxed" && a.sandboxed) continue;
+            if (q.length > 0) {
+                const hay = (String(a.name || "") + " " + String(a.id || "")).toLowerCase();
+                if (hay.indexOf(q) < 0) continue;
+            }
+            out.push(a);
+        }
+        return out;
+    }
+    readonly property var visiblePermApps: filteredPermApps.slice(0, pane.appPermLimit)
     readonly property var portalPermissions: Array.isArray(pane.audit.portalPermissions) ? pane.audit.portalPermissions : []
     readonly property var firewall: pane.audit.firewall || ({})
     readonly property bool ufwActive: !!(pane.firewall.ufw && pane.firewall.ufw.active)
@@ -153,9 +175,43 @@ ColumnLayout {
         ], pw, "User " + username + " created");
     }
 
+    readonly property var encryptedAndPlainParts: {
+        const out = [];
+        for (let i = 0; i < pane.encryptionVolumes.length; i++) {
+            const v = pane.encryptionVolumes[i];
+            if (!v) continue;
+            const t = String(v.type || "");
+            if (t === "part" || t === "crypt" || t === "lvm") out.push(v);
+        }
+        return out;
+    }
+
+    readonly property real encryptionRatio: {
+        const tot = pane.encryptedAndPlainParts.length;
+        return tot > 0 ? Math.max(0, Math.min(1, pane.encryptedCount / tot)) : 0;
+    }
+
+    function hydrateAuditCache() {
+        const cached = SettingsCache.get("security_audit", null);
+        if (cached && typeof cached === "object" && Object.keys(pane.audit || ({})).length === 0) {
+            pane.audit = cached;
+            if (pane.editFullname.length === 0 && cached.users && cached.users.current && cached.users.current.fullname) {
+                pane.editFullname = String(cached.users.current.fullname);
+            }
+        }
+    }
+
     Component.onCompleted: {
+        pane.hydrateAuditCache();
         pane.refreshAudit();
         PrivacyMonitor.refresh();
+    }
+
+    Connections {
+        target: SettingsCache
+        function onLoadedChanged() {
+            if (SettingsCache.loaded) pane.hydrateAuditCache();
+        }
     }
 
     Process {
@@ -167,11 +223,13 @@ ColumnLayout {
                 try {
                     const obj = JSON.parse(String(text || "{}"));
                     pane.audit = (obj && typeof obj === "object") ? obj : ({});
+                    SettingsCache.set("security_audit", pane.audit);
                     if (pane.editFullname.length === 0 && pane.currentUser.fullname)
                         pane.editFullname = String(pane.currentUser.fullname);
                 } catch (e) {
-                    pane.audit = ({});
-                    pane.errorMsg = "Could not read security audit summary";
+                    if (Object.keys(pane.audit || ({})).length === 0) {
+                        pane.errorMsg = "Could not read security audit summary";
+                    }
                 }
             }
         }
@@ -218,7 +276,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        M3LoadingIndicator {
+        BaseLoadingIndicator {
             visible: pane.loading || pane.busy
             running: pane.loading || pane.busy
             indicatorSize: 20
@@ -240,10 +298,10 @@ ColumnLayout {
             visible: pane.errorMsg.length === 0 && pane.statusMsg.length === 0
         }
 
-        M3Button {
+        BaseButton {
             variant: "text"
             size: "xs"
-            icon: "refresh"
+            icon: "refresh-cw"
             label: "Refresh"
             enabled: !pane.loading && !pane.busy
             onClicked: {
@@ -286,8 +344,8 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
-                    Rectangle { width: 8; height: 8; radius: 4; color: PrivacyMonitor.micActive ? Theme.warning : Theme.outline }
-                    M3Icon { icon: "mic"; size: Theme.sf(15); color: Theme.warning }
+                    Rectangle { width: 8; height: 8; radius: Theme.windowRounding; color: PrivacyMonitor.micActive ? Theme.warning : Theme.outline }
+                    BaseIcon { icon: "mic"; size: Theme.sf(15); color: Theme.warning }
                     Text {
                         Layout.fillWidth: true
                         text: PrivacyMonitor.micActive ? ("Microphone — " + pane.joinNames(PrivacyMonitor.micApps)) : "Microphone idle"
@@ -297,11 +355,11 @@ ColumnLayout {
                         font.pixelSize: Theme.fontSizeSmall
                         font.bold: PrivacyMonitor.micActive
                     }
-                    M3Button {
+                    BaseButton {
                         visible: PrivacyMonitor.micActive
                         variant: "tonal"
                         size: "xs"
-                        icon: "mic_off"
+                        icon: "mic-off"
                         label: "Mute Microphone"
                         onClicked: PrivacyMonitor.muteDefaultMic()
                     }
@@ -310,8 +368,8 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
-                    Rectangle { width: 8; height: 8; radius: 4; color: PrivacyMonitor.cameraActive ? Theme.success : Theme.outline }
-                    M3Icon { icon: "videocam"; size: Theme.sf(15); color: Theme.success }
+                    Rectangle { width: 8; height: 8; radius: Theme.windowRounding; color: PrivacyMonitor.cameraActive ? Theme.success : Theme.outline }
+                    BaseIcon { icon: "video"; size: Theme.sf(15); color: Theme.success }
                     Text {
                         Layout.fillWidth: true
                         text: PrivacyMonitor.cameraActive ? ("Camera — " + pane.joinNames(PrivacyMonitor.cameraApps)) : "Camera idle"
@@ -326,8 +384,8 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
-                    Rectangle { width: 8; height: 8; radius: 4; color: PrivacyMonitor.screenActive ? "#c586ff" : Theme.outline }
-                    M3Icon { icon: "monitor"; size: Theme.sf(15); color: "#c586ff" }
+                    Rectangle { width: 8; height: 8; radius: Theme.windowRounding; color: PrivacyMonitor.screenActive ? "#c586ff" : Theme.outline }
+                    BaseIcon { icon: "monitor"; size: Theme.sf(15); color: "#c586ff" }
                     Text {
                         Layout.fillWidth: true
                         text: PrivacyMonitor.screenActive ? ("Screen sharing — " + pane.joinNames(PrivacyMonitor.screenApps)) : "Screen sharing idle"
@@ -342,17 +400,68 @@ ColumnLayout {
         }
 
         SectionLabel {
-            title: "FLATPAK PERMISSIONS"
-            detail: pane.flatpakApps.length + " APPS"
+            title: "APPLICATION PERMISSIONS"
+            detail: pane.filteredPermApps.length + " APPS"
+        }
+
+        // Search & filter bar for all installed apps
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            BaseTextField {
+                Layout.fillWidth: true
+                placeholder: "Search installed apps…"
+                leadingIcon: "search"
+                text: pane.appPermSearch
+                onEdited: (v) => {
+                    pane.appPermSearch = v;
+                    pane.appPermLimit = 30;
+                }
+
+                BaseIconButton {
+                    visible: pane.appPermSearch.length > 0
+                    icon: "x"
+                    buttonSize: 24
+                    iconSize: Theme.sf(13)
+                    accessibleName: "Clear app permissions search"
+                    onClicked: {
+                        pane.appPermSearch = "";
+                        pane.appPermLimit = 30;
+                    }
+                }
+            }
+
+            BaseConnectedButtonGroup {
+                buttonHeight: 34
+                horizontalPadding: 10
+                showCheckIcon: false
+                currentValue: pane.appPermFilter
+                options: [
+                    { id: "all",         label: "All" },
+                    { id: "sandboxed",   label: "Sandboxed" },
+                    { id: "unsandboxed", label: "System" }
+                ]
+                onSelected: (v) => {
+                    pane.appPermFilter = String(v);
+                    pane.appPermLimit = 30;
+                }
+            }
         }
 
         Repeater {
-            model: pane.flatpakApps
+            model: pane.visiblePermApps
             delegate: Rectangle {
                 id: appCard
                 required property var modelData
                 readonly property var entry: modelData || ({})
                 readonly property var flags: entry.flags || ({})
+                readonly property bool isSandboxed: !!entry.sandboxed
+                readonly property var portalList: Array.isArray(entry.portalPerms) ? entry.portalPerms : []
+                readonly property string resolvedIcon: {
+                    const ic = String(entry.icon || "");
+                    return ic.length > 0 ? (Quickshell.iconPath(ic, true) || "") : "";
+                }
                 Layout.fillWidth: true
                 implicitHeight: appCol.implicitHeight + 24
                 radius: Theme.appCardRadius
@@ -366,12 +475,39 @@ ColumnLayout {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.margins: 12
-                    spacing: 8
+                    spacing: 10
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 8
-                        M3Icon { icon: "apps"; size: Theme.sf(15); color: Theme.primary }
+                        spacing: 10
+
+                        Rectangle {
+                            Layout.preferredWidth: 28
+                            Layout.preferredHeight: 28
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: Theme.controlRadius
+                            color: Theme.alpha(Theme.fg1, Theme.isDark ? 0.06 : 0.04)
+
+                            Image {
+                                id: appIcnImg
+                                visible: status === Image.Ready && appCard.resolvedIcon.length > 0
+                                anchors.fill: parent
+                                anchors.margins: 3
+                                source: appCard.resolvedIcon
+                                sourceSize: Qt.size(44, 44)
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                            }
+
+                            BaseIcon {
+                                visible: !appIcnImg.visible
+                                anchors.centerIn: parent
+                                icon: "app-window"
+                                size: Theme.sf(15)
+                                color: Theme.fg2
+                            }
+                        }
+
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 1
@@ -379,23 +515,45 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 text: String(appCard.entry.name || appCard.entry.id || "")
                                 elide: Text.ElideRight
-                                color: Theme.foreground
+                                color: Theme.fg1
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeSmall
-                                font.bold: true
+                                font.weight: Font.DemiBold
                             }
                             Text {
                                 Layout.fillWidth: true
                                 text: String(appCard.entry.id || "")
                                 elide: Text.ElideRight
-                                color: Theme.on_surface_variant
+                                color: Theme.fg3
+                                font.family: Theme.monoFontFamily
+                                font.pixelSize: Theme.sf(9)
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: sbLbl.implicitWidth + 12
+                            implicitHeight: 20
+                            radius: Theme.controlRadius
+                            color: appCard.isSandboxed
+                                ? Theme.alpha(Theme.primary, Theme.isDark ? 0.16 : 0.12)
+                                : Theme.alpha(Theme.fg1, Theme.isDark ? 0.06 : 0.05)
+
+                            Text {
+                                id: sbLbl
+                                anchors.centerIn: parent
+                                text: appCard.isSandboxed ? "Sandboxed" : "Full user access"
+                                color: appCard.isSandboxed ? Theme.primary : Theme.fg3
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.sf(9)
+                                font.weight: Font.Medium
                             }
                         }
                     }
 
+                    // Editable switches for sandboxed apps; clear read-only indicators for unsandboxed native apps
                     Flow {
+                        visible: appCard.isSandboxed
                         Layout.fillWidth: true
                         spacing: 14
 
@@ -404,7 +562,7 @@ ColumnLayout {
                             delegate: Row {
                                 required property string modelData
                                 spacing: 6
-                                ToggleSwitch {
+                                BaseSwitch {
                                     anchors.verticalCenter: parent.verticalCenter
                                     checked: !!appCard.flags[modelData]
                                     interactive: !pane.busy
@@ -418,9 +576,60 @@ ColumnLayout {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: pane.permLabel(modelData)
-                                    color: Theme.foreground
+                                    color: Theme.fg2
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeSmall
+                                }
+                            }
+                        }
+                    }
+
+                    // Inline portal permissions if this native app has any stored XDG portal grants
+                    Flow {
+                        visible: !appCard.isSandboxed && appCard.portalList.length > 0
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            model: appCard.portalList
+                            delegate: Rectangle {
+                                id: pChip
+                                required property var modelData
+                                implicitWidth: pChipRow.implicitWidth + 12
+                                implicitHeight: 24
+                                radius: Theme.controlRadius
+                                color: Theme.alpha(Theme.fg1, Theme.isDark ? 0.07 : 0.05)
+
+                                Row {
+                                    id: pChipRow
+                                    anchors.centerIn: parent
+                                    spacing: 5
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: String(pChip.modelData.table || "") + (pChip.modelData.value ? (": " + pChip.modelData.value) : "")
+                                        color: Theme.fg2
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.sf(10)
+                                    }
+                                    BaseIcon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        icon: "x"
+                                        size: Theme.sf(11)
+                                        color: pChipRm.containsMouse ? Theme.error : Theme.fg3
+                                        MouseArea {
+                                            id: pChipRm
+                                            anchors.fill: parent
+                                            anchors.margins: -3
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: pane.runAction([
+                                                "python3", pane._scriptPath, "revoke-portal-perm",
+                                                "--table", String(pChip.modelData.table || ""),
+                                                "--id", String(pChip.modelData.id || ""),
+                                                "--app", String(pChip.modelData.app || "")
+                                            ], "", "Revoked portal permission for " + String(appCard.entry.name || "app"))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -429,11 +638,22 @@ ColumnLayout {
             }
         }
 
+        BaseButton {
+            visible: pane.filteredPermApps.length > pane.visiblePermApps.length
+            Layout.alignment: Qt.AlignHCenter
+            variant: "tonal"
+            size: "xs"
+            label: "Show more (" + (pane.filteredPermApps.length - pane.visiblePermApps.length) + " remaining)"
+            onClicked: pane.appPermLimit += 30
+        }
+
         Text {
-            visible: pane.flatpakApps.length === 0 && !pane.loading
+            visible: pane.filteredPermApps.length === 0 && !pane.loading
             Layout.fillWidth: true
-            text: "No Flatpak applications installed."
-            color: Theme.on_surface_variant
+            text: pane.appPermSearch.trim().length > 0
+                ? "No applications match \"" + pane.appPermSearch.trim() + "\"."
+                : "No applications found."
+            color: Theme.fg3
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
         }
@@ -465,7 +685,7 @@ ColumnLayout {
                     anchors.rightMargin: 12
                     spacing: 8
 
-                    M3Icon { icon: "shield"; size: Theme.sf(15); color: Theme.primary }
+                    BaseIcon { icon: "shield"; size: Theme.sf(15); color: Theme.primary }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 1
@@ -487,10 +707,10 @@ ColumnLayout {
                             font.pixelSize: Theme.sf(9)
                         }
                     }
-                    M3Button {
+                    BaseButton {
                         variant: "outlined"
                         size: "xs"
-                        icon: "close"
+                        icon: "x"
                         label: "Revoke"
                         enabled: !pane.busy && String(entry.app || "").length > 0
                         onClicked: pane.runAction([
@@ -515,61 +735,48 @@ ColumnLayout {
     }
 
     // =========================================================================
-    // SECURITY TAB
+    // SECURITY TAB (segmented BaseListItem groups, clean firewall & animated bar)
     // =========================================================================
     ColumnLayout {
         visible: pane._tab === "security"
         Layout.fillWidth: true
-        spacing: 16
+        spacing: 20
 
-        SectionLabel {
-            title: "FIREWALL"
-            detail: pane.ufwActive ? "UFW ACTIVE" : (pane.nftActive ? "NFTABLES ACTIVE" : "INACTIVE")
-            detailColor: (pane.ufwActive || pane.nftActive) ? Theme.success : Theme.warning
-        }
-
-        Rectangle {
+        // ---- FIREWALL ----
+        ColumnLayout {
             Layout.fillWidth: true
-            implicitHeight: fwCol.implicitHeight + 24
-            radius: Theme.appCardRadius
-            color: Theme.surfaceContainer
-            border.width: 1
-            border.color: Theme.outline_variant
+            spacing: 8
+
+            SectionLabel {
+                title: "Firewall"
+                detail: pane.ufwActive ? "UFW active" : (pane.nftActive ? "nftables active" : "Inactive")
+                detailColor: (pane.ufwActive || pane.nftActive) ? Theme.success : Theme.warning
+            }
 
             ColumnLayout {
-                id: fwCol
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 12
-                spacing: 8
+                Layout.fillWidth: true
+                spacing: Theme.appListGap
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    M3Icon { icon: "shield"; size: Theme.sf(16); color: Theme.primary }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 1
-                        Text {
-                            text: "ufw: " + (pane.ufwActive ? "active" : "inactive")
-                            color: Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: true
-                        }
-                        Text {
-                            text: "nftables: " + (pane.nftActive ? "active" : "inactive")
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                        }
+                BaseListItem {
+                    position: pane.firewallRules.length > 0 ? "first" : "single"
+                    showDivider: pane.firewallRules.length > 0
+                    leadingIcon: "shield"
+                    headline: pane.ufwActive
+                        ? "UFW Firewall Active"
+                        : (pane.nftActive ? "nftables Firewall Active" : "Firewall Disabled")
+                    supportingText: {
+                        const backend = "UFW " + (pane.ufwActive ? "active" : "inactive")
+                            + " · nftables " + (pane.nftActive ? "active" : "inactive");
+                        if (pane.firewallRules.length > 0) return backend + " · " + pane.firewallRules.length + " rules";
+                        if (pane.ufwActive) return backend + " · Rules require administrator approval to inspect";
+                        return backend;
                     }
-                    M3Button {
-                        variant: pane.ufwActive ? "outlined" : "filled"
+
+                    BaseButton {
+                        variant: pane.ufwActive ? "outlined" : "primary"
                         size: "sm"
                         icon: "shield"
-                        label: pane.ufwActive ? "Disable Firewall" : "Enable Firewall"
+                        label: pane.ufwActive ? "Disable" : "Enable"
                         enabled: !pane.busy
                         onClicked: pane.runAction([
                             "python3", pane._scriptPath, "toggle-firewall",
@@ -578,408 +785,452 @@ ColumnLayout {
                     }
                 }
 
-                Text {
+                Rectangle {
                     visible: pane.firewallRules.length > 0
                     Layout.fillWidth: true
-                    text: pane.firewallRules.join("\n")
-                    color: Theme.on_surface_variant
-                    font.family: Theme.monoFontFamily
-                    font.pixelSize: Theme.sf(10)
-                    wrapMode: Text.WordWrap
-                }
+                    implicitHeight: fwRulesTxt.implicitHeight + 20
+                    radius: Theme.windowRounding
+                    color: Theme.surfaceContainer
+                    border.width: 1
+                    border.color: Theme.outline_variant
 
-                Text {
-                    visible: pane.firewallRules.length === 0
-                    Layout.fillWidth: true
-                    text: String((pane.firewall.ufw && pane.firewall.ufw.status) || "Firewall rules need administrator access to read (ufw status).")
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    wrapMode: Text.WordWrap
-                }
-            }
-        }
-
-        SectionLabel {
-            title: "DISK ENCRYPTION"
-            detail: pane.encryptedCount + " ENCRYPTED · " + pane.plainPartCount + " PLAIN"
-            detailColor: pane.plainPartCount > 0 ? Theme.warning : Theme.success
-        }
-
-        Repeater {
-            model: pane.encryptionVolumes
-            delegate: Rectangle {
-                id: volCard
-                required property var modelData
-                readonly property var entry: modelData || ({})
-                readonly property bool isPart: String(entry.type || "") === "part" || String(entry.type || "") === "crypt" || String(entry.type || "") === "lvm"
-                visible: isPart
-                Layout.fillWidth: true
-                implicitHeight: volRow.implicitHeight + 20
-                radius: Theme.appCardRadius
-                color: Theme.surfaceContainer
-                border.width: 1
-                border.color: Theme.outline_variant
-
-                RowLayout {
-                    id: volRow
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    spacing: 8
-
-                    M3Icon {
-                        icon: entry.encrypted ? "lock" : "hard_drive"
-                        size: Theme.sf(15)
-                        color: entry.encrypted ? Theme.success : Theme.on_surface_variant
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 1
-                        Text {
-                            Layout.fillWidth: true
-                            text: "/dev/" + String(entry.name || "")
-                            elide: Text.ElideRight
-                            color: Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: true
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: [String(entry.fstype || "—"), String(entry.size || ""), String(entry.mountpoint || "")].filter(function (s) { return s.length > 0; }).join(" · ")
-                            elide: Text.ElideRight
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(9)
-                        }
-                    }
                     Text {
-                        text: entry.encrypted ? "LUKS" : "UNENCRYPTED"
-                        color: entry.encrypted ? Theme.success : Theme.warning
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(9)
-                        font.bold: true
-                        font.letterSpacing: 0.8
+                        id: fwRulesTxt
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        text: pane.firewallRules.join("\n")
+                        color: Theme.fg2
+                        font.family: Theme.monoFontFamily
+                        font.pixelSize: Theme.sf(10)
+                        wrapMode: Text.WordWrap
                     }
                 }
             }
         }
 
-        Text {
-            visible: pane.encryptionVolumes.length === 0 && !pane.loading
+        // ---- DISK ENCRYPTION ----
+        ColumnLayout {
             Layout.fillWidth: true
-            text: "No block devices reported."
-            color: Theme.on_surface_variant
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-        }
+            spacing: 8
 
-        SectionLabel {
-            title: "ACTIVE SESSIONS"
-            detail: String(pane.sessionList.length)
-        }
+            SectionLabel {
+                title: "Disk Encryption"
+                detail: pane.encryptedCount + " encrypted · " + pane.plainPartCount + " plain"
+                detailColor: pane.encryptedCount > 0 ? Theme.success : Theme.fg3
+            }
 
-        Repeater {
-            model: pane.sessionList
-            delegate: Rectangle {
-                id: sessCard
-                required property var modelData
-                readonly property var entry: modelData || ({})
+            // Animated encryption coverage meter
+            Rectangle {
+                visible: pane.encryptedAndPlainParts.length > 0
                 Layout.fillWidth: true
-                implicitHeight: sessRow.implicitHeight + 20
-                radius: Theme.appCardRadius
-                color: Theme.surfaceContainer
-                border.width: 1
-                border.color: Theme.outline_variant
+                implicitHeight: 6
+                radius: Theme.radiusCircular
+                color: Theme.surfaceContainerHigh
+                clip: true
 
-                RowLayout {
-                    id: sessRow
+                Rectangle {
                     anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    spacing: 8
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: parent.width * pane.encryptionRatio
+                    radius: Theme.radiusCircular
+                    color: Theme.success
+                    Behavior on width {
+                        enabled: !Config.reducedMotion
+                        NumberAnimation { duration: Theme.motionSlowSpatialDuration; easing.type: Easing.OutCubic }
+                    }
+                }
+            }
 
-                    M3Icon { icon: "person"; size: Theme.sf(15); color: Theme.primary }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 1
-                        Text {
-                            Layout.fillWidth: true
-                            text: String(entry.user || "User") + " · session " + String(entry.session || "")
-                            elide: Text.ElideRight
-                            color: Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: true
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: [String(entry.class || ""), String(entry.seat || ""), String(entry.tty || ""), entry.uid !== undefined ? ("uid " + entry.uid) : ""].filter(function (s) { return s.length > 0; }).join(" · ")
-                            elide: Text.ElideRight
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(9)
+            ColumnLayout {
+                visible: pane.encryptedAndPlainParts.length > 0
+                Layout.fillWidth: true
+                spacing: Theme.appListGap
+
+                Repeater {
+                    model: pane.encryptedAndPlainParts
+                    delegate: BaseListItem {
+                        id: volRow
+                        required property var modelData
+                        required property int index
+                        readonly property var entry: modelData || ({})
+                        readonly property int totalCount: pane.encryptedAndPlainParts.length
+
+                        position: volRow.totalCount <= 1 ? "single"
+                            : (volRow.index === 0 ? "first"
+                            : (volRow.index === volRow.totalCount - 1 ? "last" : "middle"))
+                        showDivider: volRow.index < volRow.totalCount - 1
+                        leadingIcon: volRow.entry.encrypted ? "lock" : "hard-drive"
+                        headline: String(volRow.entry.mountpoint || "").length > 0
+                            ? (String(volRow.entry.mountpoint) + "  (" + String(volRow.entry.name || "") + ")")
+                            : ("/dev/" + String(volRow.entry.name || ""))
+                        supportingText: [
+                            String(volRow.entry.fstype || "No filesystem"),
+                            String(volRow.entry.size || "")
+                        ].filter(s => s.length > 0).join(" · ")
+
+                        Rectangle {
+                            implicitWidth: encBadgeTxt.implicitWidth + 14
+                            Layout.preferredHeight: 22
+                            radius: Theme.appControlRadius
+                            color: volRow.entry.encrypted
+                                ? Theme.alpha(Theme.success, 0.16)
+                                : Theme.surfaceContainerHigh
+
+                            Text {
+                                id: encBadgeTxt
+                                anchors.centerIn: parent
+                                text: volRow.entry.encrypted ? "LUKS Encrypted" : "Unencrypted"
+                                color: volRow.entry.encrypted ? Theme.success : Theme.fg3
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(9)
+                                font.weight: Font.DemiBold
+                            }
                         }
                     }
                 }
             }
+
+            Text {
+                visible: pane.encryptedAndPlainParts.length === 0 && !pane.loading
+                Layout.fillWidth: true
+                text: "No block partitions reported."
+                color: Theme.fg3
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+            }
         }
 
-        Text {
-            visible: pane.sessionList.length === 0 && !pane.loading
+        // ---- ACTIVE SESSIONS ----
+        ColumnLayout {
             Layout.fillWidth: true
-            text: "No active logind sessions reported."
-            color: Theme.on_surface_variant
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
+            spacing: 8
+
+            SectionLabel {
+                title: "Active Sessions"
+                detail: String(pane.sessionList.length)
+            }
+
+            ColumnLayout {
+                visible: pane.sessionList.length > 0
+                Layout.fillWidth: true
+                spacing: Theme.appListGap
+
+                Repeater {
+                    model: pane.sessionList
+                    delegate: BaseListItem {
+                        id: sessRow
+                        required property var modelData
+                        required property int index
+                        readonly property var entry: modelData || ({})
+                        readonly property int totalCount: pane.sessionList.length
+
+                        position: sessRow.totalCount <= 1 ? "single"
+                            : (sessRow.index === 0 ? "first"
+                            : (sessRow.index === sessRow.totalCount - 1 ? "last" : "middle"))
+                        showDivider: sessRow.index < sessRow.totalCount - 1
+                        leadingIcon: "user"
+                        headline: String(sessRow.entry.user || "User")
+                        supportingText: [
+                            String(sessRow.entry.class || ""),
+                            String(sessRow.entry.seat || ""),
+                            String(sessRow.entry.tty || ""),
+                            sessRow.entry.uid !== undefined ? ("uid " + sessRow.entry.uid) : ""
+                        ].filter(s => s.length > 0).join(" · ")
+
+                        Text {
+                            text: "Session " + String(sessRow.entry.session || "")
+                            color: Theme.fg3
+                            font.family: Theme.monoFontFamily
+                            font.pixelSize: Theme.sf(10)
+                        }
+                    }
+                }
+            }
+
+            Text {
+                visible: pane.sessionList.length === 0 && !pane.loading
+                Layout.fillWidth: true
+                text: "No active logind sessions reported."
+                color: Theme.fg3
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+            }
         }
     }
 
     // =========================================================================
-    // USERS & ACCOUNTS TAB
+    // USERS & ACCOUNTS TAB (clean profile header + segmented account controls)
     // =========================================================================
     ColumnLayout {
         visible: pane._tab === "users"
         Layout.fillWidth: true
-        spacing: 16
+        spacing: 20
 
-        SectionLabel { title: "CURRENT USER" }
-
+        // ---- PROFILE HEADER ----
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: userCol.implicitHeight + 24
+            implicitHeight: profCol.implicitHeight + 28
             radius: Theme.appCardRadius
             color: Theme.surfaceContainer
             border.width: 1
             border.color: Theme.outline_variant
 
             ColumnLayout {
-                id: userCol
+                id: profCol
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: 12
-                spacing: 10
+                anchors.margins: 16
+                spacing: 12
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: 14
 
                     Rectangle {
-                        width: 40
-                        height: 40
-                        radius: Theme.appControlRadius
-                        color: Theme.alpha(Theme.primary, 0.14)
+                        Layout.preferredWidth: 48
+                        Layout.preferredHeight: 48
+                        radius: Theme.appPillRadius
+                        color: Theme.alpha(Theme.primary, 0.16)
                         border.width: 1
-                        border.color: Theme.alpha(Theme.primary, 0.4)
-                        M3Icon {
+                        border.color: Theme.alpha(Theme.primary, 0.40)
+
+                        Text {
                             anchors.centerIn: parent
-                            icon: "person"
-                            size: Theme.sf(20)
+                            text: String(pane.currentUser.fullname || pane.currentUser.username || "U").charAt(0).toUpperCase()
                             color: Theme.primary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sf(18)
+                            font.bold: true
                         }
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 1
+                        spacing: 2
+
                         Text {
                             Layout.fillWidth: true
-                            text: String(pane.currentUser.fullname || pane.currentUser.username || "Current user")
+                            text: String(pane.currentUser.fullname || pane.currentUser.username || "Current User")
                             elide: Text.ElideRight
-                            color: Theme.foreground
+                            color: Theme.fg1
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeLarge
-                            font.bold: true
+                            font.weight: Font.DemiBold
                         }
+
                         Text {
                             Layout.fillWidth: true
-                            text: [String(pane.currentUser.username || ""), pane.currentUser.uid !== undefined ? ("uid " + pane.currentUser.uid) : ""].filter(function (s) { return s.length > 0; }).join(" · ")
+                            text: [
+                                String(pane.currentUser.username || ""),
+                                pane.currentUser.uid !== undefined ? ("UID " + pane.currentUser.uid) : "",
+                                String(pane.currentUser.shell || "")
+                            ].filter(s => s.length > 0).join(" · ")
                             elide: Text.ElideRight
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: "Groups: " + ((Array.isArray(pane.currentUser.groups) && pane.currentUser.groups.length > 0) ? pane.currentUser.groups.join(", ") : "—")
-                            elide: Text.ElideRight
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: [String(pane.currentUser.home || ""), String(pane.currentUser.shell || "")].filter(function (s) { return s.length > 0; }).join(" · ")
-                            elide: Text.ElideRight
-                            color: Theme.on_surface_variant
+                            color: Theme.fg3
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.sf(10)
                         }
                     }
-                }
 
-                Rectangle { Layout.fillWidth: true; height: 1; color: Theme.alpha(Theme.outline_variant, 0.65) }
-
-                Text {
-                    text: "Display name"
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                    font.bold: true
-                    font.letterSpacing: 0.7
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    M3TextField {
-                        Layout.fillWidth: true
-                        fieldHeight: 34
-                        placeholder: "Full name…"
-                        text: pane.editFullname
-                        onEdited: (v) => pane.editFullname = v
-                        onAccepted: pane.saveDisplayName()
-                    }
-                    M3Button {
+                    BaseButton {
                         variant: "tonal"
                         size: "sm"
-                        icon: "check"
-                        label: "Save Name"
-                        enabled: !pane.busy && pane.editFullname.trim().length > 0 && pane.editFullname.trim() !== String(pane.currentUser.fullname || "")
-                        onClicked: pane.saveDisplayName()
+                        icon: "key"
+                        label: "Change Password"
+                        enabled: !pane.busy && String(pane.currentUser.username || "").length > 0
+                        onClicked: {
+                            pane.pwNew = "";
+                            pane.pwConfirm = "";
+                            pane.showChangePassword = true;
+                        }
                     }
                 }
 
-                M3Button {
-                    Layout.alignment: Qt.AlignLeft
-                    variant: "outlined"
-                    size: "sm"
-                    icon: "key"
-                    label: "Change Password"
-                    enabled: !pane.busy && String(pane.currentUser.username || "").length > 0
-                    onClicked: {
-                        pane.pwNew = "";
-                        pane.pwConfirm = "";
-                        pane.showChangePassword = true;
+                // Group pills
+                Flow {
+                    visible: Array.isArray(pane.currentUser.groups) && pane.currentUser.groups.length > 0
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Repeater {
+                        model: Array.isArray(pane.currentUser.groups) ? pane.currentUser.groups : []
+                        delegate: Rectangle {
+                            required property string modelData
+                            implicitWidth: grpTxt.implicitWidth + 14
+                            height: 22
+                            radius: Theme.appControlRadius
+                            color: modelData === "wheel"
+                                ? Theme.alpha(Theme.primary, 0.16)
+                                : Theme.surfaceContainerHigh
+
+                            Text {
+                                id: grpTxt
+                                anchors.centerIn: parent
+                                text: modelData
+                                color: modelData === "wheel" ? Theme.primary : Theme.fg2
+                                font.family: Theme.monoFontFamily
+                                font.pixelSize: Theme.sf(9)
+                                font.weight: modelData === "wheel" ? Font.DemiBold : Font.Normal
+                            }
+                        }
                     }
                 }
             }
         }
 
-        RowLayout {
+        // ---- ACCOUNT SETTINGS ----
+        ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            SectionLabel {
-                title: "LOCAL USERS"
-                detail: String(pane.userList.length)
-            }
+            SectionLabel { title: "Account Details" }
 
-            Item { Layout.fillWidth: true }
-
-            M3Button {
-                variant: "filled"
-                size: "xs"
-                icon: "add"
-                label: "Add User"
-                enabled: !pane.busy
-                onClicked: {
-                    pane.addUsername = "";
-                    pane.addFullname = "";
-                    pane.addPassword = "";
-                    pane.addConfirm = "";
-                    pane.addAdmin = false;
-                    pane.showAddUser = true;
-                }
-            }
-        }
-
-        Repeater {
-            model: pane.userList
-            delegate: Rectangle {
-                id: acctCard
-                required property var modelData
-                readonly property var entry: modelData || ({})
-                readonly property bool isCurrent: String(entry.username || "") === String(pane.currentUser.username || "")
+            ColumnLayout {
                 Layout.fillWidth: true
-                implicitHeight: acctRow.implicitHeight + 20
-                radius: Theme.appCardRadius
-                color: Theme.surfaceContainer
-                border.width: 1
-                border.color: isCurrent ? Theme.primary : Theme.outline_variant
+                spacing: Theme.appListGap
 
-                RowLayout {
-                    id: acctRow
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    spacing: 8
+                BaseListItem {
+                    position: "first"
+                    showDivider: true
+                    leadingIcon: "pencil"
+                    headline: "Display Name"
+                    supportingText: "Shown on lock screen and login"
 
-                    M3Icon { icon: "person"; size: Theme.sf(15); color: isCurrent ? Theme.primary : Theme.on_surface_variant }
+                    RowLayout {
+                        spacing: 8
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 1
-                        Text {
-                            Layout.fillWidth: true
-                            text: String(entry.fullname || entry.username || "")
-                            elide: Text.ElideRight
-                            color: Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: true
+                        BaseTextField {
+                            Layout.preferredWidth: 210
+                            fieldHeight: 32
+                            placeholder: "Full name…"
+                            text: pane.editFullname
+                            onEdited: (v) => pane.editFullname = v
+                            onAccepted: pane.saveDisplayName()
                         }
-                        Text {
-                            Layout.fillWidth: true
-                            text: [String(entry.username || ""), entry.uid !== undefined ? ("uid " + entry.uid) : "", (Array.isArray(entry.groups) && entry.groups.length > 0) ? entry.groups.join(", ") : ""].filter(function (s) { return s.length > 0; }).join(" · ")
-                            elide: Text.ElideRight
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(9)
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: [String(entry.home || ""), String(entry.shell || "")].filter(function (s) { return s.length > 0; }).join(" · ")
-                            elide: Text.ElideRight
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(9)
+
+                        BaseButton {
+                            variant: "primary"
+                            size: "xs"
+                            icon: "check"
+                            label: "Save"
+                            enabled: !pane.busy && pane.editFullname.trim().length > 0 && pane.editFullname.trim() !== String(pane.currentUser.fullname || "")
+                            onClicked: pane.saveDisplayName()
                         }
                     }
+                }
+
+                BaseListItem {
+                    position: "last"
+                    leadingIcon: "folder"
+                    headline: "Home Directory"
+                    supportingText: "Personal files and shell configuration"
 
                     Text {
-                        visible: acctCard.isCurrent
-                        text: "CURRENT"
-                        color: Theme.primary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(9)
-                        font.bold: true
-                        font.letterSpacing: 0.8
+                        text: String(pane.currentUser.home || "—")
+                        color: Theme.fg2
+                        font.family: Theme.monoFontFamily
+                        font.pixelSize: Theme.sf(10)
                     }
                 }
             }
         }
 
-        Text {
-            visible: pane.userList.length === 0 && !pane.loading
+        // ---- LOCAL ACCOUNTS ----
+        ColumnLayout {
             Layout.fillWidth: true
-            text: "No local user accounts found."
-            color: Theme.on_surface_variant
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
+            spacing: 8
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                SectionLabel {
+                    title: "Local Accounts"
+                    detail: String(pane.userList.length)
+                }
+
+                Item { Layout.fillWidth: true }
+
+                BaseButton {
+                    variant: "primary"
+                    size: "xs"
+                    icon: "plus"
+                    label: "Add User"
+                    enabled: !pane.busy
+                    onClicked: {
+                        pane.addUsername = "";
+                        pane.addFullname = "";
+                        pane.addPassword = "";
+                        pane.addConfirm = "";
+                        pane.addAdmin = false;
+                        pane.showAddUser = true;
+                    }
+                }
+            }
+
+            ColumnLayout {
+                visible: pane.userList.length > 0
+                Layout.fillWidth: true
+                spacing: Theme.appListGap
+
+                Repeater {
+                    model: pane.userList
+                    delegate: BaseListItem {
+                        id: acctRow
+                        required property var modelData
+                        required property int index
+                        readonly property var entry: modelData || ({})
+                        readonly property bool isCurrent: String(entry.username || "") === String(pane.currentUser.username || "")
+                        readonly property int totalCount: pane.userList.length
+
+                        position: acctRow.totalCount <= 1 ? "single"
+                            : (acctRow.index === 0 ? "first"
+                            : (acctRow.index === acctRow.totalCount - 1 ? "last" : "middle"))
+                        showDivider: acctRow.index < acctRow.totalCount - 1
+                        leadingIcon: "user"
+                        headline: String(acctRow.entry.fullname || acctRow.entry.username || "")
+                        supportingText: [
+                            String(acctRow.entry.username || ""),
+                            acctRow.entry.uid !== undefined ? ("UID " + acctRow.entry.uid) : "",
+                            String(acctRow.entry.shell || "")
+                        ].filter(s => s.length > 0).join(" · ")
+
+                        Rectangle {
+                            visible: acctRow.isCurrent
+                            implicitWidth: curBadge.implicitWidth + 14
+                            Layout.preferredHeight: 22
+                            radius: Theme.appControlRadius
+                            color: Theme.alpha(Theme.primary, 0.16)
+
+                            Text {
+                                id: curBadge
+                                anchors.centerIn: parent
+                                text: "Current"
+                                color: Theme.primary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sf(9)
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text {
+                visible: pane.userList.length === 0 && !pane.loading
+                Layout.fillWidth: true
+                text: "No local user accounts found."
+                color: Theme.fg3
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+            }
         }
     }
 
     // ---- Change password dialog (password travels via stdin only) ----
-    M3Dialog {
+    BaseDialog {
         open: pane.showChangePassword
         icon: "key"
         title: "Change Password"
@@ -994,7 +1245,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 12
 
-            M3TextField {
+            BaseTextField {
                 Layout.fillWidth: true
                 fieldHeight: 36
                 passwordMode: true
@@ -1002,7 +1253,7 @@ ColumnLayout {
                 text: pane.pwNew
                 onEdited: (v) => pane.pwNew = v
             }
-            M3TextField {
+            BaseTextField {
                 Layout.fillWidth: true
                 fieldHeight: 36
                 passwordMode: true
@@ -1016,9 +1267,9 @@ ColumnLayout {
     }
 
     // ---- Add user dialog (password travels via stdin only) ----
-    M3Dialog {
+    BaseDialog {
         open: pane.showAddUser
-        icon: "person"
+        icon: "user"
         title: "Add User"
         supportingText: "Creates a new local account. Administrator accounts join the wheel group."
         confirmLabel: "Create User"
@@ -1031,21 +1282,21 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 12
 
-            M3TextField {
+            BaseTextField {
                 Layout.fillWidth: true
                 fieldHeight: 36
                 placeholder: "Username (e.g. alex)…"
                 text: pane.addUsername
                 onEdited: (v) => pane.addUsername = v
             }
-            M3TextField {
+            BaseTextField {
                 Layout.fillWidth: true
                 fieldHeight: 36
                 placeholder: "Full name…"
                 text: pane.addFullname
                 onEdited: (v) => pane.addFullname = v
             }
-            M3TextField {
+            BaseTextField {
                 Layout.fillWidth: true
                 fieldHeight: 36
                 passwordMode: true
@@ -1053,7 +1304,7 @@ ColumnLayout {
                 text: pane.addPassword
                 onEdited: (v) => pane.addPassword = v
             }
-            M3TextField {
+            BaseTextField {
                 Layout.fillWidth: true
                 fieldHeight: 36
                 passwordMode: true
@@ -1066,7 +1317,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                ToggleSwitch {
+                BaseSwitch {
                     checked: pane.addAdmin
                     onToggled: pane.addAdmin = !pane.addAdmin
                 }

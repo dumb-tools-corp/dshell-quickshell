@@ -106,7 +106,7 @@ Item {
         readonly property real volume: sys.audioPerm ? Audio.sinkVolume : 0
         readonly property int percent: Math.round(volume * 100)
         readonly property bool muted: sys.audioPerm ? Audio.sinkMuted : false
-        readonly property string icon: sys.audioPerm ? Audio.volumeIcon : "󰕾"
+        readonly property string icon: sys.audioPerm ? Audio.volumeIcon : "volume-2"
         readonly property string sinkName: (sys.audioPerm && Audio.sink && Audio.sink.description) ? String(Audio.sink.description) : "Default Output"
 
         function setVolume(v) {
@@ -136,7 +136,7 @@ Item {
         readonly property real powerWatts: sys.batteryPerm ? Battery.powerWatts : 0
         readonly property string powerProfile: sys.batteryPerm ? Battery.powerProfile : "balanced"
         readonly property string powerProfileLabel: sys.batteryPerm ? Battery.powerProfileLabel : "Balanced"
-        readonly property string powerProfileGlyph: sys.batteryPerm ? Battery.powerProfileGlyph : "󰾅"
+        readonly property string powerProfileGlyph: sys.batteryPerm ? Battery.powerProfileGlyph : "scale"
 
         function setPowerProfile(profile) {
             if (!sys.batteryPerm) return;
@@ -154,7 +154,7 @@ Item {
             : ""
         readonly property var devices: sys.btPerm ? BluetoothPower.pairedDevices : []
         readonly property string subtitle: sys.btPerm ? BluetoothPower.subtitle : ""
-        readonly property string icon: sys.btPerm ? BluetoothPower.icon : "󰂯"
+        readonly property string icon: sys.btPerm ? BluetoothPower.icon : "bluetooth"
 
         function toggle() {
             if (!sys.btPerm) return;

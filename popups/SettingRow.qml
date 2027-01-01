@@ -24,7 +24,7 @@ RowLayout {
     signal editFocusChanged(var editor, bool active)
 
     Layout.fillWidth: true
-    spacing: 8
+    spacing: Theme.spaceS
     opacity: enabled ? 1.0 : 0.45
 
     onEditingChanged: row.editFocusChanged(row, row.editing)
@@ -72,7 +72,7 @@ RowLayout {
 
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 2
+        spacing: Theme.spaceXXS
 
         Text {
             Layout.fillWidth: true
@@ -80,7 +80,7 @@ RowLayout {
             elide: Text.ElideRight
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
-            color: Theme.foreground
+            color: Theme.fg1
         }
 
         Text {
@@ -90,7 +90,7 @@ RowLayout {
             wrapMode: Text.WordWrap
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sf(10)
-            color: Theme.on_surface_variant
+            color: Theme.fg3
         }
     }
 
@@ -105,64 +105,51 @@ RowLayout {
     Rectangle {
         visible: row.type === "int" || row.type === "real"
         implicitHeight: Theme.sf(28)
-        implicitWidth: stepperRow.implicitWidth + 4
-        radius: Theme.radiusPill
-        color: Theme.surface
-        border.width: 1
-        border.color: numIn.activeFocus ? Theme.primary : Theme.outline_variant
+        implicitWidth: stepperRow.implicitWidth + Theme.spaceXS
+        radius: Theme.controlRadius
+        color: Theme.bg1
+        border.width: Theme.strokeThin
+        border.color: numIn.activeFocus ? Theme.strokeFocus : Theme.stroke1
 
-        Behavior on border.color { ColorAnimation { duration: 100 } }
+        Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
 
         RowLayout {
             id: stepperRow
             anchors.fill: parent
-            anchors.margins: 2
+            anchors.margins: Theme.spaceXXS
             spacing: 0
 
-            Rectangle {
+            BaseIconButton {
                 readonly property bool canDec: row.enabled && (Number(row.value) / row.scale) > row.min
                 Layout.preferredWidth: Theme.sf(24)
                 Layout.fillHeight: true
-                radius: Theme.radiusPill
-                color: (decM.containsMouse && canDec) ? Theme.surface_variant : "transparent"
-
-                M3Icon {
-                    anchors.centerIn: parent
-                    icon: "remove"
-                    size: Theme.sf(13)
-                    color: parent.canDec ? Theme.foreground : Theme.outline
-                }
-
-                MouseArea {
-                    id: decM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: parent.canDec
-                    cursorShape: parent.canDec ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Decrease " + row.label
-                    onClicked: row.stepBy(-1)
-                }
+                buttonSize: Theme.sf(24)
+                iconSize: Theme.sf(13)
+                icon: "minus"
+                variant: "transparent"
+                enabled: canDec
+                accessibleName: "Decrease " + row.label
+                onClicked: row.stepBy(-1)
             }
 
             Row {
-                Layout.leftMargin: 4
-                Layout.rightMargin: 4
-                spacing: 2
+                Layout.leftMargin: Theme.spaceXS
+                Layout.rightMargin: Theme.spaceXS
+                spacing: Theme.spaceXXS
 
                 TextInput {
                     id: numIn
-                    width: Math.max(Theme.sf(26), contentWidth + 4)
+                    width: Math.max(Theme.sf(26), contentWidth + Theme.spaceXS)
                     height: Theme.sf(24)
                     horizontalAlignment: TextInput.AlignHCenter
                     verticalAlignment: TextInput.AlignVCenter
                     enabled: row.enabled
                     selectByMouse: true
-                    selectionColor: Theme.primary
-                    selectedTextColor: Theme.on_primary
+                    selectionColor: Theme.alpha(Theme.compoundBrandBg, 0.35)
+                    selectedTextColor: Theme.fgOnBrand
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.foreground
+                    color: Theme.fg1
                     Accessible.role: Accessible.EditableText
                     Accessible.name: row.label
 
@@ -186,39 +173,26 @@ RowLayout {
                     text: row.unit
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sf(10)
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                 }
             }
 
-            Rectangle {
+            BaseIconButton {
                 readonly property bool canInc: row.enabled && (Number(row.value) / row.scale) < row.max
                 Layout.preferredWidth: Theme.sf(24)
                 Layout.fillHeight: true
-                radius: Theme.radiusPill
-                color: (incM.containsMouse && canInc) ? Theme.surface_variant : "transparent"
-
-                M3Icon {
-                    anchors.centerIn: parent
-                    icon: "add"
-                    size: Theme.sf(13)
-                    color: parent.canInc ? Theme.foreground : Theme.outline
-                }
-
-                MouseArea {
-                    id: incM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: parent.canInc
-                    cursorShape: parent.canInc ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Increase " + row.label
-                    onClicked: row.stepBy(1)
-                }
+                buttonSize: Theme.sf(24)
+                iconSize: Theme.sf(13)
+                icon: "plus"
+                variant: "transparent"
+                enabled: canInc
+                accessibleName: "Increase " + row.label
+                onClicked: row.stepBy(1)
             }
         }
     }
 
-    M3ConnectedButtonGroup {
+    BaseConnectedButtonGroup {
         visible: row.type === "choice"
         options: row.type === "choice" ? row.choices.map(c => ({ value: c.val, label: c.label })) : []
         currentValue: row.value
@@ -232,6 +206,6 @@ RowLayout {
     RowLayout {
         id: customSlot
         visible: row.type === "custom"
-        spacing: 4
+        spacing: Theme.spaceXS
     }
 }

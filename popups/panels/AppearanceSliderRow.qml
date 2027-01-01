@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import "../.."
 import ".."
 
-// M3 Expressive segmented list row: headline + slider + live value readout.
-M3ListItem {
+// Base UI segmented list row: headline + slider + live value readout.
+BaseListItem {
     id: root
 
     property string label: ""
@@ -25,13 +25,13 @@ M3ListItem {
             Layout.preferredWidth: 36
             horizontalAlignment: Text.AlignRight
             text: Math.round(Number(root.numericValue)) + root.unit
-            color: Theme.on_surface_variant
+            color: Theme.fg3
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sf(10)
             font.bold: true
         }
 
-        M3Slider {
+        BaseSlider {
             Layout.preferredWidth: 104
             Layout.preferredHeight: 28
             value: root.numericValue

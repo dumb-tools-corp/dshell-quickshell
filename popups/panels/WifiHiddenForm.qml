@@ -264,7 +264,7 @@ Rectangle {
             IconButton {
                 id: hidEyeBtn
                 implicitWidth: 30; implicitHeight: 30
-                glyph: active ? "󰈉" : "󰈈"
+                glyph: active ? "eye-off" : "eye"
                 Accessible.role: Accessible.Button
                 Accessible.name: active ? "Hide password" : "Show password"
                 onClicked: active = !active

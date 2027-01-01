@@ -19,10 +19,10 @@ A fast, modular desktop shell for **Hyprland** on Arch Linux, built with **Quick
 ## Features
 
 - **Minimal Top Bar & Dock:** 3-zone configurable bar with Roman numeral workspaces, auto-hide, adaptive opacity, lazy-loaded popups, drag-to-reorder dock, minimization/restoration (`special:minimized`), and `Super+Space` peek with `1`–`9` quick-select.
-- **Standalone Settings & Control Center:** GNOME-inspired Settings app with visual keyboard layout schematics, live-editable Hyprland keybinds (`conf/keymaps.lua`), M3 Window Rules editor, per-workspace layouts & workspace count slider, per-layout focus policies, custom window border color picker, and full launcher settings search.
+- **Standalone Settings & Control Center:** GNOME-inspired Settings app with visual keyboard layout schematics, live-editable Hyprland keybinds (`conf/keymaps.lua`), Base-styled Window Rules editor, per-workspace layouts & workspace count slider, per-layout focus policies, custom window border color picker, and full launcher settings search.
 - **Launcher & Search:** Keyboard-driven search for apps, Flatpaks/AppImages, settings, files (`dsearch` + OCR + HTML previews), clipboard, emoji, wallpapers, calculator, and `!` bangs.
 - **Desktop Widgets:** 7 built-in widgets plus installable SQLite-backed external widgets with per-widget permissions and occlusion pausing.
-- **Theming & Overlays:** Adaptive OKLab palettes (`dtheme`), sharp Brutalist geometry with Material 3 Expressive components, PAM lock screen (+ SDDM theme), Capture Studio, floating CSD-aware titlebars (`dshell-titlebars`), and native OSD.
+- **Theming & Overlays:** Adaptive OKLab palettes (`dtheme`), sharp geometry with shared Base UI primitives, Lucide icons, PAM lock screen (+ SDDM theme), Capture Studio, floating CSD-aware titlebars (`dshell-titlebars`), and native OSD.
 
 ---
 
@@ -141,7 +141,8 @@ See [Architecture & Developer Guide](docs/ARCHITECTURE.md#4-complete-ipc-referen
 | --- | --- |
 | `shell.qml`, `ShellIpcHandlers.qml`, `Config.qml`, `Theme.qml` | Shell root, IPC targets, atomic settings persistence, and design tokens |
 | `bar/`, `modules/`, `dock/` | Minimal top bar, 3-zone module host, lazy popup host, status pills, and application dock |
-| `settings/` | Standalone GNOME/M3 Settings app (Layout & Snap, Window Rules, Mouse/Touchpad, Keyboard schematics, Editable Shortcuts) |
+| `ui/` | Shared Base UI primitives and design-system components used throughout the shell |
+| `settings/` | Standalone Settings app (Layout & Snap, Window Rules, Mouse/Touchpad, Keyboard schematics, Editable Shortcuts) |
 | `popups/`, `popups/panels/` | Shared UI primitives, direct bar popups, Control Center, and reusable panels |
 | `launcher/` | Multi-mode launcher UI, `dsearch` integration, previews, wallpapers, and widgets manager |
 | `widgets/` | Desktop widget layer, `ExternalWidgetHost`, and 7 built-in pure-QML widgets |
@@ -158,7 +159,7 @@ See [Architecture & Developer Guide](docs/ARCHITECTURE.md#4-complete-ipc-referen
 | [Architecture & Developer Guide](docs/ARCHITECTURE.md) | System diagram, directory map, lifecycle strategy, complete IPC reference, and extension recipes |
 | [Launcher Guide](docs/LAUNCHER.md) | Modes, shortcuts, `dsearch` semantic/visual indexing, OCR, HTML previews, and local RAG |
 | [Bangs Guide](docs/BANGS.md) | Built-in `!` bangs, custom URL/command/shell bangs, and live reload |
-| [Theming & Design System](docs/THEMING.md) | `dtheme` presets, OKLab wallpaper matching, Brutalist/M3 design tokens, and templates |
+| [Theming & Design System](docs/THEMING.md) | `dtheme` presets, OKLab wallpaper matching, Base UI tokens, Lucide and top-bar icon rules, and templates |
 | [Widget Platform](docs/WIDGETS_PLATFORM.md) | Package layout, `manifest.json`, permissions, SQLite schema, `dctl widget` CLI, and `widgetApi` |
 | [Notifications & Native OSD](docs/NOTIFICATIONS.md) | `NotificationDaemon` vs. `OsdOverlay`, hardware keybinds, privacy gating, and IPC |
 | [Performance & Memory Tuning](docs/PERFORMANCE.md) | Lazy loading, warm caches, occlusion gating, software backend trade-offs, and RSS measurement |

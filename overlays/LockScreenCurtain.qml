@@ -137,9 +137,9 @@ Item {
                     spacing: 7
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Theme.icon("calendar_month")
-                        font.family: Theme.iconFontFor("calendar_month")
-                        font.pixelSize: Theme.iconPx("calendar_month", Theme.fontSize)
+                        text: Theme.icon("calendar")
+                        font.family: Theme.iconFontFor("calendar")
+                        font.pixelSize: Theme.iconPx("calendar", Theme.fontSize)
                         color: Theme.primary
                     }
                     Text {
@@ -168,9 +168,9 @@ Item {
                     spacing: 6
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Theme.icon("notifications")
-                        font.family: Theme.iconFontFor("notifications")
-                        font.pixelSize: Theme.iconPx("notifications", Theme.fontSize)
+                        text: Theme.icon("bell")
+                        font.family: Theme.iconFontFor("bell")
+                        font.pixelSize: Theme.iconPx("bell", Theme.fontSize)
                         color: Theme.secondary
                     }
                     Text {

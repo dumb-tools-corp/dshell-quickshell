@@ -64,18 +64,18 @@ Singleton {
     function _peripheralIcon(devType, iconName) {
         // UPowerDeviceType: 5=Mouse, 6=Keyboard, 7=Pda, 8=Phone, 12=GamingInput,
         // 13=Pen, 14=Touchpad, 15=Modem, 16=Network, 17=Headset, 18=Speakers, 19=Headphones, 21=OtherAudio
-        if (devType === 5) return "󰍽";
-        if (devType === 6) return "󰌌";
-        if (devType === 8) return "󰏲";
-        if (devType === 12) return "󰊗";
-        if (devType === 17 || devType === 19 || devType === 21) return "󰋋";
-        if (devType === 18) return "󰓃";
+        if (devType === 5) return "mouse";
+        if (devType === 6) return "keyboard";
+        if (devType === 8) return "smartphone";
+        if (devType === 12) return "gamepad-2";
+        if (devType === 17 || devType === 19 || devType === 21) return "headphones";
+        if (devType === 18) return "speaker";
         const ic = String(iconName || "").toLowerCase();
-        if (ic.indexOf("mouse") >= 0) return "󰍽";
-        if (ic.indexOf("keyboard") >= 0) return "󰌌";
-        if (ic.indexOf("headset") >= 0 || ic.indexOf("headphone") >= 0 || ic.indexOf("audio") >= 0) return "󰋋";
-        if (ic.indexOf("gaming") >= 0 || ic.indexOf("gamepad") >= 0) return "󰊗";
-        return "󰂯";
+        if (ic.indexOf("mouse") >= 0) return "mouse";
+        if (ic.indexOf("keyboard") >= 0) return "keyboard";
+        if (ic.indexOf("headset") >= 0 || ic.indexOf("headphone") >= 0 || ic.indexOf("audio") >= 0) return "headphones";
+        if (ic.indexOf("gaming") >= 0 || ic.indexOf("gamepad") >= 0) return "gamepad-2";
+        return "bluetooth";
     }
 
     // Wireless peripheral batteries (mouse, keyboard, headset, controller, etc.) from UPower.
@@ -128,9 +128,9 @@ Singleton {
     }
 
     readonly property string powerProfileGlyph: {
-        if (powerProfile === "performance") return "󰓅";
-        if (powerProfile === "power-saver") return "󰌪";
-        return "󰾅";
+        if (powerProfile === "performance") return "zap";
+        if (powerProfile === "power-saver") return "leaf";
+        return "battery";
     }
 
     function refreshPowerProfile() {

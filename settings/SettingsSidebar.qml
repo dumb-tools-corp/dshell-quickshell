@@ -3,9 +3,9 @@ import QtQuick.Layouts
 import "SettingsCatalog.js" as Cat
 import ".."
 
-// Material 3 Expressive Navigation Drawer sidebar for Settings:
-// - Compact inline M3SearchBar + App Menu button (no CSD headerbar or drag region)
-// - Grouped category navigation using M3NavItem (pill active indicator + filled active icons)
+// Base UI Navigation Drawer sidebar for Settings:
+// - Compact inline BaseSearchBar + App Menu button (no CSD headerbar or drag region)
+// - Grouped category navigation using BaseNavItem (3px left vertical brand indicator + active icons)
 Rectangle {
     id: sidebar
 
@@ -30,7 +30,7 @@ Rectangle {
         searchBar.text = "";
     }
 
-    color: Theme.surfaceContainerLow
+    color: Theme.bg2
 
     ColumnLayout {
         anchors.fill: parent
@@ -47,7 +47,7 @@ Rectangle {
                 anchors.rightMargin: 8
                 spacing: 6
 
-                M3SearchBar {
+                BaseSearchBar {
                     id: searchBar
                     Layout.fillWidth: true
                     barHeight: 34
@@ -55,8 +55,8 @@ Rectangle {
                     onEdited: (txt) => sidebar.searchQueryEdited(txt)
                 }
 
-                M3IconButton {
-                    icon: "more_vert"
+                BaseIconButton {
+                    icon: "ellipsis-vertical"
                     variant: "standard"
                     checkable: true
                     checked: sidebar.menuOpen
@@ -66,9 +66,9 @@ Rectangle {
             }
         }
 
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outline_variant }
+        BaseDivider { Layout.fillWidth: true }
 
-        // ---- MATERIAL 3 EXPRESSIVE NAVIGATION DRAWER LIST ----
+        // ---- BASE UI NAVIGATION DRAWER LIST ----
         ListView {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -109,7 +109,7 @@ Rectangle {
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 4
                         text: catWrap.modelData.group
-                        color: Theme.outline
+                        color: Theme.fg3
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(9)
                         font.bold: true
@@ -121,7 +121,7 @@ Rectangle {
                     width: parent.width
                     height: 40
 
-                    M3NavItem {
+                    BaseNavItem {
                         anchors.fill: parent
                         anchors.leftMargin: 8
                         anchors.rightMargin: 8

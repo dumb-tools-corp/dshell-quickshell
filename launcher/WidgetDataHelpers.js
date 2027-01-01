@@ -132,7 +132,7 @@ function buildDataGroups(opts) {
             groupsMap[gid] = {
                 id: gid,
                 name: meta ? meta.name : humanizeKey(gid),
-                icon: meta ? meta.icon : "󰆼",
+                icon: meta ? meta.icon : "database",
                 category: meta ? meta.category : "Custom Data",
                 entries: []
             };

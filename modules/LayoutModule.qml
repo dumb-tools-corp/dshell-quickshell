@@ -15,16 +15,16 @@ Rectangle {
     property var parentBar: null
     property color fgColor: Theme.foreground
     property color mutedColor: Theme.color15
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.08)
+    property color hoverColor: Theme.subtleBgHover
     property bool useScrim: false
     property color scrimColor: "transparent"
     property color scrimBorder: "transparent"
 
     readonly property var hyprLayouts: [
-        { id: "dwindle",     label: "Dwindle",   glyph: "view_quilt",    desc: "Automatic dynamic split tiling" },
-        { id: "master",      label: "Master",    glyph: "dashboard",     desc: "Master area with stacked windows" },
-        { id: "scrolling",   label: "Scrolling", glyph: "view_carousel", desc: "Horizontal scrolling columns" },
-        { id: "lua:floating", label: "Floating", glyph: "window",        desc: "Free-floating & snapped windows" }
+        { id: "dwindle",     label: "Dwindle",   glyph: "layout-grid",    desc: "Automatic dynamic split tiling" },
+        { id: "master",      label: "Master",    glyph: "layout-dashboard",     desc: "Master area with stacked windows" },
+        { id: "scrolling",   label: "Scrolling", glyph: "gallery-horizontal", desc: "Horizontal scrolling columns" },
+        { id: "lua:floating", label: "Floating", glyph: "app-window",        desc: "Free-floating & snapped windows" }
     ]
 
     function normalizeLayout(layoutId) {
@@ -184,11 +184,11 @@ Rectangle {
         anchors.centerIn: parent
         width: parent.width - 2
         height: Math.max(18, Theme.barHeight - 4)
-        radius: Config.cornerRadius
+        radius: Theme.moduleRadius
         color: root.scrimColor
         border.width: 1
         border.color: root.scrimBorder
-        Behavior on color { ColorAnimation { duration: 180 } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
     }
 
     Row {
@@ -204,7 +204,7 @@ Rectangle {
             font.family: Theme.barIconFont
             font.pixelSize: Theme.fontSizeSmall + 1
             style: Text.Normal
-            Behavior on color { ColorAnimation { duration: 180 } }
+            Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
         }
     }
 
@@ -251,8 +251,8 @@ Rectangle {
             property real menuAnim: root._menuShown ? 1.0 : 0.0
             Behavior on menuAnim {
                 NumberAnimation {
-                    duration: root._menuShown ? 175 : 120
-                    easing.type: root._menuShown ? Easing.OutCubic : Easing.InCubic
+                    duration: Theme.durationFaster
+                    easing.type: root._menuShown ? Theme.easingDecelerate : Theme.easingAccelerate
                 }
             }
 
@@ -347,7 +347,7 @@ Rectangle {
                             Layout.bottomMargin: 2
                             text: "WORKSPACE LAYOUT"
                             color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
+                            font.family: Theme.monoFontFamily
                             font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
                             font.bold: true
                             font.letterSpacing: 0.7
@@ -363,7 +363,7 @@ Rectangle {
                                 readonly property bool selected: root.menuSelectedIndex === index
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 34
-                                radius: Config.cornerRadius
+                                radius: Theme.moduleRadius
                                 Accessible.role: Accessible.MenuItem
                                 Accessible.name: layOpt.modelData.label + ", " + layOpt.modelData.desc
                                 color: active ? Theme.alpha(Theme.primary, 0.22)
@@ -378,9 +378,9 @@ Rectangle {
                                     spacing: 8
 
                                     Text {
-                                        text: Theme.icon(layOpt.modelData.glyph)
+                                        text: Theme.barIcon(layOpt.modelData.glyph)
                                         color: (layOpt.active || layOpt.selected) ? Theme.primary : Theme.on_surface_variant
-                                        font.family: Theme.iconFontFor(layOpt.modelData.glyph)
+                                        font.family: Theme.barIconFont
                                         font.pixelSize: Theme.iconPx(layOpt.modelData.glyph, Math.max(11, Math.round(14 * Config.fontScale)))
                                     }
 
@@ -390,24 +390,24 @@ Rectangle {
                                         Text {
                                             text: layOpt.modelData.label
                                             color: (layOpt.active || layOpt.selected) ? Theme.foreground : Theme.on_surface
-                                            font.family: Theme.fontFamily
+                                            font.family: Theme.monoFontFamily
                                             font.pixelSize: Theme.fontSizeSmall
                                             font.bold: layOpt.active
                                         }
                                         Text {
                                             text: layOpt.modelData.desc
                                             color: Theme.outline
-                                            font.family: Theme.fontFamily
+                                            font.family: Theme.monoFontFamily
                                             font.pixelSize: Math.max(9, Math.round(9 * Config.fontScale))
                                         }
                                     }
 
                                     Text {
                                         visible: layOpt.active
-                                        text: Theme.icon("󰄬")
+                                        text: Theme.barIcon("check")
                                         color: Theme.primary
-                                        font.family: Theme.iconFontFor("󰄬")
-                                        font.pixelSize: Theme.iconPx("󰄬", Theme.fontSize)
+                                        font.family: Theme.barIconFont
+                                        font.pixelSize: Theme.iconPx("check", Theme.fontSize)
                                     }
                                 }
 

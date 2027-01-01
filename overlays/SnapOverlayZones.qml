@@ -22,7 +22,7 @@ Item {
     property real ph: 0
     property string zoneLabel: ""
     property string zoneSublabel: ""
-    property string zoneIcon: "󰯌"
+    property string zoneIcon: "grid-2x2"
     property int autoCommitMs: 0
     property int zoneRevision: 0
 
@@ -52,7 +52,7 @@ Item {
         y: zones.cy
         width: zones.cw
         height: zones.ch
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.alpha(Theme.surface, 0.22)
         border.width: 1
         border.color: Theme.alpha(Theme.outline, 0.55)
@@ -80,7 +80,7 @@ Item {
         y: zones.py
         width: zones.pw
         height: zones.ph
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.alpha(Theme.primary, 0.17)
         border.width: 2
         border.color: Theme.primary
@@ -96,7 +96,7 @@ Item {
             visible: zones.zoneLabel.length > 0
             width: Math.min(parent.width - 24, badgeCol.implicitWidth + 28)
             height: badgeCol.implicitHeight + 16
-            radius: Config.cornerRadius
+            radius: Theme.windowRounding
             color: Theme.alpha(Theme.surface, 0.92)
             border.width: 1
             border.color: Theme.primary
@@ -111,9 +111,9 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: 6
                     Text {
-                        text: zones.zoneIcon
+                        text: Theme.icon(zones.zoneIcon)
                         color: Theme.primary
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFor(zones.zoneIcon)
                         font.pixelSize: Theme.sf(14)
                         anchors.verticalCenter: parent.verticalCenter
                     }
@@ -144,7 +144,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.max(110, badgeLabelRow.implicitWidth, badgeSublabelTxt.visible ? badgeSublabelTxt.implicitWidth : 0)
                     height: 3
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     color: Theme.alpha(Theme.outline_variant, 0.45)
 
                     Rectangle {
@@ -153,7 +153,7 @@ Item {
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         width: 0
-                        radius: Config.cornerRadius
+                        radius: Theme.windowRounding
                         color: Theme.primary
 
                         function triggerDwell() {
@@ -191,7 +191,7 @@ Item {
         x: Math.max(20, Math.min(zones.topBarX, Math.max(20, zones.availWidth - width - 20)))
         y: zones.topBarY
         height: 68
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.alpha(Theme.surface, 0.95)
         border.width: 1
         border.color: Theme.outline_variant
@@ -211,7 +211,7 @@ Item {
                     readonly property bool cardHovered: zones.hoverLayout === index
                     width: topSnapBar.cardW
                     height: 48
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     color: cardHovered ? Theme.alpha(Theme.primary, 0.10) : Theme.alpha(Theme.surface_variant, 0.55)
                     border.width: 1
                     border.color: cardHovered ? Theme.primary : Theme.outline_variant
@@ -229,7 +229,7 @@ Item {
                             y: pad + Math.round(modelData.ry * innerH) + 1
                             width: Math.max(6, Math.round(modelData.rw * innerW) - 2)
                             height: Math.max(6, Math.round(modelData.rh * innerH) - 2)
-                            radius: Config.cornerRadius
+                            radius: Theme.windowRounding
                             color: slotActive
                                 ? Theme.primary
                                 : (layoutCard.cardHovered ? Theme.alpha(Theme.foreground, 0.22) : Theme.alpha(Theme.foreground, 0.14))

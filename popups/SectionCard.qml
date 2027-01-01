@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Material 3 Expressive filled card container used to group related settings inside panels.
-M3Card {
+// Base UI card container used to group related settings inside panels.
+BaseCard {
     id: root
     variant: "filled"
     padding: 10

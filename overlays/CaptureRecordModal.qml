@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import "../m3"
 import ".."
 
 // Dedicated Recording Studio modal.
@@ -178,12 +177,12 @@ Scope {
                     anchors.centerIn: parent
                     readonly property int maxW: Math.max(460, (modalWin.screen ? modalWin.screen.width : modalWin.width) - 48)
                     readonly property int maxH: Math.max(360, (modalWin.screen ? modalWin.screen.height : modalWin.height) - 48)
-                    width: Math.min(800, maxW)
-                    height: Math.min(520, maxH)
+                    width: Math.min(820, maxW)
+                    height: Math.min(540, maxH)
                     radius: Theme.dialogRadius
-                    color: Theme.surfaceContainer
+                    color: Theme.alpha(Theme.surfaceContainer, 0.98)
                     border.width: 1
-                    border.color: Theme.popupBorderColor
+                    border.color: Theme.alpha(Theme.outline_variant, 0.5)
                     clip: true
 
                     property bool entered: false
@@ -213,31 +212,53 @@ Scope {
                         // ---- Header Bar
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 46
+                            Layout.preferredHeight: 56
                             color: "transparent"
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 18
-                                anchors.rightMargin: 18
-                                spacing: 0
+                                anchors.leftMargin: 22
+                                anchors.rightMargin: 14
+                                spacing: 10
+
+                                Rectangle {
+                                    Layout.preferredWidth: 32
+                                    Layout.preferredHeight: 32
+                                    radius: Theme.windowRounding
+                                    color: Theme.alpha(Theme.error, 0.16)
+                                    BaseIcon {
+                                        anchors.centerIn: parent
+                                        icon: "disc"
+                                        size: Theme.sf(16)
+                                        color: Theme.error
+                                    }
+                                }
 
                                 Text {
                                     text: "Screen Recorder"
-                                    color: Theme.foreground
+                                    color: Theme.on_surface
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeLarge
                                     font.weight: Font.DemiBold
                                 }
 
                                 Item { Layout.fillWidth: true }
+
+                                BaseIconButton {
+                                    variant: "standard"
+                                    icon: "x"
+                                    buttonSize: 36
+                                    iconSize: Theme.sf(16)
+                                    accessibleName: "Close screen recorder"
+                                    onClicked: root.closed()
+                                }
                             }
                         }
 
                         Rectangle {
                             Layout.fillWidth: true
                             height: 1
-                            color: Theme.alpha(Theme.outline_variant, 0.65)
+                            color: Theme.alpha(Theme.outline_variant, 0.4)
                         }
 
                         // ---- Main 2-Column Body
@@ -303,19 +324,19 @@ Scope {
                         Rectangle {
                             Layout.fillWidth: true
                             height: 1
-                            color: Theme.alpha(Theme.outline_variant, 0.65)
+                            color: Theme.alpha(Theme.outline_variant, 0.4)
                         }
 
                         // ---- Footer Action Bar
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 56
+                            Layout.preferredHeight: 64
                             color: Theme.surfaceContainerLow
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 18
-                                anchors.rightMargin: 16
+                                anchors.leftMargin: 22
+                                anchors.rightMargin: 18
                                 spacing: 10
 
                                 Text {
@@ -339,18 +360,18 @@ Scope {
                                     font.pixelSize: Theme.fontSizeSmall
                                 }
 
-                                M3Button {
-                                    variant: "outlined"
-                                    size: "sm"
+                                BaseButton {
+                                    variant: "elevated"
+                                    size: "md"
                                     label: "Cancel"
                                     accessibleName: "Cancel recording"
                                     onClicked: root.closed()
                                 }
 
-                                M3Button {
+                                BaseButton {
                                     variant: "danger"
-                                    size: "sm"
-                                    icon: "videocam"
+                                    size: "md"
+                                    icon: "disc"
                                     iconFilled: true
                                     label: "Start Recording"
                                     accessibleName: "Start Recording"
@@ -375,11 +396,11 @@ Scope {
                         Rectangle {
                             anchors.centerIn: parent
                             width: Math.min(parent.width - 48, 340)
-                            height: Math.min(parent.height - 48, monDlgCol.implicitHeight + 28)
+                            height: Math.min(parent.height - 48, monDlgCol.implicitHeight + 36)
                             radius: Theme.dialogRadius
                             color: Theme.surfaceContainer
                             border.width: 1
-                            border.color: Theme.popupBorderColor
+                            border.color: Theme.alpha(Theme.outline_variant, 0.5)
 
                             MouseArea { anchors.fill: parent }
 
@@ -388,12 +409,12 @@ Scope {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.top: parent.top
-                                anchors.margins: 14
+                                anchors.margins: 18
                                 spacing: 8
 
                                 Text {
                                     text: "Select Monitor"
-                                    color: Theme.foreground
+                                    color: Theme.on_surface
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeLarge
                                     font.weight: Font.DemiBold
@@ -411,24 +432,24 @@ Scope {
                                         }
                                         readonly property bool isSel: !root.customRegion && !!root.previewScreen && root.previewScreen.name === monName
                                         Layout.fillWidth: true
-                                        implicitHeight: 40
-                                        radius: Theme.controlRadius
+                                        implicitHeight: 44
+                                        radius: Theme.windowRounding
                                         color: isSel
-                                            ? Theme.primaryContainer
-                                            : (monOptM.containsMouse ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
-                                        border.width: 1
-                                        border.color: isSel ? Theme.primary : Theme.popupBorderColor
+                                            ? Theme.primary
+                                            : (monOptM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
+                                        Behavior on radius { NumberAnimation { duration: Theme.motionFastSpatialDuration; easing.type: Easing.OutCubic } }
+                                        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
 
                                         RowLayout {
                                             anchors.fill: parent
-                                            anchors.leftMargin: 10
-                                            anchors.rightMargin: 10
-                                            spacing: 8
+                                            anchors.leftMargin: 14
+                                            anchors.rightMargin: 14
+                                            spacing: 10
 
-                                            M3Icon {
+                                            BaseIcon {
                                                 icon: "monitor"
-                                                size: Theme.sf(14)
-                                                color: monOpt.isSel ? Theme.primary : Theme.on_surface_variant
+                                                size: Theme.sf(15)
+                                                color: monOpt.isSel ? Theme.on_primary : Theme.on_surface_variant
                                             }
 
                                             ColumnLayout {
@@ -436,26 +457,26 @@ Scope {
                                                 spacing: 1
                                                 Text {
                                                     text: monOpt.isDefault ? ("Default Monitor (" + monOpt.monName + ")") : monOpt.monName
-                                                    color: monOpt.isSel ? Theme.on_primary_container : Theme.foreground
+                                                    color: monOpt.isSel ? Theme.on_primary : Theme.on_surface
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: Theme.fontSizeSmall
-                                                    font.bold: monOpt.isSel
+                                                    font.weight: monOpt.isSel ? Font.DemiBold : Font.Medium
                                                     elide: Text.ElideRight
                                                     Layout.fillWidth: true
                                                 }
                                                 Text {
                                                     text: (monOpt.modelData ? (monOpt.modelData.width + "×" + monOpt.modelData.height) : "")
-                                                    color: Theme.on_surface_variant
+                                                    color: monOpt.isSel ? Theme.alpha(Theme.on_primary, 0.8) : Theme.on_surface_variant
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: Math.max(9, Theme.fontSizeSmall - 2)
                                                 }
                                             }
 
-                                            M3Icon {
+                                            BaseIcon {
                                                 visible: monOpt.isSel
                                                 icon: "check"
-                                                size: Theme.sf(14)
-                                                color: Theme.primary
+                                                size: Theme.sf(15)
+                                                color: Theme.on_primary
                                             }
                                         }
 

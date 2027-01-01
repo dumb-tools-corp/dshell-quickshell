@@ -21,7 +21,7 @@ Item {
         color4: "#89b", color5: "#cba", color6: "#94e2d5", color7: "#cdd",
         color8: "#585", fontFamily: "monospace", fontSize: 12,
         fontSizeSmall: 10, fontSizeLarge: 14, fontScale: 1,
-        cornerRadius: 6, isDark: true, wallpaperRevision: 0
+        cornerRadius: 0, isDark: true, wallpaperRevision: 0
     })
 
     function alpha(c, a) {
@@ -100,7 +100,7 @@ Item {
 
                 if (root.showNumerals) {
                     ctx.fillStyle = String(root.pal.on_surface_variant);
-                    ctx.font = "bold 10px monospace";
+                    ctx.font = "bold 10px \"" + String(root.pal.fontFamily || "JetBrainsMono Nerd Font Propo") + "\"";
                     ctx.textAlign = "center";
                     ctx.textBaseline = "middle";
                     const nums = [

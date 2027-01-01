@@ -50,16 +50,16 @@ ColumnLayout {
     ]
 
     readonly property var pageMeta: ({
-        "":         { title: "Launcher",             glyph: "󰍉", subtitle: "" },
-        launcher:   { title: "General",              glyph: "󰍉", subtitle: "LAUNCHER" },
-        bangs:      { title: "Bangs (!)",            glyph: "bolt", subtitle: "LAUNCHER" },
-        open:       { title: "Opening Files",        glyph: "󰏌", subtitle: "LAUNCHER" },
-        filters:    { title: "Result Filters",       glyph: "󰈲", subtitle: "LAUNCHER" },
-        folders:    { title: "Folders & Exclusions", glyph: "󰉋", subtitle: "DSEARCH" },
-        search:     { title: "Search & Watcher",     glyph: "󰜏", subtitle: "DSEARCH" },
-        pdfnotes:   { title: "PDFs & Notes",         glyph: "󰈙", subtitle: "DSEARCH" },
-        media:      { title: "Documents & Images",   glyph: "󰋩", subtitle: "DSEARCH" },
-        models:     { title: "Models & Resources",   glyph: "󰍛", subtitle: "DSEARCH" }
+        "":         { title: "Launcher",             glyph: "search",        subtitle: "" },
+        launcher:   { title: "General",              glyph: "search",        subtitle: "LAUNCHER" },
+        bangs:      { title: "Bangs (!)",            glyph: "zap",           subtitle: "LAUNCHER" },
+        open:       { title: "Opening Files",        glyph: "external-link", subtitle: "LAUNCHER" },
+        filters:    { title: "Result Filters",       glyph: "filter",        subtitle: "LAUNCHER" },
+        folders:    { title: "Folders & Exclusions", glyph: "folder",        subtitle: "DSEARCH" },
+        search:     { title: "Search & Watcher",     glyph: "file-search",   subtitle: "DSEARCH" },
+        pdfnotes:   { title: "PDFs & Notes",         glyph: "file-text",     subtitle: "DSEARCH" },
+        media:      { title: "Documents & Images",   glyph: "image",         subtitle: "DSEARCH" },
+        models:     { title: "Models & Resources",   glyph: "cpu",           subtitle: "DSEARCH" }
     })
 
     property var dsearchValues: ({})
@@ -204,7 +204,7 @@ ColumnLayout {
     PanelHeader {
         visible: !root.embeddedInSettings
         showBack: root.showBack || root.page !== ""
-        glyph: (root.pageMeta[root.page] && root.pageMeta[root.page].glyph) || "󰍉"
+        glyph: (root.pageMeta[root.page] && root.pageMeta[root.page].glyph) || "search"
         title: (root.pageMeta[root.page] && root.pageMeta[root.page].title) || "Launcher"
         subtitle: root.page === ""
             ? (root.dsearchLoaded ? "LAUNCHER & DSEARCH" : (root.dsearchError.length > 0 ? "DSEARCH OFFLINE" : "LOADING DSEARCH…"))
@@ -213,13 +213,13 @@ ColumnLayout {
 
         IconButton {
             visible: root.page === "" || root.isDsearchPage
-            glyph: "󰑐"
+            glyph: "refresh-cw"
             accessibleName: "Reload dsearch configuration"
             onClicked: root.reload()
         }
     }
 
-    Divider { visible: !root.embeddedInSettings }
+    BaseDivider { visible: !root.embeddedInSettings }
 
     // Hub view (extracted to LauncherSettingsHub.qml)
     LauncherSettingsHub {
@@ -247,7 +247,7 @@ ColumnLayout {
         visible: (root.page === "" || root.isDsearchPage) && root.dsearchError.length > 0
         Layout.fillWidth: true
         implicitHeight: errTxt.implicitHeight + 14
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.alpha(Theme.error, 0.14)
         border.width: 1
         border.color: Theme.alpha(Theme.error, 0.5)

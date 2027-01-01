@@ -15,15 +15,15 @@ Rectangle {
     signal picked()
 
     implicitHeight: lpCol.implicitHeight + 18
-    radius: Theme.appCardRadius
+    radius: Theme.cardRadius
     color: lp.selected
         ? Theme.alpha(Theme.primary, 0.12)
-        : (lpHover.hovered ? Theme.surfaceContainerHigh : Theme.surfaceContainer)
+        : (lpHover.hovered ? Theme.cardBgHover : Theme.cardBg)
     border.width: (lp.selected || lp.highlighted) ? 2 : 1
-    border.color: (lp.selected || lp.highlighted) ? Theme.primary : Theme.outline_variant
+    border.color: (lp.selected || lp.highlighted) ? Theme.primary : Theme.stroke2
 
-    Behavior on color { ColorAnimation { duration: 120 } }
-    Behavior on border.color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
+    Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
 
     HoverHandler { id: lpHover }
     MouseArea {
@@ -44,10 +44,10 @@ Rectangle {
             id: lpPreview
             Layout.fillWidth: true
             Layout.preferredHeight: 46
-            radius: Theme.appControlRadius
+            radius: Theme.controlRadius
             color: Theme.background
             border.width: 1
-            border.color: Theme.outline_variant
+            border.color: Theme.stroke2
             clip: true
         }
 
@@ -60,13 +60,13 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     text: lp.title
-                    color: lp.selected ? Theme.primary : Theme.foreground
+                    color: lp.selected ? Theme.primary : Theme.fg1
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
                     font.bold: true
                     elide: Text.ElideRight
                 }
-                M3Icon {
+                BaseIcon {
                     visible: lp.selected
                     icon: "check"
                     size: Theme.sf(13)
@@ -76,7 +76,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: lp.subtitle
-                color: Theme.on_surface_variant
+                color: Theme.fg3
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.sf(9)
                 elide: Text.ElideRight

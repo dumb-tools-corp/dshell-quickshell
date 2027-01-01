@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import ".."
 import "../popups"
+import "../launcher"
 
 // Shell config backup / restore and dependency diagnostics.
 // Moved here from the Control Center System Status view.
@@ -147,6 +148,10 @@ ColumnLayout {
         }
     }
 
+    WidgetsPackageInstaller {
+        id: widgetInstaller
+    }
+
     Component.onCompleted: root.refreshWatchdog()
 
     ColumnLayout {
@@ -168,7 +173,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            M3Button {
+            BaseButton {
                 fillWidth: true
                 variant: "tonal"
                 size: "sm"
@@ -184,11 +189,11 @@ ColumnLayout {
                 }
             }
 
-            M3Button {
+            BaseButton {
                 fillWidth: true
                 variant: "outlined"
                 size: "sm"
-                icon: "folder_open"
+                icon: "folder-open"
                 label: "Restore Latest"
                 onClicked: {
                     Quickshell.execDetached([
@@ -201,13 +206,23 @@ ColumnLayout {
                 }
             }
 
-            M3Button {
+            BaseButton {
                 fillWidth: true
                 variant: "outlined"
                 size: "sm"
-                icon: "checklist"
+                icon: "list-checks"
                 label: depCheckProc.running ? "Checking…" : "Check Deps"
                 onClicked: if (!depCheckProc.running) depCheckProc.running = true
+            }
+
+            BaseButton {
+                fillWidth: true
+                variant: "outlined"
+                size: "sm"
+                icon: "package-plus"
+                label: widgetInstaller.installing ? "Installing…" : "Install Widget"
+                enabled: !widgetInstaller.installing
+                onClicked: widgetInstaller.openFolderPicker("installWidget", "Install Widget Package", "Install", true, "")
             }
         }
 
@@ -240,7 +255,7 @@ ColumnLayout {
             font.letterSpacing: 0.6
         }
 
-        M3Card {
+        BaseCard {
             variant: "outlined"
             padding: 16
             spacing: 10
@@ -270,7 +285,7 @@ ColumnLayout {
                     }
                 }
 
-                M3ConnectedButtonGroup {
+                BaseConnectedButtonGroup {
                     options: [
                         { value: "software", label: "Software" },
                         { value: "gpu", label: "GPU Hardware" }
@@ -279,10 +294,10 @@ ColumnLayout {
                     onSelected: (v) => root.setBackend(v)
                 }
 
-                M3Button {
+                BaseButton {
                     variant: "tonal"
                     size: "xs"
-                    icon: "restart_alt"
+                    icon: "rotate-ccw"
                     label: "Restart Shell"
                     onClicked: root.restartUnit("quickshell.service")
                 }
@@ -319,7 +334,7 @@ ColumnLayout {
                     }
                 }
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: root.keepWarmChecked
                     onToggled: root.toggleKeepSurfacesWarm()
                 }
@@ -332,7 +347,7 @@ ColumnLayout {
                 Rectangle {
                     Layout.preferredHeight: 26
                     Layout.preferredWidth: qtBadgeLabel.implicitWidth + 16
-                    radius: 0
+                    radius: Theme.windowRounding
                     color: root.qtBadgeKnown
                         ? (root.qtBadgeOk ? Theme.primaryContainer : Theme.alpha(Theme.error, 0.22))
                         : Theme.surfaceContainerHigh
@@ -352,10 +367,10 @@ ColumnLayout {
 
                 Item { Layout.fillWidth: true }
 
-                M3Button {
+                BaseButton {
                     variant: "outlined"
                     size: "xs"
-                    icon: "refresh"
+                    icon: "refresh-cw"
                     label: watchdogStatusProc.running ? "Refreshing…" : "Refresh"
                     onClicked: root.refreshWatchdog()
                 }
@@ -372,7 +387,7 @@ ColumnLayout {
             }
         }
 
-        M3Card {
+        BaseCard {
             variant: "outlined"
             padding: 16
             spacing: 6
@@ -388,7 +403,7 @@ ColumnLayout {
                     Rectangle {
                         Layout.preferredWidth: 8
                         Layout.preferredHeight: 8
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: modelData.active ? Theme.primary : Theme.error
                         opacity: modelData.active ? 1.0 : 0.75
                     }
@@ -409,11 +424,11 @@ ColumnLayout {
                         font.pixelSize: Theme.sf(10)
                     }
 
-                    M3Button {
+                    BaseButton {
                         visible: modelData.restartable
                         variant: "outlined"
                         size: "xs"
-                        icon: "restart_alt"
+                        icon: "rotate-ccw"
                         label: "Restart"
                         onClicked: root.restartUnit(modelData.unit)
                     }

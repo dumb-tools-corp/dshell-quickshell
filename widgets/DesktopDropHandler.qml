@@ -182,7 +182,7 @@ Item {
             id: dropHintRow
             anchors.centerIn: parent
             spacing: 8
-            Text { text: Theme.icon("󰉋"); color: Theme.primary; font.family: Theme.iconFontFor("󰉋"); font.pixelSize: Theme.sf(14) }
+            BaseIcon { icon: "folder"; size: Theme.sf(14); color: Theme.primary }
             Text { text: "Drop to pin to desktop"; color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true }
         }
     }

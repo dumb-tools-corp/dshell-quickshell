@@ -5,9 +5,9 @@ import "../popups"
 import ".."
 import "../services"
 
-// Dynamic Material 3 Expressive Hyprland Settings Serializer ("General Settings").
+// Dynamic Base UI Hyprland Settings Serializer ("General Settings").
 // Introspects ALL live Hyprland options via `hyprctl descriptions -j` and renders
-// typed M3 controls (switches, dropdowns, sliders, color/string M3Dialog editors)
+// typed Base UI controls (switches, dropdowns, sliders, color/string BaseDialog editors)
 // with instant search, section chips, modified filter, custom option creation, and live sync.
 Item {
     id: root
@@ -27,18 +27,18 @@ Item {
         root.modifiedOnly = false;
     }
 
-    // M3Dialog editor state (for int/float sliders, colors, strings/vec2, and custom options)
+    // BaseDialog editor state (for int/float sliders, colors, strings/vec2, and custom options)
     property bool editDialogOpen: false
     property var editOption: null
     property string editDraftText: ""
     property real editDraftNum: 0
 
-    // M3Dialog: Create / Set any custom Hyprland setting
+    // BaseDialog: Create / Set any custom Hyprland setting
     property bool customDialogOpen: false
     property string customPathDraft: ""
     property string customValueDraft: ""
 
-    // M3Dialog: Reset all Hyprland overrides confirmation
+    // BaseDialog: Reset all Hyprland overrides confirmation
     property bool confirmResetAllOpen: false
 
     Component.onCompleted: {
@@ -193,11 +193,11 @@ Item {
                 font.bold: true
             }
 
-            M3Button {
+            BaseButton {
                 visible: !root.isGlobalSearch
                 variant: "tonal"
                 size: "xs"
-                icon: "add"
+                icon: "plus"
                 label: "Set Option"
                 onClicked: {
                     const firstSec = root.categorySubSections.length > 0 ? root.categorySubSections[0].id.split(":")[0] : "general";
@@ -209,7 +209,7 @@ Item {
         }
 
         // ---- SEARCH & SUB-SECTION FILTER CHIPS ----
-        M3Card {
+        BaseCard {
             visible: !root.isGlobalSearch
             variant: "elevated"
             padding: 14
@@ -219,15 +219,15 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
 
-                M3SearchBar {
+                BaseSearchBar {
                     Layout.fillWidth: true
                     barHeight: 34
                     placeholder: "Filter " + root.categoryOptions.length + " compositor options…"
                     onEdited: (txt) => root.filterQuery = txt
                 }
 
-                M3IconButton {
-                    icon: "refresh"
+                BaseIconButton {
+                    icon: "refresh-cw"
                     variant: "tonal"
                     buttonSize: 32
                     iconSize: Theme.sf(15)
@@ -238,9 +238,9 @@ Item {
                     }
                 }
 
-                M3IconButton {
+                BaseIconButton {
                     visible: root.modifiedCount > 0
-                    icon: "delete"
+                    icon: "trash-2"
                     variant: "standard"
                     danger: true
                     buttonSize: 32
@@ -264,23 +264,23 @@ Item {
                     id: chipRow
                     spacing: 6
 
-                    M3Chip {
+                    BaseChip {
                         label: "All (" + root.categoryOptions.length + ")"
                         selected: root.activeSection === "all" && !root.modifiedOnly
                         onClicked: { root.activeSection = "all"; root.modifiedOnly = false; }
                     }
 
-                    M3Chip {
+                    BaseChip {
                         visible: root.modifiedCount > 0
                         label: "Modified (" + root.modifiedCount + ")"
-                        icon: "tune"
+                        icon: "sliders-horizontal"
                         selected: root.modifiedOnly
                         onClicked: root.modifiedOnly = !root.modifiedOnly
                     }
 
                     Repeater {
                         model: root.categorySubSections
-                        delegate: M3Chip {
+                        delegate: BaseChip {
                             required property var modelData
                             label: modelData.label + " (" + modelData.count + ")"
                             selected: root.activeSection === modelData.id
@@ -292,7 +292,7 @@ Item {
         }
 
         // ---- LOADING / EMPTY STATE ----
-        M3Card {
+        BaseCard {
             visible: !HyprSettings.descriptionsLoaded || root.filteredOptions.length === 0
             variant: "outlined"
             padding: 24
@@ -320,7 +320,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             model: root.filteredOptions
 
-            delegate: M3ListItem {
+            delegate: BaseListItem {
                 id: optRow
                 required property var modelData
                 required property int index
@@ -337,15 +337,15 @@ Item {
                     ? modelData.description
                     : ("Default: " + String(modelData.defaultVal))
 
-                // 1. Boolean -> Material 3 Switch
-                ToggleSwitch {
+                // 1. Boolean -> Base UI Switch
+                BaseSwitch {
                     visible: optRow.modelData.kind === "bool"
                     checked: !!optRow.modelData.currentVal
                     onToggled: HyprSettings.setDynamicHypr(optRow.modelData.colonName, !optRow.modelData.currentVal, optRow.modelData.label)
                 }
 
-                // 2. Enum (map) -> Material 3 Dropdown
-                M3Dropdown {
+                // 2. Enum (map) -> Base UI Dropdown
+                BaseDropdown {
                     visible: optRow.modelData.kind === "enum"
                     Layout.preferredWidth: 168
                     controlHeight: 32
@@ -354,14 +354,14 @@ Item {
                     onSelected: (v) => HyprSettings.setDynamicHypr(optRow.modelData.colonName, Number(v), optRow.modelData.label)
                 }
 
-                // 3. Int / Float -> Stepper + Value Pill (click opens M3Dialog slider editor)
+                // 3. Int / Float -> Stepper + Value Pill (click opens BaseDialog slider editor)
                 RowLayout {
                     visible: optRow.modelData.kind === "int" || optRow.modelData.kind === "float"
                     spacing: 4
                     readonly property real stepVal: optRow.modelData.kind === "float" ? 0.05 : 1
 
-                    M3IconButton {
-                        icon: "remove"
+                    BaseIconButton {
+                        icon: "minus"
                         variant: "tonal"
                         buttonSize: 28
                         iconSize: Theme.sf(14)
@@ -372,15 +372,15 @@ Item {
                         }
                     }
 
-                    M3Button {
+                    BaseButton {
                         variant: "tonal"
                         size: "xs"
                         label: String(optRow.modelData.currentVal)
                         onClicked: root.openEditDialog(optRow.modelData)
                     }
 
-                    M3IconButton {
-                        icon: "add"
+                    BaseIconButton {
+                        icon: "plus"
                         variant: "tonal"
                         buttonSize: 28
                         iconSize: Theme.sf(14)
@@ -392,7 +392,7 @@ Item {
                     }
                 }
 
-                // 4. Color -> Swatch + Edit M3Dialog
+                // 4. Color -> Swatch + Edit BaseDialog
                 RowLayout {
                     visible: optRow.modelData.kind === "color"
                     spacing: 6
@@ -405,7 +405,7 @@ Item {
                         border.color: Theme.outline
                     }
 
-                    M3Button {
+                    BaseButton {
                         variant: "outlined"
                         size: "xs"
                         label: "Edit"
@@ -413,8 +413,8 @@ Item {
                     }
                 }
 
-                // 5. String / Vec2 -> Current value pill + Edit M3Dialog
-                M3Button {
+                // 5. String / Vec2 -> Current value pill + Edit BaseDialog
+                BaseButton {
                     visible: optRow.modelData.kind === "string" || optRow.modelData.kind === "vec2"
                     variant: "tonal"
                     size: "xs"
@@ -426,9 +426,9 @@ Item {
                 }
 
                 // Reset single option to Hyprland default
-                M3IconButton {
+                BaseIconButton {
                     visible: optRow.mod
-                    icon: "refresh"
+                    icon: "refresh-cw"
                     variant: "standard"
                     buttonSize: 28
                     iconSize: Theme.sf(14)
@@ -440,11 +440,11 @@ Item {
     }
 
     // =========================================================================
-    // M3 DIALOG 1: Edit Numeric / Color / String Hyprland Option
+    // Base UI DIALOG 1: Edit Numeric / Color / String Hyprland Option
     // =========================================================================
-    M3Dialog {
+    BaseDialog {
         open: root.editDialogOpen
-        icon: root.editOption && root.editOption.kind === "color" ? "palette" : "tune"
+        icon: root.editOption && root.editOption.kind === "color" ? "palette" : "sliders-horizontal"
         title: root.editOption ? root.editOption.label : "Edit Option"
         supportingText: root.editOption
             ? (root.editOption.colonName + (root.editOption.description ? ("\n" + root.editOption.description) : "") + "\nDefault: " + String(root.editOption.defaultVal))
@@ -462,7 +462,7 @@ Item {
             Layout.fillWidth: true
             spacing: 6
 
-            M3Slider {
+            BaseSlider {
                 Layout.fillWidth: true
                 minValue: root.editOption && root.editOption.min !== null ? root.editOption.min : 0
                 maxValue: root.editOption && root.editOption.max !== null ? root.editOption.max : 100
@@ -504,7 +504,7 @@ Item {
             }
         }
 
-        M3TextField {
+        BaseTextField {
             Layout.fillWidth: true
             placeholder: "Enter Hyprland value…"
             text: root.editDraftText
@@ -518,11 +518,11 @@ Item {
     }
 
     // =========================================================================
-    // M3 DIALOG 2: Create / Set Any Custom Hyprland Setting
+    // Base UI DIALOG 2: Create / Set Any Custom Hyprland Setting
     // =========================================================================
-    M3Dialog {
+    BaseDialog {
         open: root.customDialogOpen
-        icon: "add"
+        icon: "plus"
         title: "Set Hyprland Option"
         supportingText: "Enter any Hyprland option key (e.g. decoration:blur:size or general:gaps_out) and value. It applies live and saves to dshell-overrides.lua."
         confirmLabel: "Save & Apply"
@@ -531,14 +531,14 @@ Item {
         onAccepted: root.commitCustomDialog()
         onRejected: root.customDialogOpen = false
 
-        M3TextField {
+        BaseTextField {
             Layout.fillWidth: true
             placeholder: "Option path (e.g. decoration:blur:size)"
             text: root.customPathDraft
             onEdited: (v) => root.customPathDraft = v
         }
 
-        M3TextField {
+        BaseTextField {
             Layout.fillWidth: true
             placeholder: "Value (e.g. 8, true, 0xff7d8e82, 11 11 11 11)"
             text: root.customValueDraft
@@ -548,11 +548,11 @@ Item {
     }
 
     // =========================================================================
-    // M3 DIALOG 3: Confirm Reset All Hyprland Overrides
+    // Base UI DIALOG 3: Confirm Reset All Hyprland Overrides
     // =========================================================================
-    M3Dialog {
+    BaseDialog {
         open: root.confirmResetAllOpen
-        icon: "delete"
+        icon: "trash-2"
         title: "Reset all Hyprland overrides?"
         supportingText: "This clears all Quickshell-managed Hyprland overrides in dshell-overrides.lua and reloads your base conf/*.lua files."
         confirmLabel: "Reset all"

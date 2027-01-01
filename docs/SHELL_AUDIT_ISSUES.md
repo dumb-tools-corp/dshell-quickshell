@@ -8,7 +8,7 @@ Status labels: `[OPEN]` | `[SOLVED]` | `[PARTIAL]`
 
 ## 0. User-Requested Specific Fixes
 
-- [x] `[SOLVED]` **UR-01** — **General Settings Control Panel button duplication (`popups/SettingsPopup.qml`)**: Removed the duplicate `logout` (`󰍃`) button on the left of the reboot button along with its unused confirmation string and action handler.
+- [x] `[SOLVED]` **UR-01** — **General Settings Control Panel button duplication (`popups/SettingsPopup.qml`)**: Removed the duplicate `logout` (`log-out`) button on the left of the reboot button along with its unused confirmation string and action handler.
 - [x] `[SOLVED]` **UR-02** — **Wi-Fi QR code close animation jank (`popups/panels/WifiPanel.qml`, `popups/WifiPopup.qml`)**: Kept QR content intact through collapse, switched close easing to `Easing.InOutCubic` (240 ms), removed integer quantization on `qrSlot` height/margin with `Layout.maximumHeight` lock and 64 ms `qrSettleTimer` so `PopupSurface` never double-snaps, and clamped `Flickable.contentY` smoothly during collapse.
 - [x] `[SOLVED]` **UR-03** — **Concurrent Hotspot with active Wi-Fi or wired Ethernet (`services/WifiState.qml`, `popups/panels/WifiPanel.qml`, `scripts/hotspot_ctl.sh`)**: Added executable `scripts/hotspot_ctl.sh` (`capabilities`/`start`/`stop`) supporting simultaneous Wi-Fi STA + virtual AP `ap0` locked to the STA channel (`#channels <= 1`) as well as Wired + Wi-Fi hotspot via NetworkManager D-Bus `ipv4.method shared`, with a `"Keep current Wi-Fi connected (virtual AP)"` toggle and concurrent status badge in `WifiPanel.qml`. Verified live capabilities on `wlp0s20f3`.
 
@@ -106,3 +106,4 @@ Status labels: `[OPEN]` | `[SOLVED]` | `[PARTIAL]`
 - C-01 through C-07 and C-09 were verified against the current implementation; their listed persistence, monitor isolation, notification, audio/privacy, battery, service, and helper-script protections are present. The remaining repeatable separator lookup ambiguity in C-01 is now guarded by requiring an exact zone/index.
 - C-08 now includes a low-frequency user-service watchdog. It only acts when a `dsearch.service` or `dsearch-daemon.service` unit is installed; otherwise it does nothing.
 - M-01 is now complete across all shell modules, popups, overlays, launcher, and builtin widgets (`0` standalone hardcoded `font.pixelSize` literals remaining).
+

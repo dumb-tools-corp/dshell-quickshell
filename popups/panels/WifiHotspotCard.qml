@@ -16,7 +16,7 @@ Rectangle {
     Layout.fillWidth: true
     visible: WifiState.hotspotActive
     implicitHeight: hsActiveCol.implicitHeight + 28
-    radius: 0
+    radius: Theme.cardRadius
     color: Theme.surfaceContainerLow
     border.color: Theme.outline_variant
     border.width: 1
@@ -34,8 +34,8 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 6
 
-            M3Icon {
-                icon: "wifi_tethering"
+            BaseIcon {
+                icon: "radio"
                 size: Theme.sf(16)
                 color: Theme.primary
             }
@@ -47,31 +47,31 @@ Rectangle {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
                 font.bold: true
-                color: Theme.foreground
+                color: Theme.fg1
             }
 
-            M3Button {
+            BaseButton {
                 variant: (root.qrOpen && root.qrTargetConn === WifiState.hotspotName) ? "filled" : "outlined"
                 size: "xs"
-                icon: "qr_code_2"
+                icon: "qr-code"
                 label: "QR"
                 accessibleName: "Show hotspot QR code"
                 onClicked: root.toggleQr(WifiState.hotspotName)
             }
 
-            M3IconButton {
-                icon: "tune"
+            BaseIconButton {
+                icon: "sliders-horizontal"
                 variant: root.hotspotSettingsOpen ? "filled" : "outlined"
-                buttonSize: 28
-                iconSize: Theme.sf(14)
+                size: "xs"
+                iconSize: Theme.sf(12)
                 accessibleName: root.hotspotSettingsOpen ? "Close hotspot settings" : "Open hotspot settings"
                 onClicked: root.openHotspotSettings()
             }
 
-            M3Button {
+            BaseButton {
                 variant: "outlined"
                 size: "xs"
-                icon: "wifi_off"
+                icon: "wifi-off"
                 label: WifiState.hotspotBusy ? "Working…" : "Stop"
                 enabled: !WifiState.hotspotBusy
                 accessibleName: "Stop Wi-Fi hotspot"
@@ -158,10 +158,10 @@ Rectangle {
                 anchors.rightMargin: 4
                 spacing: 6
 
-                M3Icon {
+                BaseIcon {
                     icon: "key"
                     size: Theme.sf(13)
-                    color: Theme.outline
+                    color: Theme.fg3
                 }
 
                 Text {
@@ -171,21 +171,21 @@ Rectangle {
                     font.family: Theme.fontFamily
                     font.pixelSize: root.fontSizeMicro
                     font.bold: root.hotspotShowPass
-                    color: root.hotspotShowPass ? Theme.foreground : Theme.on_surface_variant
+                    color: root.hotspotShowPass ? Theme.fg1 : Theme.fg3
                 }
 
                 Rectangle {
                     implicitWidth: 22
                     implicitHeight: 20
-                    radius: Theme.shapeSmall
-                    color: hsPeekM.containsMouse ? Theme.surface_variant : "transparent"
+                    radius: Theme.controlRadius
+                    color: hsPeekM.containsMouse ? Theme.subtleBgHover : "transparent"
                     Accessible.role: Accessible.Button
                     Accessible.name: root.hotspotShowPass ? "Hide hotspot password" : "Show hotspot password"
-                    M3Icon {
+                    BaseIcon {
                         anchors.centerIn: parent
-                        icon: root.hotspotShowPass ? "visibility_off" : "visibility"
+                        icon: root.hotspotShowPass ? "eye-off" : "eye"
                         size: Theme.sf(13)
-                        color: hsPeekM.containsMouse ? Theme.foreground : Theme.on_surface_variant
+                        color: hsPeekM.containsMouse ? Theme.fg1 : Theme.fg3
                     }
                     MouseArea {
                         id: hsPeekM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -196,15 +196,15 @@ Rectangle {
                 Rectangle {
                     implicitWidth: 22
                     implicitHeight: 20
-                    radius: Theme.shapeSmall
+                    radius: Theme.controlRadius
                     color: hsCopyM.containsMouse ? Theme.primary : "transparent"
                     Accessible.role: Accessible.Button
                     Accessible.name: "Copy hotspot password"
-                    M3Icon {
+                    BaseIcon {
                         anchors.centerIn: parent
-                        icon: "content_copy"
+                        icon: "copy"
                         size: Theme.sf(12)
-                        color: hsCopyM.containsMouse ? Theme.on_primary : Theme.on_surface_variant
+                        color: hsCopyM.containsMouse ? Theme.on_primary : Theme.fg3
                     }
                     MouseArea {
                         id: hsCopyM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -233,8 +233,8 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 6
 
-                    M3Icon {
-                        icon: "devices"
+                    BaseIcon {
+                        icon: "smartphone"
                         size: Theme.sf(12)
                         color: Theme.primary
                     }

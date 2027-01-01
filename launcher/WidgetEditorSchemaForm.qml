@@ -1,9 +1,9 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
-import "../popups"
 import ".."
 
-// Material 3 Expressive Schema-Driven Widget Settings Editor tab for WidgetEditorView.
+// Base UI Schema-Driven Widget Settings Editor tab for WidgetEditorView.
 Flickable {
     id: schemaFlick
 
@@ -17,11 +17,12 @@ Flickable {
     contentHeight: schemaCol.implicitHeight
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+    ScrollBar.vertical: BaseScrollBar {}
 
     ColumnLayout {
         id: schemaCol
         width: parent.width
-        spacing: 12
+        spacing: Theme.spaceM
 
         Repeater {
             model: view.editingSchema
@@ -29,7 +30,7 @@ Flickable {
                 id: sField
                 required property var modelData
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Theme.spaceSNudge
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -38,12 +39,13 @@ Flickable {
                     Text {
                         Layout.fillWidth: true
                         text: sField.modelData.label
-                        color: Theme.foreground
+                        color: Theme.fg1
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
+                        font.pixelSize: Theme.fontSizeCaption1
                     }
 
-                    ToggleSwitch {
+                    BaseSwitch {
+                        size: "small"
                         checked: !!(view.schemaDraft && view.schemaDraft.hasOwnProperty(sField.modelData.key)
                                     ? view.schemaDraft[sField.modelData.key]
                                     : sField.modelData.fallback)
@@ -51,7 +53,7 @@ Flickable {
                     }
                 }
 
-                M3Checkbox {
+                BaseCheckbox {
                     visible: sField.modelData.type === "checkbox"
                     label: sField.modelData.label
                     checked: !!(view.schemaDraft && view.schemaDraft.hasOwnProperty(sField.modelData.key)
@@ -63,12 +65,12 @@ Flickable {
                 Text {
                     visible: sField.modelData.type !== "toggle" && sField.modelData.type !== "checkbox"
                     text: sField.modelData.label
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.fontSizeCaption1
                 }
 
-                M3TextField {
+                BaseTextField {
                     id: sfField
                     visible: sField.modelData.type === "text" || sField.modelData.type === "number" || sField.modelData.type === "color"
                     Layout.fillWidth: true
@@ -84,12 +86,12 @@ Flickable {
                         visible: sField.modelData.type === "color"
                         implicitWidth: 18
                         implicitHeight: 18
-                        radius: Theme.radiusPill
-                        border.width: 1
-                        border.color: Theme.outline_variant
+                        radius: Theme.radiusMedium
+                        border.width: Theme.strokeThin
+                        border.color: Theme.stroke1
                         color: {
                             const v = String(sfField.text || "").trim();
-                            return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v) ? v : Theme.primary;
+                            return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v) ? v : Theme.brandBg;
                         }
                     }
                 }
@@ -97,9 +99,9 @@ Flickable {
                 RowLayout {
                     visible: sField.modelData.type === "path"
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: Theme.spaceS
 
-                    M3TextField {
+                    BaseTextField {
                         id: sfPathField
                         Layout.fillWidth: true
                         fieldHeight: 36
@@ -111,10 +113,10 @@ Flickable {
                         onAccepted: view.saveSchemaDraft(true)
                     }
 
-                    M3Button {
-                        variant: "tonal"
+                    BaseButton {
+                        variant: "secondary"
                         size: "sm"
-                        icon: "folder_open"
+                        icon: "folder-open"
                         label: "Browse"
                         onClicked: view.openNativeFolderPicker("schema:" + sField.modelData.key, "Select " + sField.modelData.label, "Select", true, sfPathField.text)
                     }
@@ -123,11 +125,11 @@ Flickable {
                 Flow {
                     visible: sField.modelData.type === "choice" || sField.modelData.type === "select"
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: Theme.spaceSNudge
 
                     Repeater {
                         model: Array.isArray(sField.modelData.choices) ? sField.modelData.choices : []
-                        delegate: M3Chip {
+                        delegate: BaseChip {
                             required property string modelData
                             variant: "filter"
                             chipHeight: 28
@@ -144,20 +146,20 @@ Flickable {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spaceS
 
-            M3Button {
-                variant: "filled"
+            BaseButton {
+                variant: "primary"
                 size: "sm"
                 icon: "save"
                 label: "Save Settings"
                 onClicked: view.saveSchemaDraft(true)
             }
 
-            M3Button {
-                variant: "outlined"
+            BaseButton {
+                variant: "outline"
                 size: "sm"
-                icon: "restart_alt"
+                icon: "rotate-ccw"
                 label: "Defaults"
                 onClicked: {
                     const defs = {};

@@ -1,4 +1,5 @@
 import QtQuick
+import "SddmThemeLogic.js" as SddmThemeLogic
 
 // Stage 1 Curtain for SDDM quickshell-lock theme:
 // Crisp wallpaper overlay with upper-center bold clock/date, bottom cue,
@@ -9,7 +10,6 @@ Item {
     property bool signInOpen: false
     property string fontFamily: "JetBrainsMono Nerd Font"
     property string iconFontFamily: fontFamily
-    property bool hasLucide: false
     property int cornerRadius: 0
     property real fontScale: 1.0
     property date now: new Date()
@@ -101,7 +101,7 @@ Item {
             spacing: 7
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: curtainLayer.hasLucide ? "\ue284" : "󰌌"
+                text: SddmThemeLogic.iconGlyph("keyboard")
                 font.family: curtainLayer.iconFontFamily
                 font.pixelSize: Math.max(11, Math.round(13 * curtainLayer.fontScale))
                 color: Qt.rgba(1, 1, 1, 0.86)

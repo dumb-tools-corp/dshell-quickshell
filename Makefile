@@ -55,7 +55,7 @@ check: helper test-ctl
 		print(f"Linted {len(dsts)} IpcHandler QML files cleanly.")'
 	@echo "==> Checking software-backend QML compatibility (no unguarded ShaderEffect/ClippingRectangle/MultiEffect)..."
 	@python3 -B tests/check_software_backend.py
-	@echo "==> Auditing dual-theme IconMap coverage (Material & Brutalist)..."
+	@echo "==> Auditing Base UI Lucide IconMap coverage..."
 	@python3 -B tests/check_icons.py
 	@echo "==> Checking QML & Hyprland structural invariants..."
 	@python3 -B tests/check_invariants.py

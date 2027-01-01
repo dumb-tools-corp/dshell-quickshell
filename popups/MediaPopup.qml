@@ -75,167 +75,87 @@ PopupBase {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 14
-            spacing: 12
-
-            // Single-player header (framed Brutalist icon + live status pill)
-            RowLayout {
-                visible: Media.players.length <= 1
-                Layout.fillWidth: true
-                spacing: 8
-
-                Rectangle {
-                    Layout.preferredWidth: 24
-                    Layout.preferredHeight: 24
-                    radius: Theme.controlRadius
-                    color: Theme.alpha(Theme.primary, 0.14)
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.primary, 0.38)
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: Theme.icon("󰝚")
-                        font.family: Theme.iconFontFor("󰝚")
-                        font.pixelSize: Theme.iconPx("󰝚", Theme.sf(13))
-                        color: Theme.primary
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: Media.identity.length > 0 ? Media.identity : "Media Player"
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
-                    color: Theme.foreground
-                }
-
-                Rectangle {
-                    visible: !!root.player
-                    Layout.preferredWidth: playStateLbl.implicitWidth + 10
-                    Layout.preferredHeight: 18
-                    radius: Theme.controlRadius
-                    color: root.isPlaying ? Theme.alpha(Theme.primary, 0.16) : Theme.surfaceContainerHigh
-                    border.width: 1
-                    border.color: root.isPlaying ? Theme.alpha(Theme.primary, 0.5) : Theme.outline_variant
-
-                    Text {
-                        id: playStateLbl
-                        anchors.centerIn: parent
-                        text: root.isPlaying ? "PLAYING" : "PAUSED"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(8)
-                        font.bold: true
-                        font.letterSpacing: 0.6
-                        color: root.isPlaying ? Theme.primary : Theme.on_surface_variant
-                    }
-                }
-            }
+            spacing: Theme.spaceM
 
             // Full-width player switcher (shown when 2+ players are active)
-            Rectangle {
+            BaseConnectedButtonGroup {
                 visible: Media.players.length > 1
                 Layout.fillWidth: true
-                implicitHeight: 34
-                radius: 0
-                color: Theme.surfaceContainerHigh
-                border.width: 1
-                border.color: Theme.outline_variant
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 3
-                    spacing: 3
-
-                    Repeater {
-                        model: Media.players
-                        delegate: Rectangle {
-                            id: pTab
-                            required property var modelData
-                            readonly property bool sel: modelData === Media.activePlayer
-                            readonly property bool tabPlaying: !!(modelData && (modelData.isPlaying || modelData.playbackState === MprisPlaybackState.Playing))
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            radius: 0
-                            color: sel ? Theme.primary : (pTabM.containsMouse ? Theme.surfaceContainerHighest : "transparent")
-                            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 5
-
-                                Rectangle {
-                                    visible: pTab.tabPlaying
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 6
-                                    height: 6
-                                    radius: 0
-                                    color: pTab.sel ? Theme.on_primary : Theme.primary
-                                }
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: String(pTab.modelData && pTab.modelData.identity || "Player")
-                                    elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.sf(10)
-                                    font.bold: pTab.sel
-                                    color: pTab.sel ? Theme.on_primary : (pTabM.containsMouse ? Theme.foreground : Theme.on_surface_variant)
-                                }
-                            }
-
-                            MouseArea {
-                                id: pTabM
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Media.selectPlayer(pTab.modelData)
-                            }
-                        }
-                    }
+                fillWidth: true
+                buttonHeight: 28
+                horizontalPadding: Theme.spaceS
+                showCheckIcon: false
+                options: Media.players.map((p, i) => ({
+                    value: i,
+                    label: String((p && p.identity) || "Player"),
+                    icon: (p && (p.isPlaying || p.playbackState === MprisPlaybackState.Playing)) ? "play" : ""
+                }))
+                currentValue: Media.players.indexOf(Media.activePlayer)
+                onSelected: (v) => {
+                    const idx = Number(v);
+                    if (idx >= 0 && idx < Media.players.length) Media.selectPlayer(Media.players[idx]);
                 }
             }
 
             // Cover Art + Track Info
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: Theme.spaceM
 
                 Rectangle {
                     id: coverWrap
                     Layout.preferredWidth: 76
                     Layout.preferredHeight: 76
-                    radius: 0
-                    color: Theme.surfaceContainerHigh
-                    border.width: 1
-                    border.color: Theme.outline_variant
+                    radius: Theme.cardRadius
+                    color: Theme.bg2
+                    border.width: Theme.strokeThin
+                    border.color: Theme.stroke2
                     clip: true
 
                     Image {
                         id: coverImg
+                        property int retryCount: 0
+                        property string baseUrl: Media.artUrl
+                        onBaseUrlChanged: { retryCount = 0; coverRetryTimer.stop(); }
                         anchors.fill: parent
-                        source: Media.artUrl
+                        source: baseUrl.length > 0
+                            ? (retryCount > 0 ? (baseUrl + (baseUrl.indexOf("?") >= 0 ? "&" : "?") + "_r=" + retryCount) : baseUrl)
+                            : ""
                         sourceSize: Qt.size(152, 152)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
-                        cache: false
+                        cache: true
                         visible: status === Image.Ready
+                        onStatusChanged: {
+                            if (status === Image.Ready) {
+                                retryCount = 0;
+                                coverRetryTimer.stop();
+                            } else if (status === Image.Error && /^https?:\/\//i.test(baseUrl) && retryCount < 2) {
+                                coverRetryTimer.interval = retryCount === 0 ? 5000 : 15000;
+                                coverRetryTimer.restart();
+                            }
+                        }
                     }
 
-                    Text {
+                    Timer {
+                        id: coverRetryTimer
+                        repeat: false
+                        onTriggered: coverImg.retryCount++
+                    }
+
+                    BaseIcon {
                         anchors.centerIn: parent
                         visible: coverImg.status !== Image.Ready
-                        text: Theme.icon("󰎈")
-                        font.family: Theme.iconFontFor("󰎈")
-                        font.pixelSize: Theme.iconPx("󰎈", Theme.sf(28))
-                        color: Theme.primary
+                        icon: "music"
+                        size: Theme.sf(28)
+                        color: Theme.compoundBrandFg
                     }
                 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
-                    spacing: 4
+                    spacing: Theme.spaceXS
 
                     Text {
                         Layout.fillWidth: true
@@ -245,8 +165,8 @@ PopupBase {
                         wrapMode: Text.Wrap
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
-                        font.bold: true
-                        color: Theme.foreground
+                        font.weight: Font.DemiBold
+                        color: Theme.fg1
                     }
 
                     Text {
@@ -256,7 +176,7 @@ PopupBase {
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                     }
 
                     Text {
@@ -266,7 +186,7 @@ PopupBase {
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(10)
-                        color: Theme.outline
+                        color: Theme.fg4
                     }
                 }
             }
@@ -275,7 +195,7 @@ PopupBase {
             ColumnLayout {
                 visible: Media.length > 0
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: Theme.spaceXS
 
                 Item {
                     id: seekTrack
@@ -290,14 +210,14 @@ PopupBase {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
                         height: 4
-                        radius: 0
-                        color: Theme.surfaceContainerHigh
+                        radius: Theme.radiusCircular
+                        color: Theme.bg6
 
                         Rectangle {
                             width: Math.round(parent.width * seekTrack.ratio)
                             height: parent.height
-                            radius: 0
-                            color: Theme.primary
+                            radius: Theme.radiusCircular
+                            color: Theme.compoundBrandBg
                         }
                     }
 
@@ -307,8 +227,8 @@ PopupBase {
                         x: Math.max(0, Math.min(parent.width - width, Math.round(parent.width * seekTrack.ratio) - width / 2))
                         width: 10
                         height: 10
-                        radius: 0
-                        color: Theme.primary
+                        radius: Theme.radiusCircular
+                        color: Theme.compoundBrandBg
                     }
 
                     MouseArea {
@@ -341,73 +261,125 @@ PopupBase {
                     Layout.fillWidth: true
                     Text {
                         text: root.formatTime(root.displayPos)
-                        font.family: Theme.fontFamily
+                        font.family: Theme.monoFontFamily
                         font.pixelSize: Theme.sf(9)
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                     }
                     Item { Layout.fillWidth: true }
                     Text {
                         text: root.formatTime(Media.length)
-                        font.family: Theme.fontFamily
+                        font.family: Theme.monoFontFamily
                         font.pixelSize: Theme.sf(9)
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                     }
                 }
             }
 
-            // Playback controls row
+            // Unified equal-height recessed playback controls strip
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
 
                 Item { Layout.fillWidth: true }
 
-                IconButton {
-                    implicitWidth: 34
-                    implicitHeight: 34
-                    glyph: "󰒮"
-                    accessibleName: "Previous track"
-                    enabled: Media.canGoPrevious
-                    opacity: enabled ? 1.0 : 0.35
-                    onClicked: Media.previous()
-                }
-
                 Rectangle {
-                    Layout.preferredWidth: 42
-                    Layout.preferredHeight: 36
+                    implicitWidth: popupTransportRow.implicitWidth + 4
+                    implicitHeight: 38
                     radius: Theme.controlRadius
-                    color: playM.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary
-                    opacity: Media.canTogglePlaying ? 1.0 : 0.45
-                    Accessible.role: Accessible.Button
-                    Accessible.name: root.isPlaying ? "Pause" : "Play"
+                    color: Theme.alpha(Theme.fg1, Theme.isDark ? 0.05 : 0.04)
 
-                    Text {
+                    Row {
+                        id: popupTransportRow
                         anchors.centerIn: parent
-                        readonly property string glyphName: root.isPlaying ? "󰏤" : "󰐊"
-                        text: Theme.icon(glyphName)
-                        font.family: Theme.iconFontFor(glyphName)
-                        font.pixelSize: Theme.iconPx(glyphName, Theme.sf(16))
-                        color: Theme.on_primary
-                    }
+                        spacing: 2
 
-                    MouseArea {
-                        id: playM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        enabled: Media.canTogglePlaying
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Media.togglePlaying()
-                    }
-                }
+                        Rectangle {
+                            width: 36
+                            height: 34
+                            radius: Theme.controlRadius
+                            enabled: Media.canGoPrevious
+                            opacity: enabled ? 1.0 : 0.32
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Previous track"
+                            color: mpPrevM.pressed
+                                ? Theme.alpha(Theme.fg1, Theme.isDark ? 0.16 : 0.12)
+                                : (mpPrevM.containsMouse ? Theme.alpha(Theme.fg1, Theme.isDark ? 0.10 : 0.07) : "transparent")
+                            Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
 
-                IconButton {
-                    implicitWidth: 34
-                    implicitHeight: 34
-                    glyph: "󰒭"
-                    accessibleName: "Next track"
-                    enabled: Media.canGoNext
-                    opacity: enabled ? 1.0 : 0.35
-                    onClicked: Media.next()
+                            BaseIcon {
+                                anchors.centerIn: parent
+                                icon: "skip-back"
+                                size: Theme.sf(15)
+                                color: mpPrevM.containsMouse ? Theme.fg1 : Theme.fg2
+                            }
+                            MouseArea {
+                                id: mpPrevM
+                                anchors.fill: parent
+                                enabled: parent.enabled
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Media.previous()
+                            }
+                        }
+
+                        Rectangle {
+                            width: 44
+                            height: 34
+                            radius: Theme.controlRadius
+                            enabled: Media.canTogglePlaying
+                            opacity: enabled ? 1.0 : 0.38
+                            Accessible.role: Accessible.Button
+                            Accessible.name: root.isPlaying ? "Pause" : "Play"
+                            color: mpPlayM.pressed
+                                ? Theme.brandBgPressed
+                                : (mpPlayM.containsMouse ? Theme.brandBgHover : Theme.brandBg)
+                            Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
+
+                            BaseIcon {
+                                anchors.centerIn: parent
+                                anchors.horizontalCenterOffset: root.isPlaying ? 0 : 1
+                                icon: root.isPlaying ? "pause" : "play"
+                                size: Theme.sf(16)
+                                color: Theme.fgOnBrand
+                            }
+                            MouseArea {
+                                id: mpPlayM
+                                anchors.fill: parent
+                                enabled: parent.enabled
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Media.togglePlaying()
+                            }
+                        }
+
+                        Rectangle {
+                            width: 36
+                            height: 34
+                            radius: Theme.controlRadius
+                            enabled: Media.canGoNext
+                            opacity: enabled ? 1.0 : 0.32
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Next track"
+                            color: mpNextM.pressed
+                                ? Theme.alpha(Theme.fg1, Theme.isDark ? 0.16 : 0.12)
+                                : (mpNextM.containsMouse ? Theme.alpha(Theme.fg1, Theme.isDark ? 0.10 : 0.07) : "transparent")
+                            Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
+
+                            BaseIcon {
+                                anchors.centerIn: parent
+                                icon: "skip-forward"
+                                size: Theme.sf(15)
+                                color: mpNextM.containsMouse ? Theme.fg1 : Theme.fg2
+                            }
+                            MouseArea {
+                                id: mpNextM
+                                anchors.fill: parent
+                                enabled: parent.enabled
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Media.next()
+                            }
+                        }
+                    }
                 }
 
                 Item { Layout.fillWidth: true }

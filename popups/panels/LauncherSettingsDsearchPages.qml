@@ -26,7 +26,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel { title: "INDEXED FOLDERS" }
+            BaseSectionLabel { title: "INDEXED FOLDERS" }
             SectionCard {
                 ListEditor {
                     label: "Folders to index"
@@ -46,7 +46,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel { title: "EXCLUSIONS" }
+            BaseSectionLabel { title: "EXCLUSIONS" }
             SectionCard {
                 ListEditor {
                     label: "Excluded folders"
@@ -59,7 +59,7 @@ ColumnLayout {
                     onAdded: (t) => dsearchPages.root.addToList("search.excluded_directories", t, "")
                     onRemoved: (t) => dsearchPages.root.removeFromList("search.excluded_directories", t)
                 }
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
                 ListEditor {
                     label: "Ignored file types"
                     hint: "Extensions skipped while indexing & hidden in launcher"
@@ -132,7 +132,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel {
+            BaseSectionLabel {
                 title: "HANDWRITTEN NOTES"
                 detail: dsearchPages.root.dsearchLoaded ? (dsearchPages.root.boolVal("indexing.notes.enabled") ? "Enabled" : "Off") : ""
             }
@@ -144,7 +144,7 @@ ColumnLayout {
                     value: dsearchPages.root.boolVal("indexing.notes.enabled")
                     onChangedTo: (v) => dsearchPages.root.writeSetting("indexing.notes.enabled", v)
                 }
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
                 SettingRow {
                     label: "OCR note pages"
                     type: "bool"
@@ -152,7 +152,7 @@ ColumnLayout {
                     value: dsearchPages.root.boolVal("indexing.notes.ocr_pages")
                     onChangedTo: (v) => dsearchPages.root.writeSetting("indexing.notes.ocr_pages", v)
                 }
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
                 SettingRow {
                     label: "Note page limit"
                     type: "int"
@@ -162,7 +162,7 @@ ColumnLayout {
                     onEditFocusChanged: (ed, active) => dsearchPages.root.setEditing(ed, active)
                     onChangedTo: (v) => dsearchPages.root.writeSetting("indexing.notes.page_limit", v)
                 }
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
                 ListEditor {
                     label: "Note file types"
                     hint: "Extensions treated as handwritten notes"
@@ -189,7 +189,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel {
+            BaseSectionLabel {
                 title: "DOCUMENTS"
                 detail: dsearchPages.root.dsearchLoaded ? (dsearchPages.root.boolVal("indexing.documents.enabled") ? "Enabled" : "Off") : ""
             }
@@ -201,7 +201,7 @@ ColumnLayout {
                     value: dsearchPages.root.boolVal("indexing.documents.enabled")
                     onChangedTo: (v) => dsearchPages.root.writeSetting("indexing.documents.enabled", v)
                 }
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
@@ -234,7 +234,7 @@ ColumnLayout {
 
                                 Layout.fillWidth: true
                                 implicitHeight: Theme.sf(26)
-                                radius: Config.cornerRadius
+                                radius: Theme.windowRounding
                                 color: active
                                     ? Theme.primary
                                     : (fmtM.containsMouse && canTap ? Theme.surface_variant : Theme.surface)
@@ -272,7 +272,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel {
+            BaseSectionLabel {
                 title: "IMAGES"
                 detail: dsearchPages.root.dsearchLoaded ? (dsearchPages.root.boolVal("indexing.images.enabled") ? "Enabled" : "Off") : ""
             }
@@ -284,7 +284,7 @@ ColumnLayout {
                         { key: "indexing.images.ocr", label: "OCR images", type: "bool" }
                     ]
                 }
-                Divider { subtle: true }
+                BaseDivider { subtle: true }
                 ListEditor {
                     label: "Excluded image folders"
                     hint: "Folder names ignored by image indexing"
@@ -325,7 +325,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
-            SectionLabel { title: "OCR MODELS" }
+            BaseSectionLabel { title: "OCR MODELS" }
             SectionCard {
                 Repeater {
                     model: [
@@ -338,7 +338,7 @@ ColumnLayout {
                         required property int index
                         Layout.fillWidth: true
                         spacing: 8
-                        Divider { subtle: true; visible: index > 0 }
+                        BaseDivider { subtle: true; visible: index > 0 }
                         TextRow {
                             label: modelData.label
                             hint: modelData.hint
@@ -368,7 +368,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            Divider { subtle: true; visible: index > 0 }
+            BaseDivider { subtle: true; visible: index > 0 }
 
             SettingRow {
                 label: modelData.label
@@ -398,7 +398,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel {
+        BaseSectionLabel {
             title: sec.title
             detail: sec.detail
         }

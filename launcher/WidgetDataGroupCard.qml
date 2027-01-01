@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "WidgetDataHelpers.js" as DataHelpers
 import ".."
 
-// Single widget stored-data group card (header, action pills, formatted entries, raw JSON).
+// Single Base UI widget stored-data group card (header, action buttons, formatted entries, raw JSON).
 Rectangle {
     id: dCard
 
@@ -22,12 +22,15 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: cardCol.implicitHeight + 20
-    radius: Config.cornerRadius
-    color: isSel ? Theme.alpha(Theme.primary, 0.10) : Theme.alpha(Theme.surface_variant, 0.55)
-    border.width: 1
-    border.color: confirming ? Theme.error : (isSel ? Theme.primary : Theme.outline_variant)
+    radius: Theme.launcherCardRadius
+    color: isSel ? Theme.cardBgSelected : Theme.cardBg
+    border.width: Theme.strokeThin
+    border.color: confirming ? Theme.error : (isSel ? Theme.compoundBrandStroke : Theme.stroke2)
     Accessible.role: Accessible.ListItem
     Accessible.name: dCard.modelData.name + " stored data"
+
+    Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+    Behavior on border.color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
 
     MouseArea {
         anchors.fill: parent
@@ -47,22 +50,25 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 10
-        spacing: 8
+        anchors.margins: Theme.spaceMNudge
+        spacing: Theme.spaceS
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spaceS
 
             Rectangle {
-                Layout.preferredWidth: 28; Layout.preferredHeight: 28
-                radius: Config.cornerRadius
-                color: Theme.alpha(Theme.primary, 0.16)
-                Text {
+                Layout.preferredWidth: 28
+                Layout.preferredHeight: 28
+                radius: Theme.launcherControlRadius
+                color: Theme.brandBg2
+                border.width: Theme.strokeThin
+                border.color: Theme.alpha(Theme.compoundBrandStroke, 0.30)
+                BaseIcon {
                     anchors.centerIn: parent
-                    text: Theme.icon(dCard.modelData.icon)
-                    color: Theme.primary
-                    font.family: Theme.iconFontFor(dCard.modelData.icon); font.pixelSize: Theme.iconPx(dCard.modelData.icon, Math.max(12, Math.round(14 * Config.fontScale)))
+                    icon: dCard.modelData.icon || "database"
+                    color: Theme.compoundBrandFg
+                    size: Theme.sf(14)
                 }
             }
 
@@ -72,68 +78,46 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     text: dCard.modelData.name
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall; font.bold: true
+                    color: Theme.fg1
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeCaption1
+                    font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
                 Text {
                     Layout.fillWidth: true
                     text: dCard.modelData.category + " · " + dCard.modelData.entries.length + " key" + (dCard.modelData.entries.length === 1 ? "" : "s")
-                    color: Theme.outline
-                    font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
+                    color: Theme.fg3
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeCaption2
                 }
             }
 
-            Rectangle {
-                width: jsonLbl.implicitWidth + 10; height: 22; radius: Config.cornerRadius
-                color: dCard.showJson ? Theme.alpha(Theme.primary, 0.22) : (jsonM.containsMouse ? Theme.surface : "transparent")
-                border.width: 1; border.color: dCard.showJson ? Theme.primary : Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: dCard.showJson ? "Show formatted view" : "Show raw JSON"
-                Text {
-                    id: jsonLbl; anchors.centerIn: parent; text: "{ }"
-                    color: dCard.showJson ? Theme.primary : Theme.on_surface_variant
-                    font.family: Theme.fontFamily; font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale)); font.bold: true
-                }
-                MouseArea {
-                    id: jsonM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: dCard.toggleJsonRequested(dCard.modelData.id)
-                }
+            BaseButton {
+                variant: dCard.showJson ? "primary" : "secondary"
+                size: "xs"
+                icon: "braces"
+                label: "JSON"
+                accessibleName: dCard.showJson ? "Show formatted view" : "Show raw JSON"
+                onClicked: dCard.toggleJsonRequested(dCard.modelData.id)
             }
 
-            Rectangle {
-                width: cpLbl.implicitWidth + 10; height: 22; radius: Config.cornerRadius
-                color: cpM.containsMouse ? Theme.surface : "transparent"
-                border.width: 1; border.color: Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: "Copy " + dCard.modelData.name + " JSON"
-                Text {
-                    id: cpLbl; anchors.centerIn: parent; textFormat: Text.StyledText; text: Theme.iconLabel("󰆏", "Copy")
-                    color: Theme.foreground; font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
-                }
-                MouseArea {
-                    id: cpM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: dCard.copyJsonRequested(dCard.modelData)
-                }
+            BaseButton {
+                variant: "secondary"
+                size: "xs"
+                icon: "copy"
+                label: "Copy"
+                accessibleName: "Copy " + dCard.modelData.name + " JSON"
+                onClicked: dCard.copyJsonRequested(dCard.modelData)
             }
 
-            Rectangle {
-                width: clrLbl.implicitWidth + 10; height: 22; radius: Config.cornerRadius
-                color: dCard.confirming ? Theme.error : (clrM.containsMouse ? Theme.alpha(Theme.error, 0.20) : "transparent")
-                border.width: 1; border.color: dCard.confirming ? Theme.error : Theme.outline_variant
-                Accessible.role: Accessible.Button
-                Accessible.name: dCard.confirming ? ("Confirm clear " + dCard.modelData.name + " data") : ("Clear " + dCard.modelData.name + " data")
-                Text {
-                    id: clrLbl; anchors.centerIn: parent
-                    textFormat: Text.StyledText
-                    text: dCard.confirming ? "Confirm Clear" : Theme.iconLabel("󰆴", "Clear")
-                    color: dCard.confirming ? Theme.on_error : (clrM.containsMouse ? Theme.error : Theme.on_surface_variant)
-                    font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale)); font.bold: dCard.confirming
-                }
-                MouseArea {
-                    id: clrM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: dCard.clearRequested(dCard.modelData)
-                }
+            BaseButton {
+                variant: dCard.confirming ? "danger" : "secondary"
+                size: "xs"
+                icon: dCard.confirming ? "" : "trash-2"
+                label: dCard.confirming ? "Confirm Clear" : "Clear"
+                accessibleName: dCard.confirming ? ("Confirm clear " + dCard.modelData.name + " data") : ("Clear " + dCard.modelData.name + " data")
+                onClicked: dCard.clearRequested(dCard.modelData)
             }
         }
 
@@ -141,7 +125,7 @@ Rectangle {
         ColumnLayout {
             visible: !dCard.showJson
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.spaceSNudge
 
             Repeater {
                 model: dCard.modelData.entries
@@ -150,30 +134,33 @@ Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
                     implicitHeight: eCol.implicitHeight + 12
-                    radius: Config.cornerRadius
-                    color: Theme.alpha(Theme.surface, 0.72)
-                    border.width: 1
-                    border.color: Theme.outline_variant
+                    radius: Theme.launcherControlRadius
+                    color: Theme.bg2
+                    border.width: Theme.strokeThin
+                    border.color: Theme.stroke2
 
                     ColumnLayout {
                         id: eCol
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        anchors.margins: 6
+                        anchors.margins: Theme.spaceSNudge
                         spacing: 3
 
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
                                 text: eRow.modelData.label.toUpperCase()
-                                color: Theme.primary
-                                font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale)); font.bold: true
+                                color: Theme.compoundBrandFg
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeCaption2
+                                font.weight: Font.DemiBold
                             }
                             Text {
                                 text: "(" + eRow.modelData.key + (eRow.modelData.store === "runtime" ? " · live" : "") + ")"
-                                color: Theme.outline
-                                font.family: Theme.fontFamily; font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
+                                color: Theme.fg3
+                                font.family: Theme.monoFontFamily
+                                font.pixelSize: Theme.fontSizeCaption2
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
@@ -183,9 +170,9 @@ Rectangle {
                             Layout.fillWidth: true
                             text: eRow.modelData.summary
                             wrapMode: Text.Wrap
-                            color: Theme.foreground
+                            color: Theme.fg1
                             font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(9, Math.round(10 * Config.fontScale))
+                            font.pixelSize: Theme.fontSizeCaption1
                         }
                     }
                 }
@@ -197,20 +184,21 @@ Rectangle {
             visible: dCard.showJson
             Layout.fillWidth: true
             implicitHeight: rawJsonTxt.implicitHeight + 14
-            radius: Config.cornerRadius
-            color: Theme.background
-            border.width: 1; border.color: Theme.outline_variant
+            radius: Theme.launcherControlRadius
+            color: Theme.bg3
+            border.width: Theme.strokeThin
+            border.color: Theme.stroke2
 
             Text {
                 id: rawJsonTxt
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: 7
+                anchors.margins: Theme.spaceS
                 wrapMode: Text.WrapAnywhere
-                color: Theme.on_surface
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(8, Math.round(9 * Config.fontScale))
+                color: Theme.fg1
+                font.family: Theme.monoFontFamily
+                font.pixelSize: Theme.fontSizeCaption2
                 text: dCard.showJson ? DataHelpers.formatGroupRawJson(dCard.modelData) : ""
             }
         }

@@ -6,7 +6,7 @@ import "../.."
 Rectangle {
     id: fTile
 
-    property string icon: "tune"
+    property string icon: "sliders-horizontal"
     property string title: ""
     property string subtitle: ""
     property bool active: false
@@ -17,12 +17,12 @@ Rectangle {
     radius: Theme.controlRadius
     color: fTile.active
         ? Theme.alpha(Theme.primary, 0.12)
-        : (fHov.hovered ? Theme.surfaceContainerHigh : Theme.surfaceContainerLow)
+        : (fHov.hovered ? Theme.subtleBgHover : Theme.cardBg)
     border.width: 1
-    border.color: fTile.active ? Theme.primary : Theme.outline_variant
+    border.color: fTile.active ? Theme.primary : Theme.stroke2
 
-    Behavior on color { ColorAnimation { duration: 110 } }
-    Behavior on border.color { ColorAnimation { duration: 110 } }
+    Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
+    Behavior on border.color { ColorAnimation { duration: Theme.durationFaster } }
 
     HoverHandler { id: fHov }
 
@@ -39,10 +39,10 @@ Rectangle {
         anchors.rightMargin: 10
         spacing: 10
 
-        M3Icon {
+        BaseIcon {
             icon: fTile.icon
             size: Theme.sf(15)
-            color: fTile.active ? Theme.primary : Theme.on_surface_variant
+            color: fTile.active ? Theme.primary : Theme.fg3
         }
 
         ColumnLayout {
@@ -52,7 +52,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: fTile.title
-                color: fTile.active ? Theme.foreground : Theme.on_surface_variant
+                color: fTile.active ? Theme.fg1 : Theme.fg3
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.bold: fTile.active
@@ -62,17 +62,17 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: fTile.subtitle
-                color: Theme.on_surface_variant
+                color: Theme.fg3
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.sf(9)
                 elide: Text.ElideRight
             }
         }
 
-        M3Icon {
+        BaseIcon {
             icon: fTile.active ? "check" : "circle"
             size: Theme.sf(fTile.active ? 14 : 8)
-            color: fTile.active ? Theme.primary : Theme.outline_variant
+            color: fTile.active ? Theme.primary : Theme.stroke2
         }
     }
 }

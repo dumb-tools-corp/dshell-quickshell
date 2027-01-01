@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import ".."
 
-// Brutalist On-Screen Keyboard (OSK) virtual keyboard overlay.
+// Base UI On-Screen Keyboard (OSK) virtual keyboard overlay.
 // Non-focus-stealing: WlrKeyboardFocus.None keeps keyboard focus inside the active
 // text input while keys are clicked. Text is injected through `wtype`.
 // IPC contract: quickshell ipc call osk toggle | open | close
@@ -395,7 +395,7 @@ Scope {
 
         Rectangle {
             anchors.fill: parent
-            radius: 0
+            radius: Theme.windowRounding
             color: Theme.alpha(Theme.surface, 0.97)
             border.width: Theme.popupBorderWidth
             border.color: Theme.outline_variant
@@ -414,7 +414,7 @@ Scope {
                     Layout.preferredHeight: root.toolbarHeight
                     spacing: 6
 
-                    M3Chip {
+                    BaseChip {
                         variant: "filter"
                         chipHeight: root.toolbarHeight
                         label: "ABC"
@@ -422,7 +422,7 @@ Scope {
                         activeFocusOnTab: false
                         onClicked: root.layout = "abc"
                     }
-                    M3Chip {
+                    BaseChip {
                         variant: "filter"
                         chipHeight: root.toolbarHeight
                         label: "?123"
@@ -430,7 +430,7 @@ Scope {
                         activeFocusOnTab: false
                         onClicked: root.layout = "sym"
                     }
-                    M3Chip {
+                    BaseChip {
                         variant: "filter"
                         chipHeight: root.toolbarHeight
                         label: "Fn"
@@ -459,37 +459,37 @@ Scope {
                         elide: Text.ElideRight
                     }
 
-                    M3Chip {
+                    BaseChip {
                         variant: "assist"
                         chipHeight: root.toolbarHeight
-                        icon: "translate"
+                        icon: "languages"
                         label: "Accents"
                         activeFocusOnTab: false
                         onClicked: Quickshell.execDetached(["quickshell", "ipc", "call", "accent", "toggle"])
                     }
 
-                    M3Chip {
+                    BaseChip {
                         variant: "filter"
                         chipHeight: root.toolbarHeight
-                        icon: root.compact ? "expand_more" : "expand_less"
+                        icon: root.compact ? "chevron-down" : "chevron-up"
                         label: root.compact ? "Compact" : "Tall"
                         selected: !root.compact
                         activeFocusOnTab: false
                         onClicked: root.compact = !root.compact
                     }
 
-                    M3Chip {
+                    BaseChip {
                         variant: "filter"
                         chipHeight: root.toolbarHeight
-                        icon: "dock_to_bottom"
+                        icon: "panel-bottom"
                         label: root.dockAbove ? "Dock-above" : "Overlay"
                         selected: root.dockAbove
                         activeFocusOnTab: false
                         onClicked: root.dockAbove = !root.dockAbove
                     }
 
-                    M3IconButton {
-                        icon: "close"
+                    BaseIconButton {
+                        icon: "x"
                         variant: "standard"
                         buttonSize: root.toolbarHeight
                         iconSize: Theme.sf(14)

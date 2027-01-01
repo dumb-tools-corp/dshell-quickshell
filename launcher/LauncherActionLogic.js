@@ -68,6 +68,10 @@ function confirmPendingAction(root) {
 
 function move(root, delta) {
     if (root.actionsOpen) {
+        if (root.actionsSheetItem && root.actionsSheetItem.submenuOpen) {
+            root.actionsSheetItem.moveSubmenu(delta);
+            return;
+        }
         const n = root.current ? root.current.actions.length : 0;
         if (n > 0) root.actionIndex = (root.actionIndex + delta + n) % n;
         return;
@@ -96,6 +100,7 @@ function handleKey(root, ev, api, Q) {
         wallpaperSearchActive: root.wallpaperSearchActive,
         actionsOpen: root.actionsOpen,
         actionIndex: root.actionIndex,
+        actionsSheetItem: root.actionsSheetItem,
         grid: root.grid,
         gridCols: root.gridCols,
         wallGridCols: root.wallGridCols,

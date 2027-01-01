@@ -105,18 +105,18 @@ ColumnLayout {
     PanelHeader {
         visible: !root.embeddedInSettings
         showBack: root.showBack
-        glyph: "󰍹"
+        glyph: "monitor"
         title: "Displays"
         onBackClicked: root.backClicked()
 
         IconButton {
-            glyph: "󰆓"
+            glyph: "save"
             accessibleName: "Save display layout"
             onClicked: Display.saveLayout()
         }
 
         IconButton {
-            glyph: "󰑐"
+            glyph: "refresh-cw"
             accessibleName: "Refresh displays"
             active: Display.busy
             onClicked: {
@@ -126,14 +126,14 @@ ColumnLayout {
         }
     }
 
-    Divider { visible: !root.embeddedInSettings }
+    BaseDivider { visible: !root.embeddedInSettings }
 
     // ---- 15-Second Revert Confirmation Banner ----
     Rectangle {
         visible: !!Display.pendingRevert
         Layout.fillWidth: true
         implicitHeight: revertBannerCol.implicitHeight + 16
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.alpha(Theme.warning, 0.16)
         border.width: 1
         border.color: Theme.warning
@@ -150,10 +150,9 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Text {
-                    text: Theme.icon("󰀦")
-                    font.family: Theme.iconFontFor("󰀦")
-                    font.pixelSize: Theme.fontSizeLarge
+                BaseIcon {
+                    icon: "triangle-alert"
+                    size: Theme.fontSizeLarge
                     color: Theme.warning
                 }
 
@@ -187,7 +186,7 @@ ColumnLayout {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 26
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     Accessible.role: Accessible.Button
                     Accessible.name: "Keep display changes"
                     color: keepDispM.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary
@@ -215,7 +214,7 @@ ColumnLayout {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 26
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     Accessible.role: Accessible.Button
                     Accessible.name: "Revert display changes"
                     color: revertDispM.containsMouse ? Theme.error : Theme.surface
@@ -254,9 +253,9 @@ ColumnLayout {
         panel: root
     }
 
-    EmptyState {
+    BaseEmptyState {
         visible: Display.monitors.length === 0
-        glyph: "󰍹"
+        icon: "monitor"
         title: "No displays detected"
         subtitle: "Click refresh to query Hyprland monitors"
     }
@@ -270,11 +269,13 @@ ColumnLayout {
     }
 
     // ---- Color Profile (ICC) & HDR/SDR Tuning Card (per selected monitor) ----
+    readonly property bool iccAvailable: Display.colormgrAvailable && root.selectedIccDevice !== null && root.iccProfileOptions.length > 0
+
     Rectangle {
-        visible: root.selectedMonitor !== null && !root.selectedMonitor.disabled
+        visible: root.selectedMonitor !== null && !root.selectedMonitor.disabled && (root.iccAvailable || root.selectedMonitorWideOrHdr)
         Layout.fillWidth: true
         implicitHeight: colorCardCol.implicitHeight + 20
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.surface_variant
         border.width: 1
         border.color: Theme.outline_variant
@@ -291,7 +292,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
 
-                M3Icon {
+                BaseIcon {
                     icon: "palette"
                     size: Theme.sf(14)
                     color: Theme.primary
@@ -299,27 +300,29 @@ ColumnLayout {
 
                 Text {
                     Layout.fillWidth: true
-                    text: "COLOR PROFILE & HDR TUNING" + (root.selectedMonitor ? (" · " + root.selectedMonitor.name) : "")
+                    text: (root.iccAvailable ? "COLOR PROFILE & HDR TUNING" : "HDR / SDR TUNING")
+                        + (root.selectedMonitor ? (" · " + root.selectedMonitor.name) : "")
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sf(9)
                     font.bold: true
                     font.letterSpacing: 0.6
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                 }
 
                 Rectangle {
+                    visible: root.iccAvailable
                     width: 24
                     height: 22
-                    radius: Config.cornerRadius
-                    color: iccRefM.containsMouse ? Theme.surface : "transparent"
+                    radius: Theme.controlRadius
+                    color: iccRefM.containsMouse ? Theme.subtleBgHover : "transparent"
                     border.width: 1
-                    border.color: Theme.outline_variant
-                    M3Icon {
+                    border.color: Theme.stroke2
+                    BaseIcon {
                         anchors.centerIn: parent
-                        icon: "refresh"
+                        icon: "refresh-cw"
                         size: Theme.sf(12)
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                     }
                     MouseArea {
                         id: iccRefM
@@ -345,7 +348,7 @@ ColumnLayout {
                         readonly property bool sel: root.selectedMonitor && root.selectedMonitor.name === modelData.name
                         Layout.fillWidth: true
                         implicitHeight: 22
-                        radius: Config.cornerRadius
+                        radius: Theme.windowRounding
                         color: sel ? Theme.primary : (monSelM.containsMouse ? Theme.surface : "transparent")
                         border.width: 1
                         border.color: sel ? Theme.primary : Theme.outline_variant
@@ -371,8 +374,9 @@ ColumnLayout {
                 }
             }
 
-            // ICC Color Profile dropdown
+            // ICC Color Profile dropdown (hidden when no colord device / ICC profiles exist)
             ColumnLayout {
+                visible: root.iccAvailable
                 Layout.fillWidth: true
                 spacing: 4
 
@@ -386,25 +390,20 @@ ColumnLayout {
                         color: Theme.foreground
                     }
                     Text {
-                        text: !Display.colormgrAvailable
-                            ? "colord unavailable"
-                            : (root.selectedIccDevice ? "colord ready" : "No colord device")
+                        text: "colord ready"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(9)
-                        color: Display.colormgrAvailable && root.selectedIccDevice ? Theme.primary : Theme.on_surface_variant
+                        color: Theme.primary
                     }
                 }
 
-                M3Dropdown {
+                BaseDropdown {
                     Layout.fillWidth: true
                     fillWidth: true
-                    enabled: Display.colormgrAvailable && root.selectedIccDevice !== null && root.iccProfileOptions.length > 0
                     icon: "palette"
                     options: root.iccProfileOptions
                     currentValue: root.selectedIccDevice ? root.selectedIccDevice.activeProfileId : ""
-                    placeholder: !Display.colormgrAvailable
-                        ? "Install colord (colormgr) for ICC profiles"
-                        : (root.iccProfileOptions.length === 0 ? "No ICC profiles found" : "Select ICC profile…")
+                    placeholder: "Select ICC profile…"
                     accessibleName: "Color profile for " + (root.selectedMonitor ? root.selectedMonitor.name : "display")
                     onSelected: (val) => {
                         if (root.selectedMonitor && val) {
@@ -419,10 +418,10 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
 
-                M3Icon {
-                    icon: "tune"
+                BaseIcon {
+                    icon: "sliders-horizontal"
                     size: Theme.sf(13)
-                    color: root.selectedMonitorWideOrHdr ? Theme.primary : Theme.on_surface_variant
+                    color: root.selectedMonitorWideOrHdr ? Theme.primary : Theme.fg3
                 }
 
                 Text {
@@ -438,7 +437,7 @@ ColumnLayout {
                     visible: !root.selectedMonitorWideOrHdr
                     implicitWidth: sdrTogLbl.implicitWidth + 14
                     implicitHeight: 20
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     color: sdrTogM.containsMouse ? Theme.surface : "transparent"
                     border.width: 1
                     border.color: Theme.outline_variant
@@ -474,19 +473,19 @@ ColumnLayout {
                     spacing: 8
                     readonly property real curVal: root.selectedMonitor ? Display.sdrBrightnessFor(root.selectedMonitor.name) : 1.0
 
-                    M3Icon {
-                        icon: "brightness_medium"
+                    BaseIcon {
+                        icon: "sun-medium"
                         size: Theme.sf(14)
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                     }
                     Text {
                         Layout.preferredWidth: 78
                         text: "SDR Bright"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(10)
-                        color: Theme.foreground
+                        color: Theme.fg1
                     }
-                    M3Slider {
+                    BaseSlider {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 24
                         minValue: 0.5
@@ -506,7 +505,7 @@ ColumnLayout {
                         text: parent.curVal.toFixed(2) + "×"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(9)
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                     }
                 }
 
@@ -516,19 +515,19 @@ ColumnLayout {
                     spacing: 8
                     readonly property real curVal: root.selectedMonitor ? Display.sdrSaturationFor(root.selectedMonitor.name) : 1.0
 
-                    M3Icon {
+                    BaseIcon {
                         icon: "contrast"
                         size: Theme.sf(14)
-                        color: Theme.on_surface_variant
+                        color: Theme.fg3
                     }
                     Text {
                         Layout.preferredWidth: 78
                         text: "SDR Satur."
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.sf(10)
-                        color: Theme.foreground
+                        color: Theme.fg1
                     }
-                    M3Slider {
+                    BaseSlider {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 24
                         minValue: 0.5
@@ -555,12 +554,13 @@ ColumnLayout {
         }
     }
 
-    // ---- Adaptive Night Light Quick Controls ----
+    // ---- Night Light Controls ----
     Rectangle {
+        objectName: "setting-item:night_light"
         Layout.fillWidth: true
         implicitHeight: nlCol.implicitHeight + 20
-        radius: Config.cornerRadius
-        color: Theme.surface_variant
+        radius: Theme.cardRadius
+        color: Theme.surfaceContainer
         border.width: 1
         border.color: NightLight.enabled ? Theme.alpha(Theme.primary, 0.55) : Theme.outline_variant
 
@@ -569,38 +569,44 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 10
-            spacing: 8
+            anchors.margins: 12
+            spacing: 10
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: 10
 
-                M3Icon {
-                    icon: "bedtime"
-                    size: Theme.sf(15)
-                    color: NightLight.enabled ? Theme.primary : Theme.on_surface_variant
+                BaseIcon {
+                    icon: "moon"
+                    size: Theme.sf(16)
+                    color: NightLight.enabled ? Theme.primary : Theme.fg3
                 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 1
                     Text {
-                        text: "Adaptive Night Light"
+                        Layout.fillWidth: true
+                        text: "Night Light"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         font.bold: true
-                        color: Theme.foreground
+                        color: Theme.fg1
                     }
                     Text {
-                        text: NightLight.enabled ? ("Active · " + NightLight.temp) : ("Off · " + NightLight.temp)
+                        Layout.fillWidth: true
+                        text: NightLight.enabled
+                            ? ("Warm display color temperature · Active (" + NightLight.temp + ")")
+                            : ("Warm display color temperature · Off (" + NightLight.temp + ")")
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(9)
-                        color: Theme.on_surface_variant
+                        font.pixelSize: Theme.sf(10)
+                        color: Theme.fg3
                     }
                 }
 
-                ToggleSwitch {
+                Item { Layout.fillWidth: true }
+
+                BaseSwitch {
                     checked: NightLight.enabled
                     onToggled: NightLight.toggle()
                 }
@@ -618,7 +624,7 @@ ColumnLayout {
                         readonly property bool sel: String(NightLight.temp).toUpperCase() === modelData
                         Layout.fillWidth: true
                         implicitHeight: 24
-                        radius: Config.cornerRadius
+                        radius: Theme.windowRounding
                         color: sel ? Theme.primary : (nlM.containsMouse ? Theme.surface : "transparent")
                         border.width: 1
                         border.color: sel ? Theme.primary : Theme.outline_variant
@@ -652,7 +658,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: topoCol.implicitHeight + 20
-        radius: Config.cornerRadius
+        radius: Theme.windowRounding
         color: Theme.surface_variant
         border.width: 1
         border.color: Theme.outline_variant
@@ -669,8 +675,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
 
-                M3Icon {
-                    icon: "desktop_windows"
+                BaseIcon {
+                    icon: "monitor"
                     size: Theme.sf(14)
                     color: Theme.primary
                 }
@@ -682,17 +688,17 @@ ColumnLayout {
                     font.pixelSize: Theme.sf(9)
                     font.bold: true
                     font.letterSpacing: 0.6
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                 }
 
                 Text {
                     text: "Auto-restore"
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sf(9)
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                 }
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: root.topologyAutoRestore
                     onToggled: Config.set("monitorTopologyAutoRestore", !root.topologyAutoRestore)
                 }
@@ -717,7 +723,7 @@ ColumnLayout {
                     visible: Display.monitors.length > 0
                     implicitWidth: saveTopoRow.implicitWidth + 14
                     implicitHeight: 24
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     color: saveTopoM.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary
                     border.width: 1
                     border.color: Theme.primary
@@ -726,13 +732,13 @@ ColumnLayout {
                         id: saveTopoRow
                         anchors.centerIn: parent
                         spacing: 4
-                        M3Icon {
+                        BaseIcon {
                             icon: "save"
                             size: Theme.sf(11)
                             color: Theme.on_primary
                         }
                         Text {
-                            text: "Save Current"
+                            text: "Save Topology"
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.sf(9)
                             font.bold: true
@@ -769,7 +775,7 @@ ColumnLayout {
 
                     Layout.fillWidth: true
                     implicitHeight: 34
-                    radius: Config.cornerRadius
+                    radius: Theme.windowRounding
                     color: isCurrent ? Theme.alpha(Theme.primary, 0.14) : Theme.surface
                     border.width: 1
                     border.color: isCurrent ? Theme.primary : Theme.outline_variant
@@ -806,7 +812,7 @@ ColumnLayout {
                         Rectangle {
                             implicitWidth: restLbl.implicitWidth + 12
                             implicitHeight: 22
-                            radius: Config.cornerRadius
+                            radius: Theme.windowRounding
                             color: restM.containsMouse ? Theme.primary : Theme.surface_variant
                             border.width: 1
                             border.color: restM.containsMouse ? Theme.primary : Theme.outline_variant
@@ -833,16 +839,16 @@ ColumnLayout {
                         Rectangle {
                             width: 22
                             height: 22
-                            radius: Config.cornerRadius
+                            radius: Theme.windowRounding
                             color: delTopoM.containsMouse ? Theme.error : "transparent"
                             border.width: 1
                             border.color: delTopoM.containsMouse ? Theme.error : Theme.outline_variant
 
-                            M3Icon {
+                            BaseIcon {
                                 anchors.centerIn: parent
-                                icon: "delete"
+                                icon: "trash-2"
                                 size: Theme.sf(12)
-                                color: delTopoM.containsMouse ? Theme.on_error : Theme.on_surface_variant
+                                color: delTopoM.containsMouse ? Theme.on_error : Theme.fg3
                             }
 
                             MouseArea {
@@ -860,7 +866,7 @@ ColumnLayout {
     }
 
     // Shell UI Font Scale (shown in popup mode; in SettingsApp it lives in Appearance & Color)
-    Divider { visible: !root.embeddedInSettings }
+    BaseDivider { visible: !root.embeddedInSettings }
 
     RowLayout {
         visible: !root.embeddedInSettings
@@ -888,7 +894,7 @@ ColumnLayout {
                 readonly property bool sel: Math.abs(Config.fontScale - modelData.val) < 0.03
                 implicitWidth: 42
                 implicitHeight: 24
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 color: sel ? Theme.primary : (fsM.containsMouse ? Theme.surface_variant : Theme.surface)
                 border.width: 1
                 border.color: sel ? Theme.primary : Theme.outline_variant
@@ -921,8 +927,8 @@ ColumnLayout {
 
         FooterButton {
             Layout.fillWidth: true
-            glyph: "󰆓"
-            label: "Save Layout"
+            glyph: "save"
+            label: "Save Hyprland Config"
             onClicked: Display.saveLayout()
         }
 
@@ -930,7 +936,7 @@ ColumnLayout {
             visible: root.embeddedInSettings
             Layout.preferredWidth: 88
             Layout.preferredHeight: 32
-            radius: Config.cornerRadius
+            radius: Theme.windowRounding
             color: refLM.containsMouse ? Theme.surfaceContainerHigh : "transparent"
             border.width: 1
             border.color: Theme.outline_variant
@@ -949,7 +955,7 @@ ColumnLayout {
         Rectangle {
             Layout.preferredWidth: 82
             Layout.preferredHeight: 32
-            radius: Config.cornerRadius
+            radius: Theme.windowRounding
             color: rstLM.containsMouse ? Theme.alpha(Theme.error, 0.2) : "transparent"
             border.width: 1
             border.color: Theme.outline_variant

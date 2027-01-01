@@ -12,7 +12,7 @@ Item {
 
     property var parentBar: null
     property color fgColor: Theme.foreground
-    property color hoverColor: Theme.alpha(Theme.foreground, 0.1)
+    property color hoverColor: Theme.subtleBgHover
 
     property string activeLayoutName: ""
     property string shortCode: "US"
@@ -176,7 +176,7 @@ Item {
         anchors.fill: parent
         radius: Theme.moduleRadius
         color: root.hovered ? root.hoverColor : "transparent"
-        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
     }
 
     Row {
@@ -189,7 +189,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: root.shortCode
             color: root.fgColor
-            font.family: Theme.fontFamily
+            font.family: Theme.monoFontFamily
             font.pixelSize: Theme.sf(10)
             font.bold: true
             font.letterSpacing: 0.6
@@ -210,7 +210,7 @@ Item {
                 anchors.centerIn: parent
                 text: root.imeBadge
                 color: Theme.primary
-                font.family: Theme.fontFamily
+                font.family: Theme.monoFontFamily
                 font.pixelSize: Theme.sf(7)
                 font.bold: true
                 font.letterSpacing: 0.4

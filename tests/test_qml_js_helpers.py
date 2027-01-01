@@ -127,7 +127,27 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertEqual(out["ch5"], "Ch 36 (5 GHz)")
         self.assertEqual(out["ch24"], "Ch 6 (2.4 GHz)")
         self.assertEqual(out["chZero"], "")
-        self.assertNotEqual(out["gHigh"], out["gLow"])
+        self.assertEqual(out["gHigh"], "wifi-high")
+        self.assertEqual(out["gLow"], "wifi-low")
+
+    def test_notification_status_icons_use_lucide_names(self):
+        out = _run_qml_js(
+            "services/NotificationDaemonHelpers.js",
+            '''
+            return {
+                volumeMuted: statusGlyph({}, {}, { summary: "Volume", body: "Muted" }),
+                volumeLow: statusGlyph({}, {}, { summary: "Volume", body: "20%" }),
+                brightness: statusGlyph({}, {}, { summary: "Brightness", body: "45%" }),
+                microphone: statusGlyph({}, {}, { summary: "Microphone", body: "Muted" }),
+                airplane: statusGlyph({}, {}, { summary: "Flight mode", body: "" }),
+            };
+            ''',
+        )
+        self.assertEqual(out["volumeMuted"], "volume-x")
+        self.assertEqual(out["volumeLow"], "volume-1")
+        self.assertEqual(out["brightness"], "sun-medium")
+        self.assertEqual(out["microphone"], "mic-off")
+        self.assertEqual(out["airplane"], "plane")
 
     def test_clipboard_link_detection_and_metadata(self):
         out = _run_qml_js(
@@ -279,9 +299,9 @@ class TestQmlJsHelpers(unittest.TestCase):
             "launcher/LauncherItemsBuilder.js",
             r"""
             const catalog = [
-                { id: "general-dock", title: "Dock Settings", subtitle: "Bar & Shell › Dock", view: "general", page: "dock", glyph: "󰘔", kw: "dock dodge windows icon size pinned apps" },
-                { id: "launcher-folders", title: "Folders & Exclusions", subtitle: "Launcher › dsearch", view: "launcher", page: "folders", glyph: "󰉋", kw: "folders excluded ignored file types extensions" },
-                { id: "display", title: "Display & Monitors", subtitle: "Control Center", view: "display", page: "", glyph: "󰍹", kw: "display monitor refresh rate night light" }
+                { id: "general-dock", title: "Dock Settings", subtitle: "Bar & Shell › Dock", view: "general", page: "dock", glyph: "panel-bottom", kw: "dock dodge windows icon size pinned apps" },
+                { id: "launcher-folders", title: "Folders & Exclusions", subtitle: "Launcher › dsearch", view: "launcher", page: "folders", glyph: "folder", kw: "folders excluded ignored file types extensions" },
+                { id: "display", title: "Display & Monitors", subtitle: "Control Center", view: "display", page: "", glyph: "monitor", kw: "display monitor refresh rate night light" }
             ];
             const opened = [];
             const ctx = {
@@ -842,7 +862,7 @@ class TestQmlJsHelpers(unittest.TestCase):
             };
             return {
                 totalCount: SETTINGS_CATALOG.length,
-                barAndDock: find("bar and dock"),
+                barLayout: find("bar layout"),
                 openedSquare: find("opened item square"),
                 dockVis: find("auto hide dock"),
                 hotspot: find("hotspot repeater"),
@@ -853,13 +873,12 @@ class TestQmlJsHelpers(unittest.TestCase):
                 gestures: find("touchpad multi finger gestures"),
                 shortcuts: find("custom keybinds"),
                 dictation: find("whisperflow tinyasr"),
-                notifSounds: find("notification sounds"),
                 backup: find("restore settings backup"),
             };
             """,
         )
-        self.assertGreaterEqual(out["totalCount"], 80)
-        self.assertEqual(out["barAndDock"]["cat"], "bar")
+        self.assertGreaterEqual(out["totalCount"], 70)
+        self.assertEqual(out["barLayout"]["cat"], "bar")
         self.assertEqual(out["openedSquare"]["cat"], "dock")
         self.assertEqual(out["openedSquare"]["subTab"], "")
         self.assertEqual(out["dockVis"]["cat"], "dock")
@@ -876,8 +895,6 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertEqual(out["shortcuts"]["subTab"], "")
         self.assertEqual(out["dictation"]["cat"], "dictation")
         self.assertEqual(out["dictation"]["subTab"], "")
-        self.assertEqual(out["notifSounds"]["cat"], "desktop")
-        self.assertEqual(out["notifSounds"]["subTab"], "")
         self.assertEqual(out["backup"]["cat"], "backup")
 
     def test_dictation_helper_commands_injection_and_history(self):
@@ -996,6 +1013,89 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertTrue(out["shTombstone"])
         self.assertEqual(out["afterRestore"], ["yt", "sh"])
         self.assertFalse(out["badOk"])
+
+    def test_bluetooth_curate_audio_profiles_dedupes_and_caps_to_three(self):
+        out = _run_qml_js(
+            "services/BluetoothHelper.js",
+            r"""
+            // Mirrors TECNO Buds 3 PipeWire card with duplicate SBC and HFP variants
+            const budsProfiles = [
+                { name: "off", description: "Off", available: true },
+                { name: "a2dp-sink", description: "High Fidelity Playback (A2DP Sink)", available: true },
+                { name: "a2dp-sink-sbc", description: "High Fidelity Playback (A2DP Sink, codec SBC)", available: true },
+                { name: "a2dp-sink-sbc_xq", description: "High Fidelity Playback (A2DP Sink, codec SBC-XQ)", available: true },
+                { name: "headset-head-unit", description: "Headset Head Unit (HSP/HFP)", available: true },
+                { name: "headset-head-unit-cvsd", description: "Headset Head Unit (HSP/HFP, codec CVSD)", available: true },
+                { name: "headset-head-unit-msbc", description: "Headset Head Unit (HSP/HFP, codec mSBC)", available: true },
+            ];
+            const budsCurated = curateAudioProfiles(budsProfiles, "a2dp-sink-sbc_xq", 3);
+
+            // Rich headset with 5 codecs + HFP still caps at 3 and preserves active codec
+            const richProfiles = [
+                { name: "a2dp-sink-ldac", available: true },
+                { name: "a2dp-sink-aptx_hd", available: true },
+                { name: "a2dp-sink-aac", available: true },
+                { name: "a2dp-sink-sbc", available: true },
+                { name: "headset-head-unit-msbc", available: true },
+            ];
+            const richCurated = curateAudioProfiles(richProfiles, "a2dp-sink-aac", 3);
+
+            // SBC-only headset labels SBC as Hi-Fi (SBC)
+            const sbcOnly = curateAudioProfiles([
+                { name: "a2dp-sink-sbc", available: true },
+                { name: "headset-head-unit", available: true },
+            ], "headset-head-unit", 3);
+
+            return { budsCurated, richCurated, sbcOnly };
+            """,
+        )
+        buds = out["budsCurated"]
+        self.assertEqual(len(buds), 3)
+        self.assertEqual([p["label"] for p in buds], ["Hi-Fi (SBC-XQ)", "Standard (SBC)", "Headset + Mic"])
+        self.assertEqual([p["name"] for p in buds], ["a2dp-sink-sbc_xq", "a2dp-sink-sbc", "headset-head-unit-msbc"])
+        self.assertTrue(buds[0]["active"])
+        self.assertFalse(buds[1]["active"])
+        self.assertFalse(buds[2]["active"])
+
+        rich = out["richCurated"]
+        self.assertEqual(len(rich), 3)
+        self.assertEqual([p["name"] for p in rich], ["a2dp-sink-ldac", "a2dp-sink-aac", "headset-head-unit-msbc"])
+        self.assertTrue(rich[1]["active"])
+
+        sbc = out["sbcOnly"]
+        self.assertEqual([p["label"] for p in sbc], ["Hi-Fi (SBC)", "Headset + Mic"])
+        self.assertTrue(sbc[1]["active"])
+
+    def test_bluetooth_device_icon_mapping(self):
+        out = _run_qml_js(
+            "services/BluetoothHelper.js",
+            r"""
+            return {
+                buds: deviceIconName("audio-headset", "TECNO Buds 3"),
+                airpods: deviceIconName("audio-headphones", "AirPods Pro"),
+                speaker: deviceIconName("audio-card", "JBL Flip 6"),
+                headphones: deviceIconName("audio-headphones", "WH-1000XM5"),
+                iphone: deviceIconName("phone", "iPhone 16"),
+                iphoneByName: deviceIconName("", "Oarabile's iPhone"),
+                mouse: deviceIconName("input-mouse", "MX Master 3S"),
+                keyboard: deviceIconName("input-keyboard", "Keychron K2"),
+                gamepad: deviceIconName("input-gaming", "Xbox Wireless Controller"),
+                watch: deviceIconName("", "Galaxy Watch 6"),
+                fallback: deviceIconName("", "Unknown Device"),
+            };
+            """,
+        )
+        self.assertEqual(out["buds"], "earbuds")
+        self.assertEqual(out["airpods"], "earbuds")
+        self.assertEqual(out["speaker"], "speaker")
+        self.assertEqual(out["headphones"], "headphones")
+        self.assertEqual(out["iphone"], "smartphone")
+        self.assertEqual(out["iphoneByName"], "smartphone")
+        self.assertEqual(out["mouse"], "mouse")
+        self.assertEqual(out["keyboard"], "keyboard")
+        self.assertEqual(out["gamepad"], "gamepad-2")
+        self.assertEqual(out["watch"], "watch")
+        self.assertEqual(out["fallback"], "bluetooth")
 
 
 if __name__ == "__main__":

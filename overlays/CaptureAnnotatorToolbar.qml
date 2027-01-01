@@ -25,7 +25,7 @@ Rectangle {
 
     width: Math.min(edBarRow.implicitWidth + 24, availWidth)
     height: Math.max(36, Config.barHeight)
-    radius: Config.cornerRadius
+    radius: Theme.windowRounding
     color: Theme.alpha(Theme.surface, 0.96)
     border.width: 1
     border.color: Theme.popupBorderColor
@@ -43,36 +43,41 @@ Rectangle {
 
         RowLayout {
             id: edBarRow
+            width: implicitWidth
+            height: implicitHeight
             x: Math.max(0, Math.round((parent.width - implicitWidth) / 2))
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
 
             Repeater {
                 model: [
-                    { id: "arrow",     glyph: "󰁜", label: "Arrow", key: "A" },
-                    { id: "rect",      glyph: "󰄮", label: "Box",   key: "R" },
-                    { id: "pen",       glyph: "󰏫", label: "Pen",   key: "P" },
-                    { id: "highlight", glyph: "󰸱", label: "Mark",  key: "H" },
-                    { id: "blur",      glyph: "󰂵", label: "Blur",  key: "B" },
-                    { id: "text",      glyph: "󰊄", label: "Text",  key: "T" }
+                    { id: "arrow",     glyph: "arrow-up-right", label: "Arrow", key: "A" },
+                    { id: "rect",      glyph: "square", label: "Box",   key: "R" },
+                    { id: "pen",       glyph: "pencil", label: "Pen",   key: "P" },
+                    { id: "highlight", glyph: "pen-tool", label: "Mark",  key: "H" },
+                    { id: "blur",      glyph: "sparkles", label: "Blur",  key: "B" },
+                    { id: "text",      glyph: "scan-text", label: "Text",  key: "T" }
                 ]
                 delegate: Rectangle {
                     id: tBtn
                     required property var modelData
                     readonly property bool sel: edToolbar.activeTool === modelData.id
+                    activeFocusOnTab: true
                     implicitWidth: tRow.implicitWidth + 12
-                    height: 26
-                    radius: Config.cornerRadius
-                    color: sel ? Theme.primary : (tM.containsMouse ? Theme.surface_variant : "transparent")
+                    height: 32
+                    radius: Theme.windowRounding
+                    color: sel ? Theme.primary : (tHover.hovered ? Theme.surface_variant : "transparent")
                     Accessible.role: Accessible.Button
                     Accessible.name: modelData.label + " tool (" + modelData.key + ")"
+                    Keys.onReturnPressed: edToolbar.toolSelected(tBtn.modelData.id)
+                    Keys.onSpacePressed: edToolbar.toolSelected(tBtn.modelData.id)
                     Row {
                         id: tRow
                         anchors.centerIn: parent
                         spacing: 4
                         Text {
-                            text: tBtn.modelData.glyph
-                            font.family: Theme.fontFamily
+                            text: Theme.icon(tBtn.modelData.glyph)
+                            font.family: Theme.iconFontFor(tBtn.modelData.glyph)
                             font.pixelSize: Theme.fontSizeSmall
                             color: tBtn.sel ? Theme.on_primary : Theme.foreground
                         }
@@ -84,12 +89,11 @@ Rectangle {
                             color: tBtn.sel ? Theme.on_primary : Theme.foreground
                         }
                     }
-                    MouseArea {
-                        id: tM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: edToolbar.toolSelected(tBtn.modelData.id)
+                    HoverHandler {
+                        id: tHover
+                    }
+                    TapHandler {
+                        onTapped: edToolbar.toolSelected(tBtn.modelData.id)
                     }
                 }
             }
@@ -99,19 +103,26 @@ Rectangle {
             Repeater {
                 model: ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#ffffff", "#111111"]
                 delegate: Rectangle {
+                    id: colorHitTarget
                     required property string modelData
-                    width: 18
-                    height: 18
-                    radius: Config.cornerRadius
-                    color: modelData
-                    border.width: edToolbar.activeColor === modelData ? 2 : 1
-                    border.color: edToolbar.activeColor === modelData ? Theme.primary : Theme.outline
+                    width: 32
+                    height: 32
+                    color: "transparent"
                     Accessible.role: Accessible.Button
                     Accessible.name: "Stroke color " + modelData
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: edToolbar.colorSelected(modelData)
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 18
+                        height: 18
+                        radius: Theme.windowRounding
+                        color: colorHitTarget.modelData
+                        border.width: edToolbar.activeColor === colorHitTarget.modelData ? 2 : 1
+                        border.color: edToolbar.activeColor === colorHitTarget.modelData ? Theme.primary : Theme.outline
+                    }
+
+                    TapHandler {
+                        onTapped: edToolbar.colorSelected(colorHitTarget.modelData)
                     }
                 }
             }
@@ -129,10 +140,10 @@ Rectangle {
                     id: swBtn
                     required property var modelData
                     readonly property bool sel: edToolbar.strokeWidth === modelData.val
-                    width: 22
-                    height: 24
-                    radius: Config.cornerRadius
-                    color: sel ? Theme.primary : (swM.containsMouse ? Theme.surface_variant : "transparent")
+                    width: 32
+                    height: 32
+                    radius: Theme.windowRounding
+                    color: sel ? Theme.primary : (swHover.hovered ? Theme.surface_variant : "transparent")
                     border.width: 1
                     border.color: sel ? Theme.primary : Theme.outline_variant
                     Accessible.role: Accessible.Button
@@ -145,12 +156,9 @@ Rectangle {
                         font.bold: true
                         color: swBtn.sel ? Theme.on_primary : Theme.foreground
                     }
-                    MouseArea {
-                        id: swM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: edToolbar.strokeWidthSelected(swBtn.modelData.val)
+                    HoverHandler { id: swHover }
+                    TapHandler {
+                        onTapped: edToolbar.strokeWidthSelected(swBtn.modelData.val)
                     }
                 }
             }
@@ -159,128 +167,137 @@ Rectangle {
 
             // Undo
             Rectangle {
-                width: 28
-                height: 26
-                radius: Config.cornerRadius
-                color: (edToolbar.canUndo && uM.containsMouse) ? Theme.surface_variant : "transparent"
+                width: 32
+                height: 32
+                radius: Theme.windowRounding
+                color: (edToolbar.canUndo && uHover.hovered) ? Theme.surface_variant : "transparent"
                 Accessible.role: Accessible.Button
                 Accessible.name: "Undo (Ctrl+Z)"
                 Text {
                     anchors.centerIn: parent
-                    text: Theme.icon("󰕌")
-                    font.family: Theme.iconFontFor("󰕌")
+                    text: Theme.icon("undo-2")
+                    font.family: Theme.iconFontFor("undo-2")
                     font.pixelSize: Theme.fontSizeSmall + 1
                     color: edToolbar.canUndo ? Theme.foreground : Theme.outline
                 }
-                MouseArea {
-                    id: uM
-                    anchors.fill: parent
+                HoverHandler { id: uHover }
+                TapHandler {
                     enabled: edToolbar.canUndo
-                    hoverEnabled: true
-                    cursorShape: edToolbar.canUndo ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: edToolbar.undoRequested()
+                    onTapped: edToolbar.undoRequested()
                 }
             }
 
             // Redo
             Rectangle {
-                width: 28
-                height: 26
-                radius: Config.cornerRadius
-                color: (edToolbar.canRedo && rM.containsMouse) ? Theme.surface_variant : "transparent"
+                width: 32
+                height: 32
+                radius: Theme.windowRounding
+                color: (edToolbar.canRedo && rHover.hovered) ? Theme.surface_variant : "transparent"
                 Accessible.role: Accessible.Button
                 Accessible.name: "Redo (Ctrl+Shift+Z)"
                 Text {
                     anchors.centerIn: parent
-                    text: Theme.icon("󰑎")
-                    font.family: Theme.iconFontFor("󰑎")
+                    text: Theme.icon("redo-2")
+                    font.family: Theme.iconFontFor("redo-2")
                     font.pixelSize: Theme.fontSizeSmall + 1
                     color: edToolbar.canRedo ? Theme.foreground : Theme.outline
                 }
-                MouseArea {
-                    id: rM
-                    anchors.fill: parent
+                HoverHandler { id: rHover }
+                TapHandler {
                     enabled: edToolbar.canRedo
-                    hoverEnabled: true
-                    cursorShape: edToolbar.canRedo ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: edToolbar.redoRequested()
+                    onTapped: edToolbar.redoRequested()
                 }
             }
 
             Rectangle {
-                implicitWidth: 96
+                implicitWidth: 104
                 height: 26
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 opacity: edToolbar.saving ? 0.65 : 1.0
                 color: Theme.primary
                 Accessible.role: Accessible.Button
                 Accessible.name: "Save and copy annotated image"
-                Text {
+                Row {
                     anchors.centerIn: parent
-                    textFormat: edToolbar.saving ? Text.PlainText : Text.StyledText
-                    text: edToolbar.saving ? "Saving…" : Theme.iconLabel("check", "Save & Copy")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                    font.bold: true
-                    color: Theme.on_primary
+                    spacing: Theme.spaceXS
+
+                    BaseIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !edToolbar.saving
+                        icon: "check"
+                        size: Theme.sf(12)
+                        color: Theme.on_primary
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: edToolbar.saving ? "Saving…" : "Save & Copy"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                        font.bold: true
+                        color: Theme.on_primary
+                    }
                 }
-                MouseArea {
-                    anchors.fill: parent
+                TapHandler {
                     enabled: !edToolbar.saving
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: edToolbar.saveRequested(false)
+                    onTapped: edToolbar.saveRequested(false)
                 }
             }
 
             Rectangle {
-                implicitWidth: 56
+                implicitWidth: 60
                 height: 26
-                radius: Config.cornerRadius
+                radius: Theme.windowRounding
                 opacity: edToolbar.saving ? 0.65 : 1.0
-                color: spM.containsMouse ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.7)
+                color: spHover.hovered ? Theme.surface_variant : Theme.alpha(Theme.surface_variant, 0.7)
                 border.width: 1
                 border.color: Theme.outline_variant
                 Accessible.role: Accessible.Button
                 Accessible.name: "Save and pin annotated image"
-                Text {
+                Row {
                     anchors.centerIn: parent
-                    textFormat: Text.StyledText
-                    text: Theme.iconLabel("pin", "Pin")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
-                    color: Theme.foreground
+                    spacing: Theme.spaceXS
+
+                    BaseIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: "pin"
+                        size: Theme.sf(12)
+                        color: Theme.foreground
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Pin"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.max(9, Theme.fontSizeSmall - 1)
+                        color: Theme.foreground
+                    }
                 }
-                MouseArea {
-                    id: spM
-                    anchors.fill: parent
+                HoverHandler { id: spHover }
+                TapHandler {
                     enabled: !edToolbar.saving
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: edToolbar.saveRequested(true)
+                    onTapped: edToolbar.saveRequested(true)
                 }
             }
 
             Rectangle {
-                width: 26
-                height: 26
-                radius: Config.cornerRadius
-                color: xM.containsMouse ? Theme.alpha(Theme.error, 0.22) : "transparent"
+                width: 32
+                height: 32
+                radius: Theme.windowRounding
+                color: xHover.hovered ? Theme.alpha(Theme.error, 0.22) : "transparent"
                 Accessible.role: Accessible.Button
                 Accessible.name: "Close annotation editor"
                 Text {
                     anchors.centerIn: parent
-                    text: Theme.icon("󰅖")
-                    font.family: Theme.iconFontFor("󰅖")
+                    text: Theme.icon("x")
+                    font.family: Theme.iconFontFor("x")
                     font.pixelSize: Theme.fontSizeSmall + 1
                     color: Theme.on_surface_variant
                 }
-                MouseArea {
-                    id: xM
-                    anchors.fill: parent
+                HoverHandler { id: xHover }
+                TapHandler {
                     enabled: !edToolbar.saving
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: edToolbar.closeRequested()
+                    onTapped: edToolbar.closeRequested()
                 }
             }
         }

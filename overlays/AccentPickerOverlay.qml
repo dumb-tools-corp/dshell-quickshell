@@ -42,10 +42,10 @@ Scope {
     readonly property var baseLetters: ["a", "e", "i", "o", "u", "c", "n", "s", "y", "z", "d", "l", "r", "t"]
 
     readonly property var tabs: [
-        { id: "accents", label: "Accents", icon: "translate" },
-        { id: "math", label: "Math", icon: "calculate" },
-        { id: "currency", label: "Currency", icon: "balance" },
-        { id: "punctuation", label: "Punctuation", icon: "format_quote" }
+        { id: "accents", label: "Accents", icon: "languages" },
+        { id: "math", label: "Math", icon: "calculator" },
+        { id: "currency", label: "Currency", icon: "scale" },
+        { id: "punctuation", label: "Punctuation", icon: "quote" }
     ]
 
     readonly property var mathChars: ["±", "×", "÷", "≠", "≈", "≤", "≥", "∞", "√", "π"]
@@ -285,8 +285,8 @@ Scope {
                         Layout.fillWidth: true
                         spacing: 10
 
-                        M3Icon {
-                            icon: "translate"
+                        BaseIcon {
+                            icon: "languages"
                             size: Theme.sf(17)
                             color: Theme.primary
                         }
@@ -318,8 +318,8 @@ Scope {
                             }
                         }
 
-                        M3IconButton {
-                            icon: "close"
+                        BaseIconButton {
+                            icon: "x"
                             variant: "standard"
                             buttonSize: 28
                             iconSize: Theme.sf(13)
@@ -331,7 +331,7 @@ Scope {
                     }
 
                     // ---- Category tabs ----
-                    M3Tabs {
+                    BaseTabs {
                         Layout.fillWidth: true
                         tabHeight: 36
                         tabs: root.tabs
@@ -350,7 +350,7 @@ Scope {
 
                         Repeater {
                             model: root.baseLetters
-                            delegate: M3Chip {
+                            delegate: BaseChip {
                                 required property string modelData
                                 variant: "filter"
                                 chipHeight: 26
@@ -364,7 +364,7 @@ Scope {
                             }
                         }
 
-                        M3Chip {
+                        BaseChip {
                             variant: "filter"
                             chipHeight: 26
                             label: root.upperCase ? "UPPER" : "lower"
@@ -393,14 +393,14 @@ Scope {
 
                                 width: 52
                                 height: 56
-                                radius: 0
+                                radius: Theme.controlRadius
                                 color: selected
-                                    ? Theme.primary
-                                    : (glyphMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
-                                border.width: selected ? 2 : 1
-                                border.color: selected ? Theme.primary : Theme.outline_variant
+                                    ? Theme.brandBg
+                                    : (glyphMouse.containsMouse ? Theme.bg1Hover : Theme.bg2)
+                                border.width: selected ? Theme.strokeThick : Theme.strokeThin
+                                border.color: selected ? Theme.compoundBrandStroke : Theme.stroke2
 
-                                Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+                                Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
 
                                 Text {
                                     anchors.centerIn: parent

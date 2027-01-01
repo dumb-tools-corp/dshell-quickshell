@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Top search bar row for Launcher (mode glyph, TextInput with sigil detection,
-// wallpaper NAV/FILTER indicator pill, and query clear button).
+// Top search bar row for Launcher (Base UI search header with mode icon,
+// TextInput with sigil detection, and query clear button).
 Item {
     id: header
 
@@ -38,28 +38,27 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 16
-        anchors.rightMargin: 16
-        spacing: 10
+        anchors.leftMargin: Theme.spaceL
+        anchors.rightMargin: Theme.spaceM
+        spacing: Theme.spaceMNudge
 
-        Text {
+        BaseIcon {
             id: modeGlyph
-            readonly property string glyphName: header.mode === "dmenu" ? "󰘳"
-                            : (header.mode === "wallpapers" ? "󰸉"
-                            : (header.mode === "widgets" ? "󰕮"
-                            : (header.mode === "widgetdata" ? "󰆼"
-                            : (header.mode === "clipboard" ? "󰅌"
-                            : (header.mode === "emoji" ? "󰞅"
-                            : (header.mode === "files" ? "󰈔"
+            readonly property string glyphName: header.mode === "dmenu" ? "list"
+                            : (header.mode === "wallpapers" ? "wallpaper"
+                            : (header.mode === "widgets" ? "layout-grid"
+                            : (header.mode === "widgetdata" ? "database"
+                            : (header.mode === "clipboard" ? "clipboard-list"
+                            : (header.mode === "emoji" ? "smile"
+                            : (header.mode === "files" ? "file-text"
                             : (header.query.charAt(0) === "!"
-                                ? (header.currentBangType === "dsearch-filter" ? "󰍉"
-                                : ((["cmd", "command", "sh", "shell"].indexOf(header.currentBangType) >= 0) ? "󰆍" : "󰖟"))
-                                : "󰍉")))))))
-            text: Theme.icon(glyphName)
-            font.family: Theme.iconFontFor(glyphName)
-            font.pixelSize: Theme.iconPx(glyphName, Math.max(15, Math.round(18 * Config.fontScale)))
-            color: Theme.primary
-            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+                                ? (header.currentBangType === "dsearch-filter" ? "search"
+                                : ((["cmd", "command", "sh", "shell"].indexOf(header.currentBangType) >= 0) ? "terminal" : "globe"))
+                                : "search")))))))
+            icon: glyphName
+            size: Math.max(15, Math.round(18 * Config.fontScale))
+            color: searchInput.activeFocus ? Theme.compoundBrandFg : Theme.fg3
+            Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
             onGlyphNameChanged: {
                 if (!Config.reducedMotion) glyphPulse.restart();
             }
@@ -69,19 +68,18 @@ Item {
                 NumberAnimation {
                     target: modeGlyph
                     property: "scale"
-                    from: 0.65
+                    from: 0.72
                     to: 1.0
-                    duration: Theme.motionDefaultSpatialDuration
-                    easing.type: Theme.motionSpatialEasing
-                    easing.overshoot: Theme.motionDefaultOvershoot
+                    duration: Theme.durationNormal
+                    easing.type: Theme.easingDecelerate
                 }
                 NumberAnimation {
                     target: modeGlyph
                     property: "opacity"
-                    from: 0.35
+                    from: 0.4
                     to: 1.0
-                    duration: Theme.motionFastEffectsDuration
-                    easing.type: Easing.OutCubic
+                    duration: Theme.durationFaster
+                    easing.type: Theme.easingDecelerate
                 }
             }
         }
@@ -90,12 +88,12 @@ Item {
             id: searchInput
             Layout.fillWidth: true
             readOnly: header.wallpaperGrid && !header.wallpaperSearchActive
-            color: Theme.on_surface
-            Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
-            selectionColor: Theme.primary
-            selectedTextColor: Theme.on_primary
+            color: Theme.fg1
+            Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+            selectionColor: Theme.alpha(Theme.brandBg, 0.35)
+            selectedTextColor: Theme.fg1
             font.family: Theme.fontFamily
-            font.pixelSize: Math.max(13, Math.round(15 * Config.fontScale))
+            font.pixelSize: Theme.fontSizeBody2
             clip: true
             Accessible.role: Accessible.EditableText
             Accessible.name: header.mode === "dmenu"
@@ -130,46 +128,25 @@ Item {
                 text: header.mode === "dmenu"
                     ? header.dmenuPrompt
                     : (header.modeMeta[header.mode] ? header.modeMeta[header.mode].hint : "Search…")
-                color: Theme.on_surface_variant
+                color: Theme.fg3
                 font: searchInput.font
                 elide: Text.ElideRight
                 width: parent.width
-                Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
             }
         }
 
-        // Wallpaper navigation / search mode M3 Filter Chip
-        M3Chip {
-            visible: header.wallpaperGrid
-            variant: "filter"
-            chipHeight: 26
-            selected: header.wallpaperSearchActive
-            label: header.wallpaperSearchActive ? "FILTER · Esc nav" : "NAV · / filter"
-            onClicked: {
-                const next = !header.wallpaperSearchActive;
-                header.wallpaperSearchToggled(next);
-                if (!next && searchInput.text.length > 0) searchInput.text = "";
-                searchInput.forceActiveFocus();
-            }
-        }
-
-        M3IconButton {
+        BaseIconButton {
             visible: opacity > 0.01
             opacity: searchInput.text.length > 0 ? 1 : 0
-            scale: 0.7 + 0.3 * opacity
-            icon: "close"
-            variant: "tonal"
+            scale: 0.75 + 0.25 * opacity
+            icon: "x"
+            variant: "standard"
             buttonSize: 26
             iconSize: Theme.sf(13)
             accessibleName: "Clear search query"
-            Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
-            Behavior on scale {
-                NumberAnimation {
-                    duration: Theme.motionFastSpatialDuration
-                    easing.type: Theme.motionSpatialEasing
-                    easing.overshoot: Theme.motionFastOvershoot
-                }
-            }
+            Behavior on opacity { NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingEasyEase } }
+            Behavior on scale { NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
             onClicked: { searchInput.text = ""; searchInput.forceActiveFocus(); }
         }
     }

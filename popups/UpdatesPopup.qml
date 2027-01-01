@@ -95,14 +95,14 @@ PopupBase {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 14
-            spacing: 10
+            spacing: Theme.spaceMNudge
 
             PanelHeader {
-                glyph: "update"
+                glyph: "refresh-cw"
                 title: "System Updates"
                 subtitle: root.loading ? "CHECKING…" : (root.packages.length > 0 ? (root.packages.length + " PENDING") : "UP TO DATE")
 
-                M3LoadingIndicator {
+                BaseLoadingIndicator {
                     visible: root.loading
                     running: root.loading
                     indicatorSize: 20
@@ -110,7 +110,7 @@ PopupBase {
 
                 IconButton {
                     visible: !root.loading
-                    glyph: "refresh"
+                    glyph: "refresh-cw"
                     accessibleName: "Check for updates"
                     onClicked: root.refresh()
                 }
@@ -128,37 +128,37 @@ PopupBase {
                 spacing: Theme.listGap
                 model: root.packages
 
-                delegate: Rectangle {
+                delegate: BaseCard {
                     id: pkgRow
                     required property var modelData
                     required property int index
                     width: ListView.view.width
-                    height: 34
-                    radius: 0
-                    color: pkgRow.modelData.critical ? Theme.alpha(Theme.warning, 0.14) : Theme.surfaceContainerLow
-                    border.width: 1
-                    border.color: pkgRow.modelData.critical ? Theme.alpha(Theme.warning, 0.45) : Theme.alpha(Theme.outline_variant, 0.6)
+                    padding: 0
+                    spacing: 0
+                    radius: Theme.controlRadius
+                    color: pkgRow.modelData.critical ? Theme.alpha(Theme.warning, 0.14) : Theme.bg2
+                    border.color: pkgRow.modelData.critical ? Theme.alpha(Theme.warning, 0.45) : Theme.stroke2
 
                     RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 6
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.spaceM
+                        Layout.rightMargin: Theme.spaceM
+                        spacing: Theme.spaceSNudge
 
                         Text {
                             Layout.fillWidth: true
                             text: pkgRow.modelData.name
                             elide: Text.ElideRight
-                            color: pkgRow.modelData.critical ? Theme.warning : Theme.foreground
-                            font.family: Theme.fontFamily
+                            color: pkgRow.modelData.critical ? Theme.warning : Theme.fg1
+                            font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             font.bold: pkgRow.modelData.critical
                         }
 
                         Text {
                             text: pkgRow.modelData.source.toUpperCase()
-                            color: pkgRow.modelData.source === "aur" ? Theme.secondary : Theme.outline
-                            font.family: Theme.fontFamily
+                            color: pkgRow.modelData.source === "aur" ? Theme.compoundBrandFg : Theme.fg3
+                            font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.sf(8)
                             font.bold: true
                         }
@@ -167,8 +167,8 @@ PopupBase {
                             text: pkgRow.modelData.newVer
                             elide: Text.ElideRight
                             Layout.maximumWidth: 110
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
+                            color: Theme.fg3
+                            font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.sf(9)
                         }
                     }
@@ -178,11 +178,11 @@ PopupBase {
             ColumnLayout {
                 visible: root.packages.length === 0 && root.loading
                 Layout.fillWidth: true
-                Layout.topMargin: 12
-                Layout.bottomMargin: 12
-                spacing: 10
+                Layout.topMargin: Theme.spaceM
+                Layout.bottomMargin: Theme.spaceM
+                spacing: Theme.spaceMNudge
 
-                M3LoadingIndicator {
+                BaseLoadingIndicator {
                     Layout.alignment: Qt.AlignHCenter
                     running: root.loading
                     contained: true
@@ -192,8 +192,8 @@ PopupBase {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: "Checking Arch & AUR repositories…"
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
+                    color: Theme.fg3
+                    font.family: Theme.monoFontFamily
                     font.pixelSize: Theme.fontSizeSmall
                 }
             }
@@ -204,10 +204,10 @@ PopupBase {
                 title: "System is up to date"
             }
 
-            M3Button {
+            BaseButton {
                 visible: root.packages.length > 0
                 fillWidth: true
-                variant: "filled"
+                variant: "primary"
                 size: "sm"
                 icon: "download"
                 label: "Upgrade All in Terminal"

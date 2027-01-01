@@ -22,15 +22,15 @@ function collect(ctx) {
     if (ctx.recordCountdownActive && !ctx.recording) {
         items.push({
             id: "countdown",
-            barGlyph: "󰑋",
-            m3Icon: "videocam",
+            barGlyph: "circle-dot",
+            icon: "video",
             tone: "warning",
             pulse: true,
             title: "Starting Recording",
             detail: "in " + ctx.recordCountdownRemaining + "s",
             quickAction: "cancel_countdown",
             actions: [
-                { id: "cancel_countdown", icon: "close", label: "Cancel countdown", tone: "error" }
+                { id: "cancel_countdown", icon: "x", label: "Cancel countdown", tone: "error" }
             ]
         });
     }
@@ -41,8 +41,8 @@ function collect(ctx) {
         const markSuffix = marks > 0 ? (" · " + marks + (marks === 1 ? " mark" : " marks")) : "";
         items.push({
             id: "recording",
-            barGlyph: paused ? "󰏤" : "󰑋",
-            m3Icon: paused ? "pause_circle" : "videocam",
+            barGlyph: paused ? "pause" : "circle-dot",
+            icon: paused ? "circle-pause" : "video",
             tone: paused ? "warning" : "error",
             pulse: !paused,
             title: paused ? "Recording Paused" : "Screen Recording",
@@ -50,10 +50,10 @@ function collect(ctx) {
             quickAction: "stop_recording",
             actions: [
                 paused
-                    ? { id: "resume_recording", icon: "play_arrow", label: "Resume recording", tone: "primary" }
+                    ? { id: "resume_recording", icon: "play", label: "Resume recording", tone: "primary" }
                     : { id: "pause_recording", icon: "pause", label: "Pause recording", tone: "default" },
-                { id: "add_record_mark", icon: "bookmark_add", label: "Add mark", tone: "default" },
-                { id: "stop_recording", icon: "cancel", label: "Stop recording", tone: "error" }
+                { id: "add_record_mark", icon: "bookmark-plus", label: "Add mark", tone: "default" },
+                { id: "stop_recording", icon: "circle-x", label: "Stop recording", tone: "error" }
             ]
         });
     }
@@ -61,8 +61,8 @@ function collect(ctx) {
     if (ctx.scrollCapturing) {
         items.push({
             id: "scroll",
-            barGlyph: "󰹑",
-            m3Icon: "screenshot_monitor",
+            barGlyph: "monitor",
+            icon: "monitor",
             tone: "primary",
             pulse: false,
             title: "Scroll Capture",
@@ -70,7 +70,7 @@ function collect(ctx) {
             quickAction: "finish_scroll",
             actions: [
                 { id: "finish_scroll", icon: "check", label: "Finish & stitch", tone: "primary" },
-                { id: "cancel_scroll", icon: "close", label: "Cancel capture", tone: "error" }
+                { id: "cancel_scroll", icon: "x", label: "Cancel capture", tone: "error" }
             ]
         });
     }
@@ -79,8 +79,8 @@ function collect(ctx) {
         const apps = Array.isArray(ctx.cameraApps) ? ctx.cameraApps : [];
         items.push({
             id: "camera",
-            barGlyph: "󰄀",
-            m3Icon: "photo_camera",
+            barGlyph: "camera",
+            icon: "camera",
             tone: "error",
             pulse: false,
             title: "Camera Active",
@@ -96,8 +96,8 @@ function collect(ctx) {
         const apps = Array.isArray(ctx.screenShareApps) ? ctx.screenShareApps : [];
         items.push({
             id: "screenshare",
-            barGlyph: "󱒃",
-            m3Icon: "desktop_windows",
+            barGlyph: "screen-share",
+            icon: "monitor",
             tone: "warning",
             pulse: true,
             title: "Screen Sharing",
@@ -113,16 +113,16 @@ function collect(ctx) {
         const apps = Array.isArray(ctx.micApps) ? ctx.micApps : [];
         items.push({
             id: "mic",
-            barGlyph: ctx.micMuted ? "󰍭" : "󰍬",
-            m3Icon: ctx.micMuted ? "mic_off" : "mic",
+            barGlyph: ctx.micMuted ? "mic-off" : "mic",
+            icon: ctx.micMuted ? "mic-off" : "mic",
             tone: ctx.micMuted ? "error" : "warning",
             pulse: false,
             title: ctx.micMuted ? "Microphone Muted" : "Microphone Active",
             detail: apps.length > 0 ? apps.join(", ") : (ctx.micMuted ? "Muted" : "Listening"),
             quickAction: "toggle_mic",
             actions: [
-                { id: "toggle_mic", icon: ctx.micMuted ? "mic" : "mic_off", label: ctx.micMuted ? "Unmute microphone" : "Mute microphone", tone: ctx.micMuted ? "primary" : "warning" },
-                { id: "open_audio", icon: "volume_up", label: "Open Audio Mixer", tone: "default" }
+                { id: "toggle_mic", icon: ctx.micMuted ? "mic" : "mic-off", label: ctx.micMuted ? "Unmute microphone" : "Mute microphone", tone: ctx.micMuted ? "primary" : "warning" },
+                { id: "open_audio", icon: "volume-2", label: "Open Audio Mixer", tone: "default" }
             ]
         });
     }
@@ -130,8 +130,8 @@ function collect(ctx) {
     if (ctx.updatesInstalling) {
         items.push({
             id: "updates",
-            barGlyph: "󰚰",
-            m3Icon: "update",
+            barGlyph: "refresh-cw",
+            icon: "refresh-cw",
             tone: "primary",
             pulse: true,
             title: "Installing Updates",
@@ -148,8 +148,8 @@ function collect(ctx) {
         const summary = firstAlertSummary(ctx.alertIssues, ctx.alertCount);
         items.push({
             id: "health",
-            barGlyph: "󰀦",
-            m3Icon: "warning",
+            barGlyph: "triangle-alert",
+            icon: "triangle-alert",
             tone: tone,
             pulse: false,
             title: "Shell Health",
@@ -163,12 +163,12 @@ function collect(ctx) {
 
     if (ctx.activeMode && ctx.activeMode.length > 0) {
         const modeActions = [
-            { id: "exit_mode", icon: "close", label: "Exit " + (ctx.modeLabel || "Mode"), tone: "error" }
+            { id: "exit_mode", icon: "x", label: "Exit " + (ctx.modeLabel || "Mode"), tone: "error" }
         ];
         const allModes = [
-            { id: "focus",        label: "Switch to Focus",        icon: "track_changes" },
-            { id: "presentation", label: "Switch to Presentation", icon: "smart_display" },
-            { id: "night",        label: "Switch to Night",        icon: "bedtime" }
+            { id: "focus",        label: "Switch to Focus",        icon: "activity" },
+            { id: "presentation", label: "Switch to Presentation", icon: "tv" },
+            { id: "night",        label: "Switch to Night",        icon: "moon" }
         ];
         for (let i = 0; i < allModes.length; i++) {
             if (allModes[i].id !== ctx.activeMode) {
@@ -177,8 +177,8 @@ function collect(ctx) {
         }
         items.push({
             id: "mode",
-            barGlyph: ctx.modeGlyph || "󰔟",
-            m3Icon: ctx.activeMode === "night" ? "bedtime" : (ctx.activeMode === "presentation" ? "smart_display" : "track_changes"),
+            barGlyph: ctx.modeGlyph || "timer",
+            icon: ctx.activeMode === "night" ? "moon" : (ctx.activeMode === "presentation" ? "tv" : "activity"),
             tone: "primary",
             pulse: false,
             title: ctx.modeLabel || "Focus Mode",
@@ -192,8 +192,8 @@ function collect(ctx) {
         const isFocus = ctx.timerSource === "focus";
         items.push({
             id: "timer",
-            barGlyph: "󰔟",
-            m3Icon: "timer",
+            barGlyph: "timer",
+            icon: "timer",
             tone: "primary",
             pulse: false,
             title: ctx.timerLabel || "Timer",
@@ -201,7 +201,7 @@ function collect(ctx) {
             quickAction: isFocus ? "stop_timer" : "toggle_timer",
             actions: [
                 isFocus
-                    ? { id: "stop_timer", icon: "close", label: "Stop focus timer", tone: "error" }
+                    ? { id: "stop_timer", icon: "x", label: "Stop focus timer", tone: "error" }
                     : { id: "toggle_timer", icon: "pause", label: "Pause / resume timer", tone: "primary" }
             ]
         });

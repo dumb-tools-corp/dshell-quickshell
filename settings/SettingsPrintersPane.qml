@@ -130,12 +130,12 @@ ColumnLayout {
     component SectionHeader: Text {
         property string labelText: ""
         Layout.leftMargin: 4
-        text: labelText
-        color: Theme.primary
+        text: String(labelText || "").toUpperCase()
+        color: Theme.on_surface_variant
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
+        font.pixelSize: Theme.sf(10)
         font.bold: true
-        font.letterSpacing: 0.6
+        font.letterSpacing: 1.0
     }
 
     Process {
@@ -219,17 +219,17 @@ ColumnLayout {
                 labelText: "CUPS PRINT SERVICE"
             }
 
-            M3Button {
+            BaseButton {
                 variant: "outlined"
                 size: "xs"
-                icon: "refresh"
+                icon: "refresh-cw"
                 label: root.loading ? "Refreshing…" : "Refresh"
                 enabled: !root.loading && !root.busyAction
                 onClicked: root.refreshStatus()
             }
         }
 
-        M3Card {
+        BaseCard {
             objectName: "setting-item:printers_cups"
             variant: "outlined"
             padding: 16
@@ -239,8 +239,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 10
 
-                M3Icon {
-                    icon: root.cupsRunning && root.schedulerRunning ? "check" : "warning"
+                BaseIcon {
+                    icon: root.cupsRunning && root.schedulerRunning ? "check" : "triangle-alert"
                     size: Theme.sf(18)
                     color: root.cupsRunning && root.schedulerRunning ? Theme.success : Theme.warning
                 }
@@ -271,11 +271,11 @@ ColumnLayout {
                     }
                 }
 
-                M3Button {
+                BaseButton {
                     visible: !root.cupsRunning || !root.schedulerRunning
                     variant: "filled"
                     size: "sm"
-                    icon: "power_settings_new"
+                    icon: "power"
                     label: root.busyAction ? "Starting…" : "Start CUPS"
                     enabled: !root.busyAction
                     onClicked: root.startCups()
@@ -295,15 +295,77 @@ ColumnLayout {
     }
 
     // =========================================================================
+    // UNIFIED EMPTY STATE (when CUPS has 0 printers and 0 active jobs)
+    // =========================================================================
+    BaseCard {
+        visible: !root.loading && root.printers.length === 0 && root.jobs.length === 0
+        variant: "elevated"
+        padding: 28
+        spacing: 10
+
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 48
+            Layout.preferredHeight: 48
+            radius: Theme.radiusPill
+            color: Theme.surfaceContainerHigh
+
+            BaseIcon {
+                anchors.centerIn: parent
+                icon: "printer"
+                size: Theme.sf(22)
+                color: root.cupsRunning ? Theme.primary : Theme.on_surface_variant
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            text: root.cupsRunning ? "No printers configured" : "Print service is not running"
+            color: Theme.foreground
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+            font.bold: true
+        }
+
+        Text {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: root.cupsRunning
+                ? "Connect a USB printer or scan your local network to discover and add printers."
+                : "Start the CUPS print service above to discover printers and manage print queues."
+            color: Theme.on_surface_variant
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+        }
+
+        BaseButton {
+            visible: root.cupsRunning && !root.discoverOpen
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 4
+            variant: "filled"
+            size: "sm"
+            icon: "plus"
+            label: "Discover & Add Printer"
+            onClicked: {
+                root.discoverOpen = true;
+                if (root.discoveredPrinters.length === 0) root.discoverPrinters();
+            }
+        }
+    }
+
+    // =========================================================================
     // INSTALLED PRINTERS
     // =========================================================================
     ColumnLayout {
+        visible: root.loading || root.printers.length > 0
         Layout.fillWidth: true
         spacing: 8
 
         SectionHeader { labelText: "INSTALLED PRINTERS (" + root.printers.length + ")" }
 
-        M3Card {
+        BaseCard {
             objectName: "setting-item:printers_list"
             variant: "outlined"
             padding: 16
@@ -331,8 +393,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 10
 
-                        M3Icon {
-                            icon: "devices"
+                        BaseIcon {
+                            icon: "monitor-smartphone"
                             size: Theme.sf(18)
                             color: root.printerStateColor(modelData)
                         }
@@ -358,7 +420,7 @@ ColumnLayout {
                                     visible: !!modelData.isDefault
                                     Layout.preferredHeight: 18
                                     Layout.preferredWidth: defLbl.implicitWidth + 10
-                                    radius: 0
+                                    radius: Theme.windowRounding
                                     color: Theme.primaryContainer
                                     border.width: 1
                                     border.color: Theme.primary
@@ -377,7 +439,7 @@ ColumnLayout {
                                 Rectangle {
                                     Layout.preferredHeight: 18
                                     Layout.preferredWidth: stLbl.implicitWidth + 10
-                                    radius: 0
+                                    radius: Theme.windowRounding
                                     color: Theme.surfaceContainerHigh
                                     border.width: 1
                                     border.color: root.printerStateColor(modelData)
@@ -420,7 +482,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 6
 
-                        M3Button {
+                        BaseButton {
                             visible: !modelData.isDefault
                             variant: "tonal"
                             size: "xs"
@@ -430,35 +492,35 @@ ColumnLayout {
                             onClicked: root.setDefaultPrinter(modelData.name)
                         }
 
-                        M3Button {
+                        BaseButton {
                             variant: "outlined"
                             size: "xs"
-                            icon: modelData.paused ? "play_arrow" : "pause"
+                            icon: modelData.paused ? "play" : "pause"
                             label: modelData.paused ? "Resume" : "Pause"
                             enabled: !root.busyAction
                             onClicked: root.setPaused(modelData.name, !modelData.paused)
                         }
 
-                        M3Button {
+                        BaseButton {
                             variant: "outlined"
                             size: "xs"
-                            icon: "article"
+                            icon: "file-text"
                             label: "Test Page"
                             enabled: !root.busyAction
                             onClicked: root.printTestPage(modelData.name)
                         }
 
-                        M3Button {
+                        BaseButton {
                             visible: !isArmed
                             variant: "outlined"
                             size: "xs"
-                            icon: "delete"
+                            icon: "trash-2"
                             label: "Remove"
                             enabled: !root.busyAction
                             onClicked: root.pendingRemovePrinter = modelData.name
                         }
 
-                        M3Button {
+                        BaseButton {
                             visible: isArmed
                             variant: "danger"
                             size: "xs"
@@ -468,7 +530,7 @@ ColumnLayout {
                             onClicked: root.removePrinter(modelData.name)
                         }
 
-                        M3Button {
+                        BaseButton {
                             visible: isArmed
                             variant: "outlined"
                             size: "xs"
@@ -496,12 +558,13 @@ ColumnLayout {
     // ACTIVE PRINT QUEUE
     // =========================================================================
     ColumnLayout {
+        visible: root.printers.length > 0 || root.jobs.length > 0
         Layout.fillWidth: true
         spacing: 8
 
         SectionHeader { labelText: "ACTIVE PRINT QUEUE (" + root.jobs.length + ")" }
 
-        M3Card {
+        BaseCard {
             objectName: "setting-item:printers_queue"
             variant: "outlined"
             padding: 16
@@ -528,8 +591,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 10
 
-                        M3Icon {
-                            icon: "description"
+                        BaseIcon {
+                            icon: "file-text"
                             size: Theme.sf(16)
                             color: Theme.primary
                         }
@@ -564,10 +627,10 @@ ColumnLayout {
                             }
                         }
 
-                        M3Button {
+                        BaseButton {
                             variant: "danger"
                             size: "xs"
-                            icon: "cancel"
+                            icon: "circle-x"
                             label: "Cancel Job"
                             enabled: !root.busyAction
                             onClicked: root.cancelJob(modelData.id)
@@ -603,10 +666,10 @@ ColumnLayout {
                 labelText: "DISCOVER & ADD PRINTER"
             }
 
-            M3Button {
+            BaseButton {
                 variant: "outlined"
                 size: "xs"
-                icon: root.discoverOpen ? "expand_less" : "expand_more"
+                icon: root.discoverOpen ? "chevron-up" : "chevron-down"
                 label: root.discoverOpen ? "Hide Drawer" : "Add Printer"
                 onClicked: {
                     root.discoverOpen = !root.discoverOpen;
@@ -616,7 +679,7 @@ ColumnLayout {
             }
         }
 
-        M3Card {
+        BaseCard {
             visible: root.discoverOpen
             objectName: "setting-item:printers_discover"
             variant: "outlined"
@@ -636,7 +699,7 @@ ColumnLayout {
                     font.bold: true
                 }
 
-                M3Button {
+                BaseButton {
                     variant: "tonal"
                     size: "xs"
                     icon: "search"
@@ -646,7 +709,7 @@ ColumnLayout {
                 }
             }
 
-            M3ProgressBar {
+            BaseProgressBar {
                 visible: root.discovering
                 Layout.fillWidth: true
                 indeterminate: true
@@ -671,8 +734,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    M3Icon {
-                        icon: String(modelData.kind || "") === "USB" ? "usb" : "lan"
+                    BaseIcon {
+                        icon: String(modelData.kind || "") === "USB" ? "usb" : "network"
                         size: Theme.sf(15)
                         color: Theme.primary
                     }
@@ -701,10 +764,10 @@ ColumnLayout {
                         }
                     }
 
-                    M3Button {
+                    BaseButton {
                         variant: "outlined"
                         size: "xs"
-                        icon: "add"
+                        icon: "plus"
                         label: "Use"
                         onClicked: {
                             root.newPrinterName = String(modelData.suggestedName || "");
@@ -739,13 +802,13 @@ ColumnLayout {
                 font.bold: true
             }
 
-            M3TextField {
+            BaseTextField {
                 placeholder: "Printer name (e.g. Office_Laser)"
                 text: root.newPrinterName
                 onEdited: (v) => root.newPrinterName = v
             }
 
-            M3TextField {
+            BaseTextField {
                 placeholder: "Device URI (e.g. ipp://192.168.1.50/ipp/print)"
                 text: root.newPrinterUri
                 onEdited: (v) => root.newPrinterUri = v
@@ -758,10 +821,10 @@ ColumnLayout {
 
                 Item { Layout.fillWidth: true }
 
-                M3Button {
+                BaseButton {
                     variant: "filled"
                     size: "sm"
-                    icon: "add"
+                    icon: "plus"
                     label: root.busyAction ? "Adding…" : "Add Printer"
                     enabled: !root.busyAction && root.newPrinterName.trim().length > 0 && root.newPrinterUri.trim().length > 0
                     onClicked: root.submitAddPrinter()

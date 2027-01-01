@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import ".."
 
@@ -71,7 +72,6 @@ RowLayout {
             model: body.results
             boundsBehavior: Flickable.StopAtBounds
             reuseItems: false
-
             delegate: ResultDelegate {
                 width: listView.width
                 selectedIndex: body.selected
@@ -147,18 +147,14 @@ RowLayout {
             onContextActionTriggered: (act) => body.widgetDataContextActionTriggered(act)
         }
 
-        Text {
+        BaseEmptyState {
             anchors.centerIn: parent
+            width: Math.min(parent.width - 32, 320)
             visible: !body.widgetsMode && !body.widgetDataMode && body.results.length === 0
             opacity: visible ? 1 : 0
-            scale: visible ? 1 : 0.94
-            horizontalAlignment: Text.AlignHCenter
-            text: body.emptyText
-            color: Theme.on_surface_variant
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSize
-            Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: Theme.motionDefaultSpatialDuration; easing.type: Theme.motionSpatialEasing; easing.overshoot: Theme.motionDefaultOvershoot * 0.5 } }
+            icon: "search"
+            title: body.emptyText
+            Behavior on opacity { NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
         }
     }
 
@@ -173,7 +169,7 @@ RowLayout {
         // while the pane opens or closes; only the pane's opacity animates.
         Layout.preferredWidth: body.showPreview ? 295 : 0
         Layout.fillHeight: true
-        Behavior on opacity { NumberAnimation { duration: Theme.motionFastEffectsDuration; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
         sourceComponent: PreviewPane {
             anchors.fill: parent
             previewData: body.previewData

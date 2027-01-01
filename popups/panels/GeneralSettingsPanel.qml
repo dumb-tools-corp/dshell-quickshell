@@ -44,11 +44,11 @@ ColumnLayout {
     }
 
     readonly property var pageMeta: ({
-        "":       { title: "Bar & Shell",        glyph: "dashboard",  subtitle: "" },
-        bar:      { title: "Bar & Behaviour",    glyph: "dashboard",  subtitle: "BAR & SHELL" },
-        elements: { title: "Bar Elements",       glyph: "view_quilt", subtitle: "BAR & SHELL" },
-        dock:     { title: "Dock",               glyph: "dock_to_bottom", subtitle: "BAR & SHELL" },
-        desktop:  { title: "Desktop & Overlays", glyph: "widgets",    subtitle: "BAR & SHELL" },
+        "":       { title: "Bar & Shell",        glyph: "layout-dashboard", subtitle: "" },
+        bar:      { title: "Bar & Behaviour",    glyph: "layout-dashboard", subtitle: "BAR & SHELL" },
+        elements: { title: "Bar Elements",       glyph: "layout-dashboard", subtitle: "BAR & SHELL" },
+        dock:     { title: "Dock",               glyph: "panel-bottom", subtitle: "BAR & SHELL" },
+        desktop:  { title: "Desktop & Overlays", glyph: "layout-grid", subtitle: "BAR & SHELL" },
         input:    { title: "Input & Accessibility", glyph: "keyboard", subtitle: "BAR & SHELL" },
         lock:     { title: "Lock Screen",        glyph: "lock",       subtitle: "BAR & SHELL" }
     })
@@ -95,7 +95,7 @@ ColumnLayout {
     PanelHeader {
         visible: !root.embeddedInSettings
         showBack: root.showBack || root.page !== ""
-        glyph: (root.pageMeta[root.page] && root.pageMeta[root.page].glyph) || "dashboard"
+        glyph: (root.pageMeta[root.page] && root.pageMeta[root.page].glyph) || "layout-dashboard"
         title: (root.pageMeta[root.page] && root.pageMeta[root.page].title) || "Bar & Shell"
         subtitle: root.page === ""
             ? ("BAR · " + Config.barHeight + "PX").toUpperCase()
@@ -105,33 +105,9 @@ ColumnLayout {
         UndoButton {}
     }
 
-    Divider { visible: !root.embeddedInSettings }
+    BaseDivider { visible: !root.embeddedInSettings }
 
-    readonly property string barMode: Config.chromeMode === "bar_only" ? "bar_only" : "bar_dock"
-
-    function setBarMode(mode) {
-        const m = String(mode || "bar_dock");
-        if (m === "bar_only") {
-            HyprSettings.setConfig("showDock", false, "Bar mode: Status Bar only");
-        } else {
-            HyprSettings.setConfig("showDock", true, "Bar mode: Status Bar + Dock");
-        }
-    }
-
-    // =========================================================================
-    // SHARED SHELL BAR & DOCK MODE SELECTOR (compact 2-card visual switcher)
-    // =========================================================================
-    ShellChromeVisualCard {
-        visible: root.embeddedInSettings ? (root.activeTab !== "desktop") : (root.page === "")
-        mode: root.barMode
-        onModeSelected: (v) => root.setBarMode(v)
-    }
-
-    // Embedded Desktop & Alerts visual tab (combines Desktop Widgets, OSD, and Notifications)
-    DesktopAlertsVisualCard {
-        visible: root.embeddedInSettings && root.activeTab === "desktop"
-        showAdvanced: root.advancedVisible
-    }
+    // Bar is always enabled by default; Dock visibility lives directly in Dock settings.
 
     // =========================================================================
     // HUB VIEW
@@ -141,11 +117,11 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel { title: "CONFIGURE" }
+        BaseSectionLabel { title: "CONFIGURE" }
 
         SectionCard {
             NavRow {
-                glyph: "dashboard"
+                glyph: "layout-dashboard"
                 title: "Bar & Behaviour"
                 shortcut: "B"
                 shortcutActive: root.active && root.page === "" && !root.editingText
@@ -153,9 +129,9 @@ ColumnLayout {
                     + (Config.barTransparent ? (Config.barDynamicOpacity ? " · Dynamic opacity" : " · Transparent") : " · Solid")
                 onClicked: root.navigate("bar")
             }
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
             NavRow {
-                glyph: "view_quilt"
+                glyph: "layout-dashboard"
                 title: "Bar Elements"
                 shortcut: "E"
                 shortcutActive: root.active && root.page === "" && !root.editingText
@@ -165,9 +141,9 @@ ColumnLayout {
                     : "Add, reorder & move every bar module"
                 onClicked: root.navigate("elements")
             }
-            Divider { subtle: true }
+            BaseDivider { subtle: true }
             NavRow {
-                glyph: "dock_to_bottom"
+                glyph: "panel-bottom"
                 title: "Dock"
                 shortcut: "D"
                 shortcutActive: root.active && root.page === "" && !root.editingText
@@ -177,19 +153,7 @@ ColumnLayout {
                     : "Disabled (Bar Only)"
                 onClicked: root.navigate("dock")
             }
-            Divider { subtle: true; visible: !root.embeddedInSettings }
-            NavRow {
-                visible: !root.embeddedInSettings
-                glyph: "widgets"
-                title: "Desktop & Overlays"
-                shortcut: "O"
-                shortcutActive: !root.embeddedInSettings && root.active && root.page === "" && !root.editingText
-                subtitle: "Widgets " + (Config.desktopWidgetsEnabled ? "on" : "off")
-                    + " · OSD " + (Config.nativeOsdEnabled ? "on" : "off")
-                    + " · Snap " + (Config.floatSnapEnabled ? "on" : "off")
-                onClicked: root.navigate("desktop")
-            }
-            Divider { subtle: true; visible: !root.embeddedInSettings }
+            BaseDivider { subtle: true; visible: !root.embeddedInSettings }
             NavRow {
                 visible: !root.embeddedInSettings
                 glyph: "keyboard"
@@ -201,7 +165,7 @@ ColumnLayout {
                     + " · " + String(HyprSettings.kbLayout || "us").toUpperCase()
                 onClicked: root.navigate("input")
             }
-            Divider { subtle: true; visible: !root.embeddedInSettings }
+            BaseDivider { subtle: true; visible: !root.embeddedInSettings }
             NavRow {
                 visible: !root.embeddedInSettings
                 glyph: "lock"
@@ -224,12 +188,12 @@ ColumnLayout {
 
     // Popup-only advanced toggle for the Dock sub-page (Settings app uses its
     // shared bottom Advanced Options button in SettingsContentPane).
-    M3Button {
+    BaseButton {
         visible: !root.embeddedInSettings && root.page === "dock"
         Layout.alignment: Qt.AlignHCenter
         variant: root.localAdvanced ? "tonal" : "outlined"
         size: "sm"
-        icon: root.localAdvanced ? "expand_less" : "expand_more"
+        icon: root.localAdvanced ? "chevron-up" : "chevron-down"
         label: root.localAdvanced ? "Hide Advanced Options" : "Show Advanced Options"
         onClicked: root.localAdvanced = !root.localAdvanced
     }

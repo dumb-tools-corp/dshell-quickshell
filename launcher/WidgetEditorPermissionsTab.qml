@@ -1,9 +1,9 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
-import "../popups"
 import ".."
 
-// Permissions, Trust Summary & Package Management tab for WidgetEditorView.
+// Base UI Permissions, Trust Summary & Package Management tab for WidgetEditorView.
 Flickable {
     id: permFlick
 
@@ -24,115 +24,100 @@ Flickable {
     contentHeight: permTabCol.implicitHeight
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+    ScrollBar.vertical: BaseScrollBar {}
 
     ColumnLayout {
         id: permTabCol
         width: parent.width
-        spacing: 10
+        spacing: Theme.spaceMNudge
 
         // Metadata & Trust Summary Card
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: metaInfoCol.implicitHeight + 16
-            radius: 0
-            color: Theme.surfaceContainer
-            border.width: 1
-            border.color: Theme.outline_variant
+        BaseCard {
+            variant: "filled"
+            padding: Theme.spaceMNudge
+            spacing: Theme.spaceSNudge
 
-            ColumnLayout {
-                id: metaInfoCol
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 8
-                spacing: 6
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spaceS
 
-                RowLayout {
+                Rectangle {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    radius: Theme.launcherControlRadius
+                    color: Theme.brandBg2
+                    border.width: Theme.strokeThin
+                    border.color: Theme.alpha(Theme.compoundBrandStroke, 0.30)
+
+                    BaseIcon {
+                        anchors.centerIn: parent
+                        icon: (view.editingMeta && view.editingMeta.icon) ? view.editingMeta.icon : "layout-grid"
+                        color: Theme.compoundBrandFg
+                        size: Theme.sf(17)
+                    }
+                }
+
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 8
-
+                    spacing: 1
                     Text {
-                        text: Theme.icon(view.editingMeta ? view.editingMeta.icon : "󰕮")
-                        color: Theme.primary
-                        font.family: Theme.iconFontFor(view.editingMeta ? view.editingMeta.icon : "󰕮")
-                        font.pixelSize: Theme.sf(18)
-                    }
-
-                    ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 1
-                        Text {
-                            Layout.fillWidth: true
-                            text: view.editingMeta ? view.editingMeta.name : ""
-                            color: Theme.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize
-                            font.bold: true
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: {
-                                if (!view.editingMeta) return "";
-                                return view.editingMeta.id + " · " + view.editingMeta.category + " · " + (view.editingMeta.source === "builtin" ? "Built-in" : ("v" + view.editingMeta.version));
-                            }
-                            color: Theme.on_surface_variant
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                        }
+                        text: view.editingMeta ? view.editingMeta.name : ""
+                        color: Theme.fg1
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeBody1
+                        font.weight: Font.DemiBold
                     }
-
-                    Rectangle {
-                        id: infoBadge
-                        readonly property bool isBuiltin: !view.editingMeta || view.editingMeta.source === "builtin"
-                        readonly property bool isPriv: view.editingMeta && Array.isArray(view.editingMeta.auditFlags) && view.editingMeta.auditFlags.length > 0
-                        implicitWidth: infoBadgeLbl.implicitWidth + 14
-                        implicitHeight: 22
-                        radius: Theme.radiusPill
-                        color: Theme.alpha(isPriv ? Theme.warning : (isBuiltin ? Theme.success : Theme.primary), 0.16)
-                        border.width: 1
-                        border.color: Theme.alpha(isPriv ? Theme.warning : (isBuiltin ? Theme.success : Theme.primary), 0.55)
-
-                        Text {
-                            id: infoBadgeLbl
-                            anchors.centerIn: parent
-                            text: infoBadge.isBuiltin ? "Built-in" : (infoBadge.isPriv ? "Privileged QML" : "External")
-                            color: infoBadge.isPriv ? Theme.warning : (infoBadge.isBuiltin ? Theme.success : Theme.primary)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(9)
-                            font.bold: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: {
+                            if (!view.editingMeta) return "";
+                            return view.editingMeta.id + " · " + view.editingMeta.category + " · " + (view.editingMeta.source === "builtin" ? "Built-in" : ("v" + view.editingMeta.version));
                         }
+                        color: Theme.fg3
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeCaption2
                     }
                 }
 
-                Text {
-                    visible: text.length > 0
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: view.editingMeta ? view.editingMeta.desc : ""
-                    color: Theme.on_surface_variant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                BaseBadge {
+                    readonly property bool isBuiltin: !view.editingMeta || view.editingMeta.source === "builtin"
+                    readonly property bool isPriv: view.editingMeta && Array.isArray(view.editingMeta.auditFlags) && view.editingMeta.auditFlags.length > 0
+                    text: isBuiltin ? "Built-in" : (isPriv ? "Privileged QML" : "External")
+                    appearance: "tint"
+                    tone: isPriv ? "warning" : (isBuiltin ? "success" : "brand")
+                    compact: true
                 }
+            }
 
-                Text {
-                    visible: view.editingMeta && view.editingMeta.path.length > 0
-                    Layout.fillWidth: true
-                    elide: Text.ElideMiddle
-                    text: "Path: " + (view.editingMeta ? Config.tildePath(view.editingMeta.path) : "")
-                    color: Theme.outline
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(10)
-                }
+            Text {
+                visible: text.length > 0
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: view.editingMeta ? view.editingMeta.desc : ""
+                color: Theme.fg3
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeCaption1
+            }
 
-                Text {
-                    visible: view.editingMeta && view.editingMeta.qmlSha256.length > 0
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: view.editingMeta ? ("SHA-256: " + view.editingMeta.qmlSha256.slice(0, 16) + "… (manifest " + view.editingMeta.manifestSha256.slice(0, 10) + "…)") : ""
-                    color: Theme.outline
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sf(9)
-                }
+            Text {
+                visible: view.editingMeta && view.editingMeta.path.length > 0
+                Layout.fillWidth: true
+                elide: Text.ElideMiddle
+                text: "Path: " + (view.editingMeta ? Config.tildePath(view.editingMeta.path) : "")
+                color: Theme.fg3
+                font.family: Theme.monoFontFamily
+                font.pixelSize: Theme.fontSizeCaption2
+            }
+
+            Text {
+                visible: view.editingMeta && view.editingMeta.qmlSha256.length > 0
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: view.editingMeta ? ("SHA-256: " + view.editingMeta.qmlSha256.slice(0, 16) + "… (manifest " + view.editingMeta.manifestSha256.slice(0, 10) + "…)") : ""
+                color: Theme.fg3
+                font.family: Theme.monoFontFamily
+                font.pixelSize: Theme.sf(9)
             }
         }
 
@@ -141,17 +126,17 @@ Flickable {
             visible: view.editingMeta && !view.editingIsPackage
             Layout.fillWidth: true
             implicitHeight: 40
-            radius: Config.cornerRadius
-            color: Theme.surface
-            border.width: 1
-            border.color: Theme.outline_variant
+            radius: Theme.launcherCardRadius
+            color: Theme.bg1
+            border.width: Theme.strokeThin
+            border.color: Theme.stroke2
 
             Text {
                 anchors.centerIn: parent
                 text: "Legacy built-in widget (not yet migrated to manifest permissions)."
-                color: Theme.on_surface_variant
+                color: Theme.fg3
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
+                font.pixelSize: Theme.fontSizeCaption1
             }
         }
 
@@ -159,30 +144,26 @@ Flickable {
         ColumnLayout {
             visible: view.editingMeta && view.editingIsPackage
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.spaceSNudge
 
-            Text {
-                text: "PERMISSIONS"
-                color: Theme.on_surface_variant
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.sf(10)
-                font.bold: true
+            BaseSectionLabel {
+                text: "Permissions"
             }
 
             Rectangle {
                 visible: !view.editingMeta || !Array.isArray(view.editingMeta.permissions) || view.editingMeta.permissions.length === 0
                 Layout.fillWidth: true
                 implicitHeight: 36
-                radius: Config.cornerRadius
-                color: Theme.surface
-                border.width: 1
-                border.color: Theme.outline_variant
+                radius: Theme.launcherCardRadius
+                color: Theme.bg1
+                border.width: Theme.strokeThin
+                border.color: Theme.stroke2
                 Text {
                     anchors.centerIn: parent
                     text: "No special permissions requested."
-                    color: Theme.on_surface_variant
+                    color: Theme.fg3
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Theme.fontSizeCaption1
                 }
             }
 
@@ -192,7 +173,7 @@ Flickable {
 
                 Repeater {
                     model: (view.editingMeta && Array.isArray(view.editingMeta.permissions)) ? view.editingMeta.permissions : []
-                    delegate: M3ListItem {
+                    delegate: BaseListItem {
                         id: edPermRow
                         required property var modelData
                         required property int index
@@ -207,7 +188,7 @@ Flickable {
                         padY: 10
                         selected: isGranted && !isRisky
                         leadingIcon: WidgetRegistry.permissionGlyph(edPermRow.modelData.id)
-                        leadingIconColor: edPermRow.isRisky ? Theme.warning : (edPermRow.isGranted ? Theme.primary : Theme.on_surface_variant)
+                        leadingIconColor: edPermRow.isRisky ? Theme.warning : (edPermRow.isGranted ? Theme.compoundBrandFg : Theme.fg3)
                         headline: WidgetRegistry.permissionLabel(edPermRow.modelData.id)
                         supportingText: {
                             const r = edPermRow.modelData.reason || "";
@@ -216,7 +197,7 @@ Flickable {
                             return r && sc ? (r + " · " + sc) : (r || sc);
                         }
 
-                        M3Checkbox {
+                        BaseCheckbox {
                             checked: edPermRow.isGranted
                             onToggled: WidgetRegistry.setPermission(view.editingTarget, edPermRow.modelData.id, edPermRow.isGranted ? "denied" : "granted")
                         }
@@ -227,91 +208,40 @@ Flickable {
             // External widget management buttons
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 4
-                spacing: 8
+                Layout.topMargin: Theme.spaceXS
+                spacing: Theme.spaceS
 
-                Rectangle {
-                    implicitWidth: revDlgLbl.implicitWidth + 18
-                    implicitHeight: 28
-                    radius: Config.cornerRadius
-                    color: revDlgM.containsMouse ? Theme.surface_variant : Theme.surface
-                    border.width: 1
-                    border.color: Theme.outline_variant
-                    Text {
-                        id: revDlgLbl
-                        anchors.centerIn: parent
-                        text: "Review Prompt"
-                        color: Theme.foreground
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                    }
-                    MouseArea {
-                        id: revDlgM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: WidgetRegistry.requestReview(view.editingTarget)
-                    }
+                BaseButton {
+                    variant: "secondary"
+                    size: "xs"
+                    label: "Review Prompt"
+                    onClicked: WidgetRegistry.requestReview(view.editingTarget)
                 }
 
-                Rectangle {
-                    implicitWidth: clrKvLbl.implicitWidth + 18
-                    implicitHeight: 28
-                    radius: Config.cornerRadius
-                    color: clrKvM.containsMouse ? Theme.surface_variant : Theme.surface
-                    border.width: 1
-                    border.color: Theme.outline_variant
-                    Text {
-                        id: clrKvLbl
-                        anchors.centerIn: parent
-                        text: "Clear Data"
-                        color: Theme.foreground
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                    }
-                    MouseArea {
-                        id: clrKvM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            WidgetRegistry.clearKv(view.editingTarget, "");
-                            Notify.status("Cleared stored data for " + (view.editingMeta ? view.editingMeta.name : view.editingTarget));
-                        }
+                BaseButton {
+                    variant: "secondary"
+                    size: "xs"
+                    label: "Clear Data"
+                    onClicked: {
+                        WidgetRegistry.clearKv(view.editingTarget, "");
+                        Notify.status("Cleared stored data for " + (view.editingMeta ? view.editingMeta.name : view.editingTarget));
                     }
                 }
 
                 Item { Layout.fillWidth: true }
 
-                Rectangle {
+                BaseButton {
                     visible: view.editingMeta && view.editingMeta.source !== "builtin"
-                    implicitWidth: uninstLbl.implicitWidth + 18
-                    implicitHeight: 28
-                    radius: Config.cornerRadius
-                    color: view.confirmUninstall ? Theme.error : (uninstM.containsMouse ? Theme.alpha(Theme.error, 0.16) : Theme.surface)
-                    border.width: 1
-                    border.color: Theme.error
-                    Text {
-                        id: uninstLbl
-                        anchors.centerIn: parent
-                        text: view.confirmUninstall ? "Confirm Uninstall" : "Uninstall"
-                        color: view.confirmUninstall ? Theme.on_error : Theme.error
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        font.bold: view.confirmUninstall
-                    }
-                    MouseArea {
-                        id: uninstM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (view.confirmUninstall) {
-                                view.uninstallExternalWidget(view.editingTarget, true);
-                            } else {
-                                view.confirmUninstall = true;
-                                uninstallResetTimer.restart();
-                            }
+                    variant: view.confirmUninstall ? "danger" : "outline"
+                    size: "xs"
+                    icon: view.confirmUninstall ? "" : "trash-2"
+                    label: view.confirmUninstall ? "Confirm Uninstall" : "Uninstall"
+                    onClicked: {
+                        if (view.confirmUninstall) {
+                            view.uninstallExternalWidget(view.editingTarget, true);
+                        } else {
+                            view.confirmUninstall = true;
+                            uninstallResetTimer.restart();
                         }
                     }
                 }

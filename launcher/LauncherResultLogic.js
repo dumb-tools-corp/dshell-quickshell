@@ -150,8 +150,38 @@ function fileCtx(root, api) {
     };
 }
 
-function itemCtx(root, api) {
-    const fCtx = fileCtx(root, api);
+function _buildDockAppSet(api) {
+    const set = {};
+    const list = (api.config && api.config.dockPinnedApps) ? api.config.dockPinnedApps : [];
+    for (let i = 0; i < list.length; i++) {
+        const k = _normAppId(list[i]);
+        if (k) set[k] = true;
+    }
+    return set;
+}
+
+function _buildDesktopAppSet(api) {
+    const set = {};
+    const list = (api.config && api.config.desktopFolders) ? api.config.desktopFolders : [];
+    for (let i = 0; i < list.length; i++) {
+        const f = list[i];
+        if (!f || f.enabled === false) continue;
+        const fp = String(f.path || "").trim();
+        if (!fp.toLowerCase().endsWith(".desktop")) continue;
+        const slash = fp.lastIndexOf("/");
+        const base = slash >= 0 ? fp.slice(slash + 1) : fp;
+        const k = _normAppId(base);
+        if (k) set[k] = true;
+    }
+    return set;
+}
+
+function itemCtx(root, api, terms) {
+    let _fCtx = null;
+    const getFileCtx = () => _fCtx || (_fCtx = fileCtx(root, api));
+    const dockAppSet = _buildDockAppSet(api);
+    const desktopAppSet = _buildDesktopAppSet(api);
+    const hasTerms = Array.isArray(terms) && terms.length > 0;
     return {
         helpers: api.helpers,
         searchUrl: root.searchUrl,
@@ -186,16 +216,16 @@ function itemCtx(root, api) {
                 api.quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open", targetCat]);
             }
         },
-        openWindows: root.sysActionsItem.openWindows,
+        openWindows: hasTerms ? root.sysActionsItem.openWindows : [],
         dmenuLines: root.dmenuLines,
         dmenuPrompt: root.dmenuPrompt,
         isAppHidden: root.launcherStoreItem.isAppHidden,
         setAppHidden: root.launcherStoreItem.setAppHidden,
         isPinned: root.launcherStoreItem.isPinned,
         togglePinned: root.launcherStoreItem.togglePinned,
-        isDockApp: (id) => _isDockApp(api, id),
+        isDockApp: (id) => !!dockAppSet[_normAppId(id)],
         toggleDockApp: (id) => _toggleDockApp(root, api, id),
-        isDesktopApp: (id) => _isDesktopApp(api, id),
+        isDesktopApp: (id) => !!desktopAppSet[_normAppId(id)],
         toggleDesktopApp: (e) => _toggleDesktopApp(root, api, e),
         frecencyBoost: root.launcherStoreItem.frecencyBoost,
         bumpApp: root.launcherStoreItem.bumpApp,
@@ -213,7 +243,7 @@ function itemCtx(root, api) {
         baseItem: root.bangCalcItem.baseItem,
         unitItem: root.bangCalcItem.unitItem,
         runItem: (q) => root.bangCalcItem.runItem(q, root.sysActionsItem.terminalExecArgs),
-        fileItemsFromCache: (terms, limit) => api.fileItems.fileItemsFromCache(terms, limit, fCtx),
+        fileItemsFromCache: (t, limit) => api.fileItems.fileItemsFromCache(t, limit, getFileCtx()),
         bangItems: (q) => root.bangCalcItem.bangItems(q, {
             dsearch: root.dsearchItem,
             dsearchBin: root.dsearchBin,
@@ -221,7 +251,7 @@ function itemCtx(root, api) {
             setSearchText: root.searchHeaderItem.setTextAndFocus,
             openUrl: root.sysActionsItem.openUrl,
             openInNeovim: root.sysActionsItem.openInNeovim,
-            dsearchHitToItem: (cr, t, sec) => api.fileItems.dsearchHitToItem(cr, t, sec, fCtx),
+            dsearchHitToItem: (cr, t, sec) => api.fileItems.dsearchHitToItem(cr, t, sec, getFileCtx()),
             terminalExecArgs: root.sysActionsItem.terminalExecArgs
         }),
         commandHandlers: {
@@ -240,11 +270,11 @@ function itemCtx(root, api) {
 
 function computeResults(root, api) {
     const _rev = root.providerRevision;
-    if (!root.visible) return [];
+    if (!root._everOpened && !root.visible) return [];
     const q = root.query.trim();
     const terms = q.toLowerCase().split(/\s+/).filter(t => t.length > 0);
-    if (root.mode === "dmenu") return api.itemsBuilder.dmenuItems(terms, itemCtx(root, api));
-    if (root.mode === "hidden") return api.itemsBuilder.appItems(terms, true, itemCtx(root, api));
+    if (root.mode === "dmenu") return api.itemsBuilder.dmenuItems(terms, itemCtx(root, api, terms));
+    if (root.mode === "hidden") return api.itemsBuilder.appItems(terms, true, itemCtx(root, api, terms));
     if (root.mode === "clipboard") {
         return root.clipboardProviderItem.buildItems(terms, {
             pinnedClips: root.launcherStoreItem.store.pinnedClips || [],
@@ -259,7 +289,7 @@ function computeResults(root, api) {
     if (root.mode === "emoji") return root.emojiSnippetItem.emojiItems(terms, root.launcherStoreItem.store.emoji, root.launcherStoreItem.bumpEmoji, (txt) => root.pasteIntoPreviousApp(txt, true));
     if (root.mode === "wallpapers") return root.wallpaperProviderItem.buildItems(terms, root.tilde);
     if (root.mode === "widgets" || root.mode === "widgetdata") return [];
-    return api.itemsBuilder.rootItems(q, terms, itemCtx(root, api));
+    return api.itemsBuilder.rootItems(q, terms, itemCtx(root, api, terms));
 }
 
 function emptyText(root, api) {

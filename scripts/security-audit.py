@@ -153,9 +153,10 @@ def _firewall():
             stripped = line.strip()
             if stripped and not stripped.lower().startswith("status"):
                 rules.append(stripped)
+    clean_status = text if readable else ""
     return {
         "ufw": {"active": _active("ufw"), "statusReadable": readable,
-                "status": text or (status_err or "").strip()},
+                "status": clean_status},
         "nftables": {"active": _active("nftables")},
         "rules": rules,
     }
@@ -267,11 +268,130 @@ def _sessions():
     return []
 
 
+def _parse_desktop_app(path):
+    name = ""
+    icon = ""
+    exec_cmd = ""
+    app_type = ""
+    no_display = False
+    hidden = False
+    in_entry = False
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            for raw in fh:
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line.startswith("["):
+                    in_entry = line == "[Desktop Entry]"
+                    continue
+                if not in_entry or "=" not in line:
+                    continue
+                key, _, val = line.partition("=")
+                key = key.strip()
+                val = val.strip()
+                if key == "Name" and not name:
+                    name = val
+                elif key == "Icon" and not icon:
+                    icon = val
+                elif key == "Exec" and not exec_cmd:
+                    exec_cmd = val
+                elif key == "Type":
+                    app_type = val
+                elif key == "NoDisplay" and val.lower() == "true":
+                    no_display = True
+                elif key == "Hidden" and val.lower() == "true":
+                    hidden = True
+    except OSError:
+        return None
+    if app_type != "Application" or no_display or hidden or not name:
+        return None
+    return {"name": name, "icon": icon, "exec": exec_cmd}
+
+
+def _all_installed_apps(flatpak_apps, portal_perms):
+    """Combine Flatpak apps (sandboxed, editable) with all installed desktop/AppImage apps."""
+    portal_by_app = {}
+    for p in portal_perms or []:
+        key = str(p.get("app") or "").strip().lower()
+        if not key:
+            continue
+        portal_by_app.setdefault(key, []).append(p)
+
+    apps = []
+    seen_ids = set()
+    seen_names = set()
+
+    for fp in flatpak_apps or []:
+        app_id = str(fp.get("id") or "")
+        name = str(fp.get("name") or app_id)
+        seen_ids.add(app_id.lower())
+        seen_names.add(name.lower())
+        apps.append({
+            "id": app_id,
+            "name": name,
+            "icon": app_id,
+            "sandboxed": True,
+            "flags": fp.get("flags") or {},
+            "portalPerms": portal_by_app.get(app_id.lower(), []),
+        })
+
+    home = os.path.realpath(os.path.expanduser("~"))
+    desktop_dirs = [
+        os.path.join(home, ".local", "share", "applications"),
+        "/usr/share/applications",
+    ]
+    for d in desktop_dirs:
+        if not os.path.isdir(d):
+            continue
+        try:
+            entries = sorted(os.scandir(d), key=lambda e: e.name.lower())
+        except OSError:
+            continue
+        for entry in entries:
+            if not entry.name.endswith(".desktop") or not entry.is_file():
+                continue
+            desktop_id = entry.name[:-8]
+            if desktop_id.lower() in seen_ids:
+                continue
+            parsed = _parse_desktop_app(entry.path)
+            if not parsed:
+                continue
+            if parsed["name"].lower() in seen_names:
+                continue
+            # Skip Flatpak .desktop wrappers already represented above
+            if "flatpak run" in parsed["exec"].lower():
+                continue
+            seen_ids.add(desktop_id.lower())
+            seen_names.add(parsed["name"].lower())
+            p_list = portal_by_app.get(desktop_id.lower(), []) or portal_by_app.get(parsed["name"].lower(), [])
+            apps.append({
+                "id": desktop_id,
+                "name": parsed["name"],
+                "icon": parsed["icon"],
+                "sandboxed": False,
+                "flags": {
+                    "camera": True,
+                    "pulseaudio": True,
+                    "network": True,
+                    "home": True,
+                    "host": True,
+                },
+                "portalPerms": p_list,
+            })
+
+    apps.sort(key=lambda a: (0 if a["sandboxed"] else 1, a["name"].lower()))
+    return apps
+
+
 def cmd_summary(_args):
+    fp = _flatpak_apps()
+    portals = _portal_permissions()
     emit({
         "ok": True,
-        "flatpakApps": _flatpak_apps(),
-        "portalPermissions": _portal_permissions(),
+        "flatpakApps": fp,
+        "installedApps": _all_installed_apps(fp, portals),
+        "portalPermissions": portals,
         "firewall": _firewall(),
         "encryption": _encryption(),
         "users": _users(),

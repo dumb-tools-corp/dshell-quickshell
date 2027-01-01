@@ -29,7 +29,7 @@ ShellRoot {
     property bool _stage3Ready: false
     readonly property bool _windowRoundingSync: root._stage2Ready ? HyprSettings.loaded : false
     readonly property bool _servicesBootSync: root._stage3Ready
-        ? (PrivacyMonitor.anyActive || Accessibility.zoomFactor > 0 || MonitorTopology.currentFingerprint.length >= 0)
+        ? (PrivacyMonitor.anyActive || Accessibility.zoomFactor > 0 || MonitorTopology.currentFingerprint.length >= 0 || CursorTheme.effectiveTheme.length >= 0)
         : false
 
     Timer {
@@ -612,6 +612,16 @@ ShellRoot {
         id: docks
         model: (Config.showDock && root._stage1Ready) ? Quickshell.screens : []
         Dock {}
+    }
+
+    MinimizeOverlay {
+        docks: docks
+    }
+
+    CornerHotspotsOverlay {
+        shellRoot: root
+        bars: bars
+        docks: docks
     }
     // Desktop layer: widgets sit above the wallpaper and below normal windows.
     Variants {

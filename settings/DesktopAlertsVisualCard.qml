@@ -309,7 +309,7 @@ ColumnLayout {
                             }
                         }
 
-                        ToggleSwitch {
+                        BaseSwitch {
                             checked: Config.desktopWidgetsEnabled
                             onToggled: HyprSettings.setConfig("desktopWidgetsEnabled", !Config.desktopWidgetsEnabled, "Desktop Widgets")
                         }
@@ -321,16 +321,16 @@ ColumnLayout {
                         enabled: Config.desktopWidgetsEnabled
                         opacity: enabled ? 1.0 : 0.45
 
-                        M3Chip {
+                        BaseChip {
                             objectName: "setting-item:desktop_grid"
                             variant: "filter"
-                            icon: "grid_view"
+                            icon: "grid-2x2"
                             label: "Snap to Grid"
                             selected: Config.desktopGridSnap
                             onClicked: HyprSettings.setConfig("desktopGridSnap", !Config.desktopGridSnap, "Desktop Grid Snap")
                         }
 
-                        M3Chip {
+                        BaseChip {
                             objectName: "setting-item:folder_contrast"
                             variant: "filter"
                             icon: "contrast"
@@ -376,7 +376,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    M3Icon { icon: "volume_up"; size: Theme.sf(16); color: Theme.primary }
+                    BaseIcon { icon: "volume-2"; size: Theme.sf(16); color: Theme.primary }
                     Text {
                         Layout.fillWidth: true
                         text: "On-Screen Display"
@@ -385,7 +385,7 @@ ColumnLayout {
                         font.pixelSize: Theme.fontSize
                         font.weight: Font.Medium
                     }
-                    ToggleSwitch {
+                    BaseSwitch {
                         checked: Config.nativeOsdEnabled
                         onToggled: HyprSettings.setConfig("nativeOsdEnabled", !Config.nativeOsdEnabled, "Native Shell OSD")
                     }
@@ -405,7 +405,7 @@ ColumnLayout {
                         anchors.leftMargin: 10
                         anchors.rightMargin: 10
                         spacing: 8
-                        M3Icon { icon: "volume_up"; size: Theme.sf(14); color: Theme.primary }
+                        BaseIcon { icon: "volume-2"; size: Theme.sf(14); color: Theme.primary }
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 4
@@ -432,7 +432,7 @@ ColumnLayout {
                     enabled: Config.nativeOsdEnabled
                     opacity: enabled ? 1.0 : 0.45
 
-                    M3Chip {
+                    BaseChip {
                         objectName: "setting-item:osd_fs"
                         variant: "filter"
                         icon: "fullscreen"
@@ -467,7 +467,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    M3Icon { icon: "notifications_none"; size: Theme.sf(16); color: Theme.primary }
+                    BaseIcon { icon: "bell"; size: Theme.sf(16); color: Theme.primary }
                     Text {
                         Layout.fillWidth: true
                         text: "Alerts & Auto-DND"
@@ -476,7 +476,7 @@ ColumnLayout {
                         font.pixelSize: Theme.fontSize
                         font.weight: Font.Medium
                     }
-                    ToggleSwitch {
+                    BaseSwitch {
                         checked: Config.notificationSounds
                         onToggled: HyprSettings.setConfig("notificationSounds", !Config.notificationSounds, "Notification Sounds")
                     }
@@ -522,7 +522,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
 
-                    M3Chip {
+                    BaseChip {
                         objectName: "setting-item:notif_dnd_fs"
                         variant: "filter"
                         icon: "fullscreen"
@@ -531,10 +531,10 @@ ColumnLayout {
                         onClicked: HyprSettings.setConfig("notificationAutoDndFullscreen", !Config.notificationAutoDndFullscreen, "Auto-DND in Fullscreen")
                     }
 
-                    M3Chip {
+                    BaseChip {
                         objectName: "setting-item:notif_dnd_rec"
                         variant: "filter"
-                        icon: "videocam"
+                        icon: "video"
                         label: "Mute Recording"
                         selected: Config.notificationAutoDndRecording
                         onClicked: HyprSettings.setConfig("notificationAutoDndRecording", !Config.notificationAutoDndRecording, "Auto-DND While Recording")
@@ -581,7 +581,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 10
 
-                    M3Icon { icon: "schedule"; size: Theme.sf(16); color: Theme.primary }
+                    BaseIcon { icon: "clock"; size: Theme.sf(16); color: Theme.primary }
 
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -603,7 +603,7 @@ ColumnLayout {
                         }
                     }
 
-                    ToggleSwitch {
+                    BaseSwitch {
                         checked: root.summaryEnabled
                         onToggled: root.toggleSummaryEnabled()
                     }
@@ -617,10 +617,10 @@ ColumnLayout {
 
                     Repeater {
                         model: ["09:00", "12:00", "18:00", "21:00"]
-                        delegate: M3Chip {
+                        delegate: BaseChip {
                             required property string modelData
                             variant: "filter"
-                            icon: "schedule"
+                            icon: "clock"
                             label: modelData
                             selected: root.summaryTimes.indexOf(modelData) >= 0
                             onClicked: root.toggleSummaryTime(modelData)
@@ -672,7 +672,7 @@ ColumnLayout {
                     Layout.bottomMargin: 6
                     spacing: 8
 
-                    M3Icon { icon: "notifications_none"; size: Theme.sf(16); color: Theme.outline }
+                    BaseIcon { icon: "bell"; size: Theme.sf(16); color: Theme.outline }
                     Text {
                         Layout.fillWidth: true
                         text: "No apps recorded yet. Apps will appear here automatically once they send notifications."
@@ -778,7 +778,7 @@ ColumnLayout {
                                         border.width: 1
                                         border.color: cellBox.active ? Theme.primary : Theme.outline_variant
 
-                                        M3Icon {
+                                        BaseIcon {
                                             anchors.centerIn: parent
                                             visible: cellBox.active
                                             icon: "check"
@@ -807,7 +807,7 @@ ColumnLayout {
     }
 
     // ---- Advanced: Widget Stack Auto-Rotate ----
-    M3ListItem {
+    BaseListItem {
         visible: root.showAdvanced || root.highlightedItemId === "stack_rotate"
         objectName: "setting-item:stack_rotate"
         position: "single"
@@ -816,7 +816,7 @@ ColumnLayout {
             ? ("Automatically cycle stacked widgets every " + Config.stackAutoRotateSeconds + "s")
             : "Manual cycling only (scroll or click dot)"
 
-        M3ConnectedButtonGroup {
+        BaseConnectedButtonGroup {
             buttonHeight: 28
             horizontalPadding: 10
             showCheckIcon: false

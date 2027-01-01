@@ -414,7 +414,7 @@ Item {
             }
         }
 
-        radius: 0
+        radius: Theme.dockPopupRadius
         color: Theme.surfaceContainer
         border.width: Theme.popupBorderWidth
         border.color: Theme.popupBorderColor
@@ -478,7 +478,7 @@ Item {
                     visible: tipRoot.hasWindows && tipRoot.shownWindows.length > 1
                     Layout.preferredWidth: winCntTxt.implicitWidth + 10
                     Layout.preferredHeight: 16
-                    radius: Theme.controlRadius
+                    radius: Theme.dockControlRadius
                     color: Theme.alpha(Theme.primary, 0.16)
                     border.width: 1
                     border.color: Theme.alpha(Theme.primary, 0.45)
@@ -503,16 +503,16 @@ Item {
                     Rectangle {
                         width: 20
                         height: 20
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: hdrMinMouse.containsMouse
                             ? Theme.surfaceContainerHighest
                             : "transparent"
                         border.width: 1
                         border.color: hdrMinMouse.containsMouse ? Theme.primary : Theme.outline_variant
 
-                        M3Icon {
+                        BaseIcon {
                             anchors.centerIn: parent
-                            icon: tipRoot.targetWinMin ? "arrow_upward" : "remove"
+                            icon: tipRoot.targetWinMin ? "arrow-up" : "minus"
                             size: Theme.sf(11)
                             color: hdrMinMouse.containsMouse ? Theme.primary : Theme.on_surface_variant
                         }
@@ -536,16 +536,16 @@ Item {
                     Rectangle {
                         width: 20
                         height: 20
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: hdrMaxMouse.containsMouse
                             ? Theme.surfaceContainerHighest
                             : "transparent"
                         border.width: 1
                         border.color: hdrMaxMouse.containsMouse ? Theme.primary : Theme.outline_variant
 
-                        M3Icon {
+                        BaseIcon {
                             anchors.centerIn: parent
-                            icon: "crop_square"
+                            icon: "square"
                             size: Theme.sf(11)
                             color: hdrMaxMouse.containsMouse ? Theme.primary : Theme.on_surface_variant
                         }
@@ -562,16 +562,16 @@ Item {
                     Rectangle {
                         width: 20
                         height: 20
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: hdrCloseMouse.containsMouse
                             ? Theme.error
                             : "transparent"
                         border.width: 1
                         border.color: hdrCloseMouse.containsMouse ? Theme.error : Theme.outline_variant
 
-                        M3Icon {
+                        BaseIcon {
                             anchors.centerIn: parent
-                            icon: "close"
+                            icon: "x"
                             size: Theme.sf(11)
                             color: hdrCloseMouse.containsMouse ? Theme.on_error : Theme.on_surface_variant
                         }
@@ -631,7 +631,7 @@ Item {
 
                         width: tipRoot.thumbW
                         height: tipRoot.thumbTileH
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: isWinFocused ? Theme.primaryContainer : Theme.surfaceContainer
                         border.width: isWinFocused ? 2 : Theme.popupBorderWidth
                         border.color: isWinFocused ? Theme.primary : Theme.alpha(Theme.outline_variant, 0.7)
@@ -667,7 +667,7 @@ Item {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 0
+                                radius: Theme.windowRounding
                                 color: Theme.background
                             }
 
@@ -707,10 +707,10 @@ Item {
                                     source: tipRoot.shownIcon
                                 }
 
-                                M3Icon {
+                                BaseIcon {
                                     visible: !fbImg.visible
                                     anchors.centerIn: parent
-                                    icon: pvTile.isMin ? "visibility_off" : "window"
+                                    icon: pvTile.isMin ? "eye-off" : "app-window"
                                     size: Theme.sf(22)
                                     color: Theme.on_surface_variant
                                 }
@@ -767,10 +767,10 @@ Item {
                                     color: Theme.primary
                                 }
 
-                                M3Icon {
+                                BaseIcon {
                                     visible: pvTile.isMin && !pvTile.isWinFocused
                                     anchors.verticalCenter: parent.verticalCenter
-                                    icon: "visibility_off"
+                                    icon: "eye-off"
                                     size: Theme.sf(10)
                                     color: Theme.outline
                                 }
@@ -793,7 +793,7 @@ Item {
                 visible: tipRoot.hasMediaBar
                 width: parent.width
                 height: 30
-                radius: 0
+                radius: Theme.windowRounding
                 color: Theme.surfaceContainerHigh
                 border.width: 1
                 border.color: Theme.outline_variant
@@ -804,8 +804,8 @@ Item {
                     anchors.rightMargin: 4
                     spacing: 4
 
-                    M3Icon {
-                        icon: "music_note"
+                    BaseIcon {
+                        icon: "music"
                         size: Theme.sf(12)
                         color: Theme.primary
                     }
@@ -830,12 +830,12 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 20
                         Layout.preferredHeight: 20
-                        radius: 0
+                        radius: Theme.windowRounding
                         opacity: (tipRoot.matchedPlayer && tipRoot.matchedPlayer.canGoPrevious) ? 1.0 : 0.4
                         color: prevM.containsMouse ? Theme.surfaceContainerHighest : "transparent"
-                        M3Icon {
+                        BaseIcon {
                             anchors.centerIn: parent
-                            icon: "skip_previous"
+                            icon: "skip-back"
                             size: Theme.sf(13)
                             color: Theme.foreground
                         }
@@ -852,11 +852,11 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 22
                         Layout.preferredHeight: 22
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: playM.containsMouse ? Theme.primary : Theme.primaryContainer
-                        M3Icon {
+                        BaseIcon {
                             anchors.centerIn: parent
-                            icon: (tipRoot.matchedPlayer && tipRoot.matchedPlayer.isPlaying) ? "pause" : "play_arrow"
+                            icon: (tipRoot.matchedPlayer && tipRoot.matchedPlayer.isPlaying) ? "pause" : "play"
                             size: Theme.sf(13)
                             color: playM.containsMouse ? Theme.on_primary : Theme.on_primary_container
                         }
@@ -873,12 +873,12 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 20
                         Layout.preferredHeight: 20
-                        radius: 0
+                        radius: Theme.windowRounding
                         opacity: (tipRoot.matchedPlayer && tipRoot.matchedPlayer.canGoNext) ? 1.0 : 0.4
                         color: nextM.containsMouse ? Theme.surfaceContainerHighest : "transparent"
-                        M3Icon {
+                        BaseIcon {
                             anchors.centerIn: parent
-                            icon: "skip_next"
+                            icon: "skip-forward"
                             size: Theme.sf(13)
                             color: Theme.foreground
                         }

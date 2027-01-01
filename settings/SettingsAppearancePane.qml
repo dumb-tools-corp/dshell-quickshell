@@ -5,7 +5,7 @@ import "../popups"
 import "../popups/panels"
 import ".."
 
-// Material 3 Expressive Appearance & Color preferences pane for the standalone Settings app.
+// Base UI Appearance & Color preferences pane for the standalone Settings app.
 ColumnLayout {
     id: root
 
@@ -93,7 +93,7 @@ ColumnLayout {
     spacing: 20
 
     // =========================================================================
-    // 1. COLOR MODE (M3 Expressive Connected Button Group inside M3Card)
+    // 1. COLOR MODE (Base UI Connected Button Group inside BaseCard)
     // =========================================================================
     ColumnLayout {
         Layout.fillWidth: true
@@ -108,21 +108,21 @@ ColumnLayout {
             font.bold: true
         }
 
-        M3Card {
+        BaseCard {
             variant: "elevated"
             padding: 16
             spacing: 12
 
-            M3ConnectedButtonGroup {
+            BaseConnectedButtonGroup {
                 Layout.fillWidth: true
                 fillWidth: true
                 buttonHeight: 38
                 showCheckIcon: false
                 currentValue: root.modeValue
                 options: [
-                    { id: "light", label: "Light", icon: "light_mode" },
-                    { id: "dark",  label: "Dark",  icon: "dark_mode" },
-                    { id: "auto",  label: "Auto",  icon: "schedule" }
+                    { id: "light", label: "Light", icon: "sun" },
+                    { id: "dark",  label: "Dark",  icon: "moon" },
+                    { id: "auto",  label: "Auto",  icon: "clock" }
                 ]
                 onSelected: (v) => {
                     const s = String(v);
@@ -160,7 +160,7 @@ ColumnLayout {
                     }
                 }
 
-                M3ScrollField {
+                BaseScrollField {
                     label: "Day hour"
                     fieldWidth: 74
                     fieldHeight: 74
@@ -169,7 +169,7 @@ ColumnLayout {
                     onValueSelected: (h) => HyprSettings.setConfig("dayThemeHour", Number(h), "Day theme hour")
                 }
 
-                M3ScrollField {
+                BaseScrollField {
                     label: "Night hour"
                     fieldWidth: 74
                     fieldHeight: 74
@@ -202,10 +202,10 @@ ColumnLayout {
                 font.bold: true
             }
 
-            M3Button {
+            BaseButton {
                 variant: "tonal"
                 size: "xs"
-                icon: "refresh"
+                icon: "refresh-cw"
                 label: "Reapply Palette"
                 onClicked: {
                     Theme.reapply();
@@ -214,8 +214,8 @@ ColumnLayout {
             }
         }
 
-        // M3 Expressive Horizontal Preset Carousel (scroll wheel or drag to browse)
-        M3Carousel {
+        // Base UI Horizontal Preset Carousel (scroll wheel or drag to browse)
+        BaseCarousel {
             carouselHeight: 92
             itemSpacing: 10
             model: root.presetCards
@@ -226,7 +226,7 @@ ColumnLayout {
 
                 width: sel ? 184 : 156
                 height: 88
-                radius: 0
+                radius: Theme.windowRounding
                 color: pCard.modelData.bg
                 border.width: pCard.sel ? 2 : 1
                 border.color: pCard.sel ? Theme.primary : (pcM.containsMouse ? Theme.alpha(Theme.foreground, 0.35) : Theme.outline_variant)
@@ -246,10 +246,10 @@ ColumnLayout {
 
                 Rectangle {
                     x: 10; y: 10; width: parent.width - 20; height: 7
-                    radius: 0
+                    radius: Theme.windowRounding
                     color: pCard.modelData.surf
-                    Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 3; radius: 0; color: pCard.modelData.acc }
-                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 3; radius: 0; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.55) }
+                    Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 3; radius: Theme.windowRounding; color: pCard.modelData.acc }
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 3; radius: Theme.windowRounding; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.55) }
                 }
 
                 RowLayout {
@@ -260,19 +260,19 @@ ColumnLayout {
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 24
-                        radius: 0
+                        radius: Theme.windowRounding
                         color: pCard.modelData.surf
                         Column {
                             x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                            Rectangle { width: 26; height: 3; radius: 0; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.86) }
-                            Rectangle { width: 18; height: 2.5; radius: 0; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.36) }
+                            Rectangle { width: 26; height: 3; radius: Theme.windowRounding; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.86) }
+                            Rectangle { width: 18; height: 2.5; radius: Theme.windowRounding; color: Theme.alpha(Qt.color(pCard.modelData.fg), 0.36) }
                         }
                     }
 
                     Row {
                         spacing: 4
-                        Rectangle { width: 18; height: 24; radius: 0; color: pCard.modelData.acc }
-                        Rectangle { width: 18; height: 24; radius: 0; color: pCard.modelData.acc2 }
+                        Rectangle { width: 18; height: 24; radius: Theme.windowRounding; color: pCard.modelData.acc }
+                        Rectangle { width: 18; height: 24; radius: Theme.windowRounding; color: pCard.modelData.acc2 }
                     }
                 }
 
@@ -297,7 +297,7 @@ ColumnLayout {
                         Layout.preferredHeight: 18
                         radius: Theme.appPillRadius
                         color: Theme.primary
-                        M3Icon {
+                        BaseIcon {
                             anchors.centerIn: parent
                             icon: "check"
                             size: Theme.sf(11)
@@ -322,28 +322,28 @@ ColumnLayout {
             }
         }
 
-        // Material 3 Expressive Segmented List for Palette & Wallpaper Behavior
+        // Base UI Segmented List for Palette & Wallpaper Behavior
         ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.appListGap
 
-            M3ListItem {
+            BaseListItem {
                 position: "first"
                 showDivider: true
                 headline: "Match Wallpaper to Palette"
                 supportingText: "Automatically switch to a wallpaper matching the selected preset"
-                ToggleSwitch {
+                BaseSwitch {
                     checked: Config.themeMatchWallpaper
                     onToggled: HyprSettings.setConfig("themeMatchWallpaper", !Config.themeMatchWallpaper, "Match wallpaper to theme")
                 }
             }
 
-            M3ListItem {
+            BaseListItem {
                 position: "middle"
                 showDivider: true
                 headline: "Accent Color Source"
                 supportingText: "Balance extracted wallpaper colors with preset accents"
-                M3ConnectedButtonGroup {
+                BaseConnectedButtonGroup {
                     buttonHeight: 28
                     horizontalPadding: 10
                     showCheckIcon: false
@@ -360,13 +360,13 @@ ColumnLayout {
                 }
             }
 
-            M3ListItem {
+            BaseListItem {
                 position: "last"
                 headline: "Desktop Wallpaper"
                 supportingText: Number(Config.wallpaperSlideshowMinutes) > 0
                     ? ("Auto-rotating every " + Config.wallpaperSlideshowMinutes + " min")
                     : "Choose a static background or enable rotation"
-                M3ConnectedButtonGroup {
+                BaseConnectedButtonGroup {
                     buttonHeight: 28
                     horizontalPadding: 8
                     showCheckIcon: false
@@ -379,7 +379,7 @@ ColumnLayout {
                     ]
                     onSelected: (v) => Config.set("wallpaperSlideshowMinutes", Number(v))
                 }
-                M3Button {
+                BaseButton {
                     variant: "tonal"
                     size: "xs"
                     icon: "wallpaper"
@@ -406,7 +406,7 @@ ColumnLayout {
             font.bold: true
         }
 
-        M3Card {
+        BaseCard {
             variant: "elevated"
             padding: 14
             spacing: 12
@@ -580,7 +580,7 @@ ColumnLayout {
                             radius: Theme.appPillRadius
                             color: Theme.primary
 
-                            M3Icon {
+                            BaseIcon {
                                 anchors.centerIn: parent
                                 icon: "check"
                                 size: Theme.sf(9)
@@ -607,11 +607,11 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.appListGap
 
-            M3ListItem {
+            BaseListItem {
                 position: "single"
                 headline: "Uniform Icon Backdrop"
                 supportingText: "Place irregular app icons on a matching themed shape plate so every app icon shares one silhouette"
-                ToggleSwitch {
+                BaseSwitch {
                     checked: root.iconShapePadding
                     onToggled: HyprSettings.setConfig("iconShapePadding", !root.iconShapePadding, "Uniform icon backdrop")
                 }
@@ -636,6 +636,27 @@ ColumnLayout {
         }
 
         WindowBorderPicker {
+            Layout.fillWidth: true
+        }
+    }
+
+    // =========================================================================
+    // 5. CURSOR THEME & WALLPAPER COLOR PAINTING
+    // =========================================================================
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        Text {
+            Layout.leftMargin: 4
+            text: "Cursor"
+            color: Theme.primary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.bold: true
+        }
+
+        CursorThemePicker {
             Layout.fillWidth: true
         }
     }

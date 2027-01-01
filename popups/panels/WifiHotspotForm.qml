@@ -60,10 +60,9 @@ Rectangle {
                 anchors.rightMargin: 8
                 spacing: 6
 
-                Text {
-                    text: Theme.icon("󰈀")
-                    font.family: Theme.iconFontFor("󰈀")
-                    font.pixelSize: Theme.fontSize
+                BaseIcon {
+                    icon: "network"
+                    size: Theme.fontSize
                     color: Theme.success
                 }
 
@@ -127,7 +126,7 @@ Rectangle {
                     }
                 }
 
-                ToggleSwitch {
+                BaseSwitch {
                     checked: hsFormCard.panel.hotspotKeepWifi
                     Accessible.role: Accessible.CheckBox
                     Accessible.name: "Keep current Wi-Fi connected using virtual AP"
@@ -155,10 +154,9 @@ Rectangle {
                 anchors.rightMargin: 8
                 spacing: 6
 
-                Text {
-                    text: Theme.icon("󰋼")
-                    font.family: Theme.iconFontFor("󰋼")
-                    font.pixelSize: Theme.fontSize
+                BaseIcon {
+                    icon: "info"
+                    size: Theme.fontSize
                     color: Theme.warning
                 }
 
@@ -246,7 +244,7 @@ Rectangle {
             IconButton {
                 id: hsEyeBtn
                 implicitWidth: 30; implicitHeight: 30
-                glyph: active ? "󰈉" : "󰈈"
+                glyph: active ? "eye-off" : "eye"
                 Accessible.role: Accessible.Button
                 Accessible.name: active ? "Hide hotspot password" : "Show hotspot password"
                 onClicked: active = !active

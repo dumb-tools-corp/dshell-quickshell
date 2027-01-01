@@ -14,18 +14,18 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: prRow.implicitHeight + 22
-    radius: 0
-    color: Theme.surfaceContainer
+    radius: Theme.cardRadius
+    color: Theme.cardBg
     border.width: pr.highlighted ? 2 : 1
-    border.color: pr.highlighted ? Theme.primary : Theme.outline_variant
+    border.color: pr.highlighted ? Theme.primary : Theme.stroke2
     clip: true
 
     Rectangle {
         anchors.fill: parent
         color: pr.highlighted
             ? Theme.alpha(Theme.primary, 0.14)
-            : Theme.stateLayer(Theme.foreground, prHover.hovered, false, false)
-        Behavior on color { ColorAnimation { duration: Theme.motionFastEffectsDuration } }
+            : (prHover.hovered ? Theme.subtleBgHover : "transparent")
+        Behavior on color { ColorAnimation { duration: Theme.durationFaster; easing.type: Theme.easingDecelerate } }
     }
 
     HoverHandler { id: prHover }
@@ -46,7 +46,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: pr.title
-                color: Theme.foreground
+                color: Theme.fg1
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.weight: Font.Medium
@@ -57,7 +57,7 @@ Rectangle {
                 Layout.fillWidth: true
                 visible: pr.desc.length > 0
                 text: pr.desc
-                color: Theme.on_surface_variant
+                color: Theme.fg3
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.sf(10)
                 wrapMode: Text.WordWrap

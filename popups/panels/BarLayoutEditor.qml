@@ -152,7 +152,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        SectionLabel {
+        BaseSectionLabel {
             Layout.fillWidth: true
             title: "BAR ELEMENTS"
             detail: (leftIds.length + centerIds.length + rightIds.length) + " active"
@@ -162,15 +162,15 @@ ColumnLayout {
             implicitWidth: rstRow.implicitWidth + 14
             implicitHeight: 24
             radius: Theme.controlRadius
-            color: rstM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+            color: rstM.containsMouse ? Theme.subtleBgHover : Theme.cardBg
             border.width: 1
-            border.color: rstM.containsMouse ? Theme.primary : Theme.outline_variant
+            border.color: rstM.containsMouse ? Theme.primary : Theme.stroke2
             Row {
                 id: rstRow
                 anchors.centerIn: parent
                 spacing: 4
-                M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "restart_alt"; size: Theme.sf(12); color: Theme.primary }
-                Text { anchors.verticalCenter: parent.verticalCenter; text: "Reset"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; color: Theme.foreground }
+                BaseIcon { anchors.verticalCenter: parent.verticalCenter; icon: "rotate-ccw"; size: Theme.sf(12); color: Theme.primary }
+                Text { anchors.verticalCenter: parent.verticalCenter; text: "Reset"; font.family: Theme.fontFamily; font.pixelSize: Theme.sf(10); font.bold: true; color: Theme.fg1 }
             }
             MouseArea { id: rstM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Config.resetBarLayout() }
         }
@@ -181,7 +181,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "BAR PREVIEW"
             detail: "Clicks add to " + root.zoneLabel(root.activeZone)
         }
@@ -246,179 +246,167 @@ ColumnLayout {
         }
     }
 
-    // Compact wrapping pool of available elements (also a drop target to remove active chips)
-    SectionLabel {
+    // Vertical list of available elements (also a drop target to remove active chips)
+    BaseSectionLabel {
         title: "AVAILABLE ELEMENTS"
         detail: root.dragOverPool
             ? "Drop to remove"
-            : ((root.availableModules.length + 1) + " available · click adds " + root.zoneLabel(root.activeZone))
+            : ((root.availableModules.length + 1) + " available · click or drag to " + root.zoneLabel(root.activeZone))
     }
 
     Rectangle {
         id: poolDropArea
         Layout.fillWidth: true
-        implicitHeight: poolFlow.implicitHeight + 12
-        radius: Theme.controlRadius
-        color: root.dragOverPool ? Theme.alpha(Theme.error, 0.12) : "transparent"
-        border.width: root.dragOverPool ? 1 : 0
-        border.color: Theme.error
+        implicitHeight: poolListCol.implicitHeight + 8
+        radius: Theme.cardRadius
+        color: root.dragOverPool ? Theme.alpha(Theme.error, 0.12) : Theme.surfaceContainer
+        border.width: 1
+        border.color: root.dragOverPool ? Theme.error : Theme.outline_variant
+        clip: true
 
-        Flow {
-            id: poolFlow
+        ColumnLayout {
+            id: poolListCol
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 6
-            spacing: 6
+            anchors.margins: 4
+            spacing: 0
 
             Repeater {
-                model: root.availableModules
-                delegate: Rectangle {
-                    id: poolChip
+                model: root.availableModules.concat([{ id: "sep", label: "Separator", icon: "ellipsis-vertical" }])
+
+                delegate: ColumnLayout {
+                    id: poolRowWrap
                     required property var modelData
-                    implicitWidth: poolRow.implicitWidth + 14
-                    implicitHeight: 28
-                    radius: Theme.controlRadius
-                    color: pM.containsMouse ? Theme.alpha(Theme.primary, 0.16) : Theme.surfaceContainerHigh
-                    border.width: 1
-                    border.color: pM.containsMouse ? Theme.primary : Theme.outline_variant
+                    required property int index
+                    Layout.fillWidth: true
+                    spacing: 0
 
-                    Row {
-                        id: poolRow
-                        anchors.centerIn: parent
-                        spacing: 5
-                        M3Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            icon: poolChip.modelData.icon
-                            size: Theme.sf(12)
-                            color: pM.containsMouse ? Theme.primary : Theme.on_surface_variant
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: poolChip.modelData.label
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(10)
-                            font.bold: true
-                            color: Theme.foreground
-                        }
-                        M3Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            icon: "add"
-                            size: Theme.sf(11)
-                            color: Theme.primary
-                        }
+                    Rectangle {
+                        visible: poolRowWrap.index > 0
+                        Layout.fillWidth: true
+                        implicitHeight: 1
+                        color: Theme.alpha(Theme.fg1, Theme.isDark ? 0.07 : 0.06)
                     }
 
-                    MouseArea {
-                        id: pM
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        preventStealing: true
-                        cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                        property real pressX: 0
-                        property real pressY: 0
-                        property bool moved: false
+                    Rectangle {
+                        id: poolItem
+                        Layout.fillWidth: true
+                        implicitHeight: 38
+                        radius: Theme.controlRadius
+                        color: pM.pressed
+                            ? Theme.subtleBgPressed
+                            : (pM.containsMouse ? Theme.subtleBgHover : "transparent")
+                        Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
 
-                        onPressed: (mouse) => {
-                            const p = pM.mapToItem(null, mouse.x, mouse.y);
-                            pressX = p.x;
-                            pressY = p.y;
-                            moved = false;
-                        }
-                        onPositionChanged: (mouse) => {
-                            if (!(mouse.buttons & Qt.LeftButton)) return;
-                            const p = pM.mapToItem(null, mouse.x, mouse.y);
-                            if (!moved && Math.hypot(p.x - pressX, p.y - pressY) > 6) {
-                                moved = true;
-                                root.dragging = true;
-                                root.dragId = poolChip.modelData.id;
-                                root.dragFromZone = "";
-                                root.dragFromIndex = -1;
-                                root.dragOverPool = false;
-                                root.dragHoverZone = "";
-                                root.dragInsertIndex = -1;
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            spacing: 10
+
+                            Rectangle {
+                                Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: Theme.controlRadius
+                                color: pM.containsMouse
+                                    ? Theme.alpha(Theme.primary, Theme.isDark ? 0.16 : 0.12)
+                                    : Theme.alpha(Theme.fg1, Theme.isDark ? 0.06 : 0.04)
+
+                                BaseIcon {
+                                    anchors.centerIn: parent
+                                    icon: poolRowWrap.modelData.icon
+                                    size: Theme.sf(13)
+                                    color: pM.containsMouse ? Theme.primary : Theme.fg2
+                                }
                             }
-                            if (moved) root.updateDragTarget(p.x, p.y);
-                        }
-                        onReleased: {
-                            if (moved) root.commitDrag();
-                        }
-                        onCanceled: {
-                            moved = false;
-                            root.clearDrag();
-                        }
-                        onClicked: {
-                            if (!moved) Config.barAddModule(poolChip.modelData.id, root.activeZone);
-                        }
-                    }
-                }
-            }
 
-            // Repeatable Separator chip
-            Rectangle {
-                implicitWidth: sepRow.implicitWidth + 14
-                implicitHeight: 28
-                radius: Theme.controlRadius
-                color: sepM.containsMouse ? Theme.alpha(Theme.primary, 0.16) : Theme.surfaceContainerHigh
-                border.width: 1
-                border.color: sepM.containsMouse ? Theme.primary : Theme.outline_variant
+                            Text {
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
+                                text: poolRowWrap.modelData.label
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.weight: Font.Medium
+                                color: pM.containsMouse ? Theme.fg1 : Theme.fg2
+                            }
 
-                Row {
-                    id: sepRow
-                    anchors.centerIn: parent
-                    spacing: 5
-                    M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "more_vert"; size: Theme.sf(12); color: sepM.containsMouse ? Theme.primary : Theme.on_surface_variant }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "Separator"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.sf(10)
-                        font.bold: true
-                        color: Theme.foreground
-                    }
-                    M3Icon { anchors.verticalCenter: parent.verticalCenter; icon: "add"; size: Theme.sf(11); color: Theme.primary }
-                }
+                            Rectangle {
+                                Layout.alignment: Qt.AlignVCenter
+                                implicitWidth: addPillRow.implicitWidth + 14
+                                implicitHeight: 24
+                                radius: Theme.controlRadius
+                                color: pM.containsMouse
+                                    ? Theme.brandBg
+                                    : Theme.alpha(Theme.fg1, Theme.isDark ? 0.06 : 0.04)
+                                Behavior on color { ColorAnimation { duration: Theme.durationUltraFast } }
 
-                MouseArea {
-                    id: sepM
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    preventStealing: true
-                    cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                    property real pressX: 0
-                    property real pressY: 0
-                    property bool moved: false
-
-                    onPressed: (mouse) => {
-                        const p = sepM.mapToItem(null, mouse.x, mouse.y);
-                        pressX = p.x;
-                        pressY = p.y;
-                        moved = false;
-                    }
-                    onPositionChanged: (mouse) => {
-                        if (!(mouse.buttons & Qt.LeftButton)) return;
-                        const p = sepM.mapToItem(null, mouse.x, mouse.y);
-                        if (!moved && Math.hypot(p.x - pressX, p.y - pressY) > 6) {
-                            moved = true;
-                            root.dragging = true;
-                            root.dragId = "sep";
-                            root.dragFromZone = "";
-                            root.dragFromIndex = -1;
-                            root.dragOverPool = false;
-                            root.dragHoverZone = "";
-                            root.dragInsertIndex = -1;
+                                Row {
+                                    id: addPillRow
+                                    anchors.centerIn: parent
+                                    spacing: 4
+                                    BaseIcon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        icon: "plus"
+                                        size: Theme.sf(11)
+                                        color: pM.containsMouse ? Theme.fgOnBrand : Theme.fg2
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "Add"
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.sf(10)
+                                        font.weight: Font.Medium
+                                        color: pM.containsMouse ? Theme.fgOnBrand : Theme.fg2
+                                    }
+                                }
+                            }
                         }
-                        if (moved) root.updateDragTarget(p.x, p.y);
-                    }
-                    onReleased: {
-                        if (moved) root.commitDrag();
-                    }
-                    onCanceled: {
-                        moved = false;
-                        root.clearDrag();
-                    }
-                    onClicked: {
-                        if (!moved) Config.barAddModule("sep", root.activeZone);
+
+                        MouseArea {
+                            id: pM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            preventStealing: true
+                            cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                            property real pressX: 0
+                            property real pressY: 0
+                            property bool moved: false
+
+                            onPressed: (mouse) => {
+                                const p = pM.mapToItem(null, mouse.x, mouse.y);
+                                pressX = p.x;
+                                pressY = p.y;
+                                moved = false;
+                            }
+                            onPositionChanged: (mouse) => {
+                                if (!(mouse.buttons & Qt.LeftButton)) return;
+                                const p = pM.mapToItem(null, mouse.x, mouse.y);
+                                if (!moved && Math.hypot(p.x - pressX, p.y - pressY) > 6) {
+                                    moved = true;
+                                    root.dragging = true;
+                                    root.dragId = poolRowWrap.modelData.id;
+                                    root.dragFromZone = "";
+                                    root.dragFromIndex = -1;
+                                    root.dragOverPool = false;
+                                    root.dragHoverZone = "";
+                                    root.dragInsertIndex = -1;
+                                }
+                                if (moved) root.updateDragTarget(p.x, p.y);
+                            }
+                            onReleased: {
+                                if (moved) root.commitDrag();
+                            }
+                            onCanceled: {
+                                moved = false;
+                                root.clearDrag();
+                            }
+                            onClicked: {
+                                if (!moved) Config.barAddModule(poolRowWrap.modelData.id, root.activeZone);
+                            }
+                        }
                     }
                 }
             }
@@ -449,9 +437,9 @@ ColumnLayout {
                 id: ghostRow
                 anchors.centerIn: parent
                 spacing: 5
-                M3Icon {
+                BaseIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    icon: root.dragId === "sep" ? "more_vert" : parent.parent.meta.icon
+                    icon: root.dragId === "sep" ? "ellipsis-vertical" : parent.parent.meta.icon
                     size: Theme.sf(12)
                     color: Theme.primary
                 }

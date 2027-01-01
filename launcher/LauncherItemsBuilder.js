@@ -8,7 +8,7 @@ function urlItem(q, ctx) {
     if (!/^(https?:\/\/\S+|www\.\S+|[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|org|net|io|dev|app|co|ai|me|edu|gov|xyz|tv|sh|bw|za|uk|de|fr|info|wiki|gg|ly|to)(\/\S*)?)$/i.test(t)) return null;
     const url = /^https?:\/\//i.test(t) ? t : "https://" + t;
     return {
-        key: "url", section: "Web", title: "Open " + t, subtitle: url, glyph: "󰌷", badge: "URL", hits: [],
+        key: "url", section: "Web", title: "Open " + t, subtitle: url, glyph: "link", badge: "URL", hits: [],
         actions: [
             { label: "Open in Browser", run: () => ctx.openUrl(url) },
             { label: "Copy URL", run: () => ctx.execDetached(["wl-copy", "--", url]) }
@@ -19,7 +19,7 @@ function urlItem(q, ctx) {
 function webItems(q, ctx) {
     const url = ctx.searchUrl + encodeURIComponent(q.trim());
     return [{
-        key: "web", section: "Web", title: "Search the web for “" + q.trim() + "”", subtitle: "", glyph: "󰖟",
+        key: "web", section: "Web", title: "Search the web for “" + q.trim() + "”", subtitle: "", glyph: "globe",
         badge: "Web", hits: [], actions: [{ label: "Search", run: () => ctx.openUrl(url) }]
     }];
 }
@@ -113,7 +113,7 @@ function appItems(terms, onlyHidden, ctx) {
             subtitle: e.genericName || e.comment || e.id,
             icon: e.icon,
             iconFb: "application-x-executable",
-            glyph: "󰣆",
+            glyph: "layout-grid",
             badge: onlyHidden ? "Hidden" : "Application",
             pinned: !onlyHidden && ctx.isPinned("app:" + e.id),
             hits: hits,
@@ -193,7 +193,7 @@ function windowItems(terms, limit, ctx) {
             subtitle: sub,
             icon: cls.toLowerCase(),
             iconFb: "preferences-system-windows",
-            glyph: "󰖯",
+            glyph: "app-window",
             badge: isMin ? "Minimized" : "Window",
             hits: hits,
             score: s + recency,
@@ -237,7 +237,7 @@ function buildSettingEntry(st, s, hits, ctx) {
         section: "Settings",
         title: st.title,
         subtitle: st.subtitle || "Control Center",
-        glyph: st.glyph || "󰒓",
+        glyph: st.glyph || "settings",
         badge: "Setting",
         pinned: pinnedState,
         hits: hits || [],
@@ -308,7 +308,7 @@ function dmenuItems(terms, ctx) {
             section: ctx.dmenuPrompt,
             title: line,
             subtitle: "",
-            glyph: "󰘳",
+            glyph: "list",
             badge: "",
             hits: c.hits,
             score: c.s,
