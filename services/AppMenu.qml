@@ -11,7 +11,7 @@ import ".."
 Singleton {
     id: root
 
-    readonly property string _daemonPath: Quickshell.env("HOME") + "/.config/quickshell/scripts/appmenu-daemon.py"
+    readonly property string _daemonPath: Quickshell.shellPath("scripts/appmenu-daemon.py")
 
     function _normAddr(a) {
         return String(a || "").toLowerCase().replace(/^0x/, "").trim();

@@ -273,7 +273,6 @@ var OCCLUSION_EVENTS = {
     openwindow: true,
     movewindow: true,
     movewindowv2: true,
-    resizewindow: true,
     changefloatingmode: true,
     configreloaded: true,
     monitoradded: true,
@@ -282,6 +281,80 @@ var OCCLUSION_EVENTS = {
 
 function isOcclusionEvent(name) {
     return !!OCCLUSION_EVENTS[String(name || "")];
+}
+
+// Plans a peek/unpeek toggle using ShellState's normalized schemas:
+// - Restore inspects live `dockClients` currently in `special:desktop_peek`
+//   (survives restarts, lock/unlock, and externally closed windows without touching `special:minimized`).
+// - Peek inspects `hyprClients` (which already excludes hidden and `special:*` workspaces).
+function planDesktopPeekToggle(hyprClients, dockClients, savedAddresses, savedWorkspaceId, activeWorkspaceId, activeWindowAddress) {
+    var liveDock = Array.isArray(dockClients) ? dockClients : [];
+    var liveHypr = Array.isArray(hyprClients) ? hyprClients : [];
+    var saved = Array.isArray(savedAddresses) ? savedAddresses : [];
+
+    var livePeeked = [];
+    for (var i = 0; i < liveDock.length; i++) {
+        var dc = liveDock[i];
+        if (!dc || !dc.address) continue;
+        if (String(dc.wsName || "") === "special:desktop_peek") {
+            livePeeked.push(String(dc.address));
+        }
+    }
+
+    if (livePeeked.length > 0 || saved.length > 0) {
+        var targetWs = Number(savedWorkspaceId) > 0
+            ? Math.round(Number(savedWorkspaceId))
+            : (Number(activeWorkspaceId) > 0 ? Math.round(Number(activeWorkspaceId)) : 1);
+        var toRestore = livePeeked;
+        if (toRestore.length === 0) {
+            return { mode: "clear", addresses: [], targetWs: -1, commands: [] };
+        }
+        var restoreCmds = [];
+        for (var r = 0; r < toRestore.length; r++) {
+            restoreCmds.push("dispatch movetoworkspacesilent " + targetWs + ",address:" + toRestore[r]);
+        }
+        return { mode: "restore", addresses: toRestore, targetWs: targetWs, commands: restoreCmds };
+    }
+
+    var activeWs = Number(activeWorkspaceId) > 0 ? Math.round(Number(activeWorkspaceId)) : -1;
+    var activeAddr = normalizeHyprAddress(activeWindowAddress);
+    if (activeWs <= 0 && activeAddr) {
+        for (var a = 0; a < liveHypr.length; a++) {
+            var hc = liveHypr[a];
+            if (hc && normalizeHyprAddress(hc.address) === activeAddr && Number(hc.wsId) > 0) {
+                activeWs = Math.round(Number(hc.wsId));
+                break;
+            }
+        }
+    }
+    if (activeWs <= 0) {
+        for (var b = 0; b < liveHypr.length; b++) {
+            var fc = liveHypr[b];
+            if (fc && Number(fc.wsId) > 0) {
+                activeWs = Math.round(Number(fc.wsId));
+                break;
+            }
+        }
+    }
+    if (activeWs <= 0) {
+        return { mode: "noop", addresses: [], targetWs: -1, commands: [] };
+    }
+
+    var peekAddrs = [];
+    var peekCmds = [];
+    for (var p = 0; p < liveHypr.length; p++) {
+        var pc = liveHypr[p];
+        if (!pc || !pc.address) continue;
+        if (Math.round(Number(pc.wsId)) === activeWs) {
+            var addr = String(pc.address);
+            peekAddrs.push(addr);
+            peekCmds.push("dispatch movetoworkspacesilent special:desktop_peek,address:" + addr);
+        }
+    }
+    if (peekAddrs.length === 0) {
+        return { mode: "noop", addresses: [], targetWs: -1, commands: [] };
+    }
+    return { mode: "peek", addresses: peekAddrs, targetWs: activeWs, commands: peekCmds };
 }
 
 function shallowBoolMapEqual(a, b) {

@@ -103,6 +103,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 4
                             asynchronous: true
+                            // Keep cache disabled so inline credential QR data URIs are not retained in QQuickPixmapCache.
                             cache: false
                             source: qrSlot.panel.qrSvgUri
                             sourceSize: Qt.size(160, 160)

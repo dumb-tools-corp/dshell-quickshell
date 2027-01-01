@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../services/ShellStateHelper.js" as StateHelper
 import ".."
 
 // Screen-corner shortcut hotspots across all connected monitors.
@@ -38,56 +39,31 @@ Scope {
     }
 
     function _togglePeekDesktop() {
-        const clients = Array.isArray(ShellState.dockClients) ? ShellState.dockClients : [];
-        const saved = Array.isArray(root._peekedAddresses) ? root._peekedAddresses : [];
-        if (saved.length > 0) {
-            const targetWs = root._peekedWorkspaceId > 0 ? root._peekedWorkspaceId : 1;
-            const cmds = [];
-            for (let i = 0; i < saved.length; i++) {
-                cmds.push("dispatch movetoworkspacesilent " + targetWs + ",address:" + saved[i]);
-            }
+        const storedWs = Number(RuntimeState.get("peekDesktopWsId", -1)) || -1;
+        const effectiveSavedWs = root._peekedWorkspaceId > 0 ? root._peekedWorkspaceId : storedWs;
+        const plan = StateHelper.planDesktopPeekToggle(
+            ShellState.hyprClients,
+            ShellState.dockClients,
+            root._peekedAddresses,
+            effectiveSavedWs,
+            ShellState.activeWorkspaceId,
+            ShellState.activeWindowAddress
+        );
+        if (!plan || plan.mode === "noop") return;
+        if (plan.mode === "restore" || plan.mode === "clear") {
             root._peekedAddresses = [];
             root._peekedWorkspaceId = -1;
-            if (cmds.length > 0) {
-                Quickshell.execDetached(["hyprctl", "--batch", cmds.join(" ; ")]);
+            RuntimeState.set("peekDesktopWsId", null, false);
+            if (plan.commands.length > 0) {
+                Quickshell.execDetached(["hyprctl", "--batch", plan.commands.join(" ; ")]);
             }
             return;
         }
-        // Find active workspace from focused client or first visible client
-        let activeWs = -1;
-        const activeAddr = String(ShellState.activeWindowAddress || "").toLowerCase();
-        for (let i = 0; i < clients.length; i++) {
-            const c = clients[i];
-            if (!c || !c.address) continue;
-            if (String(c.address).toLowerCase() === activeAddr && c.workspace && Number(c.workspace.id) > 0) {
-                activeWs = Number(c.workspace.id);
-                break;
-            }
-        }
-        if (activeWs <= 0) {
-            for (let i = 0; i < clients.length; i++) {
-                const c = clients[i];
-                if (c && c.mapped && !c.hidden && c.workspace && Number(c.workspace.id) > 0) {
-                    activeWs = Number(c.workspace.id);
-                    break;
-                }
-            }
-        }
-        if (activeWs <= 0) return;
-        const addrs = [];
-        const cmds = [];
-        for (let i = 0; i < clients.length; i++) {
-            const c = clients[i];
-            if (!c || !c.address || !c.mapped || c.hidden) continue;
-            if (c.workspace && Number(c.workspace.id) === activeWs) {
-                addrs.push(String(c.address));
-                cmds.push("dispatch movetoworkspacesilent special:desktop_peek,address:" + String(c.address));
-            }
-        }
-        if (addrs.length > 0) {
-            root._peekedAddresses = addrs;
-            root._peekedWorkspaceId = activeWs;
-            Quickshell.execDetached(["hyprctl", "--batch", cmds.join(" ; ")]);
+        if (plan.mode === "peek" && plan.commands.length > 0) {
+            root._peekedAddresses = plan.addresses;
+            root._peekedWorkspaceId = plan.targetWs;
+            RuntimeState.set("peekDesktopWsId", plan.targetWs, false);
+            Quickshell.execDetached(["hyprctl", "--batch", plan.commands.join(" ; ")]);
         }
     }
 
@@ -118,14 +94,14 @@ Scope {
             return;
         }
         if (act === "overview") {
-            Quickshell.execDetached(["quickshell", "ipc", "call", "overview", "toggle"]);
+            if (root.shellRoot) root.shellRoot.callOverview("toggle", "");
             return;
         }
         if (act === "notifications") {
             if (ShellState.notificationDaemon && typeof ShellState.notificationDaemon.toggleCenter === "function") {
                 ShellState.notificationDaemon.toggleCenter();
             } else {
-                Quickshell.execDetached(["quickshell", "ipc", "call", "notifications", "toggle"]);
+                Quickshell.execDetached(["quickshell", "ipc", "call", "notifications", "toggleCenter"]);
             }
             return;
         }
@@ -142,11 +118,11 @@ Scope {
             return;
         }
         if (act === "dock") {
-            Quickshell.execDetached(["quickshell", "ipc", "call", "dock", "peek"]);
+            if (root.shellRoot) root.shellRoot.peekDock();
             return;
         }
         if (act === "lock") {
-            Quickshell.execDetached(["quickshell", "ipc", "call", "lockscreen", "lock"]);
+            if (root.shellRoot) root.shellRoot.callLockScreen(false);
             return;
         }
     }

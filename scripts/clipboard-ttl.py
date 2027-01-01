@@ -61,9 +61,17 @@ def _wipe_clipboard() -> None:
             shutil.rmtree(cache_dir, ignore_errors=True)
 
 
+def _next_check_sec(now: float, seen: dict[str, float]) -> int:
+    if not seen:
+        return 0
+    oldest = min(seen.values())
+    rem = int(TTL_SECONDS - (now - oldest)) + 2
+    return max(15, min(TTL_SECONDS + 5, rem))
+
+
 def main() -> int:
     if not shutil.which("cliphist"):
-        print(json.dumps({"ok": True, "deleted": 0, "wiped": False, "remaining": 0, "note": "cliphist missing"}))
+        print(json.dumps({"ok": True, "deleted": 0, "wiped": False, "remaining": 0, "nextCheckSec": 0, "note": "cliphist missing"}))
         return 0
 
     now = time.time()
@@ -86,11 +94,11 @@ def main() -> int:
         if db_mtime > 0 and (now - db_mtime) >= TTL_SECONDS:
             _wipe_clipboard()
             _save_seen(state_file, {})
-            print(json.dumps({"ok": True, "deleted": 0, "wiped": True, "remaining": 0}))
+            print(json.dumps({"ok": True, "deleted": 0, "wiped": True, "remaining": 0, "nextCheckSec": 0}))
             return 0
         if prev_seen:
             _save_seen(state_file, {})
-        print(json.dumps({"ok": True, "deleted": 0, "wiped": False, "remaining": 0}))
+        print(json.dumps({"ok": True, "deleted": 0, "wiped": False, "remaining": 0, "nextCheckSec": 0}))
         return 0
 
     next_seen: dict[str, float] = {}
@@ -128,7 +136,13 @@ def main() -> int:
         wiped = True
 
     _save_seen(state_file, next_seen)
-    print(json.dumps({"ok": True, "deleted": deleted, "wiped": wiped, "remaining": remaining}))
+    print(json.dumps({
+        "ok": True,
+        "deleted": deleted,
+        "wiped": wiped,
+        "remaining": remaining,
+        "nextCheckSec": _next_check_sec(now, next_seen),
+    }))
     return 0
 
 

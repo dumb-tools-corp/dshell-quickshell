@@ -227,7 +227,7 @@ PopupBase {
                         Layout.fillWidth: true
                         implicitHeight: isHeader ? 22 : 32
 
-                        SectionLabel {
+                        BaseSectionLabel {
                             visible: row.isHeader
                             anchors.fill: parent
                             anchors.leftMargin: Theme.spaceS

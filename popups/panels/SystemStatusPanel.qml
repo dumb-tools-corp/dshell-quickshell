@@ -253,9 +253,11 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 10
 
-        IconButton {
+        BaseIconButton {
             visible: root.showBack
-            glyph: "chevron-left"
+            variant: "outlined"
+            iconSize: Math.max(12, Theme.sf(14))
+            icon: "chevron-left"
             Accessible.role: Accessible.Button
             Accessible.name: "Back"
             onClicked: root.backClicked()

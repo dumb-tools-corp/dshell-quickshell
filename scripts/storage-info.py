@@ -11,15 +11,20 @@ invoked without a shell; user-supplied paths/devices/targets are validated
 strictly before use.
 """
 
-import argparse
 import json
 import os
 import re
 import shutil
 import stat
-import subprocess
 import sys
 import time
+
+from _common import JsonArgumentParser, emit, fmt_bytes, home_dir
+from _common import run as _common_run
+
+
+def run(cmd, timeout=10):
+    return _common_run(cmd, timeout=timeout)
 
 PERMISSION_MARKERS = (
     "permission denied",
@@ -31,69 +36,6 @@ PERMISSION_MARKERS = (
 )
 
 DEVICE_RE = re.compile(r"^/dev/[A-Za-z0-9._/-]+$")
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    """ArgumentParser that reports errors as JSON instead of exiting with usage."""
-
-    def error(self, message):
-        raise ValueError(message)
-
-
-def emit(payload):
-    try:
-        sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
-        sys.stdout.flush()
-    except BrokenPipeError:
-        pass
-
-
-def run(cmd, timeout=10):
-    """Run argv without a shell, returning a structured result and never raising."""
-    try:
-        proc = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=timeout,
-        )
-        return {
-            "rc": proc.returncode,
-            "out": proc.stdout or "",
-            "err": proc.stderr or "",
-            "missing": False,
-        }
-    except FileNotFoundError:
-        return {
-            "rc": 127,
-            "out": "",
-            "err": "command not found: " + str(cmd[0]),
-            "missing": True,
-        }
-    except subprocess.TimeoutExpired:
-        return {"rc": 124, "out": "", "err": "command timed out", "missing": False}
-    except Exception as exc:  # noqa: BLE001 - never leak tracebacks to QML
-        return {"rc": -1, "out": "", "err": str(exc), "missing": False}
-
-
-def fmt_bytes(num):
-    try:
-        value = float(num or 0)
-    except (TypeError, ValueError):
-        value = 0.0
-    if value < 1024:
-        return f"{int(value)} B"
-    units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]
-    idx = 0
-    while value >= 1024 and idx < len(units) - 1:
-        value /= 1024.0
-        idx += 1
-    return f"{value:.1f} {units[idx]}"
-
-
-def home_dir():
-    return os.path.realpath(os.path.expanduser("~"))
 
 
 def path_size(path, max_depth=12, skip_git=True, max_entries=140000):

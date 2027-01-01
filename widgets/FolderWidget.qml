@@ -401,7 +401,7 @@ Item {
                 if (u.length > 0 && u !== dest) paths.push(u);
             }
             if (paths.length === 0) return;
-            Quickshell.execDetached(["sh", "-c", "dest=\"$1\"; shift; mv -n -- \"$@\" \"$dest/\"", "_", dest].concat(paths));
+            Quickshell.execDetached(["mv", "-n", "-t", dest, "--"].concat(paths));
             Notify.status("Moved " + paths.length + " item" + (paths.length === 1 ? "" : "s") + " into " + root.folderLabel);
             drop.acceptProposedAction();
         }

@@ -525,7 +525,7 @@ Singleton {
 
     Process {
         id: agentProc
-        command: [Quickshell.env("HOME") + "/.local/bin/dctl", "bluez-agent"]
+        command: [Config.helperBin, "bluez-agent"]
         stdinEnabled: true
         stdout: SplitParser {
             onRead: (line) => root._handleAgentLine(line)
@@ -575,8 +575,27 @@ Singleton {
         }
     }
 
+    Timer {
+        id: btActionTimeoutTimer
+        interval: 40000
+        repeat: false
+        onTriggered: {
+            if (btActionProc.running) {
+                btActionProc.running = false;
+                const errNotice = root._activeActionError || "Bluetooth action timed out";
+                root._activeActionNotice = "";
+                root._activeActionError = "";
+                root._activeActionOutput = "";
+                root.busyAddress = "";
+                Notify.status(errNotice);
+                root._runNextBtAction();
+            }
+        }
+    }
+
     Process {
         id: btActionProc
+        onStarted: btActionTimeoutTimer.restart()
         stdout: SplitParser {
             onRead: (line) => {
                 const s = String(line || "").trim();
@@ -584,6 +603,7 @@ Singleton {
             }
         }
         onExited: (exitCode) => {
+            btActionTimeoutTimer.stop();
             if (root._destroying) return;
             const notice = root._activeActionNotice;
             const errNotice = root._activeActionError;
@@ -610,6 +630,19 @@ Singleton {
         }
     }
 
+    Timer {
+        id: nativeEnableTimeoutTimer
+        interval: 20000
+        repeat: false
+        onTriggered: {
+            if (nativeEnableProc.running) {
+                nativeEnableProc.running = false;
+                root.enabling = false;
+                root.showStatus("Bluetooth enable timed out");
+            }
+        }
+    }
+
     Process {
         id: nativeEnableProc
         command: [
@@ -628,8 +661,10 @@ Singleton {
         onStarted: {
             root.enabling = true;
             root._needsSudoUnblock = false;
+            nativeEnableTimeoutTimer.restart();
         }
         onExited: (code) => {
+            nativeEnableTimeoutTimer.stop();
             if (root._destroying) return;
             const adapter = Bluetooth.defaultAdapter;
             if (code !== 0 && !root._needsSudoUnblock && adapter && !adapter.enabled) {

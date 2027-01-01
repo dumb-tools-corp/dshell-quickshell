@@ -239,7 +239,6 @@ Singleton {
     property int windowBorderSize: 1
     property int windowRounding: 0
 
-    onWindowRoundingChanged: Config.cornerRadius = windowRounding
     readonly property int popupGapTop: windowGapTop + windowBorderSize
     readonly property int popupGapRight: windowGapRight + windowBorderSize
     readonly property int popupGapBottom: windowGapBottom + windowBorderSize
@@ -614,8 +613,41 @@ Singleton {
         }
     }
 
+    function _splitJsonObjects(raw) {
+        const s = String(raw || "");
+        const out = [];
+        let depth = 0;
+        let inStr = false;
+        let esc = false;
+        let start = -1;
+        for (let i = 0; i < s.length; i++) {
+            const ch = s[i];
+            if (inStr) {
+                if (esc) esc = false;
+                else if (ch === "\\") esc = true;
+                else if (ch === "\"") inStr = false;
+                continue;
+            }
+            if (ch === "\"") {
+                inStr = true;
+                continue;
+            }
+            if (ch === "{") {
+                if (depth === 0) start = i;
+                depth++;
+            } else if (ch === "}") {
+                depth--;
+                if (depth === 0 && start >= 0) {
+                    out.push(s.slice(start, i + 1));
+                    start = -1;
+                }
+            }
+        }
+        return out;
+    }
+
     function applyWindowMetrics(raw) {
-        const parts = String(raw || "").split("===SEP===");
+        const parts = _splitJsonObjects(raw);
         const gapsRaw = (parts[0] || "").trim();
         const borderRaw = (parts[1] || "").trim();
         const roundingRaw = (parts[2] || "").trim();
@@ -672,12 +704,8 @@ Singleton {
     Process {
         id: gapsProc
         command: [
-            "sh", "-c",
-            "hyprctl getoption general:gaps_out -j 2>/dev/null || echo '{}'; " +
-            "echo '===SEP==='; " +
-            "hyprctl getoption general:border_size -j 2>/dev/null || echo '{}'; " +
-            "echo '===SEP==='; " +
-            "hyprctl getoption decoration:rounding -j 2>/dev/null || echo '{}'"
+            "hyprctl", "--batch",
+            "j/getoption general:gaps_out;j/getoption general:border_size;j/getoption decoration:rounding"
         ]
         stdout: StdioCollector {
             onStreamFinished: root.applyWindowMetrics(text)
@@ -729,7 +757,6 @@ Singleton {
     onActiveWallpaperPathChanged: scheduleSddmSync()
 
     Component.onCompleted: {
-        Config.cornerRadius = root.windowRounding;
         root.refreshWindowGaps();
         root.scheduleSddmSync();
     }

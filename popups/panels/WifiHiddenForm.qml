@@ -12,7 +12,7 @@ Rectangle {
     property alias hiddenIdentField: hiddenIdentInput
     property alias hiddenAnonIdentField: hiddenAnonIdentInput
     property alias hiddenPwField: hiddenPwInput
-    function resetEye() { hidEyeBtn.active = false; }
+    function resetEye() { hidEyeBtn.checked = false; }
 
     visible: !!panel && panel.hiddenOpen
     Layout.fillWidth: true
@@ -245,7 +245,7 @@ Rectangle {
                     font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1
                     color: Theme.foreground
                     selectionColor: Theme.primary; selectedTextColor: Theme.on_primary
-                    echoMode: hidEyeBtn.active ? TextInput.Normal : TextInput.Password
+                    echoMode: hidEyeBtn.checked ? TextInput.Normal : TextInput.Password
                     Accessible.role: Accessible.EditableText
                     Accessible.name: "Hidden network password"
                     onAccepted: card.panel.submitHidden()
@@ -261,13 +261,16 @@ Rectangle {
                 }
             }
 
-            IconButton {
+            BaseIconButton {
                 id: hidEyeBtn
                 implicitWidth: 30; implicitHeight: 30
-                glyph: active ? "eye-off" : "eye"
+                variant: "outlined"
+                iconSize: Math.max(12, Theme.sf(14))
+                checkable: true
+                icon: checked ? "eye-off" : "eye"
                 Accessible.role: Accessible.Button
-                Accessible.name: active ? "Hide password" : "Show password"
-                onClicked: active = !active
+                Accessible.name: checked ? "Hide password" : "Show password"
+                onClicked: checked = !checked
             }
         }
 

@@ -530,10 +530,10 @@ Singleton {
         }
     }
 
-    // Refresh agenda from dsearch every 10 minutes (only when API token is configured)
+    // Refresh agenda from dsearch every 10 minutes (only when unlocked & API token is configured)
     Timer {
         interval: 600000
-        running: root.apiToken.length > 0
+        running: !ShellState.screenLocked && root.apiToken.length > 0
         repeat: true
         onTriggered: root.refresh()
     }
@@ -541,17 +541,24 @@ Singleton {
     // Cloud sync interval driven by Config.calendarSyncIntervalMinutes (0 = manual)
     Timer {
         interval: Math.max(60000, (Number(Config.calendarSyncIntervalMinutes) || 15) * 60000)
-        running: (Number(Config.calendarSyncIntervalMinutes) || 0) > 0
+        running: !ShellState.screenLocked && root.accounts.length > 0 && (Number(Config.calendarSyncIntervalMinutes) || 0) > 0
         repeat: true
         onTriggered: root.syncNow()
     }
 
-    // Evaluate upcoming reminders, relative labels & active meetings once per minute
+    // Evaluate upcoming reminders, relative labels & active meetings once per minute when events exist
     Timer {
         interval: 60000
-        running: true
+        running: root.events.length > 0
         repeat: true
         onTriggered: root.evaluateUpcoming()
+    }
+
+    Connections {
+        target: ShellState
+        function onScreenLockedChanged() {
+            if (!ShellState.screenLocked && root.events.length > 0) root.evaluateUpcoming();
+        }
     }
 
     Component.onCompleted: {

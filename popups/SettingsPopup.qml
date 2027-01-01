@@ -27,7 +27,7 @@ PopupBase {
 
     // Active view: "main" | "status" | "general" (Bar Settings) | "launcher" | "appearance" | "power" | "wifi" | "bluetooth" | "battery" | "audio" | "display"
     property string activeView: "main"
-    property var usbDrives: []
+    readonly property var usbDrives: Drives.mountedDrives
     readonly property string userName: Quickshell.env("USER") || "user"
     readonly property string avatarPath: {
         const home = Quickshell.env("HOME") || "";
@@ -67,7 +67,8 @@ PopupBase {
 
     function openSettingsApp(cat) {
         root.dismiss();
-        Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open", String(cat || "")]);
+        if (ShellState.shellRoot) ShellState.shellRoot.callSettings("open", String(cat || ""), "");
+        else Quickshell.execDetached(["quickshell", "ipc", "call", "settings", "open", String(cat || "")]);
     }
 
     function openView(name) {
@@ -91,9 +92,10 @@ PopupBase {
     }
 
     function toggleDndAction() {
-        if (root.notifDaemon) {
-            root.notifDaemon.dnd = !root.notifDaemon.dnd;
-            root.notifDaemon.announce("Do Not Disturb", root.notifDaemon.dnd ? "On" : "Off");
+        const nd = root.notifDaemon || ShellState.notificationDaemon;
+        if (nd) {
+            nd.dnd = !nd.dnd;
+            nd.announce("Do Not Disturb", nd.dnd ? "On" : "Off");
         } else {
             Quickshell.execDetached(["quickshell", "ipc", "call", "notifications", "toggleDnd"]);
         }
@@ -103,11 +105,14 @@ PopupBase {
         const m = String(mode || "smart");
         root.dismiss();
         if (m === "stop") {
-            Quickshell.execDetached(["quickshell", "ipc", "call", "capture", "stop"]);
+            if (ShellState.shellRoot) ShellState.shellRoot.callCapture("stop", []);
+            else Quickshell.execDetached(["quickshell", "ipc", "call", "capture", "stop"]);
         } else if (m === "record") {
-            Quickshell.execDetached(["sh", "-c", "sleep 0.14; quickshell ipc call capture record"]);
+            if (ShellState.shellRoot) ShellState.shellRoot.scheduleCapture("record", true, 140);
+            else Quickshell.execDetached(["sh", "-c", "sleep 0.14; quickshell ipc call capture record"]);
         } else {
-            Quickshell.execDetached(["sh", "-c", "sleep 0.14; quickshell ipc call capture open smart"]);
+            if (ShellState.shellRoot) ShellState.shellRoot.scheduleCapture("smart", false, 140);
+            else Quickshell.execDetached(["sh", "-c", "sleep 0.14; quickshell ipc call capture open smart"]);
         }
     }
 
@@ -117,46 +122,7 @@ PopupBase {
         const parentDev = String(d.parentDev || d.dev);
         Quickshell.execDetached(["sh", "-c", "udisksctl unmount -b \"$1\" && udisksctl power-off -b \"$2\"", "_", dev, parentDev]);
         Notify.status("Ejecting " + d.label + "…");
-        usbRescanDelay.restart();
-    }
-
-    Process {
-        id: usbScanProc
-        command: ["lsblk", "-J", "-o", "NAME,LABEL,MOUNTPOINT,SIZE,RM,TRAN,PKNAME"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const obj = JSON.parse(text);
-                    const devs = Array.isArray(obj.blockdevices) ? obj.blockdevices : [];
-                    const found = [];
-                    function walk(list, parentUsb) {
-                        for (let i = 0; i < list.length; i++) {
-                            const d = list[i];
-                            const isUsb = parentUsb || d.tran === "usb" || d.rm === true || d.rm === "1";
-                            if (isUsb && d.mountpoint && String(d.mountpoint).indexOf("/boot") !== 0 && d.mountpoint !== "/") {
-                                found.push({
-                                    dev: "/dev/" + d.name,
-                                    parentDev: d.pkname ? ("/dev/" + d.pkname) : ("/dev/" + d.name),
-                                    label: d.label || d.name,
-                                    mount: d.mountpoint,
-                                    size: d.size || ""
-                                });
-                            }
-                            if (Array.isArray(d.children)) walk(d.children, isUsb);
-                        }
-                    }
-                    walk(devs, false);
-                    root.usbDrives = found;
-                } catch (e) {}
-            }
-        }
-    }
-
-    Timer {
-        id: usbRescanDelay
-        interval: 1500
-        repeat: false
-        onTriggered: if (!usbScanProc.running) usbScanProc.running = true
+        Drives.scheduleRefresh(1500);
     }
 
     Shortcut {
@@ -233,7 +199,8 @@ PopupBase {
         Battery.refreshPowerProfile();
         Brightness.refresh();
         ShellHealth.refreshMemory();
-        if (!usbScanProc.running) usbScanProc.running = true;
+        ShellHealth.refreshUpdates(false);
+        Drives.refresh();
         Qt.callLater(() => { if (root.open && root.activeView === "main") quickGrid.focusPrimaryTile(); });
     }
 
@@ -342,7 +309,7 @@ PopupBase {
                         downRightTarget: slidersSection.audioDetailBtnItem
                     }
 
-                    Divider {}
+                    BaseDivider {}
 
                     // Quick Sliders + Removable USB Drives strip
                     SettingsSlidersSection {

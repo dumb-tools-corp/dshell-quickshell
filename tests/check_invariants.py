@@ -44,6 +44,7 @@ ROOT_SINGLETONS = (
     "Accessibility",
     "AppMenu",
     "MonitorTopology",
+    "Drives",
 )
 SINGLETON_RE = re.compile(r"\b(" + "|".join(ROOT_SINGLETONS) + r")\.")
 
@@ -135,6 +136,77 @@ def check_duplicate_lifecycle_handlers() -> list[str]:
     return errors
 
 
+NON_PERSISTED_CONFIG_KEYS = {
+    "isLoaded",
+    "notificationSnoozedUntil",
+    "desktopWidgetData",
+    "desktopLayoutRevision",
+}
+
+
+def check_config_persisted_keys() -> list[str]:
+    """Ensure Config.qml writable public properties, persistedKeys, and Config.set() calls stay in sync."""
+    errors: list[str] = []
+    config_path = "Config.qml"
+    if not os.path.isfile(config_path):
+        return errors
+    with open(config_path, "r", encoding="utf-8") as f:
+        raw = f.read()
+    code = _strip_comments(raw)
+
+    # Extract top-level writable public properties (brace depth 1 inside Singleton { ... })
+    writable_props: set[str] = set()
+    depth = 0
+    for line in code.splitlines():
+        if depth == 1:
+            m = re.match(
+                r"^\s*property\s+(?:bool|int|real|double|string|var|color|url)\s+([A-Za-z][A-Za-z0-9_]*)\b",
+                line,
+            )
+            if m and not m.group(1).startswith("_"):
+                writable_props.add(m.group(1))
+        no_str = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)
+        no_str = re.sub(r"'(?:\\.|[^'\\])*'", "''", no_str)
+        depth += no_str.count("{") - no_str.count("}")
+
+    m_pk = re.search(r"readonly\s+property\s+var\s+persistedKeys\s*:\s*\[(.*?)\]", code, flags=re.S)
+    if not m_pk:
+        return ["Config.qml: could not locate `persistedKeys` array"]
+
+    pk_list = re.findall(r'"([^"]+)"', m_pk.group(1))
+    seen: set[str] = set()
+    dupes: list[str] = []
+    for k in pk_list:
+        if k in seen:
+            dupes.append(k)
+        seen.add(k)
+    if dupes:
+        errors.append(f"Config.qml: duplicate key(s) in persistedKeys: {', '.join(sorted(set(dupes)))}")
+
+    missing_props = sorted(seen - writable_props)
+    if missing_props:
+        errors.append(f"Config.qml: persistedKeys contains undeclared/readonly property(ies): {', '.join(missing_props)}")
+
+    untracked_props = sorted(writable_props - seen - NON_PERSISTED_CONFIG_KEYS)
+    if untracked_props:
+        errors.append(
+            f"Config.qml: writable property(ies) missing from persistedKeys (or NON_PERSISTED_CONFIG_KEYS): {', '.join(untracked_props)}"
+        )
+
+    # Check literal Config.set("key", ...) calls across QML/JS files
+    set_re = re.compile(r'\bConfig\.set\(\s*"([^"]+)"')
+    for ext in ("**/*.qml", "**/*.js"):
+        for path in sorted(glob.glob(ext, recursive=True)):
+            if path.startswith(EXCLUDED_PREFIXES):
+                continue
+            with open(path, "r", encoding="utf-8") as f:
+                txt = _strip_comments(f.read())
+            for k in set_re.findall(txt):
+                if k not in seen and k not in NON_PERSISTED_CONFIG_KEYS:
+                    errors.append(f"{path}: Config.set(\"{k}\", ...) targets a key not in Config.persistedKeys")
+    return errors
+
+
 def check_hypr_lua() -> list[str]:
     errors: list[str] = []
     hypr_dir = os.path.expanduser("~/.config/hypr")
@@ -211,6 +283,7 @@ def main() -> int:
     all_errors: list[str] = []
     all_errors.extend(check_root_imports())
     all_errors.extend(check_duplicate_lifecycle_handlers())
+    all_errors.extend(check_config_persisted_keys())
     all_errors.extend(check_hypr_lua())
     if args.live_log:
         all_errors.extend(check_live_log())

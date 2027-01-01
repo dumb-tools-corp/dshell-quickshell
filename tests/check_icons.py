@@ -43,8 +43,6 @@ STRICT_ICON_FILES = {
     "popups/panels/GeneralSettingsPanel.qml",
     "popups/panels/AppearancePanel.qml",
     "settings/SettingsContentPane.qml",
-    "settings/ShellChromeVisualCard.qml",
-    "settings/DesktopAlertsVisualCard.qml",
     "settings/WindowSnapVisualCard.qml",
     "services/Notify.qml",
     "services/CalendarService.qml",

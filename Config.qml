@@ -32,8 +32,6 @@ Singleton {
     property bool soloWindowNoBorders: true
     property string fontFamily: "JetBrainsMono Nerd Font Propo"
     property real fontScale: 1.0
-    // Legacy alias synchronized from Theme.windowRounding at runtime.
-    property int cornerRadius: 0
 
     // Screen Corner Shortcuts (top-right defaults to Control Center, matching status bar corner shortcut)
     property string cornerTopLeft: "none"

@@ -11,7 +11,7 @@ Rectangle {
     required property var panel
     property alias hsSsidField: hsSsidInput
     property alias hsPwField: hsPwInput
-    function resetEye() { hsEyeBtn.active = false; }
+    function resetEye() { hsEyeBtn.checked = false; }
 
     visible: !!panel && panel.hotspotOpen && !WifiState.hotspotActive
     Layout.fillWidth: true
@@ -225,7 +225,7 @@ Rectangle {
                     font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1
                     color: Theme.foreground
                     selectionColor: Theme.primary; selectedTextColor: Theme.on_primary
-                    echoMode: hsEyeBtn.active ? TextInput.Normal : TextInput.Password
+                    echoMode: hsEyeBtn.checked ? TextInput.Normal : TextInput.Password
                     Accessible.role: Accessible.EditableText
                     Accessible.name: "Hotspot password"
                     onAccepted: hsFormCard.panel.submitHotspot()
@@ -241,13 +241,16 @@ Rectangle {
                 }
             }
 
-            IconButton {
+            BaseIconButton {
                 id: hsEyeBtn
                 implicitWidth: 30; implicitHeight: 30
-                glyph: active ? "eye-off" : "eye"
+                variant: "outlined"
+                iconSize: Math.max(12, Theme.sf(14))
+                checkable: true
+                icon: checked ? "eye-off" : "eye"
                 Accessible.role: Accessible.Button
-                Accessible.name: active ? "Hide hotspot password" : "Show hotspot password"
-                onClicked: active = !active
+                Accessible.name: checked ? "Hide hotspot password" : "Show hotspot password"
+                onClicked: checked = !checked
             }
         }
 

@@ -16,8 +16,32 @@ PopupBase {
 
     mask: Region { item: surfaceCard }
 
-    onOpenChanged: if (open) PrivacyMonitor.refresh()
-    Component.onCompleted: if (open) PrivacyMonitor.refresh()
+    property bool _pollingAcquired: false
+
+    function _syncPolling() {
+        if (root.open && !root._pollingAcquired) {
+            root._pollingAcquired = true;
+            PrivacyMonitor.acquirePolling();
+        } else if (!root.open && root._pollingAcquired) {
+            root._pollingAcquired = false;
+            PrivacyMonitor.releasePolling();
+        }
+    }
+
+    onOpenChanged: {
+        _syncPolling();
+        if (open) PrivacyMonitor.refresh();
+    }
+    Component.onCompleted: {
+        _syncPolling();
+        if (open) PrivacyMonitor.refresh();
+    }
+    Component.onDestruction: {
+        if (root._pollingAcquired) {
+            root._pollingAcquired = false;
+            PrivacyMonitor.releasePolling();
+        }
+    }
 
     PopupSurface {
         id: surfaceCard
@@ -48,15 +72,17 @@ PopupBase {
                     indicatorSize: 20
                 }
 
-                IconButton {
+                BaseIconButton {
                     visible: !PrivacyMonitor.loading
-                    glyph: "refresh-cw"
+                    variant: "outlined"
+                    iconSize: Math.max(12, Theme.sf(14))
+                    icon: "refresh-cw"
                     accessibleName: "Refresh privacy status"
                     onClicked: PrivacyMonitor.refresh()
                 }
             }
 
-            Divider {}
+            BaseDivider {}
 
             Flickable {
                 Layout.fillWidth: true
@@ -77,7 +103,7 @@ PopupBase {
                         Layout.fillWidth: true
                         spacing: Theme.spaceSNudge
 
-                        SectionLabel {
+                        BaseSectionLabel {
                             title: "MICROPHONE"
                             detail: String(PrivacyMonitor.micApps.length)
                             detailColor: Theme.warning
@@ -157,7 +183,7 @@ PopupBase {
                         Layout.fillWidth: true
                         spacing: Theme.spaceSNudge
 
-                        SectionLabel {
+                        BaseSectionLabel {
                             title: "CAMERA"
                             detail: String(PrivacyMonitor.cameraApps.length)
                             detailColor: Theme.success
@@ -225,7 +251,7 @@ PopupBase {
                         Layout.fillWidth: true
                         spacing: Theme.spaceSNudge
 
-                        SectionLabel {
+                        BaseSectionLabel {
                             title: "SCREEN SHARING"
                             detail: String(PrivacyMonitor.screenApps.length)
                             detailColor: Theme.compoundBrandFg

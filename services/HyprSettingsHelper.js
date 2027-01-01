@@ -1,4 +1,5 @@
 .pragma library
+.import "LuaEscape.js" as LuaEscape
 
 // Pure Lua serialization/parsing, history coalescing, and hyprctl getoption batch parsing for HyprSettings.qml.
 
@@ -327,12 +328,7 @@ function coalesceHistory(history, nextId, label, domain, path, oldVal, newVal) {
 function luaLiteral(v) {
     if (typeof v === "boolean") return v ? "true" : "false";
     if (typeof v === "number") return Number.isFinite(v) ? String(Math.round(v * 1000) / 1000) : "0";
-    return "'" + String(v || "")
-        .replace(/\\/g, "\\\\")
-        .replace(/'/g, "\\'")
-        .replace(/"/g, '\\"')
-        .replace(/\r/g, "\\r")
-        .replace(/\n/g, "\\n") + "'";
+    return "'" + LuaEscape.escapeLua(v) + "'";
 }
 
 function parseLuaValue(raw) {

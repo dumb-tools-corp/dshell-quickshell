@@ -1,5 +1,7 @@
 # Desktop Shell Audit & Remediation Tracker
 
+> **Historical audit record** (snapshot of the initial shell remediation pass; see `docs/PERFORMANCE.md` and `docs/ARCHITECTURE.md` for current runtime behavior).
+
 Comprehensive tracker of all issues identified across `~/.config/quickshell/`, `~/.config/hypr/`, `~/.config/theme/`, and `~/.config/systemd/user/`, plus the three user-requested fixes.
 
 Status labels: `[OPEN]` | `[SOLVED]` | `[PARTIAL]`
@@ -80,7 +82,7 @@ Status labels: `[OPEN]` | `[SOLVED]` | `[PARTIAL]`
 
 ## 6. Launcher & Wallpaper Picker
 
-- [x] `[SOLVED]` **L-01** — **Launcher lifecycle & latency (`shell.qml`, `launcher/Launcher.qml`)**: Raised `launcherUnloadTimer` from 6 s to 5 minutes, removed nonexistent `item.runningJobs` check, tracked `dsearch.ragStreaming`/`storeSaveProc`/`pasteTimer`/`emojiSnippet.saving` in `busy`, stopped blocking open on `hyprctl -j activewindow`, removed dead `settings` mode remnants, and applied `Theme.popupRadius`.
+- [x] `[SOLVED]` **L-01** — **Launcher lifecycle & latency (`shell.qml`, `launcher/Launcher.qml`)**: Raised `launcherUnloadTimer` from 6 s (originally 5 minutes, later tuned to 45 s warm cache; see `docs/PERFORMANCE.md`), removed nonexistent `item.runningJobs` check, tracked `dsearch.ragStreaming`/`storeSaveProc`/`pasteTimer`/`emojiSnippet.saving` in `busy`, stopped blocking open on `hyprctl -j activewindow`, removed dead `settings` mode remnants, and applied `Theme.popupRadius`.
 - [x] `[SOLVED]` **L-02** — **Launcher discoverability, ranking & features (`launcher/Launcher.qml`, `launcher/LauncherHelpers.js`, `launcher/BangCalcProvider.qml`)**: Added compact mode tab/hint strip with `snippets` in `modeOrder` (`Alt+1..7`), restored `Ctrl+P` prev-item nav (moved pin to `Alt+P`/`Ctrl+Shift+P`), added async open-window switching in `All` mode, expanded frecency & score-aware ranking, and added hex/bin/oct conversion + natural percent + copy status toasts.
 - [x] `[SOLVED]` **L-03** — **Clipboard, Emoji, Snippets & Widget Picker UX (`launcher/ClipboardProvider.qml`, `EmojiSnippetProvider.qml`, `WidgetsView.qml`, `WidgetDataView.qml`)**: Added clipboard pinning & incognito pause toggle (`cliphist.service`), refocused prior window + terminal-aware `Ctrl+Shift+V` paste, made Paste primary on URLs, deduplicated recent emojis, added `{clipboard}` expansion & inline snippet create/delete, added keyboard nav to `WidgetsView`/`WidgetDataView`, and added two-step confirmation on right-click `"Clear Stored Data"`.
 - [x] `[SOLVED]` **L-04** — **Surface errors & optimize Wallpaper Picker (`launcher/DsearchProvider.qml`, `launcher/WallpaperPickerView.qml`, `scripts/list_wallpapers.py`)**: Added inline `dsearch` offline/error banner with Start Daemon/Retry actions and subprocess error toasts, removed `cache: false` in `WallpaperPickerView.qml`, added `flock` precache lockfile + LRU cache eviction + non-blocking `list` + `swww` fallback in `list_wallpapers.py`.

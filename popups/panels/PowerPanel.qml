@@ -46,11 +46,7 @@ ColumnLayout {
                 "timeout 2 quickshell ipc call lockscreen lock >/dev/null 2>&1 || [ \"$(timeout 1 quickshell ipc call lockscreen isLocked 2>/dev/null)\" = \"true\" ] || pidof swaylock >/dev/null 2>&1 || exec swaylock -f"
             ]);
         } else if (aid === "sleep") {
-            Quickshell.execDetached([
-                "sh", "-c",
-                "exec \"$1\" graceful-sleep --force",
-                "_", Config.helperBin
-            ]);
+            Quickshell.execDetached([Config.helperBin, "graceful-sleep", "--force"]);
         } else if (aid === "logout") {
             Quickshell.execDetached([
                 "sh", "-c",

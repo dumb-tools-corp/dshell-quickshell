@@ -29,15 +29,34 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-try:
-    import numpy as np
-except ImportError:  # pragma: no cover
-    np = None
+_np_loaded = False
+_np_mod = None
+_pil_loaded = False
+_pil_image_mod = None
 
-try:
-    from PIL import Image
-except ImportError:  # pragma: no cover
-    Image = None
+
+def _get_numpy():
+    global _np_loaded, _np_mod
+    if not _np_loaded:
+        _np_loaded = True
+        try:
+            import numpy as _np
+            _np_mod = _np
+        except ImportError:  # pragma: no cover
+            _np_mod = None
+    return _np_mod
+
+
+def _get_pil_image():
+    global _pil_loaded, _pil_image_mod
+    if not _pil_loaded:
+        _pil_loaded = True
+        try:
+            from PIL import Image as _Image
+            _pil_image_mod = _Image
+        except ImportError:  # pragma: no cover
+            _pil_image_mod = None
+    return _pil_image_mod
 
 XCUR_MAGIC = b"Xcur"
 XCUR_TYPE_IMAGE = 0xFFFD0002
@@ -278,6 +297,7 @@ def extract_preview_image(xcur_path: Path, preferred_size: int = 48) -> tuple[in
     if not best:
         return None
     w, h, bgra = best
+    np = _get_numpy()
     if np is not None:
         arr = np.frombuffer(bgra, dtype=np.uint8).reshape((h, w, 4)).astype(np.float32)
         b = arr[:, :, 0]
@@ -304,13 +324,14 @@ def extract_preview_image(xcur_path: Path, preferred_size: int = 48) -> tuple[in
 
 
 def save_preview_png(xcur_path: Path, dest_png: Path, force: bool = False) -> str:
-    if Image is None:
-        return ""
     try:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
         src_mtime = xcur_path.stat().st_mtime
         if not force and dest_png.exists() and dest_png.stat().st_mtime >= src_mtime:
             return str(dest_png)
+        Image = _get_pil_image()
+        if Image is None:
+            return ""
         extracted = extract_preview_image(xcur_path, preferred_size=48)
         if not extracted:
             return ""
@@ -351,6 +372,7 @@ def detect_theme_polarity(primary_cursor: Path) -> tuple[bool, float, float]:
             continue
         chlen, _t, _nom, _cv, w, h, _hx, _hy, _delay = struct.unpack_from("<IIIIIIIII", payload, 0)
         px = payload[chlen : chlen + w * h * 4]
+        np = _get_numpy()
         if np is not None:
             arr = np.frombuffer(px, dtype=np.uint8).reshape((-1, 4)).astype(np.float32)
             a = arr[:, 3]
@@ -395,6 +417,7 @@ def recolor_bgra_pixels(
     outline = (outline_rgb[0] / 255.0, outline_rgb[1] / 255.0, outline_rgb[2] / 255.0)
     accent = (accent_rgb[0] / 255.0, accent_rgb[1] / 255.0, accent_rgb[2] / 255.0)
     span = max(0.28, lum_hi - lum_lo)
+    np = _get_numpy()
 
     if np is not None:
         arr = np.frombuffer(bgra, dtype=np.uint8).reshape((h * w, 4)).astype(np.float32)
@@ -1006,7 +1029,20 @@ def cmd_apply(args: argparse.Namespace) -> int:
         effective_theme, preview, colors_meta = build_themed_cursor(
             base_dir, requested, palette, style, prev_state
         )
-        apply_system_cursor(effective_theme, size, run_hyprctl=not args.no_hyprctl)
+        cur_state = load_state()
+        already_applied = (
+            bool(prev_state.get("appliedFollowTheme")) is True
+            and str(prev_state.get("appliedTheme") or "") == effective_theme
+            and int(prev_state.get("appliedSize") or 0) == size
+            and str(prev_state.get("signature") or "") == str(cur_state.get("signature") or "")
+            and HYPR_CURSOR_CONF.is_file()
+        )
+        if not already_applied:
+            apply_system_cursor(effective_theme, size, run_hyprctl=not args.no_hyprctl)
+            cur_state["appliedTheme"] = effective_theme
+            cur_state["appliedSize"] = size
+            cur_state["appliedFollowTheme"] = True
+            save_state(cur_state)
         cleanup_inactive_slot(effective_theme)
         print(
             json.dumps(
@@ -1024,7 +1060,19 @@ def cmd_apply(args: argparse.Namespace) -> int:
         )
         return 0
 
-    apply_system_cursor(requested, size, run_hyprctl=not args.no_hyprctl)
+    prev_state = load_state()
+    already_applied = (
+        prev_state.get("appliedFollowTheme") is False
+        and str(prev_state.get("appliedTheme") or "") == requested
+        and int(prev_state.get("appliedSize") or 0) == size
+        and HYPR_CURSOR_CONF.is_file()
+    )
+    if not already_applied:
+        apply_system_cursor(requested, size, run_hyprctl=not args.no_hyprctl)
+        prev_state["appliedTheme"] = requested
+        prev_state["appliedSize"] = size
+        prev_state["appliedFollowTheme"] = False
+        save_state(prev_state)
     primary_cur = find_primary_cursor(base_dir / "cursors")
     preview = ""
     if primary_cur:

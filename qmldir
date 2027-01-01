@@ -74,4 +74,5 @@ singleton CursorTheme 1.0 services/CursorTheme.qml
 singleton SettingsCache 1.0 services/SettingsCache.qml
 singleton AppMenu 1.0 services/AppMenu.qml
 singleton MonitorTopology 1.0 services/MonitorTopology.qml
+singleton Drives 1.0 services/Drives.qml
 AtomicFileWriter 1.0 services/AtomicFileWriter.qml

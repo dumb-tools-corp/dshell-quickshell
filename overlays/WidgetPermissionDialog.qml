@@ -319,7 +319,7 @@ Scope {
                                     color: Theme.on_surface_variant
                                 }
 
-                                ToggleSwitch {
+                                BaseSwitch {
                                     checked: win.placeOnDesktop
                                     Accessible.role: Accessible.CheckBox
                                     Accessible.name: "Enable widget on desktop immediately"

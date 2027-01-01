@@ -84,7 +84,20 @@ QtObject {
         qrProc.command = target.length > 0
             ? [Config.helperBin, "wifi-qr", target]
             : [Config.helperBin, "wifi-qr"];
+        qrTimeoutTimer.restart();
         qrProc.running = true;
+    }
+
+    readonly property Timer qrTimeoutTimer: Timer {
+        interval: 15000
+        repeat: false
+        onTriggered: {
+            if (qrProc.running) {
+                qrProc.running = false;
+                qrState.qrLoading = false;
+                if (qrState.active) qrState.qrError = "Timed out generating QR code";
+            }
+        }
     }
 
     readonly property Process qrProc: Process {
@@ -116,6 +129,10 @@ QtObject {
                     qrState.qrError = "Failed to generate QR code";
                 }
             }
+        }
+        onExited: {
+            qrTimeoutTimer.stop();
+            qrState.qrLoading = false;
         }
     }
 }

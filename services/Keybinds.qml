@@ -12,7 +12,7 @@ Singleton {
     id: root
 
     readonly property string customPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-keybinds.lua"
-    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
+    readonly property string helperBin: Config.helperBin
 
     readonly property var categories: [
         "All",

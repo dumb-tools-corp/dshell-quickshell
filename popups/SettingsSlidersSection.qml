@@ -120,8 +120,8 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.spaceSNudge
 
-        Divider {}
-        SectionLabel { title: "REMOVABLE DRIVES" }
+        BaseDivider {}
+        BaseSectionLabel { title: "REMOVABLE DRIVES" }
 
         ColumnLayout {
             Layout.fillWidth: true

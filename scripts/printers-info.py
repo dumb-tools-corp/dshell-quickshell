@@ -16,14 +16,13 @@ All output is a single structured JSON document. Commands are executed without
 a shell and every user-supplied printer/job/uri value is validated strictly.
 """
 
-import argparse
-import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import urllib.parse
+
+from _common import JsonArgumentParser, emit, parse_bool_arg, run
 
 PRINTER_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.@+-]{0,126}$")
 JOB_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
@@ -54,47 +53,6 @@ ALLOWED_DISCOVER_SCHEMES = {
 }
 
 
-class JsonArgumentParser(argparse.ArgumentParser):
-    def error(self, message):
-        raise ValueError(message)
-
-
-def emit(payload):
-    try:
-        sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
-        sys.stdout.flush()
-    except BrokenPipeError:
-        pass
-
-
-def run(cmd, timeout=15):
-    try:
-        proc = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=timeout,
-        )
-        return {
-            "rc": proc.returncode,
-            "out": proc.stdout or "",
-            "err": proc.stderr or "",
-            "missing": False,
-        }
-    except FileNotFoundError:
-        return {
-            "rc": 127,
-            "out": "",
-            "err": "command not found: " + str(cmd[0]),
-            "missing": True,
-        }
-    except subprocess.TimeoutExpired:
-        return {"rc": 124, "out": "", "err": "command timed out", "missing": False}
-    except Exception as exc:  # noqa: BLE001
-        return {"rc": -1, "out": "", "err": str(exc), "missing": False}
-
-
 def validate_printer(value):
     name = str(value or "")
     if not PRINTER_RE.match(name) or name.startswith("-") or ".." in name:
@@ -116,15 +74,6 @@ def validate_uri(value):
     if uri.startswith("-"):
         raise ValueError("invalid printer URI")
     return uri
-
-
-def parse_bool_arg(value):
-    text = str(value or "").strip().lower()
-    if text in ("true", "1", "yes", "on"):
-        return True
-    if text in ("false", "0", "no", "off"):
-        return False
-    raise ValueError("expected true or false")
 
 
 def _short_output(res, limit=2000):

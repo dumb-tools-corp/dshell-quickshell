@@ -1,9 +1,7 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import ".."
 
-// Top-bar Arch/AUR System Updates indicator (checks every 30m via checkupdates + paru/yay).
+// Top-bar Arch/AUR System Updates indicator driven by the shared ShellHealth service.
 Item {
     id: root
 
@@ -11,7 +9,7 @@ Item {
     property color fgColor: Theme.foreground
     property color hoverColor: Theme.subtleBgHover
 
-    property int updateCount: 0
+    readonly property int updateCount: ShellHealth.pacmanUpdates + ShellHealth.yayUpdates
     property bool hovered: false
 
     readonly property bool active: parentBar && parentBar.activePopup === "updates"
@@ -22,30 +20,12 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    Process {
-        id: countProc
-        command: [
-            "sh", "-c",
-            "n=0; " +
-            "if command -v checkupdates >/dev/null 2>&1; then c=$(checkupdates 2>/dev/null | wc -l); n=$((n + c)); fi; " +
-            "if command -v paru >/dev/null 2>&1; then a=$(paru -Qua 2>/dev/null | wc -l); n=$((n + a)); " +
-            "elif command -v yay >/dev/null 2>&1; then a=$(yay -Qua 2>/dev/null | wc -l); n=$((n + a)); fi; " +
-            "echo \"$n\""
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const n = parseInt(String(text || "0").trim(), 10);
-                root.updateCount = isNaN(n) ? 0 : Math.max(0, n);
-            }
-        }
-    }
-
     Timer {
         interval: 1800000 // 30 minutes
         running: !ShellState.screenLocked
         repeat: true
         triggeredOnStart: true
-        onTriggered: if (!countProc.running) countProc.running = true
+        onTriggered: ShellHealth.refreshUpdates(false)
     }
 
     Rectangle {

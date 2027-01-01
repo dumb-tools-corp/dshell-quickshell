@@ -211,9 +211,11 @@ ColumnLayout {
             : ((root.pageMeta[root.page] && root.pageMeta[root.page].subtitle) || "")
         onBackClicked: root.goBack()
 
-        IconButton {
+        BaseIconButton {
             visible: root.page === "" || root.isDsearchPage
-            glyph: "refresh-cw"
+            variant: "outlined"
+            iconSize: Math.max(12, Theme.sf(14))
+            icon: "refresh-cw"
             accessibleName: "Reload dsearch configuration"
             onClicked: root.reload()
         }

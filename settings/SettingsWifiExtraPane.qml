@@ -20,6 +20,7 @@ ColumnLayout {
     property bool metered: false
     property string macPrivacy: "default" // "default" | "permanent" | "stable" | "random"
     property bool busy: false
+    property bool _liveLoaded: false
 
     readonly property bool isWireless: activeConnType.indexOf("wireless") >= 0
 
@@ -39,7 +40,8 @@ ColumnLayout {
     ]
 
     function _hydrateFromCache() {
-        const cached = SettingsCache.get("wifiExtra");
+        if (root._liveLoaded) return;
+        const cached = SettingsCache.get("wifiExtra", null);
         if (!cached || typeof cached !== "object") return;
         root.activeConn = String(cached.activeConn || "");
         root.activeConnType = String(cached.activeConnType || "");
@@ -55,6 +57,7 @@ ColumnLayout {
     }
 
     function applyDns(presetId, customServers) {
+        if (root.busy) return;
         const conn = root.activeConn.trim();
         if (!conn) {
             Notify.status("No active Wi-Fi/wired connection");
@@ -73,6 +76,7 @@ ColumnLayout {
             "fi",
             "_", conn, servers
         ];
+        modTimeoutTimer.restart();
         modProc.running = true;
     }
 
@@ -85,6 +89,7 @@ ColumnLayout {
             "nmcli con mod \"$1\" \"$2\" \"$3\"" + (reconnect ? " && nmcli con up \"$1\" >/dev/null 2>&1" : ""),
             "_", conn, prop, val
         ];
+        modTimeoutTimer.restart();
         modProc.running = true;
     }
 
@@ -127,7 +132,8 @@ ColumnLayout {
                 if (mac === "permanent" || mac === "stable" || mac === "random") root.macPrivacy = mac;
                 else root.macPrivacy = "default";
 
-                SettingsCache.put("wifiExtra", {
+                root._liveLoaded = true;
+                SettingsCache.set("wifiExtra", {
                     activeConn: root.activeConn,
                     activeConnType: root.activeConnType,
                     currentDns: root.currentDns,
@@ -140,13 +146,35 @@ ColumnLayout {
         }
     }
 
+    Timer {
+        id: modTimeoutTimer
+        interval: 35000
+        repeat: false
+        onTriggered: {
+            if (modProc.running) {
+                modProc.running = false;
+                root.busy = false;
+                Notify.status("Timed out updating network setting");
+                root.refreshExtra();
+            }
+        }
+    }
+
     Process {
         id: modProc
         onExited: (code) => {
+            modTimeoutTimer.stop();
             root.busy = false;
             if (code === 0) Notify.status("Updated network settings for " + root.activeConn);
             else Notify.status("Failed to update network setting");
             root.refreshExtra();
+        }
+    }
+
+    Connections {
+        target: SettingsCache
+        function onLoadedChanged() {
+            if (SettingsCache.loaded) root._hydrateFromCache();
         }
     }
 

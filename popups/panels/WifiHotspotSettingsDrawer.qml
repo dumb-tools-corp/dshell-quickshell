@@ -11,7 +11,7 @@ ColumnLayout {
     readonly property var root: drawer.panel
     property alias hsEditSsidField: hsEditSsidField
     property alias hsEditPwField: hsEditPwField
-    function resetEye() { hsEditEyeBtn.active = false; }
+    function resetEye() { hsEditEyeBtn.checked = false; }
 
     readonly property bool editConcurrentChoice: WifiState.isConnected && WifiState.hotspotSupportsConcurrent && root.hotspotKeepWifi
     readonly property bool editBandLockedToSta: editConcurrentChoice && WifiState.hotspotSameChannelOnly
@@ -144,7 +144,7 @@ ColumnLayout {
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fontSizeSmall + 1
                 color: Theme.foreground
                 selectionColor: Theme.primary; selectedTextColor: Theme.on_primary
-                echoMode: hsEditEyeBtn.active ? TextInput.Normal : TextInput.Password
+                echoMode: hsEditEyeBtn.checked ? TextInput.Normal : TextInput.Password
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Edit hotspot password"
                 onAccepted: root.submitHotspotSettings()
@@ -160,13 +160,16 @@ ColumnLayout {
             }
         }
 
-        IconButton {
+        BaseIconButton {
             id: hsEditEyeBtn
             implicitWidth: 30; implicitHeight: 30
-            glyph: active ? "eye-off" : "eye"
+            variant: "outlined"
+            iconSize: Math.max(12, Theme.sf(14))
+            checkable: true
+            icon: checked ? "eye-off" : "eye"
             Accessible.role: Accessible.Button
-            Accessible.name: active ? "Hide password" : "Show password"
-            onClicked: active = !active
+            Accessible.name: checked ? "Hide password" : "Show password"
+            onClicked: checked = !checked
         }
     }
 

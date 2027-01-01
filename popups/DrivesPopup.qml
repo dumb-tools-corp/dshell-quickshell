@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import ".."
 
 // Removable Media / USB & Drive Manager popup:
@@ -15,83 +14,19 @@ PopupBase {
     implicitWidth: maxPopupWidth
     implicitHeight: maxPopupHeight
 
-    property var drives: []
-    property bool loading: false
+    readonly property var drives: Drives.drives
+    readonly property bool loading: Drives.loading
 
     mask: Region { item: surfaceCard }
 
     function refresh() {
-        if (scanProc.running) return;
-        root.loading = true;
-        scanProc.running = true;
+        Drives.refresh();
     }
 
     function runAction(cmd, msg) {
         Quickshell.execDetached(cmd);
         if (msg) Notify.status(msg);
-        postRefreshTimer.restart();
-    }
-
-    Timer {
-        id: postRefreshTimer
-        interval: 900
-        repeat: false
-        onTriggered: root.refresh()
-    }
-
-    Process {
-        id: scanProc
-        command: ["sh", "-c", "lsblk -J -o NAME,KNAME,LABEL,MODEL,SIZE,MOUNTPOINT,FSTYPE,RM,TRAN,FSUSE%,FSAVAIL,TYPE 2>/dev/null || echo '{}'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.loading = false;
-                try {
-                    const obj = JSON.parse(text || "{}");
-                    const devs = Array.isArray(obj.blockdevices) ? obj.blockdevices : [];
-                    const out = [];
-                    for (let i = 0; i < devs.length; i++) {
-                        const d = devs[i];
-                        if (!d) continue;
-                        const isRem = d.rm === true || d.rm === 1 || String(d.tran || "").toLowerCase() === "usb";
-                        if (!isRem) continue;
-                        const model = String(d.model || d.name || "Removable Drive").trim();
-                        const kids = Array.isArray(d.children) ? d.children : [];
-                        if (kids.length > 0) {
-                            for (let j = 0; j < kids.length; j++) {
-                                const c = kids[j];
-                                if (!c || !c.fstype) continue;
-                                out.push({
-                                    devPath: "/dev/" + String(c.kname || c.name),
-                                    parentDev: "/dev/" + String(d.kname || d.name),
-                                    label: String(c.label || model),
-                                    model: model,
-                                    size: String(c.size || d.size || ""),
-                                    fstype: String(c.fstype || ""),
-                                    mountpoint: String(c.mountpoint || ""),
-                                    usePct: parseInt(String(c["fsuse%"] || "0").replace("%", ""), 10) || 0,
-                                    avail: String(c.fsavail || "")
-                                });
-                            }
-                        } else {
-                            out.push({
-                                devPath: "/dev/" + String(d.kname || d.name),
-                                parentDev: "/dev/" + String(d.kname || d.name),
-                                label: String(d.label || model),
-                                model: model,
-                                size: String(d.size || ""),
-                                fstype: String(d.fstype || ""),
-                                mountpoint: String(d.mountpoint || ""),
-                                usePct: parseInt(String(d["fsuse%"] || "0").replace("%", ""), 10) || 0,
-                                avail: String(d.fsavail || "")
-                            });
-                        }
-                    }
-                    root.drives = out;
-                } catch (e) {
-                    root.drives = [];
-                }
-            }
-        }
+        Drives.scheduleRefresh(900);
     }
 
     onOpenChanged: if (open) refresh()
@@ -125,15 +60,17 @@ PopupBase {
                     indicatorSize: 20
                 }
 
-                IconButton {
+                BaseIconButton {
                     visible: !root.loading
-                    glyph: "refresh-cw"
+                    variant: "outlined"
+                    iconSize: Math.max(12, Theme.sf(14))
+                    icon: "refresh-cw"
                     accessibleName: "Refresh drives"
                     onClicked: root.refresh()
                 }
             }
 
-            Divider {}
+            BaseDivider {}
 
             Repeater {
                 model: root.drives

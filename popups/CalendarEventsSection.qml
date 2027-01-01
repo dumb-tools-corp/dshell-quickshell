@@ -224,11 +224,14 @@ ColumnLayout {
                 Component.onCompleted: timeField.inputItem.maximumLength = 5
             }
 
-            IconButton {
+            BaseIconButton {
                 implicitWidth: 32
                 implicitHeight: 32
-                glyph: "plus"
-                active: true
+                variant: "outlined"
+                iconSize: Math.max(12, Theme.sf(14))
+                icon: "plus"
+                checkable: true
+                checked: true
                 accessibleName: "Add event"
                 onClicked: eventsRoot.scheduleRequested()
             }

@@ -145,7 +145,7 @@ Singleton {
         return signalGlyph(signalStrength);
     }
 
-    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
+    readonly property string helperBin: Config.helperBin
 
     function signalGlyph(strength) { return WifiHelper.signalGlyph(strength); }
 
@@ -462,9 +462,20 @@ Singleton {
     onWifiOnChanged: refreshDebounce.restart()
     onWifiDevChanged: root.refreshHotspotCaps()
 
+    Timer {
+        id: rescanTimeoutTimer
+        interval: 20000
+        repeat: false
+        onTriggered: {
+            if (rescanProc.running) rescanProc.running = false;
+        }
+    }
+
     Process {
         id: rescanProc
         command: ["nmcli", "device", "wifi", "rescan"]
+        onStarted: rescanTimeoutTimer.restart()
+        onExited: rescanTimeoutTimer.stop()
     }
 
     Process {
@@ -480,10 +491,36 @@ Singleton {
         onExited: root._pendingSecretCopy = ""
     }
 
+    Timer {
+        id: actionTimeoutTimer
+        interval: 75000
+        repeat: false
+        onTriggered: {
+            if (actionProc.running) {
+                actionProc.running = false;
+                actionProc.environment = ({});
+                const failMsg = root._pendingActionFail || "Network action timed out";
+                root._pendingForgetSsid = "";
+                root._pendingActionOk = "";
+                root._pendingActionFail = "";
+                root._lastActionStderr = "";
+                root.vpnBusyName = "";
+                root.hotspotBusy = false;
+                Notify.status(failMsg);
+                root.actionCompleted(false, failMsg);
+                refreshDebounce.restart();
+            }
+        }
+    }
+
     Process {
         id: actionProc
+        onStarted: actionTimeoutTimer.restart()
         onRunningChanged: {
-            if (!running) actionProc.environment = ({});
+            if (!running) {
+                actionTimeoutTimer.stop();
+                actionProc.environment = ({});
+            }
         }
         stdout: SplitParser {
             onRead: (line) => {

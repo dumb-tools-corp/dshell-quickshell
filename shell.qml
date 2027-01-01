@@ -27,10 +27,19 @@ ShellRoot {
     property bool _stage1Ready: false
     property bool _stage2Ready: false
     property bool _stage3Ready: false
-    readonly property bool _windowRoundingSync: root._stage2Ready ? HyprSettings.loaded : false
-    readonly property bool _servicesBootSync: root._stage3Ready
-        ? (PrivacyMonitor.anyActive || Accessibility.zoomFactor > 0 || MonitorTopology.currentFingerprint.length >= 0 || CursorTheme.effectiveTheme.length >= 0)
-        : false
+
+    // Explicit one-shot singleton instantiation without reactive short-circuiting.
+    function _bootStage2Singletons() {
+        void HyprSettings.loaded;
+    }
+
+    function _bootStage3Singletons() {
+        void Accessibility.zoomFactor;
+        void MonitorTopology.currentFingerprint;
+        void CursorTheme.effectiveTheme;
+    }
+
+    Component.onCompleted: ShellState.shellRoot = root
 
     Timer {
         interval: 16
@@ -42,13 +51,81 @@ ShellRoot {
         interval: 160
         running: true
         repeat: false
-        onTriggered: root._stage2Ready = true
+        onTriggered: {
+            root._stage2Ready = true;
+            root._bootStage2Singletons();
+        }
     }
     Timer {
         interval: 360
         running: true
         repeat: false
-        onTriggered: root._stage3Ready = true
+        onTriggered: {
+            root._stage3Ready = true;
+            root._bootStage3Singletons();
+        }
+    }
+
+    // Persistent delayed capture launcher so transient popups (e.g. Control Center)
+    // can dismiss and unload cleanly before CaptureStudio freezes the screen.
+    property string _delayedCaptureMode: ""
+    property bool _delayedCaptureAutoStart: false
+    function scheduleCapture(mode, autoStart, delayMs) {
+        if (ShellState.screenLocked) return;
+        root._delayedCaptureMode = String(mode || "smart");
+        root._delayedCaptureAutoStart = !!autoStart;
+        delayedCaptureTimer.interval = Math.max(0, Math.round(Number(delayMs) || 140));
+        delayedCaptureTimer.restart();
+    }
+    Timer {
+        id: delayedCaptureTimer
+        interval: 140
+        repeat: false
+        onTriggered: {
+            const m = root._delayedCaptureMode || "smart";
+            const auto = root._delayedCaptureAutoStart;
+            root._delayedCaptureMode = "";
+            root._delayedCaptureAutoStart = false;
+            root.callCapture("start", [m, auto]);
+        }
+    }
+
+    function callLockScreen(immediate) {
+        lockScreenUnloadTimer.stop();
+        if (lockScreenLoader.item) {
+            lockScreenLoader.item.lock(!!immediate);
+            return;
+        }
+        root._lockScreenPendingNoGrace = !!immediate;
+        root._lockScreenPendingLock = true;
+        root._lockScreenWanted = true;
+    }
+
+    function callOverview(action, className) {
+        const a = String(action || "toggle");
+        if (a === "close") {
+            if (overviewLoader.item) overviewLoader.item.doClose();
+            return;
+        }
+        if (ShellState.screenLocked) return;
+        overviewUnloadTimer.stop();
+        if (overviewLoader.item) {
+            if (a === "toggle") overviewLoader.item.doToggle();
+            else if (a === "open") overviewLoader.item.doOpen();
+            else if (a === "app") overviewLoader.item.openForApp(String(className || ""));
+            return;
+        }
+        root._overviewPending = a;
+        root._overviewPendingApp = String(className || "");
+        root._overviewWanted = true;
+    }
+
+    function peekDock() {
+        const list = docks ? docks.instances : [];
+        for (let i = 0; i < list.length; i++) {
+            const d = list[i];
+            if (d && typeof d.peek === "function") d.peek();
+        }
     }
 
     function dismissAllOverlaysForLock() {
@@ -400,7 +477,7 @@ ShellRoot {
 
     LazyLoader { activeAsync: root._stage3Ready; PolkitDialog {} }
     LazyLoader { activeAsync: root._stage3Ready; BluetoothPairingDialog {} }
-    LazyLoader { activeAsync: root._stage3Ready; WidgetPermissionDialog {} }
+    LazyLoader { active: WidgetRegistry.activeReviewId.length > 0; WidgetPermissionDialog {} }
     // Lazy-load window switcher (heavy) but keep IPC available; unload after 45s idle.
     property bool _switcherWanted: false
     property string _switcherPending: ""

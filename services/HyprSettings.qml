@@ -21,7 +21,7 @@ Singleton {
     readonly property string keybindOverridesPath: Quickshell.env("HOME") + "/.config/hypr/conf/dshell-keybind-overrides.lua"
     readonly property string keybindsCatalogPath: Quickshell.env("HOME") + "/.local/state/quickshell/hypr_keybinds_catalog.json"
     readonly property string userOverridesPath: Quickshell.env("HOME") + "/.config/hypr/conf/user.lua"
-    readonly property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
+    readonly property string helperBin: Config.helperBin
 
     property bool loaded: false
     property bool _overridesLoaded: false

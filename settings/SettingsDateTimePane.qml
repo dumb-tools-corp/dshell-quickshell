@@ -15,6 +15,9 @@ ColumnLayout {
 
     property bool loadingStatus: false
     property bool busyTimedate: false
+    property bool _liveStatusLoaded: false
+    property bool _liveLocaleLoaded: false
+    property bool _liveTimezonesLoaded: false
     property string currentTimezone: ""
     property string currentTimezoneDetail: ""
     property bool ntpEnabled: true
@@ -56,15 +59,21 @@ ColumnLayout {
     function hydrateFromCache() {
         const c = SettingsCache.get("datetime", null);
         if (!c || typeof c !== "object") return;
-        if (c.currentTimezone) root.currentTimezone = String(c.currentTimezone);
-        if (c.currentTimezoneDetail) root.currentTimezoneDetail = String(c.currentTimezoneDetail);
-        if (typeof c.ntpEnabled === "boolean") root.ntpEnabled = c.ntpEnabled;
-        if (typeof c.clockSynced === "boolean") root.clockSynced = c.clockSynced;
-        if (typeof c.rtcInLocalTz === "boolean") root.rtcInLocalTz = c.rtcInLocalTz;
-        if (c.systemLocale) root.systemLocale = String(c.systemLocale);
-        if (c.vcKeymap) root.vcKeymap = String(c.vcKeymap);
-        if (c.x11Layout) root.x11Layout = String(c.x11Layout);
-        if (Array.isArray(c.allTimezones) && c.allTimezones.length > 0) root.allTimezones = c.allTimezones;
+        if (!root._liveStatusLoaded) {
+            if (c.currentTimezone) root.currentTimezone = String(c.currentTimezone);
+            if (c.currentTimezoneDetail) root.currentTimezoneDetail = String(c.currentTimezoneDetail);
+            if (typeof c.ntpEnabled === "boolean") root.ntpEnabled = c.ntpEnabled;
+            if (typeof c.clockSynced === "boolean") root.clockSynced = c.clockSynced;
+            if (typeof c.rtcInLocalTz === "boolean") root.rtcInLocalTz = c.rtcInLocalTz;
+        }
+        if (!root._liveLocaleLoaded) {
+            if (c.systemLocale) root.systemLocale = String(c.systemLocale);
+            if (c.vcKeymap) root.vcKeymap = String(c.vcKeymap);
+            if (c.x11Layout) root.x11Layout = String(c.x11Layout);
+        }
+        if (!root._liveTimezonesLoaded && Array.isArray(c.allTimezones) && c.allTimezones.length > 0) {
+            root.allTimezones = c.allTimezones;
+        }
         if (root.selectedTimezone.length === 0 && root.currentTimezone.length > 0) {
             root.selectedTimezone = root.currentTimezone;
         }
@@ -87,6 +96,7 @@ ColumnLayout {
     function refreshAll() {
         if (!timedateStatusProc.running) {
             root.loadingStatus = true;
+            timedateStatusTimeout.restart();
             timedateStatusProc.running = true;
         }
         if (!localeStatusProc.running) {
@@ -94,12 +104,14 @@ ColumnLayout {
         }
         if (root.allTimezones.length === 0 && !tzListProc.running) {
             root.loadingTimezones = true;
+            tzListTimeout.restart();
             tzListProc.running = true;
         }
     }
 
     function parseTimedateStatus(text) {
         root.loadingStatus = false;
+        root._liveStatusLoaded = true;
         const lines = String(text || "").split("\n");
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i].trim();
@@ -125,6 +137,7 @@ ColumnLayout {
     }
 
     function parseLocaleStatus(text) {
+        root._liveLocaleLoaded = true;
         const lines = String(text || "").split("\n");
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i].trim();
@@ -174,11 +187,39 @@ ColumnLayout {
         onTriggered: root.currentNow = new Date()
     }
 
+    Timer {
+        id: timedateStatusTimeout
+        interval: 15000
+        repeat: false
+        onTriggered: {
+            if (timedateStatusProc.running) {
+                timedateStatusProc.running = false;
+                root.loadingStatus = false;
+            }
+        }
+    }
+
+    Timer {
+        id: tzListTimeout
+        interval: 15000
+        repeat: false
+        onTriggered: {
+            if (tzListProc.running) {
+                tzListProc.running = false;
+                root.loadingTimezones = false;
+            }
+        }
+    }
+
     Process {
         id: timedateStatusProc
         command: ["timedatectl", "status"]
         stdout: StdioCollector {
             onStreamFinished: root.parseTimedateStatus(text)
+        }
+        onExited: {
+            timedateStatusTimeout.stop();
+            root.loadingStatus = false;
         }
     }
 
@@ -188,6 +229,7 @@ ColumnLayout {
         stdout: StdioCollector {
             onStreamFinished: {
                 root.loadingTimezones = false;
+                root._liveTimezonesLoaded = true;
                 const lines = String(text || "").split("\n");
                 const list = [];
                 for (let i = 0; i < lines.length; i++) {
@@ -197,6 +239,10 @@ ColumnLayout {
                 root.allTimezones = list;
                 root.persistCache();
             }
+        }
+        onExited: {
+            tzListTimeout.stop();
+            root.loadingTimezones = false;
         }
     }
 

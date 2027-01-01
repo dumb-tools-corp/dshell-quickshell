@@ -1,15 +1,11 @@
 .pragma library
 .import "KeybindsCategorizer.js" as Cat
+.import "LuaEscape.js" as LuaEscape
 
 // Pure Lua parsing/serialization, modifier decoding, conflict detection, and bind rebuilding for Keybinds.qml.
 
 function escapeLua(s) {
-    return String(s || "")
-        .replace(/\\/g, "\\\\")
-        .replace(/"/g, '\\"')
-        .replace(/\r/g, "\\r")
-        .replace(/\n/g, "\\n")
-        .replace(/\t/g, "\\t");
+    return LuaEscape.escapeLua(s);
 }
 
 function unescapeLua(s) {

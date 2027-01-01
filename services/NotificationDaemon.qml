@@ -125,7 +125,7 @@ Scope {
         id: retentionPruneTimer
         interval: 60000
         repeat: true
-        running: true
+        running: !ShellState.screenLocked && (root.history.count > 0 || root.summaryQueue.length > 0)
         onTriggered: root.pruneExpiredHistory()
     }
     function closeCenter() { root.centerOpen = false; }
@@ -187,7 +187,7 @@ Scope {
         id: summaryScheduleTimer
         interval: 30000
         repeat: true
-        running: true
+        running: root.summaryQueue.length > 0
         onTriggered: root.checkScheduledSummary()
     }
 

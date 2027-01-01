@@ -21,6 +21,9 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: "Privacy indicators: " + PrivacyMonitor.tooltipText
 
+    Component.onCompleted: PrivacyMonitor.acquirePolling()
+    Component.onDestruction: PrivacyMonitor.releasePolling()
+
     Rectangle {
         anchors.fill: parent
         radius: Theme.moduleRadius

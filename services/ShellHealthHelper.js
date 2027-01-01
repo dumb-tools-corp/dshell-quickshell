@@ -18,7 +18,9 @@ var UPDATES_PROBE_SCRIPT =
     "elif command -v pacman >/dev/null 2>&1; then " +
     "  c=$(timeout 10 pacman -Qu 2>/dev/null | wc -l); echo \"PACMAN|1|${c:-0}\"; " +
     "else echo 'PACMAN|0|0'; fi; " +
-    "if command -v yay >/dev/null 2>&1; then " +
+    "if command -v paru >/dev/null 2>&1; then " +
+    "  c=$(timeout 15 paru -Qua 2>/dev/null | wc -l); echo \"YAY|1|${c:-0}\"; " +
+    "elif command -v yay >/dev/null 2>&1; then " +
     "  c=$(timeout 15 yay -Qua 2>/dev/null | wc -l); echo \"YAY|1|${c:-0}\"; " +
     "else echo 'YAY|0|0'; fi; " +
     "if command -v flatpak >/dev/null 2>&1; then " +
@@ -45,7 +47,7 @@ var SERVICE_WATCHDOG_SCRIPT =
     "    else echo 'DSEARCH|failed'; fi; " +
     "  else printf '%s|%s|%s\\n' \"$kind\" \"$a\" \"$b\"; fi; " +
     "done; " +
-    "SDIR=\"$HOME/.config/quickshell/sddm/quickshell-lock\"; TDIR=/usr/share/sddm/themes/quickshell-lock; " +
+    "SDIR=\"$1\"; TDIR=/usr/share/sddm/themes/quickshell-lock; " +
     "if [ -d \"$SDIR\" ] && [ -d \"$TDIR\" ]; then " +
     "  drifted=0; " +
     "  for f in \"$SDIR\"/*.qml \"$SDIR\"/*.js; do " +

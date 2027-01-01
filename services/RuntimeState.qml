@@ -12,6 +12,7 @@ Singleton {
     readonly property string homeDir: Quickshell.env("HOME")
     readonly property string stateDir: homeDir + "/.local/state/quickshell"
     readonly property string statePath: stateDir + "/runtime-state.json"
+    // Resolved directly (without importing Config) to avoid a Config <-> RuntimeState singleton cycle.
     readonly property string helperBin: homeDir + "/.local/bin/dctl"
 
     property bool isLoaded: false

@@ -14,7 +14,7 @@ ColumnLayout {
 
     property string highlightedItemId: ""
 
-    readonly property string helperScript: Quickshell.env("HOME") + "/.config/quickshell/scripts/printers-info.py"
+    readonly property string helperScript: Quickshell.shellPath("scripts/printers-info.py")
 
     property bool loading: false
     property string cupsActive: "unknown"
@@ -151,6 +151,7 @@ ColumnLayout {
                 }
             }
         }
+        onExited: root.loading = false
     }
 
     Process {
@@ -176,6 +177,7 @@ ColumnLayout {
                 root.refreshStatus();
             }
         }
+        onExited: root.busyAction = false
     }
 
     Process {
@@ -199,6 +201,7 @@ ColumnLayout {
                 }
             }
         }
+        onExited: root.discovering = false
     }
 
     Component.onCompleted: root.refreshStatus()

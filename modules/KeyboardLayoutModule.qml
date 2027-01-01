@@ -1,11 +1,11 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import ".."
 
 // Minimal top-bar Keyboard Layout (XKB) indicator + 1-click layout switcher with OSD feedback.
-// Also probes optional Fcitx5 / IBus input methods (only when installed) and shows an IME badge.
+// Delegates layout tracking/switching to ShellState, and probes optional Fcitx5 / IBus
+// input methods only when installed (stopping the timer permanently if neither exists).
 // Left-click: cycle layout · Right-click: accent picker · Middle-click: on-screen keyboard.
 Item {
     id: root
@@ -14,10 +14,16 @@ Item {
     property color fgColor: Theme.foreground
     property color hoverColor: Theme.subtleBgHover
 
-    property string activeLayoutName: ""
-    property string shortCode: "US"
+    readonly property string activeLayoutName: String(ShellState.keyboardLayoutFull || "")
+    readonly property string shortCode: {
+        const s = String(ShellState.keyboardLayout || "").trim();
+        if (s.length > 0) return s;
+        return String(HyprSettings.kbLayout || "us").split(",")[0].trim().slice(0, 2).toUpperCase() || "US";
+    }
     property bool hovered: false
+    property bool _layoutReady: false
 
+    property bool imeAvailable: true
     property string imeBackend: ""
     property string imeEngine: ""
     property string imeBadge: ""
@@ -40,25 +46,6 @@ Item {
     Accessible.name: root.tooltipText
     Accessible.description: root.tooltipText
 
-    function computeCode(name) {
-        const s = String(name || "").trim();
-        if (!s) return String(HyprSettings.kbLayout || "us").split(",")[0].trim().slice(0, 2).toUpperCase() || "US";
-        const m = s.match(/\(([A-Za-z]{2,3})\)/);
-        if (m) return m[1].toUpperCase();
-        const low = s.toLowerCase();
-        if (low.indexOf("english (uk)") >= 0 || low.indexOf("british") >= 0) return "GB";
-        if (low.indexOf("english") >= 0) return "US";
-        if (low.indexOf("german") >= 0) return "DE";
-        if (low.indexOf("french") >= 0) return "FR";
-        if (low.indexOf("spanish") >= 0) return "ES";
-        if (low.indexOf("portuguese") >= 0) return "PT";
-        if (low.indexOf("russian") >= 0) return "RU";
-        if (low.indexOf("japanese") >= 0) return "JP";
-        if (low.indexOf("korean") >= 0) return "KR";
-        if (low.indexOf("arabic") >= 0) return "AR";
-        return s.slice(0, 2).toUpperCase();
-    }
-
     function computeImeBadge(engine, backend) {
         const s = String(engine || "").trim();
         if (s.length === 0) return "";
@@ -73,61 +60,37 @@ Item {
         return clean.slice(0, 3).toUpperCase();
     }
 
-    function refreshLayout() {
-        if (!devProc.running) devProc.running = true;
-    }
-
     function refreshIme() {
+        if (!root.imeAvailable || ShellState.screenLocked) return;
         if (!imeProc.running) imeProc.running = true;
     }
 
     function cycleLayout() {
-        Quickshell.execDetached(["hyprctl", "switchxkblayout", "current", "next"]);
-    }
-
-    Process {
-        id: devProc
-        command: ["hyprctl", "devices", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const obj = JSON.parse(text || "{}");
-                    const kbs = Array.isArray(obj.keyboards) ? obj.keyboards : [];
-                    for (let i = 0; i < kbs.length; i++) {
-                        if (kbs[i] && kbs[i].main && kbs[i].active_keymap) {
-                            root.activeLayoutName = String(kbs[i].active_keymap);
-                            root.shortCode = root.computeCode(root.activeLayoutName);
-                            return;
-                        }
-                    }
-                    if (kbs.length > 0 && kbs[0] && kbs[0].active_keymap) {
-                        root.activeLayoutName = String(kbs[0].active_keymap);
-                        root.shortCode = root.computeCode(kbs[0].active_keymap);
-                    }
-                } catch (e) {}
-            }
-        }
+        ShellState.switchKeyboardLayout();
     }
 
     Process {
         id: imeProc
         command: [
             "sh", "-c",
-            "f=''; i=''; " +
-            "if command -v fcitx5-remote >/dev/null 2>&1; then f=$(fcitx5-remote -n 2>/dev/null || true); fi; " +
-            "if command -v ibus >/dev/null 2>&1; then i=$(ibus engine 2>/dev/null || true); fi; " +
-            "printf 'F%s\\nI%s\\n' \"$f\" \"$i\""
+            "has=0; f=''; i=''; " +
+            "if command -v fcitx5-remote >/dev/null 2>&1; then has=1; f=$(fcitx5-remote -n 2>/dev/null || true); fi; " +
+            "if command -v ibus >/dev/null 2>&1; then has=1; i=$(ibus engine 2>/dev/null || true); fi; " +
+            "printf 'A%s\\nF%s\\nI%s\\n' \"$has\" \"$f\" \"$i\""
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = String(text || "").split("\n");
+                let has = false;
                 let f = "";
                 let i = "";
                 for (let n = 0; n < lines.length; n++) {
                     const ln = String(lines[n]);
-                    if (ln.charAt(0) === "F") f = ln.slice(1).trim();
+                    if (ln.charAt(0) === "A") has = ln.slice(1).trim() === "1";
+                    else if (ln.charAt(0) === "F") f = ln.slice(1).trim();
                     else if (ln.charAt(0) === "I") i = ln.slice(1).trim();
                 }
+                root.imeAvailable = has;
                 if (f.length > 0) {
                     root.imeBackend = "fcitx5";
                     root.imeEngine = f;
@@ -145,31 +108,24 @@ Item {
 
     Timer {
         interval: 4000
-        running: true
+        running: root.imeAvailable && !ShellState.screenLocked
         repeat: true
         onTriggered: root.refreshIme()
     }
 
     Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (!event || String(event.name || "") !== "activelayout") return;
-            const raw = String(event.data || "");
-            const comma = raw.indexOf(",");
-            const layoutName = comma >= 0 ? raw.slice(comma + 1).trim() : raw.trim();
-            if (layoutName.length > 0) {
-                root.activeLayoutName = layoutName;
-                root.shortCode = root.computeCode(layoutName);
-                if (Config.nativeOsdEnabled) {
-                    ShellState.osdRequested("keyboard", "Layout · " + root.shortCode, -1, "primary");
-                }
+        target: ShellState
+        function onKeyboardLayoutChanged() {
+            if (!root._layoutReady) return;
+            if (Config.nativeOsdEnabled && root.shortCode.length > 0) {
+                ShellState.osdRequested("keyboard", "Layout · " + root.shortCode, -1, "primary");
             }
         }
     }
 
     Component.onCompleted: {
-        refreshLayout();
         refreshIme();
+        Qt.callLater(() => { root._layoutReady = true; });
     }
 
     Rectangle {
@@ -230,9 +186,11 @@ Item {
         onExited: root.hovered = false
         onClicked: (m) => {
             if (m.button === Qt.RightButton) {
-                Quickshell.execDetached(["quickshell", "ipc", "call", "accent", "toggle"]);
+                if (ShellState.shellRoot) ShellState.shellRoot.callAccent("toggle", "");
+                else Quickshell.execDetached(["quickshell", "ipc", "call", "accent", "toggle"]);
             } else if (m.button === Qt.MiddleButton) {
-                Quickshell.execDetached(["quickshell", "ipc", "call", "osk", "toggle"]);
+                if (ShellState.shellRoot) ShellState.shellRoot.callOsk("toggle");
+                else Quickshell.execDetached(["quickshell", "ipc", "call", "osk", "toggle"]);
             } else {
                 root.cycleLayout();
             }

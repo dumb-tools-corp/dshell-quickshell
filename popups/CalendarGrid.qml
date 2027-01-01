@@ -71,18 +71,22 @@ ColumnLayout {
             onClicked: calRoot.todayClicked()
         }
 
-        IconButton {
+        BaseIconButton {
             implicitWidth: 26
             implicitHeight: 26
-            glyph: "chevron-left"
+            variant: "outlined"
+            iconSize: Math.max(12, Theme.sf(14))
+            icon: "chevron-left"
             accessibleName: "Previous month"
             onClicked: calRoot.shiftMonthRequested(-1)
         }
 
-        IconButton {
+        BaseIconButton {
             implicitWidth: 26
             implicitHeight: 26
-            glyph: "chevron-right"
+            variant: "outlined"
+            iconSize: Math.max(12, Theme.sf(14))
+            icon: "chevron-right"
             accessibleName: "Next month"
             onClicked: calRoot.shiftMonthRequested(1)
         }

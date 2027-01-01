@@ -174,7 +174,7 @@ Singleton {
         root._pendingPassword = String(pw || "");
         root._upgradeDoneReceived = false;
         root._authFailHandled = false;
-        const script = Quickshell.env("HOME") + "/.config/quickshell/scripts/system-upgrade.py";
+        const script = Quickshell.shellPath("scripts/system-upgrade.py");
         upgradeProc.command = ["python3", script].concat(flags);
         upgradeProc.stdinEnabled = root._pendingPassword.length > 0;
         upgradeProc.running = true;
@@ -335,7 +335,7 @@ Singleton {
 
     Process {
         id: serviceWatchdogProc
-        command: ["sh", "-c", HealthHelper.SERVICE_WATCHDOG_SCRIPT]
+        command: ["sh", "-c", HealthHelper.SERVICE_WATCHDOG_SCRIPT, "_", Quickshell.shellPath("sddm/quickshell-lock")]
         stdout: StdioCollector {
             onStreamFinished: {
                 const res = HealthHelper.parseServiceWatchdog(text);

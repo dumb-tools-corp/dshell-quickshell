@@ -149,12 +149,12 @@ ColumnLayout {
                         anchors.centerIn: parent
                         width: 30
                         height: 30
+                        asynchronous: true
                         source: CursorTheme.themedPreviewPath.length > 0
                             ? ("file://" + CursorTheme.themedPreviewPath) : ""
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                         mipmap: true
-                        cache: false
                     }
                 }
 
@@ -170,12 +170,12 @@ ColumnLayout {
                         anchors.centerIn: parent
                         width: 30
                         height: 30
+                        asynchronous: true
                         source: CursorTheme.themedPreviewPath.length > 0
                             ? ("file://" + CursorTheme.themedPreviewPath) : ""
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                         mipmap: true
-                        cache: false
                     }
                 }
             }

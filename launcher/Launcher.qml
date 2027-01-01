@@ -32,7 +32,6 @@ PanelWindow {
     readonly property string stateDir: homeDir + "/.local/state/quickshell-launcher"
     readonly property string dsearchStateDir: homeDir + "/.local/state/dsearch"
     readonly property string fileCachePath: dsearchStateDir + "/file-index.txt"
-    readonly property string bangConfigPath: homeDir + "/.config/quickshell/data/bangs.json"
     readonly property string dsearchBin: "dsearch"
     property var pdfViewerCmd: String(Config.launcherPdfViewerCmd || "").trim().length > 0 ? String(Config.launcherPdfViewerCmd).trim().split(/\s+/) : []
     property var editorCmd: String(Config.launcherEditorCmd || "").trim().length > 0 ? String(Config.launcherEditorCmd).trim().split(/\s+/) : ["nvim", "+{line}", "{file}"]

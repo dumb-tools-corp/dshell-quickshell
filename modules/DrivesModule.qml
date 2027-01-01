@@ -1,9 +1,7 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import ".."
 
-// Top-bar Removable Drives / USB indicator (auto-hides when no removable media is connected).
+// Top-bar Removable Drives / USB indicator driven by the shared Drives singleton.
 Item {
     id: root
 
@@ -11,7 +9,7 @@ Item {
     property color fgColor: Theme.foreground
     property color hoverColor: Theme.subtleBgHover
 
-    property int driveCount: 0
+    readonly property int driveCount: Drives.driveCount
     property bool hovered: false
 
     readonly property bool active: parentBar && parentBar.activePopup === "drives"
@@ -22,34 +20,8 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    Process {
-        id: probeProc
-        command: ["sh", "-c", "lsblk -J -o NAME,RM,TRAN,TYPE,MOUNTPOINT 2>/dev/null || echo '{}'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const obj = JSON.parse(text || "{}");
-                    const devs = Array.isArray(obj.blockdevices) ? obj.blockdevices : [];
-                    let count = 0;
-                    for (let i = 0; i < devs.length; i++) {
-                        const d = devs[i];
-                        if (!d) continue;
-                        const isRem = d.rm === true || d.rm === 1 || String(d.tran || "").toLowerCase() === "usb";
-                        if (isRem) count++;
-                    }
-                    root.driveCount = count;
-                } catch (e) {}
-            }
-        }
-    }
-
-    Timer {
-        interval: 8000
-        running: !ShellState.screenLocked
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: if (!probeProc.running) probeProc.running = true
-    }
+    Component.onCompleted: Drives.acquirePolling()
+    Component.onDestruction: Drives.releasePolling()
 
     Rectangle {
         anchors.fill: parent

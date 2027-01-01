@@ -161,7 +161,7 @@ ColumnLayout {
                             }
                         }
 
-                        ToggleSwitch {
+                        BaseSwitch {
                             checked: pRow.isGranted
                             Accessible.role: Accessible.CheckBox
                             Accessible.name: "Allow " + WidgetRegistry.permissionLabel(pRow.modelData.id)

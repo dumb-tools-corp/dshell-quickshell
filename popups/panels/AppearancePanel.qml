@@ -106,9 +106,11 @@ ColumnLayout {
             accessibleName: "Undo last appearance change"
         }
 
-        IconButton {
+        BaseIconButton {
             visible: root.page === ""
-            glyph: "refresh-cw"
+            variant: "outlined"
+            iconSize: Math.max(12, Theme.sf(14))
+            icon: "refresh-cw"
             accessibleName: "Reapply wallpaper palette"
             onClicked: {
                 Theme.reapply();

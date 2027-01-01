@@ -7,6 +7,7 @@ import Quickshell.Io
 QtObject {
     id: writer
 
+    // Default fallback without importing Config (AtomicFileWriter is instantiated inside Config & RuntimeState).
     property string helperBin: Quickshell.env("HOME") + "/.local/bin/dctl"
     property string targetPath: ""
     property string label: ""

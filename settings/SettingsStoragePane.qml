@@ -13,7 +13,7 @@ ColumnLayout {
 
     property string highlightedItemId: ""
 
-    readonly property string helperScript: Quickshell.env("HOME") + "/.config/quickshell/scripts/storage-info.py"
+    readonly property string helperScript: Quickshell.shellPath("scripts/storage-info.py")
 
     property bool loading: false
     property string errorText: ""
@@ -158,6 +158,7 @@ ColumnLayout {
                 }
             }
         }
+        onExited: root.loading = false
     }
 
     Process {
@@ -180,6 +181,7 @@ ColumnLayout {
                 root.refreshSummary();
             }
         }
+        onExited: root.busyCleanupTarget = ""
     }
 
     Process {

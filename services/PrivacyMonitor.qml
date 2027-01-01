@@ -10,13 +10,25 @@ import ".."
 Singleton {
     id: root
 
-    readonly property string _scriptPath: (Quickshell.env("HOME") || "") + "/.config/quickshell/scripts/privacy-monitor.py"
+    readonly property string _scriptPath: Quickshell.shellPath("scripts/privacy-monitor.py")
 
     property var micApps: []
     property var cameraApps: []
     property var screenApps: []
     property bool loading: false
     property bool _pendingRefresh: false
+    property int _pollConsumers: 0
+
+    function acquirePolling() {
+        root._pollConsumers++;
+        if (root._pollConsumers === 1 && !ShellState.screenLocked) {
+            root.refresh();
+        }
+    }
+
+    function releasePolling() {
+        root._pollConsumers = Math.max(0, root._pollConsumers - 1);
+    }
 
     readonly property bool micActive: micApps.length > 0
     readonly property bool cameraActive: cameraApps.length > 0
@@ -34,6 +46,7 @@ Singleton {
             return;
         }
         root.loading = true;
+        pollTimeoutTimer.restart();
         pollProc.running = true;
     }
 
@@ -114,10 +127,24 @@ Singleton {
             }
         }
         onExited: {
+            pollTimeoutTimer.stop();
             root.loading = false;
             if (root._pendingRefresh) {
                 root._pendingRefresh = false;
                 root.refresh();
+            }
+        }
+    }
+
+    Timer {
+        id: pollTimeoutTimer
+        interval: 10000
+        repeat: false
+        onTriggered: {
+            if (pollProc.running) {
+                pollProc.running = false;
+                root.loading = false;
+                root._pendingRefresh = false;
             }
         }
     }
@@ -140,22 +167,20 @@ Singleton {
         id: pollTimer
         interval: 3000
         repeat: true
-        running: !ShellState.screenLocked
+        running: !ShellState.screenLocked && root._pollConsumers > 0
         onTriggered: root.refresh()
     }
 
     Connections {
         target: Audio
-        function onInputStreamsChanged() { root._scheduleRefresh(); }
+        function onInputStreamsChanged() { if (root._pollConsumers > 0) root._scheduleRefresh(); }
     }
 
     Connections {
         target: ShellState
-        function onRecordingChanged() { root._scheduleRefresh(); }
+        function onRecordingChanged() { if (root._pollConsumers > 0) root._scheduleRefresh(); }
         function onScreenLockedChanged() {
-            if (!ShellState.screenLocked) root.refresh();
+            if (!ShellState.screenLocked && root._pollConsumers > 0) root.refresh();
         }
     }
-
-    Component.onCompleted: root.refresh()
 }

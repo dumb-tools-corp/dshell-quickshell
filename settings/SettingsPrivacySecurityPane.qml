@@ -15,7 +15,7 @@ ColumnLayout {
     property string highlightedItemId: ""
 
     readonly property string _tab: (pane.subTab === "security" || pane.subTab === "users") ? pane.subTab : "privacy"
-    readonly property string _scriptPath: (Quickshell.env("HOME") || "") + "/.config/quickshell/scripts/security-audit.py"
+    readonly property string _scriptPath: Quickshell.shellPath("scripts/security-audit.py")
 
     property var audit: ({})
     property bool loading: false
@@ -204,7 +204,11 @@ ColumnLayout {
     Component.onCompleted: {
         pane.hydrateAuditCache();
         pane.refreshAudit();
-        PrivacyMonitor.refresh();
+        PrivacyMonitor.acquirePolling();
+    }
+
+    Component.onDestruction: {
+        PrivacyMonitor.releasePolling();
     }
 
     Connections {
@@ -319,7 +323,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 16
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "LIVE HARDWARE ACCESS"
             detail: PrivacyMonitor.anyActive ? "IN USE" : "IDLE"
             detailColor: PrivacyMonitor.anyActive ? Theme.warning : Theme.success
@@ -399,7 +403,7 @@ ColumnLayout {
             }
         }
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "APPLICATION PERMISSIONS"
             detail: pane.filteredPermApps.length + " APPS"
         }
@@ -658,7 +662,7 @@ ColumnLayout {
             font.pixelSize: Theme.fontSizeSmall
         }
 
-        SectionLabel {
+        BaseSectionLabel {
             title: "XDG PORTAL PERMISSIONS"
             detail: String(pane.portalPermissions.length)
         }
@@ -747,7 +751,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            SectionLabel {
+            BaseSectionLabel {
                 title: "Firewall"
                 detail: pane.ufwActive ? "UFW active" : (pane.nftActive ? "nftables active" : "Inactive")
                 detailColor: (pane.ufwActive || pane.nftActive) ? Theme.success : Theme.warning
@@ -813,7 +817,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            SectionLabel {
+            BaseSectionLabel {
                 title: "Disk Encryption"
                 detail: pane.encryptedCount + " encrypted · " + pane.plainPartCount + " plain"
                 detailColor: pane.encryptedCount > 0 ? Theme.success : Theme.fg3
@@ -906,7 +910,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            SectionLabel {
+            BaseSectionLabel {
                 title: "Active Sessions"
                 detail: String(pane.sessionList.length)
             }
@@ -1085,7 +1089,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            SectionLabel { title: "Account Details" }
+            BaseSectionLabel { title: "Account Details" }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -1146,7 +1150,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                SectionLabel {
+                BaseSectionLabel {
                     title: "Local Accounts"
                     detail: String(pane.userList.length)
                 }

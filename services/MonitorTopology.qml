@@ -13,7 +13,7 @@ Singleton {
 
     readonly property string homeDir: Quickshell.env("HOME")
     readonly property string statePath: homeDir + "/.local/state/dshell/monitor-topologies.json"
-    readonly property string helperBin: homeDir + "/.local/bin/dctl"
+    readonly property string helperBin: Config.helperBin
 
     property bool isLoaded: false
     property var savedTopologies: ({})

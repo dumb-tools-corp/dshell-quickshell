@@ -18,7 +18,7 @@ ColumnLayout {
     property string subTab: "installed" // "installed" | "startup" | "services"
     property string highlightedItemId: ""
 
-    readonly property string helperScript: Quickshell.env("HOME") + "/.config/quickshell/scripts/apps-info.py"
+    readonly property string helperScript: Quickshell.shellPath("scripts/apps-info.py")
 
     // Installed Apps state
     property bool appsLoaded: false
@@ -298,6 +298,7 @@ ColumnLayout {
                 }
             }
         }
+        onExited: root.appsLoading = false
     }
 
     Process {
@@ -319,6 +320,7 @@ ColumnLayout {
                 root.refreshApps();
             }
         }
+        onExited: root.busyUninstallKey = ""
     }
 
     Process {
@@ -348,6 +350,7 @@ ColumnLayout {
                 }
             }
         }
+        onExited: root.startupLoading = false
     }
 
     Process {
@@ -369,6 +372,7 @@ ColumnLayout {
                 root.refreshStartup();
             }
         }
+        onExited: root.busyStartupKey = ""
     }
 
     Process {
@@ -392,6 +396,7 @@ ColumnLayout {
                 }
             }
         }
+        onExited: root.servicesLoading = false
     }
 
     Process {
@@ -413,6 +418,7 @@ ColumnLayout {
                 root.refreshServices();
             }
         }
+        onExited: root.busyServiceUnit = ""
     }
 
     // =========================================================================

@@ -12,16 +12,11 @@ Item {
 
     component PopupSlot: LazyLoader {
         required property string name
-        property bool keepLoadedAfterFirstOpen: false
-        property bool _everOpened: false
-        readonly property bool _wantActive: host.parentBarWindow.activePopup === name || host.parentBarWindow.isPopupClosing(name)
-        on_WantActiveChanged: if (_wantActive) _everOpened = true
-        activeAsync: _wantActive || (keepLoadedAfterFirstOpen && _everOpened)
+        activeAsync: host.parentBarWindow.activePopup === name || host.parentBarWindow.isPopupClosing(name)
     }
 
     PopupSlot {
         name: "mpris"
-        keepLoadedAfterFirstOpen: true
         MediaPopup {
             parentBar: host.parentBarWindow
             anchorItem: host.parentBarWindow.moduleItem("mpris") || host.cornerHotspot

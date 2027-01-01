@@ -109,16 +109,21 @@ ColumnLayout {
         title: "Displays"
         onBackClicked: root.backClicked()
 
-        IconButton {
-            glyph: "save"
+        BaseIconButton {
+            variant: "outlined"
+            iconSize: Math.max(12, Theme.sf(14))
+            icon: "save"
             accessibleName: "Save display layout"
             onClicked: Display.saveLayout()
         }
 
-        IconButton {
-            glyph: "refresh-cw"
+        BaseIconButton {
+            variant: "outlined"
+            iconSize: Math.max(12, Theme.sf(14))
+            icon: "refresh-cw"
             accessibleName: "Refresh displays"
-            active: Display.busy
+            checkable: Display.busy
+            checked: Display.busy
             onClicked: {
                 Display.refresh();
                 Display.refreshDdc();

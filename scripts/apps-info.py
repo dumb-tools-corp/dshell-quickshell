@@ -13,82 +13,22 @@ Python 3 stdlib only. All output is structured JSON; subprocesses are invoked
 without a shell and every user-supplied id is validated strictly.
 """
 
-import argparse
 import json
 import os
 import re
 import shutil
 import stat
-import subprocess
 import sys
 import time
 import urllib.parse
+
+from _common import JsonArgumentParser, emit, fmt_bytes, home_dir, parse_bool_arg, run
 
 FLATPAK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$")
 PACMAN_ID_RE = re.compile(r"^[A-Za-z0-9@_][A-Za-z0-9@._+-]{0,199}$")
 DESKTOP_ID_RE = re.compile(r"^[A-Za-z0-9_.@+-]{1,180}\.desktop$")
 UNIT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.@:\\-]{0,250}\.service$")
 SIZE_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([A-Za-z]*)\s*$")
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    def error(self, message):
-        raise ValueError(message)
-
-
-def emit(payload):
-    try:
-        sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
-        sys.stdout.flush()
-    except BrokenPipeError:
-        pass
-
-
-def run(cmd, timeout=15):
-    try:
-        proc = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=timeout,
-        )
-        return {
-            "rc": proc.returncode,
-            "out": proc.stdout or "",
-            "err": proc.stderr or "",
-            "missing": False,
-        }
-    except FileNotFoundError:
-        return {
-            "rc": 127,
-            "out": "",
-            "err": "command not found: " + str(cmd[0]),
-            "missing": True,
-        }
-    except subprocess.TimeoutExpired:
-        return {"rc": 124, "out": "", "err": "command timed out", "missing": False}
-    except Exception as exc:  # noqa: BLE001
-        return {"rc": -1, "out": "", "err": str(exc), "missing": False}
-
-
-def home_dir():
-    return os.path.realpath(os.path.expanduser("~"))
-
-
-def fmt_bytes(num):
-    try:
-        value = float(num or 0)
-    except (TypeError, ValueError):
-        value = 0.0
-    if value < 1024:
-        return f"{int(value)} B"
-    units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]
-    idx = 0
-    while value >= 1024 and idx < len(units) - 1:
-        value /= 1024.0
-        idx += 1
-    return f"{value:.1f} {units[idx]}"
 
 
 def parse_size_text(text):
@@ -153,15 +93,6 @@ def validate_unit(value):
     if not UNIT_RE.match(unit) or ".." in unit or unit.startswith("-"):
         raise ValueError("invalid systemd unit name")
     return unit
-
-
-def parse_bool_arg(value):
-    text = str(value or "").strip().lower()
-    if text in ("true", "1", "yes", "on"):
-        return True
-    if text in ("false", "0", "no", "off"):
-        return False
-    raise ValueError("expected true or false")
 
 
 def _list_flatpak_apps():

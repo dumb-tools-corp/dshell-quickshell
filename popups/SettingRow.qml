@@ -94,7 +94,7 @@ RowLayout {
         }
     }
 
-    ToggleSwitch {
+    BaseSwitch {
         visible: row.type === "bool"
         checked: !!row.value
         interactive: row.enabled

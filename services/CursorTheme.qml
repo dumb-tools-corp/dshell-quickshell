@@ -10,7 +10,7 @@ import ".."
 Singleton {
     id: root
 
-    readonly property string scriptPath: Quickshell.env("HOME") + "/.config/quickshell/scripts/cursor-theme.py"
+    readonly property string scriptPath: Quickshell.shellPath("scripts/cursor-theme.py")
 
     property var themes: []
     property bool loading: false
@@ -60,6 +60,7 @@ Singleton {
         const cmd = ["python3", root.scriptPath, "list"];
         if (forcePreviews) cmd.push("--refresh");
         listProc.command = cmd;
+        listTimeoutTimer.restart();
         listProc.running = true;
     }
 
@@ -125,6 +126,7 @@ Singleton {
         }
 
         applyProc.command = args;
+        applyTimeoutTimer.restart();
         applyProc.running = true;
     }
 
@@ -136,12 +138,41 @@ Singleton {
     }
 
     Timer {
+        id: listTimeoutTimer
+        interval: 25000
+        repeat: false
+        onTriggered: {
+            if (listProc.running) {
+                listProc.running = false;
+                root.loading = false;
+                root.lastError = "Timed out scanning cursor themes";
+            }
+        }
+    }
+
+    Timer {
+        id: applyTimeoutTimer
+        interval: 30000
+        repeat: false
+        onTriggered: {
+            if (applyProc.running) {
+                applyProc.running = false;
+                root.applying = false;
+                root._pendingApply = false;
+                root.lastError = "Timed out applying cursor theme";
+            }
+        }
+    }
+
+    Timer {
         id: bootSyncTimer
         interval: 650
         repeat: false
         onTriggered: {
             root._initialized = true;
-            root.refreshThemes(false);
+            if (String(Config.cursorTheme || "").trim().length === 0) {
+                root.refreshThemes(false);
+            }
             if (root.followTheme || String(Config.cursorTheme || "").trim().length > 0) {
                 root.scheduleApply(true);
             }
@@ -187,6 +218,7 @@ Singleton {
             }
         }
         onExited: (code) => {
+            listTimeoutTimer.stop();
             root.loading = false;
             if (code !== 0) root.lastError = "Failed to scan installed cursor themes";
         }
@@ -220,6 +252,7 @@ Singleton {
             }
         }
         onExited: (code) => {
+            applyTimeoutTimer.stop();
             root.applying = false;
             if (code !== 0 && !root.lastError) {
                 root.lastError = "Could not apply cursor theme";

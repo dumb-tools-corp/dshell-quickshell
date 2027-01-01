@@ -132,7 +132,7 @@ Item {
             "  fi; " +
             "fi; " +
             "TDIR=/usr/share/sddm/themes/quickshell-lock; " +
-            "SDIR=\"$HOME/.config/quickshell/sddm/quickshell-lock\"; " +
+            "SDIR=\"$3\"; " +
             "if [ -d \"$TDIR\" ] && [ -w \"$TDIR\" ] && [ -d \"$SDIR\" ]; then " +
             "  for f in \"$SDIR\"/*.qml \"$SDIR\"/*.js; do " +
             "    [ -f \"$f\" ] || continue; " +
@@ -147,7 +147,7 @@ Item {
             "    fi; " +
             "  fi; " +
             "fi";
-        sddmSyncProc.command = ["sh", "-c", script, "_", confPayload, wpPath];
+        sddmSyncProc.command = ["sh", "-c", script, "_", confPayload, wpPath, Quickshell.shellPath("sddm/quickshell-lock")];
         sddmSyncProc.running = true;
     }
 

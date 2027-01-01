@@ -59,9 +59,11 @@ ColumnLayout {
         root.unitRows = rows;
     }
 
+    readonly property string _watchdogScript: Quickshell.shellPath("scripts/shell-watchdog.py")
+
     function restartUnit(unit) {
         watchdogRestartProc.command = [
-            "python3", Quickshell.env("HOME") + "/.config/quickshell/scripts/shell-watchdog.py",
+            "python3", root._watchdogScript,
             "restart-unit", "--unit", String(unit)
         ];
         watchdogRestartProc.running = true;
@@ -71,7 +73,7 @@ ColumnLayout {
         const m = String(mode || "");
         if (m !== "software" && m !== "gpu") return;
         watchdogBackendProc.command = [
-            "python3", Quickshell.env("HOME") + "/.config/quickshell/scripts/shell-watchdog.py",
+            "python3", root._watchdogScript,
             "set-backend", "--mode", m
         ];
         watchdogBackendProc.running = true;
@@ -106,7 +108,7 @@ ColumnLayout {
 
     Process {
         id: watchdogStatusProc
-        command: ["python3", Quickshell.env("HOME") + "/.config/quickshell/scripts/shell-watchdog.py", "status"]
+        command: ["python3", root._watchdogScript, "status"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try { root.applyWatchdog(JSON.parse(String(text || ""))); } catch (e) {}
@@ -116,7 +118,7 @@ ColumnLayout {
 
     Process {
         id: watchdogRestartProc
-        command: ["python3", Quickshell.env("HOME") + "/.config/quickshell/scripts/shell-watchdog.py", "status"]
+        command: ["python3", root._watchdogScript, "status"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -131,7 +133,7 @@ ColumnLayout {
 
     Process {
         id: watchdogBackendProc
-        command: ["python3", Quickshell.env("HOME") + "/.config/quickshell/scripts/shell-watchdog.py", "status"]
+        command: ["python3", root._watchdogScript, "status"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {

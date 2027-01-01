@@ -1,4 +1,5 @@
 .pragma library
+.import "LuaEscape.js" as LuaEscape
 
 // Pure monitor topology, Lua command generation, preset/placement math, and DDC output parsing for Display.qml.
 
@@ -169,12 +170,7 @@ function evaluateVrrVerify(cleaned, pv) {
 }
 
 function escapeLua(s) {
-    return String(s || "")
-        .replace(/\\/g, "\\\\")
-        .replace(/'/g, "\\'")
-        .replace(/"/g, '\\"')
-        .replace(/\r/g, "\\r")
-        .replace(/\n/g, "\\n");
+    return LuaEscape.escapeLua(s);
 }
 
 function buildMonitorLua(mon, opts) {

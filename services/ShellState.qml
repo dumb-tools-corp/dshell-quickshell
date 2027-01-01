@@ -102,7 +102,8 @@ Singleton {
         return !!root.occludedMonitors[s];
     }
 
-    // ---- Reference to NotificationDaemon (wired by shell.qml) ----
+    // ---- References wired by shell.qml for direct in-process dispatch ----
+    property var shellRoot: null
     property var notificationDaemon: null
     // Geometry & safe-area metrics delegated to ShellGeometry (single source of truth).
     readonly property string effectiveDockPos: ShellGeometry.effectiveDockPos

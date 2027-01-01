@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import ".."
+import "LuaEscape.js" as LuaEscape
 
 // Accessibility suite: screen magnifier (Hyprland cursor zoom via hl.config),
 // color-vision screen shaders (via hl.config decoration.screen_shader),
@@ -11,7 +12,7 @@ import ".."
 Singleton {
     id: root
 
-    readonly property string scriptsDir: Quickshell.env("HOME") + "/.config/quickshell/scripts"
+    readonly property string scriptsDir: Quickshell.shellPath("scripts")
     readonly property string cursorTheme: (typeof CursorTheme !== "undefined" && CursorTheme.effectiveTheme.length > 0)
         ? CursorTheme.effectiveTheme
         : String(Quickshell.env("XCURSOR_THEME") || "default")
@@ -41,7 +42,7 @@ Singleton {
     property bool orcaRunning: false
 
     function _luaQuote(val) {
-        return "\"" + String(val || "").replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"";
+        return "\"" + LuaEscape.escapeLua(val) + "\"";
     }
 
     function _hyprEvalConfig(expr) {
@@ -306,7 +307,7 @@ Singleton {
             return;
         }
         if (root.orcaRunning) {
-            Quickshell.execDetached(["sh", "-c", "pkill -x orca || true"]);
+            Quickshell.execDetached(["pkill", "-x", "orca"]);
             root.orcaRunning = false;
             Notify.status("Orca stopped");
         } else {

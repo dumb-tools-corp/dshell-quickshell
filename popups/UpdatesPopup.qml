@@ -25,6 +25,7 @@ PopupBase {
     function refresh() {
         if (listProc.running) return;
         root.loading = true;
+        listTimeoutTimer.restart();
         listProc.running = true;
     }
 
@@ -41,13 +42,25 @@ PopupBase {
         root.dismiss();
     }
 
+    Timer {
+        id: listTimeoutTimer
+        interval: 25000
+        repeat: false
+        onTriggered: {
+            if (listProc.running) {
+                listProc.running = false;
+                root.loading = false;
+            }
+        }
+    }
+
     Process {
         id: listProc
         command: [
             "sh", "-c",
-            "if command -v checkupdates >/dev/null 2>&1; then checkupdates 2>/dev/null | sed 's/^/repo\\t/'; fi; " +
-            "if command -v paru >/dev/null 2>&1; then paru -Qua 2>/dev/null | sed 's/^/aur\\t/'; " +
-            "elif command -v yay >/dev/null 2>&1; then yay -Qua 2>/dev/null | sed 's/^/aur\\t/'; fi"
+            "if command -v checkupdates >/dev/null 2>&1; then timeout 15 checkupdates 2>/dev/null | sed 's/^/repo\\t/'; fi; " +
+            "if command -v paru >/dev/null 2>&1; then timeout 15 paru -Qua 2>/dev/null | sed 's/^/aur\\t/'; " +
+            "elif command -v yay >/dev/null 2>&1; then timeout 15 yay -Qua 2>/dev/null | sed 's/^/aur\\t/'; fi"
         ]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -74,6 +87,10 @@ PopupBase {
                 out.sort((a, b) => (b.critical ? 1 : 0) - (a.critical ? 1 : 0) || a.name.localeCompare(b.name));
                 root.packages = out;
             }
+        }
+        onExited: {
+            listTimeoutTimer.stop();
+            root.loading = false;
         }
     }
 
@@ -108,15 +125,17 @@ PopupBase {
                     indicatorSize: 20
                 }
 
-                IconButton {
+                BaseIconButton {
                     visible: !root.loading
-                    glyph: "refresh-cw"
+                    variant: "outlined"
+                    iconSize: Math.max(12, Theme.sf(14))
+                    icon: "refresh-cw"
                     accessibleName: "Check for updates"
                     onClicked: root.refresh()
                 }
             }
 
-            Divider {}
+            BaseDivider {}
 
             ListView {
                 id: pkgList

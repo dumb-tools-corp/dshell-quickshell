@@ -1097,6 +1097,72 @@ class TestQmlJsHelpers(unittest.TestCase):
         self.assertEqual(out["watch"], "watch")
         self.assertEqual(out["fallback"], "bluetooth")
 
+    def test_desktop_peek_toggle_skips_minimized_and_restores_across_restart(self):
+        out = _run_qml_js(
+            "services/ShellStateHelper.js",
+            r"""
+            const hyprClients = [
+                { address: "0xaaa", wsId: 2, wsName: "2", hidden: false, minimized: false },
+                { address: "0xbbb", wsId: 2, wsName: "2", hidden: false, minimized: false },
+                { address: "0xccc", wsId: 3, wsName: "3", hidden: false, minimized: false }
+            ];
+            const dockClientsBefore = [
+                { address: "0xaaa", wsId: 2, wsName: "2", hidden: false, minimized: false },
+                { address: "0xbbb", wsId: 2, wsName: "2", hidden: false, minimized: false },
+                { address: "0xmin", wsId: 2, wsName: "special:minimized", hidden: true, minimized: true }
+            ];
+            const peekPlan = planDesktopPeekToggle(hyprClients, dockClientsBefore, [], -1, 2, "0xaaa");
+
+            // Simulate shell restart (savedAddresses lost) and one peeked window closed externally
+            const dockClientsAfter = [
+                { address: "0xaaa", wsId: -98, wsName: "special:desktop_peek", hidden: false, minimized: false },
+                { address: "0xmin", wsId: 2, wsName: "special:minimized", hidden: true, minimized: true }
+            ];
+            const restorePlan = planDesktopPeekToggle([], dockClientsAfter, [], 2, 1, "");
+
+            // All peeked windows closed externally -> clear stale state cleanly
+            const clearPlan = planDesktopPeekToggle([], [], ["0xdead"], 2, 1, "");
+
+            return { peekPlan, restorePlan, clearPlan };
+            """,
+        )
+        self.assertEqual(out["peekPlan"]["mode"], "peek")
+        self.assertEqual(out["peekPlan"]["targetWs"], 2)
+        self.assertEqual(out["peekPlan"]["addresses"], ["0xaaa", "0xbbb"])
+        self.assertNotIn("0xmin", out["peekPlan"]["addresses"])
+        self.assertEqual(out["restorePlan"]["mode"], "restore")
+        self.assertEqual(out["restorePlan"]["targetWs"], 2)
+        self.assertEqual(out["restorePlan"]["addresses"], ["0xaaa"])
+        self.assertEqual(out["clearPlan"]["mode"], "clear")
+        self.assertEqual(out["clearPlan"]["commands"], [])
+
+    def test_shared_lua_escape_consistency(self):
+        disp = _run_qml_js(
+            "services/DisplayHelper.js",
+            r'''
+            return { esc: escapeLua("a\\b'c\"d\re\nf\tg") };
+            ''',
+        )
+        kb = _run_qml_js(
+            "services/KeybindsParser.js",
+            r'''
+            const raw = "a\\b'c\"d\re\nf\tg";
+            const esc = escapeLua(raw);
+            return { esc: esc, roundtrip: unescapeLua(esc) === raw };
+            ''',
+        )
+        hs = _run_qml_js(
+            "services/HyprSettingsHelper.js",
+            r'''
+            return { lit: luaLiteral("a\\b'c\"d\re\nf\tg") };
+            ''',
+        )
+        expected = r"""a\\b\'c\"d\re\nf\tg"""
+        self.assertEqual(disp["esc"], expected)
+        self.assertEqual(kb["esc"], expected)
+        self.assertTrue(kb["roundtrip"])
+        self.assertEqual(hs["lit"], "'" + expected + "'")
+
 
 if __name__ == "__main__":
     unittest.main()
