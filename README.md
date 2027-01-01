@@ -147,7 +147,8 @@ See [Architecture & Developer Guide](docs/ARCHITECTURE.md#4-complete-ipc-referen
 | `launcher/` | Multi-mode launcher UI, `dsearch` integration, previews, wallpapers, and widgets manager |
 | `widgets/` | Desktop widget layer, `ExternalWidgetHost`, and 7 built-in pure-QML widgets |
 | `overlays/` | Lock screen, Capture Studio, Window Switcher, Snap Overlay, Keybinds, OSD, Polkit & BlueZ dialogs |
-| `services/` | Event-driven hardware, network, audio, display, notification, and registry singletons |
+| `services/` | Event-driven hardware, network, audio, display, media, drives, notification, and registry singletons |
+| `assets/`, `data/`, `scripts/` | Bundled local SVG icons/QR assets, static bangs/emoji/codepoint data, and local Python helper/cache scripts |
 | `sddm/quickshell-lock/` | SDDM login theme synced with `overlays/LockScreen.qml` |
 
 ---

@@ -33,7 +33,7 @@ ColumnLayout {
         }
 
         ColumnLayout {
-            visible: pgs.root.advancedVisible && Array.isArray(Config.trayHiddenApps) && Config.trayHiddenApps.length > 0
+            visible: Array.isArray(Config.trayHiddenApps) && Config.trayHiddenApps.length > 0
             Layout.fillWidth: true
             spacing: 6
 

@@ -48,12 +48,15 @@ Rectangle {
                 id: artImg
                 anchors.fill: parent
                 readonly property string rawArt: (card.visible && card.player && card.player.trackArtUrl) ? String(card.player.trackArtUrl) : ""
-                readonly property bool isRemote: /^https?:\/\//i.test(rawArt)
-                source: (!isRemote || WifiState.hasInternet) ? rawArt : ""
+                source: {
+                    if (!card.visible) return "";
+                    if (card.player === Media.activePlayer) return Media.artUrl;
+                    return (rawArt.length > 0 && !/^https?:\/\//i.test(rawArt)) ? rawArt : "";
+                }
                 sourceSize: Qt.size(88, 88)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                cache: isRemote
+                cache: true
                 visible: status === Image.Ready
             }
 

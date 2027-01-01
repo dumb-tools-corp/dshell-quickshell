@@ -67,7 +67,7 @@ Item {
                 Layout.preferredHeight: 124
 
                 Text {
-                    visible: qrSlot.panel.qrError.length > 0 && !qrSlot.panel.qrLoading
+                    visible: !qrSlot.panel.qrScreenRecorded && qrSlot.panel.qrError.length > 0 && !qrSlot.panel.qrLoading
                     anchors.centerIn: parent
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
@@ -78,7 +78,7 @@ Item {
                 }
 
                 RowLayout {
-                    visible: qrSlot.panel.qrError.length === 0 || qrSlot.panel.qrLoading
+                    visible: qrSlot.panel.qrScreenRecorded || qrSlot.panel.qrError.length === 0 || qrSlot.panel.qrLoading
                     anchors.fill: parent
                     spacing: 12
 
@@ -86,14 +86,14 @@ Item {
                         Layout.preferredWidth: 124
                         Layout.preferredHeight: 124
                         radius: Theme.shapeSmall
-                        color: qrSlot.panel.qrSvgUri.length > 0 && !qrSlot.panel.qrLoading ? "#ffffff" : Theme.surface
+                        color: qrSlot.panel.qrEffectiveSvgUri.length > 0 && (qrSlot.panel.qrScreenRecorded || !qrSlot.panel.qrLoading) ? "#ffffff" : Theme.surface
                         border.width: 1
                         border.color: Theme.outline_variant
                         Behavior on color { ColorAnimation { duration: 140 } }
 
                         BaseIcon {
                             anchors.centerIn: parent
-                            visible: qrSlot.panel.qrLoading || qrSlot.panel.qrSvgUri.length === 0
+                            visible: (!qrSlot.panel.qrScreenRecorded && qrSlot.panel.qrLoading) || qrSlot.panel.qrEffectiveSvgUri.length === 0
                             icon: "qr-code"
                             color: Theme.fg3
                             size: Theme.sf(28)
@@ -105,11 +105,11 @@ Item {
                             asynchronous: true
                             // Keep cache disabled so inline credential QR data URIs are not retained in QQuickPixmapCache.
                             cache: false
-                            source: qrSlot.panel.qrSvgUri
+                            source: qrSlot.panel.qrEffectiveSvgUri
                             sourceSize: Qt.size(160, 160)
                             smooth: false
                             fillMode: Image.PreserveAspectFit
-                            opacity: (!qrSlot.panel.qrLoading && status === Image.Ready) ? 1.0 : 0.0
+                            opacity: ((qrSlot.panel.qrScreenRecorded || !qrSlot.panel.qrLoading) && status === Image.Ready) ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 140 } }
                         }
                     }
@@ -122,7 +122,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
-                            text: qrSlot.panel.qrLoading
+                            text: (!qrSlot.panel.qrScreenRecorded && qrSlot.panel.qrLoading)
                                   ? "Preparing Wi-Fi credentials…"
                                   : "Scan with a phone camera to join automatically."
                             color: Theme.on_surface_variant
@@ -130,7 +130,7 @@ Item {
                         }
 
                         RowLayout {
-                            visible: !qrSlot.panel.qrLoading && qrSlot.panel.qrPassword.length > 0
+                            visible: !qrSlot.panel.qrScreenRecorded && !qrSlot.panel.qrLoading && qrSlot.panel.qrPassword.length > 0
                             Layout.fillWidth: true
                             spacing: 4
 

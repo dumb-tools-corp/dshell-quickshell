@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import "../.."
 import ".."
 
@@ -53,12 +54,12 @@ ColumnLayout {
 
                     Repeater {
                         model: [
-                            { label: "DuckDuckGo", domain: "duckduckgo.com",   url: "https://duckduckgo.com/?q=" },
-                            { label: "Google",     domain: "google.com",       url: "https://www.google.com/search?q=" },
-                            { label: "Brave",      domain: "search.brave.com", url: "https://search.brave.com/search?q=" },
-                            { label: "Startpage",  domain: "startpage.com",    url: "https://www.startpage.com/do/search?q=" },
-                            { label: "Kagi",       domain: "kagi.com",         url: "https://kagi.com/search?q=" },
-                            { label: "Perplexity", domain: "perplexity.ai",    url: "https://www.perplexity.ai/search?q=" }
+                            { label: "DuckDuckGo", icon: "duckduckgo.svg", url: "https://duckduckgo.com/?q=" },
+                            { label: "Google",     icon: "google.svg",     url: "https://www.google.com/search?q=" },
+                            { label: "Brave",      icon: "brave.svg",      url: "https://search.brave.com/search?q=" },
+                            { label: "Startpage",  icon: "startpage.svg",  url: "https://www.startpage.com/do/search?q=" },
+                            { label: "Kagi",       icon: "kagi.svg",       url: "https://kagi.com/search?q=" },
+                            { label: "Perplexity", icon: "perplexity.svg", url: "https://www.perplexity.ai/search?q=" }
                         ]
                         delegate: Rectangle {
                             id: engCard
@@ -114,7 +115,7 @@ ColumnLayout {
                                         id: engIcon
                                         anchors.fill: parent
                                         source: launcherPages.root.page === "launcher"
-                                            ? ("https://icons.duckduckgo.com/ip3/" + engCard.modelData.domain + ".ico")
+                                            ? ("file://" + Quickshell.shellPath("assets/search-engines/" + engCard.modelData.icon))
                                             : ""
                                         sourceSize: Qt.size(48, 48)
                                         fillMode: Image.PreserveAspectFit

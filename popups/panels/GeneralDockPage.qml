@@ -15,9 +15,8 @@ ColumnLayout {
         ? (pg.panel.activeTab === "dock")
         : (pg.panel.page === "dock")
     Layout.fillWidth: true
-    spacing: 14
+    spacing: 20
 
-    readonly property bool advanced: !!pg.panel.advancedVisible
     readonly property bool dockActive: !!Config.showDock
     readonly property string position: {
         const p = String(Config.dockPosition || "bottom").toLowerCase();
@@ -111,11 +110,11 @@ ColumnLayout {
     }
 
     // =========================================================================
-    // 1. DOCK VISIBILITY & PLACEMENT (Clean OS SettingRows, zero fake preview)
+    // 1. DOCK VISIBILITY & PLACEMENT
     // =========================================================================
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: 10
 
         BaseSectionLabel {
             title: "POSITION & BEHAVIOUR"
@@ -124,219 +123,265 @@ ColumnLayout {
                 : (pg.position.toUpperCase() + " · " + (pg.panelMode ? "PANEL" : "FLOATING") + " · " + pg.dockVisibilityMode.toUpperCase())
         }
 
-        SectionCard {
-            spacing: 0
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.appListGap
 
-            SettingRow {
+            BaseListItem {
                 objectName: "setting-item:dock_enabled"
-                label: "Show Dock"
-                hint: "Display the application dock along a screen edge"
-                type: "bool"
-                value: pg.dockActive
-                onChangedTo: (v) => HyprSettings.setConfig("showDock", !!v, v ? "Show dock" : "Hide dock")
+                position: "first"
+                showDivider: true
+                headline: "Show Dock"
+                supportingText: "Display the application dock along a screen edge"
+                BaseSwitch {
+                    checked: pg.dockActive
+                    Accessible.name: "Show Dock"
+                    onToggled: HyprSettings.setConfig("showDock", !pg.dockActive, !pg.dockActive ? "Show dock" : "Hide dock")
+                }
             }
 
-            BaseDivider { subtle: true }
-
-            SettingRow {
+            BaseListItem {
                 objectName: "setting-item:dock_position"
-                label: "Position"
-                hint: "Screen edge where the dock is anchored"
-                type: "choice"
-                value: pg.position
+                position: "middle"
+                showDivider: true
                 enabled: pg.dockActive
-                choices: [
-                    { val: "left",   label: "Left" },
-                    { val: "bottom", label: "Bottom" },
-                    { val: "right",  label: "Right" }
-                ]
-                onChangedTo: (v) => HyprSettings.setConfig("dockPosition", String(v), "Dock position")
+                headline: "Position"
+                supportingText: "Screen edge where the dock is anchored"
+                BaseConnectedButtonGroup {
+                    buttonHeight: 28
+                    horizontalPadding: 10
+                    showCheckIcon: false
+                    enabled: pg.dockActive
+                    currentValue: pg.position
+                    options: [
+                        { value: "left",   label: "Left" },
+                        { value: "bottom", label: "Bottom" },
+                        { value: "right",  label: "Right" }
+                    ]
+                    onSelected: (v) => HyprSettings.setConfig("dockPosition", String(v), "Dock position")
+                }
             }
 
-            BaseDivider { subtle: true }
-
-            SettingRow {
+            BaseListItem {
                 objectName: "setting-item:dock_style"
-                label: "Style"
-                hint: pg.panelMode ? "Full-length edge panel" : "Floating pill sized to its icons"
-                type: "choice"
-                value: pg.dockStyle
+                position: "middle"
+                showDivider: true
                 enabled: pg.dockActive
-                choices: [
-                    { val: "panel",    label: "Panel" },
-                    { val: "floating", label: "Floating" }
-                ]
-                onChangedTo: (v) => HyprSettings.setConfig("dockStyle", String(v), "Dock style")
+                headline: "Style"
+                supportingText: pg.panelMode ? "Full-length edge panel" : "Floating pill sized to its icons"
+                BaseConnectedButtonGroup {
+                    buttonHeight: 28
+                    horizontalPadding: 10
+                    showCheckIcon: false
+                    enabled: pg.dockActive
+                    currentValue: pg.dockStyle
+                    options: [
+                        { value: "panel",    label: "Panel" },
+                        { value: "floating", label: "Floating" }
+                    ]
+                    onSelected: (v) => HyprSettings.setConfig("dockStyle", String(v), "Dock style")
+                }
             }
 
-            BaseDivider { subtle: true }
-
-            SettingRow {
+            BaseListItem {
                 objectName: "setting-item:dock_visibility"
-                label: "Visibility"
-                hint: pg.dockVisibilityMode === "always"
+                position: "middle"
+                showDivider: true
+                enabled: pg.dockActive
+                headline: "Visibility"
+                supportingText: pg.dockVisibilityMode === "always"
                     ? "Always visible on screen"
                     : (pg.dockVisibilityMode === "dodge" ? "Hides when windows overlap" : "Reveals when pointer hits screen edge")
-                type: "choice"
-                value: pg.dockVisibilityMode
-                enabled: pg.dockActive
-                choices: [
-                    { val: "always",   label: "Always" },
-                    { val: "dodge",    label: "Dodge" },
-                    { val: "autohide", label: "Auto-Hide" }
-                ]
-                onChangedTo: (v) => pg.setDockVisibilityMode(String(v))
+                BaseConnectedButtonGroup {
+                    buttonHeight: 28
+                    horizontalPadding: 10
+                    showCheckIcon: false
+                    enabled: pg.dockActive
+                    currentValue: pg.dockVisibilityMode
+                    options: [
+                        { value: "always",   label: "Always" },
+                        { value: "dodge",    label: "Dodge" },
+                        { value: "autohide", label: "Auto-Hide" }
+                    ]
+                    onSelected: (v) => pg.setDockVisibilityMode(String(v))
+                }
             }
 
-            BaseDivider { subtle: true }
-
-            SettingRow {
+            BaseListItem {
                 objectName: "setting-item:dock_alignment"
-                label: "Alignment"
-                hint: "Where icons align along the dock"
-                type: "choice"
-                value: pg.alignment
+                position: "last"
                 enabled: pg.dockActive
-                choices: [
-                    { val: "left",   label: pg.verticalDock ? "Top" : "Left" },
-                    { val: "center", label: "Center" },
-                    { val: "right",  label: pg.verticalDock ? "Bottom" : "Right" }
-                ]
-                onChangedTo: (v) => HyprSettings.setConfig("dockAlignment", String(v), "Dock item alignment")
+                headline: "Alignment"
+                supportingText: "Where icons align along the dock"
+                BaseConnectedButtonGroup {
+                    buttonHeight: 28
+                    horizontalPadding: 10
+                    showCheckIcon: false
+                    enabled: pg.dockActive
+                    currentValue: pg.alignment
+                    options: [
+                        { value: "left",   label: pg.verticalDock ? "Top" : "Left" },
+                        { value: "center", label: "Center" },
+                        { value: "right",  label: pg.verticalDock ? "Bottom" : "Right" }
+                    ]
+                    onSelected: (v) => HyprSettings.setConfig("dockAlignment", String(v), "Dock item alignment")
+                }
             }
         }
     }
 
     // =========================================================================
-    // 2. SIZE & FEATURES (Slider + Clean Working OS Toggle Rows)
+    // 2. SIZE & FEATURES
     // =========================================================================
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: 10
         opacity: pg.dockActive ? 1.0 : 0.45
 
         BaseSectionLabel {
             title: "APPEARANCE & FEATURES"
         }
 
-        SectionCard {
-            spacing: 0
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.appListGap
 
             // Icon Size interactive slider row
-            ColumnLayout {
+            Rectangle {
                 objectName: "setting-item:dock_icon_size"
                 Layout.fillWidth: true
-                Layout.topMargin: 2
-                Layout.bottomMargin: 6
-                spacing: 6
+                implicitHeight: iconSizeCol.implicitHeight + 28
+                radius: Theme.radiusMedium
+                color: Theme.subtleBg
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
+                ColumnLayout {
+                    id: iconSizeCol
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 10
+
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: "Icon size"
-                        color: Theme.fg1
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.Medium
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Icon size"
+                            color: Theme.fg1
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeBody1
+                            font.weight: Font.Medium
+                        }
+                        Text {
+                            text: Math.round(Number(Config.dockIconSize) || 40) + " px"
+                            color: Theme.fg3
+                            font.family: Theme.monoFontFamily
+                            font.pixelSize: Theme.sf(11)
+                        }
                     }
-                    Text {
-                        text: Math.round(Number(Config.dockIconSize) || 40) + " px"
-                        color: Theme.fg3
-                        font.family: Theme.monoFontFamily
-                        font.pixelSize: Theme.sf(11)
-                    }
-                }
 
-                BaseSlider {
-                    Layout.fillWidth: true
-                    implicitHeight: 24
-                    minValue: 28
-                    maxValue: 56
-                    stepSize: 2
-                    value: Math.max(28, Math.min(56, Number(Config.dockIconSize) || 40))
-                    interactive: pg.dockActive
-                    accessibleName: "Dock icon size"
-                    onMoved: (nextValue) => {
-                        if (pg.dockActive) {
-                            HyprSettings.setConfig("dockIconSize", Math.round(nextValue), "Dock icon size");
+                    BaseSlider {
+                        Layout.fillWidth: true
+                        implicitHeight: 24
+                        minValue: 28
+                        maxValue: 56
+                        stepSize: 2
+                        value: Math.max(28, Math.min(56, Number(Config.dockIconSize) || 40))
+                        interactive: pg.dockActive
+                        accessibleName: "Dock icon size"
+                        onMoved: (nextValue) => {
+                            if (pg.dockActive) {
+                                HyprSettings.setConfig("dockIconSize", Math.round(nextValue), "Dock icon size");
+                            }
                         }
                     }
                 }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    height: Theme.strokeThin
+                    color: Theme.stroke3
+                }
             }
 
-            BaseDivider { subtle: true }
-
-            SettingRow {
+            BaseListItem {
                 objectName: "setting-item:dock_previews"
-                Layout.topMargin: 4
-                Layout.bottomMargin: 4
-                label: "Hover Previews"
-                hint: "Show live window thumbnails when hovering dock icons"
-                type: "bool"
-                value: Config.dockShowPreviews
+                position: "middle"
+                showDivider: true
                 enabled: pg.dockActive
-                onChangedTo: (v) => HyprSettings.setConfig("dockShowPreviews", !!v, "Dock window previews")
+                headline: "Hover Previews"
+                supportingText: "Show live window thumbnails when hovering dock icons"
+                BaseSwitch {
+                    checked: Config.dockShowPreviews
+                    interactive: pg.dockActive
+                    Accessible.name: "Hover Previews"
+                    onToggled: HyprSettings.setConfig("dockShowPreviews", !Config.dockShowPreviews, "Dock window previews")
+                }
             }
 
-            BaseDivider { subtle: true }
-
-            SettingRow {
+            BaseListItem {
                 objectName: "setting-item:dock_active_box"
-                Layout.topMargin: 4
-                Layout.bottomMargin: 4
-                label: "Opened Item Square"
-                hint: "Frame running applications in the dock"
-                type: "bool"
-                value: Config.dockShowActiveBox
+                position: "middle"
+                showDivider: true
                 enabled: pg.dockActive
-                onChangedTo: (v) => HyprSettings.setConfig("dockShowActiveBox", !!v, "Dock opened item square")
+                headline: "Opened Item Square"
+                supportingText: "Frame running applications in the dock"
+                BaseSwitch {
+                    checked: Config.dockShowActiveBox
+                    interactive: pg.dockActive
+                    Accessible.name: "Opened Item Square"
+                    onToggled: HyprSettings.setConfig("dockShowActiveBox", !Config.dockShowActiveBox, "Dock opened item square")
+                }
             }
 
-            BaseDivider { subtle: true }
-
-            SettingRow {
+            BaseListItem {
                 objectName: "setting-item:dock_tooltips"
-                Layout.topMargin: 4
-                Layout.bottomMargin: 4
-                label: "Hover Tooltips"
-                hint: "Display app name labels on hover"
-                type: "bool"
-                value: Config.dockShowTooltips
+                position: "middle"
+                showDivider: true
                 enabled: pg.dockActive
-                onChangedTo: (v) => HyprSettings.setConfig("dockShowTooltips", !!v, "Dock hover tooltips")
+                headline: "Hover Tooltips"
+                supportingText: "Display app name labels on hover"
+                BaseSwitch {
+                    checked: Config.dockShowTooltips
+                    interactive: pg.dockActive
+                    Accessible.name: "Hover Tooltips"
+                    onToggled: HyprSettings.setConfig("dockShowTooltips", !Config.dockShowTooltips, "Dock hover tooltips")
+                }
             }
 
-            BaseDivider { subtle: true }
-
-            SettingRow {
+            BaseListItem {
                 objectName: "setting-item:dock_transparent"
-                Layout.topMargin: 4
-                Layout.bottomMargin: 4
-                label: "Transparent Surface"
-                hint: "Use a clear dock backdrop over the wallpaper"
-                type: "bool"
-                value: Config.dockTransparent
+                position: pg.panelMode ? "last" : "middle"
+                showDivider: !pg.panelMode
                 enabled: pg.dockActive
-                onChangedTo: (v) => HyprSettings.setConfig("dockTransparent", !!v, "Transparent dock")
+                headline: "Transparent Surface"
+                supportingText: "Use a clear dock backdrop over the wallpaper"
+                BaseSwitch {
+                    checked: Config.dockTransparent
+                    interactive: pg.dockActive
+                    Accessible.name: "Transparent Surface"
+                    onToggled: HyprSettings.setConfig("dockTransparent", !Config.dockTransparent, "Transparent dock")
+                }
             }
 
-            BaseDivider {
-                visible: !pg.panelMode
-                subtle: true
-            }
-
-            SettingRow {
+            BaseListItem {
                 objectName: "setting-item:dock_offset"
                 visible: !pg.panelMode
-                Layout.topMargin: 4
-                Layout.bottomMargin: 4
-                label: "Edge Gap Offset"
-                hint: "Float slightly inset from the screen edge"
-                type: "bool"
-                value: Config.dockOffset
+                position: "last"
                 enabled: pg.dockActive && !pg.panelMode
-                onChangedTo: (v) => HyprSettings.setConfig("dockOffset", !!v, "Offset dock")
+                headline: "Edge Gap Offset"
+                supportingText: "Float slightly inset from the screen edge"
+                BaseSwitch {
+                    checked: Config.dockOffset
+                    interactive: pg.dockActive && !pg.panelMode
+                    Accessible.name: "Edge Gap Offset"
+                    onToggled: HyprSettings.setConfig("dockOffset", !Config.dockOffset, "Offset dock")
+                }
             }
         }
     }

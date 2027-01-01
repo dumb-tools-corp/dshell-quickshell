@@ -10,15 +10,7 @@ BaseCard {
 
     required property var panel
     readonly property var root: card.panel
-    property bool ipCopied: false
     readonly property int signalPct: Math.max(0, Math.min(100, Math.round(WifiState.signalStrength * 100)))
-
-    Timer {
-        id: ipCopyResetTimer
-        interval: 1600
-        repeat: false
-        onTriggered: card.ipCopied = false
-    }
 
     visible: WifiState.connectedNetwork !== null
     variant: "elevated"
@@ -55,56 +47,17 @@ BaseCard {
             Layout.alignment: Qt.AlignVCenter
             spacing: 5
 
-            RowLayout {
+            Text {
                 Layout.fillWidth: true
-                spacing: 8
-
-                Text {
-                    Layout.fillWidth: true
-                    text: WifiState.ssid
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
-                    font.weight: Font.DemiBold
-                    color: Theme.fg1
-                }
-
-                // Connected pill badge
-                Rectangle {
-                    Layout.alignment: Qt.AlignVCenter
-                    implicitWidth: connBadgeRow.implicitWidth + 10
-                    implicitHeight: 19
-                    radius: Theme.radiusSm
-                    color: Theme.alpha(Theme.success, 0.14)
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.success, 0.32)
-
-                    Row {
-                        id: connBadgeRow
-                        anchors.centerIn: parent
-                        spacing: 5
-
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 5
-                            height: 5
-                            radius: Theme.radiusCircular
-                            color: Theme.success
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Connected"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sf(9.5)
-                            font.weight: Font.DemiBold
-                            color: Theme.success
-                        }
-                    }
-                }
+                text: WifiState.ssid
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize
+                font.weight: Font.DemiBold
+                color: Theme.fg1
             }
 
-            // Secondary telemetry row: animated signal meter + percentage + click-to-copy IP chip
+            // Secondary telemetry row: animated signal strength bar
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
@@ -129,68 +82,6 @@ BaseCard {
                         Behavior on width {
                             enabled: !Config.reducedMotion
                             NumberAnimation { duration: Theme.durationNormal; easing.type: Theme.easingDecelerate }
-                        }
-                    }
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignVCenter
-                    text: card.signalPct + "%"
-                    font.family: Theme.monoFontFamily
-                    font.pixelSize: card.root.fontSizeMicro
-                    font.weight: Font.Medium
-                    color: Theme.fg2
-                }
-
-                // Click-to-copy IP address chip
-                Rectangle {
-                    visible: WifiState.wifiIp.length > 0
-                    Layout.alignment: Qt.AlignVCenter
-                    implicitWidth: ipRow.implicitWidth + 10
-                    implicitHeight: 19
-                    radius: Theme.radiusSm
-                    color: card.ipCopied
-                        ? Theme.alpha(Theme.success, 0.14)
-                        : (ipMouse.containsMouse ? Theme.bg1Hover : Theme.bg1)
-                    border.width: 1
-                    border.color: card.ipCopied
-                        ? Theme.alpha(Theme.success, 0.40)
-                        : (ipMouse.containsMouse ? Theme.stroke1 : Theme.stroke2)
-
-                    Behavior on color { ColorAnimation { duration: Theme.durationFaster } }
-                    Behavior on border.color { ColorAnimation { duration: Theme.durationFaster } }
-
-                    Row {
-                        id: ipRow
-                        anchors.centerIn: parent
-                        spacing: 4
-
-                        BaseIcon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            icon: card.ipCopied ? "check" : "copy"
-                            size: Theme.sf(9.5)
-                            color: card.ipCopied ? Theme.success : Theme.fg3
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: card.ipCopied ? "Copied" : WifiState.wifiIp
-                            font.family: card.ipCopied ? Theme.fontFamily : Theme.monoFontFamily
-                            font.pixelSize: card.root.fontSizeMicro
-                            color: card.ipCopied ? Theme.success : (ipMouse.containsMouse ? Theme.fg1 : Theme.fg2)
-                        }
-                    }
-
-                    MouseArea {
-                        id: ipMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (WifiState.wifiIp && WifiState.copySecret(WifiState.wifiIp)) {
-                                card.ipCopied = true;
-                                ipCopyResetTimer.restart();
-                            }
                         }
                     }
                 }

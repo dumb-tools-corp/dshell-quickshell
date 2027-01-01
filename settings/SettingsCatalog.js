@@ -547,8 +547,6 @@ function validCategoryId(catId) {
 }
 
 function hasAdvancedItems(catId) {
-    // Dock exposes bespoke advanced options in addition to catalog items.
-    if (catId === "dock") return true;
     for (var i = 0; i < ITEMS.length; i++) {
         if (ITEMS[i].cat === catId && ITEMS[i].advanced) return true;
     }

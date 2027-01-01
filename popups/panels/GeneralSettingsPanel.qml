@@ -16,9 +16,6 @@ ColumnLayout {
     property string page: ""          // "" | "bar" | "elements" | "dock" | "desktop" | "lock"
     // Embedded in the Settings app: tabbed via SettingsContentPane headerbar (Bar | Dock).
     readonly property bool singlePage: root.embeddedInSettings
-    readonly property bool advancedVisible: root.showAdvanced || root.localAdvanced
-    property bool showAdvanced: false
-    property bool localAdvanced: false
     readonly property string subPageTitle: (page !== "" && pageMeta[page]) ? pageMeta[page].title : ""
     signal backClicked()
 
@@ -83,11 +80,10 @@ ColumnLayout {
 
     onActiveChanged: {
         HyprSettings.markActive(active);
-        if (!active) { page = ""; activeEditor = null; localAdvanced = false; }
+        if (!active) { page = ""; activeEditor = null; }
     }
     onPageChanged: {
         root.activeEditor = null;
-        if (!root.singlePage && root.page !== "dock") root.localAdvanced = false;
     }
     Component.onCompleted: if (active) HyprSettings.markActive(true)
     Component.onDestruction: HyprSettings.markActive(false)
@@ -185,16 +181,4 @@ ColumnLayout {
     GeneralDesktopLockPage { panel: root }
     GeneralDockPage { panel: root }
     GeneralInputAccessibilityPage { panel: root }
-
-    // Popup-only advanced toggle for the Dock sub-page (Settings app uses its
-    // shared bottom Advanced Options button in SettingsContentPane).
-    BaseButton {
-        visible: !root.embeddedInSettings && root.page === "dock"
-        Layout.alignment: Qt.AlignHCenter
-        variant: root.localAdvanced ? "tonal" : "outlined"
-        size: "sm"
-        icon: root.localAdvanced ? "chevron-up" : "chevron-down"
-        label: root.localAdvanced ? "Hide Advanced Options" : "Show Advanced Options"
-        onClicked: root.localAdvanced = !root.localAdvanced
-    }
 }

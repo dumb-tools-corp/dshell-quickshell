@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
 
 // Centralized MPRIS active-player management with deterministic priority
@@ -44,7 +45,69 @@ Singleton {
     readonly property string title: activePlayer ? String(activePlayer.trackTitle || "") : ""
     readonly property string artist: activePlayer ? String(activePlayer.trackArtist || "") : ""
     readonly property string album: activePlayer ? String(activePlayer.trackAlbum || "") : ""
-    readonly property string artUrl: activePlayer ? String(activePlayer.trackArtUrl || "") : ""
+    readonly property string rawArtUrl: activePlayer ? String(activePlayer.trackArtUrl || "") : ""
+    readonly property string _artCacheScript: Quickshell.shellPath("scripts/cache-asset.py")
+    property var _artCacheMap: ({})
+    property string _pendingArtUrl: ""
+
+    // Always exposes a local file:// URL (caching remote http(s) MPRIS art to ~/.cache/quickshell/media-art/).
+    readonly property string artUrl: {
+        const raw = root.rawArtUrl;
+        if (raw.length === 0) return "";
+        if (!/^https?:\/\//i.test(raw)) return raw;
+        return (root._artCacheMap && root._artCacheMap[raw]) ? String(root._artCacheMap[raw]) : "";
+    }
+
+    onRawArtUrlChanged: root._ensureArtCached(root.rawArtUrl)
+
+    function _ensureArtCached(url) {
+        const raw = String(url || "").trim();
+        if (!/^https?:\/\//i.test(raw)) return;
+        if (root._artCacheMap && root._artCacheMap[raw]) return;
+        if (artCacheProc.running) {
+            root._pendingArtUrl = raw;
+            return;
+        }
+        root._pendingArtUrl = "";
+        artCacheProc.targetUrl = raw;
+        artCacheProc.command = ["python3", root._artCacheScript, "image", "--url", raw, "--bucket", "media-art"];
+        artCacheTimeoutTimer.restart();
+        artCacheProc.running = true;
+    }
+
+    Timer {
+        id: artCacheTimeoutTimer
+        interval: 10000
+        repeat: false
+        onTriggered: {
+            if (artCacheProc.running) artCacheProc.running = false;
+        }
+    }
+
+    Process {
+        id: artCacheProc
+        property string targetUrl: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const obj = JSON.parse(String(text || "{}"));
+                    if (obj && obj.ok && obj.fileUrl && artCacheProc.targetUrl.length > 0) {
+                        const next = Object.assign({}, root._artCacheMap || ({}));
+                        next[artCacheProc.targetUrl] = String(obj.fileUrl);
+                        root._artCacheMap = next;
+                    }
+                } catch (e) {}
+            }
+        }
+        onExited: {
+            artCacheTimeoutTimer.stop();
+            const queued = root._pendingArtUrl;
+            root._pendingArtUrl = "";
+            if (queued.length > 0 && queued !== artCacheProc.targetUrl) {
+                Qt.callLater(() => root._ensureArtCached(queued));
+            }
+        }
+    }
     readonly property string identity: activePlayer ? String(activePlayer.identity || "") : ""
     readonly property real position: {
         if (root._destroying || !activePlayer) return 0.0;

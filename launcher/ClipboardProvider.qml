@@ -262,6 +262,29 @@ Item {
         });
     }
 
+    readonly property string _cacheAssetScript: Quickshell.shellPath("scripts/cache-asset.py")
+    readonly property string _searchEngineAssetsDir: Quickshell.shellPath("assets/search-engines")
+
+    function _bundledFaviconForDomain(domain) {
+        const d = String(domain || "").toLowerCase().replace(/^www\./, "");
+        if (!d) return "";
+        const map = {
+            "duckduckgo.com": "duckduckgo.svg",
+            "google.com": "google.svg",
+            "brave.com": "brave.svg",
+            "search.brave.com": "brave.svg",
+            "startpage.com": "startpage.svg",
+            "kagi.com": "kagi.svg",
+            "perplexity.ai": "perplexity.svg"
+        };
+        if (map[d]) return "file://" + provider._searchEngineAssetsDir + "/" + map[d];
+        const keys = Object.keys(map);
+        for (let i = 0; i < keys.length; i++) {
+            if (d.endsWith("." + keys[i])) return "file://" + provider._searchEngineAssetsDir + "/" + map[keys[i]];
+        }
+        return "";
+    }
+
     function _linkPreviewBase(url, key) {
         const domain = Helpers.linkDomain(url);
         const cleanUrl = String(url || "").trim();
@@ -276,7 +299,7 @@ Item {
             siteName: "",
             description: "",
             image: "",
-            favicon: (isPublic && domain.length > 0) ? ("https://icons.duckduckgo.com/ip3/" + domain + ".ico") : "",
+            favicon: provider._bundledFaviconForDomain(domain),
             meta: [
                 ["Type", "Link"],
                 ["Domain", domain],
@@ -293,39 +316,33 @@ Item {
         callback(base);
         if (!base.isPublicHost) return;
         provider._activePreviewProc = _runCapture([
-            "sh", "-c",
-            "curl -fsSL --proto =http,https --proto-redir =http,https --max-redirs 3 --compressed --connect-timeout 2 --max-time 4 " +
-            "-A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36' " +
-            "-- \"$1\" 2>/dev/null | head -c 200000",
-            "_", target
+            "python3", provider._cacheAssetScript, "link-preview",
+            "--url", target,
+            "--assets-dir", provider._searchEngineAssetsDir
         ], function (t, code) {
-            const html = String(t || "");
-            if (code !== 0 || html.length === 0) return;
-            const parsed = Helpers.parseLinkMeta(html);
-            const faviconRaw = String(parsed.favicon || "").trim();
-            const resolvedFavicon = faviconRaw.length > 0 ? Helpers.resolveLinkUrl(target, faviconRaw) : "";
-            const faviconOk = /^https?:\/\//i.test(resolvedFavicon) && Helpers.isPublicWebHost(Helpers.linkDomain(resolvedFavicon));
-            const favicon = faviconOk ? resolvedFavicon : base.favicon;
-            const resolvedImg = parsed.image ? Helpers.resolveLinkUrl(target, parsed.image) : "";
-            const imageOk = /^https?:\/\//i.test(resolvedImg) && Helpers.isPublicWebHost(Helpers.linkDomain(resolvedImg));
-            const meta = [
-                ["Type", "Link"],
-                ["Domain", base.domain]
-            ];
-            if (parsed.siteName && parsed.siteName.length > 0) meta.push(["Site", parsed.siteName]);
-            meta.push(["URL", target]);
-            callback({
-                kind: "link",
-                key: itemKey,
-                url: target,
-                domain: base.domain,
-                title: parsed.title || (parsed.siteName || base.domain || target),
-                siteName: parsed.siteName || "",
-                description: parsed.description || "",
-                image: imageOk ? resolvedImg : "",
-                favicon: favicon,
-                meta: meta
-            });
+            if (code !== 0) return;
+            try {
+                const parsed = JSON.parse(String(t || "{}"));
+                if (!parsed || !parsed.ok) return;
+                const meta = [
+                    ["Type", "Link"],
+                    ["Domain", base.domain]
+                ];
+                if (parsed.siteName && String(parsed.siteName).length > 0) meta.push(["Site", String(parsed.siteName)]);
+                meta.push(["URL", target]);
+                callback({
+                    kind: "link",
+                    key: itemKey,
+                    url: target,
+                    domain: base.domain,
+                    title: String(parsed.title || parsed.siteName || base.domain || target),
+                    siteName: String(parsed.siteName || ""),
+                    description: String(parsed.description || ""),
+                    image: String(parsed.imageUrl || ""),
+                    favicon: String(parsed.faviconUrl || base.favicon || ""),
+                    meta: meta
+                });
+            } catch (e) {}
         });
     }
 

@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import "../.."
 
@@ -18,6 +19,24 @@ QtObject {
     property bool qrShowPass: false
     property var qrCache: ({})
     property real qrReveal: qrOpen ? 1.0 : 0.0
+
+    // When screen recording or screen sharing is active, show a local decoy QR
+    // (https://www.youtube.com/watch?v=dQw4w9WgXcQ) and suppress Wi-Fi credentials.
+    readonly property bool screenRecorded: ShellState.recording
+        || (Array.isArray(ShellState.screenShareApps) && ShellState.screenShareApps.length > 0)
+        || PrivacyMonitor.screenActive
+    readonly property string decoyQrUri: "file://" + Quickshell.shellPath("assets/qr-rickroll.svg")
+    readonly property string effectiveQrSvgUri: qrState.screenRecorded ? qrState.decoyQrUri : qrState.qrSvgUri
+
+    onScreenRecordedChanged: {
+        if (qrState.screenRecorded) {
+            qrState.qrShowPass = false;
+            if (qrProc.running) qrProc.running = false;
+            qrState.qrLoading = false;
+        } else if (qrState.active && qrState.qrOpen && qrState.qrSvgUri.length === 0) {
+            qrState._loadRealQr(qrState.qrTargetConn);
+        }
+    }
 
     onActiveChanged: {
         if (!active) {
@@ -56,16 +75,7 @@ QtObject {
         }
     }
 
-    function toggleQr(connName) {
-        const target = String(connName || "");
-        if (qrState.qrOpen && qrState.qrTargetConn === target) {
-            qrState.qrOpen = false;
-            return;
-        }
-        qrState.qrTargetConn = target;
-        qrState.qrShowPass = false;
-        qrState.qrError = "";
-
+    function _loadRealQr(target) {
         const cacheKey = target.length > 0 ? ("conn:" + target) : ("wifi:" + String(WifiState.ssid || ""));
         const cached = qrState.qrCache && qrState.qrCache[cacheKey];
         if (cached && cached.svgUri) {
@@ -86,6 +96,29 @@ QtObject {
             : [Config.helperBin, "wifi-qr"];
         qrTimeoutTimer.restart();
         qrProc.running = true;
+    }
+
+    function toggleQr(connName) {
+        const target = String(connName || "");
+        if (qrState.qrOpen && qrState.qrTargetConn === target) {
+            qrState.qrOpen = false;
+            return;
+        }
+        qrState.qrTargetConn = target;
+        qrState.qrShowPass = false;
+        qrState.qrError = "";
+
+        if (qrState.screenRecorded) {
+            qrState.qrLoading = false;
+            qrState.qrPassword = "";
+            qrState.qrSvgUri = "";
+            qrState.qrOpen = true;
+            return;
+        }
+
+        // Refresh PrivacyMonitor on demand so external CLI screen recorders are also detected.
+        PrivacyMonitor.refresh();
+        qrState._loadRealQr(target);
     }
 
     readonly property Timer qrTimeoutTimer: Timer {

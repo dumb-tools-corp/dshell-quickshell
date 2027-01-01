@@ -83,7 +83,12 @@ Item {
         readonly property string title: (hasPlayer && sys._activePlayer.trackTitle) ? String(sys._activePlayer.trackTitle) : ""
         readonly property string artist: (hasPlayer && sys._activePlayer.trackArtist) ? String(sys._activePlayer.trackArtist) : ""
         readonly property string album: (hasPlayer && sys._activePlayer.trackAlbum) ? String(sys._activePlayer.trackAlbum) : ""
-        readonly property string artUrl: (hasPlayer && sys._activePlayer.trackArtUrl) ? String(sys._activePlayer.trackArtUrl) : ""
+        readonly property string artUrl: {
+            if (!hasPlayer) return "";
+            if (sys._activePlayer === Media.activePlayer) return Media.artUrl;
+            const raw = sys._activePlayer.trackArtUrl ? String(sys._activePlayer.trackArtUrl) : "";
+            return (raw.length > 0 && !/^https?:\/\//i.test(raw)) ? raw : "";
+        }
         readonly property real position: hasPlayer ? sys._mediaPosition : 0
         readonly property real length: hasPlayer ? (Number(sys._activePlayer.length) || 0) : 0
         readonly property bool lengthSupported: hasPlayer && !!sys._activePlayer.lengthSupported

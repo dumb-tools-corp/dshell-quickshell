@@ -134,40 +134,14 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignVCenter
                         spacing: 2
 
-                        RowLayout {
+                        Text {
                             Layout.fillWidth: true
-                            spacing: 6
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: row.net ? row.net.name : ""
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeBody1
-                                font.weight: Font.Medium
-                                color: row.isPrompt ? Theme.primary : Theme.fg1
-                            }
-
-                            Rectangle {
-                                visible: !!row.net && row.net.known && !row.armedForget
-                                Layout.alignment: Qt.AlignVCenter
-                                implicitWidth: savedLbl.implicitWidth + 10
-                                implicitHeight: 17
-                                radius: Theme.radiusSm
-                                color: Theme.alpha(Theme.primary, 0.12)
-                                border.width: 1
-                                border.color: Theme.alpha(Theme.primary, 0.28)
-
-                                Text {
-                                    id: savedLbl
-                                    anchors.centerIn: parent
-                                    text: "Saved"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.sf(9)
-                                    font.weight: Font.DemiBold
-                                    color: Theme.primary
-                                }
-                            }
+                            text: row.net ? row.net.name : ""
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeBody1
+                            font.weight: Font.Medium
+                            color: row.isPrompt ? Theme.primary : Theme.fg1
                         }
 
                         RowLayout {

@@ -59,6 +59,8 @@ ColumnLayout {
     property alias qrCache: qrState.qrCache
     property alias qrReveal: qrState.qrReveal
     readonly property bool qrAnimating: qrState.qrAnimating
+    readonly property bool qrScreenRecorded: qrState.screenRecorded
+    readonly property string qrEffectiveSvgUri: qrState.effectiveQrSvgUri
 
     function toggleQr(connName) {
         qrState.toggleQr(connName);

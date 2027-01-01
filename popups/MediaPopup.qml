@@ -114,33 +114,13 @@ PopupBase {
 
                     Image {
                         id: coverImg
-                        property int retryCount: 0
-                        property string baseUrl: Media.artUrl
-                        onBaseUrlChanged: { retryCount = 0; coverRetryTimer.stop(); }
                         anchors.fill: parent
-                        source: baseUrl.length > 0
-                            ? (retryCount > 0 ? (baseUrl + (baseUrl.indexOf("?") >= 0 ? "&" : "?") + "_r=" + retryCount) : baseUrl)
-                            : ""
+                        source: Media.artUrl
                         sourceSize: Qt.size(152, 152)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true
                         visible: status === Image.Ready
-                        onStatusChanged: {
-                            if (status === Image.Ready) {
-                                retryCount = 0;
-                                coverRetryTimer.stop();
-                            } else if (status === Image.Error && /^https?:\/\//i.test(baseUrl) && retryCount < 2) {
-                                coverRetryTimer.interval = retryCount === 0 ? 5000 : 15000;
-                                coverRetryTimer.restart();
-                            }
-                        }
-                    }
-
-                    Timer {
-                        id: coverRetryTimer
-                        repeat: false
-                        onTriggered: coverImg.retryCount++
                     }
 
                     BaseIcon {

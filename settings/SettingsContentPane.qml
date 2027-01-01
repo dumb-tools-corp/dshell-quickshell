@@ -670,7 +670,6 @@ Rectangle {
                             showBack: false
                             active: true
                             activeTab: contentPane.activeCat
-                            showAdvanced: contentPane.showAdvanced
                         }
                     }
 

@@ -406,18 +406,13 @@ ColumnLayout {
             font.bold: true
         }
 
-        BaseCard {
-            variant: "elevated"
-            padding: 14
-            spacing: 12
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Repeater {
-                    model: root.iconShapeOptions
-                    delegate: Rectangle {
+            Repeater {
+                model: root.iconShapeOptions
+                delegate: Rectangle {
                         id: shapeTile
                         required property var modelData
                         readonly property bool sel: root.currentIconShape === String(modelData.id)
@@ -600,7 +595,6 @@ ColumnLayout {
                         }
                     }
                 }
-            }
         }
 
         ColumnLayout {

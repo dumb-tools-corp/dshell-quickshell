@@ -95,6 +95,10 @@ dsearch uses Rust-native PP-OCRv6 Tiny for printed text and Texo for formula rec
 
 Content hits from dsearch carry the matching `page` (PDFs) or `line` (plain-text and code files). Enter opens the file at that spot, Ctrl+Enter still shows it in the folder. The preview pane shows the matching PDF page, or the lines around the matching line (marked with `▶`).
 
+### Clipboard link previews & local asset caching
+
+When highlighting a public URL in Clipboard mode, `ClipboardProvider` resolves metadata, favicons, and Open Graph preview images via `scripts/cache-asset.py link-preview`, caching both JSON metadata and downloaded images locally in `~/.cache/quickshell/link-previews/` (24-hour TTL, LRU-evicted, public-host SSRF-checked). Known search engine domains use bundled local SVG icons from `assets/search-engines/` with no third-party favicon proxy requests.
+
 ### HTML file preview (`Preview | Source`)
 
 Selecting `.html`, `.htm`, or `.xhtml` files in `Files` or `All` mode invokes `dctl doc-preview` to render a cached offline screenshot (via headless Chromium/Helium in an isolated temporary profile with `--host-resolver-rules` blocking external network requests), extract `<title>` and a readable text excerpt, and load raw HTML source. Use the **`Preview | Source`** toggle in the preview header to switch between the rendered webpage view and raw HTML source.
